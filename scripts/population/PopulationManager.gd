@@ -82,6 +82,46 @@ func spawn_starting_population(
 	return get_population_count() == count
 
 
+## Adds one adult villager at the nearest walkable point to `spawn_world`.
+func create_villager(home_id: int, spawn_world: Vector2) -> int:
+	if world_manager == null or navigation == null:
+		return -1
+	var villager := VillagerData.new()
+	villager.id = id_generator.next_id()
+	villager.villager_name = name_generator.generate(villager.id, world_manager.seed_value)
+	villager.age = maxi(config.get_int("population.starting_age_min", 18), _adult_age)
+	villager.home_id = home_id
+	villager.workplace_id = -1
+	villager.profession_id = "woodcutter"
+	villager.health = 100.0
+	villager.warmth = 100.0
+	villager.morale = 75.0
+	villager.life_stage = villager.get_life_stage(_adult_age, _old_age)
+	villager.activity = GameEnums.Activity.IDLE
+	villager.current_task = VillagerTask.idle(villager.id)
+	villager.position = navigation.get_nearest_walkable_world(spawn_world)
+	_create_villager(villager)
+	EventBus.villager_spawned.emit(villager.id)
+	population_changed.emit(get_population_count())
+	return villager.id
+
+
+## Free villagers: standing still, no workplace, not soldiers.
+func get_idle_ids() -> Array[int]:
+	var result: Array[int] = []
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if (
+			data != null
+			and data.activity == GameEnums.Activity.IDLE
+			and data.workplace_id < 0
+			and data.profession_id != "soldier"
+		):
+			result.append(int(id))
+	result.sort()
+	return result
+
+
 func _create_villager(villager: VillagerData) -> Villager:
 	var node := Villager.new()
 	node.name = "Villager_%d" % villager.id

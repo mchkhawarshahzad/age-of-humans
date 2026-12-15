@@ -21,6 +21,8 @@ var woodcutting_system: WoodcuttingSystem = null
 var workplace_system: WorkplaceSystem = null
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
+var growth_system: GrowthSystem = null
+var _idle_cursor: int = 0
 var housing_system: HousingSystem = null
 var camera_controller: CameraController = null
 var selection_controller: SelectionController = null
@@ -163,6 +165,9 @@ func _build_systems() -> void:
 		calendar_manager
 	)
 
+	growth_system = GrowthSystem.new()
+	growth_system.setup(config, population_manager, building_manager, resource_manager, grid)
+
 	military_system = MilitarySystem.new()
 	military_system.name = "MilitarySystem"
 	add_child(military_system)
@@ -212,6 +217,7 @@ func _build_systems() -> void:
 	add_child(hud)
 	hud.set_workplace_system(workplace_system)
 	hud.set_military_system(military_system)
+	hud.set_growth_system(growth_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -254,6 +260,9 @@ func _connect_signals() -> void:
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	EventBus.command_demolish.connect(_on_demolish)
+	EventBus.command_train_villager.connect(_on_train_villager)
+	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.day_passed.connect(growth_system.on_day_passed)
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -287,6 +296,7 @@ func start_new_game(seed_value: int) -> bool:
 	):
 		return false
 	workplace_system.reset_state()
+	growth_system.reset()
 	var initial_camera: Dictionary = {
 		"position": [grid.cell_to_world(spawn_origin).x, grid.cell_to_world(spawn_origin).y],
 		"orientation": 0,
@@ -505,6 +515,30 @@ func _on_demolish(building_id: int) -> bool:
 	EventBus.notify("Building demolished.", GameEnums.NotificationKind.INFO)
 	hud.refresh()
 	return true
+
+
+func _on_train_villager() -> bool:
+	var result: Dictionary = growth_system.train_villager()
+	if not bool(result.get("ok", false)):
+		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		return false
+	hud.refresh()
+	return true
+
+
+## Jumps to the next free villager, cycling through all of them.
+func _on_select_idle() -> int:
+	var idle: Array[int] = population_manager.get_idle_ids()
+	if idle.is_empty():
+		EventBus.notify("No idle villagers.", GameEnums.NotificationKind.INFO)
+		return -1
+	var id: int = idle[_idle_cursor % idle.size()]
+	_idle_cursor += 1
+	selection_controller.select_villagers([id])
+	var node: Villager = population_manager.get_villager_node(id)
+	if node != null:
+		camera_controller.center_on(node.global_position)
+	return id
 
 
 func _on_spawn_raiders() -> void:

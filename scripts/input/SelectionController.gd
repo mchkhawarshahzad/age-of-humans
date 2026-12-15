@@ -61,6 +61,14 @@ func deselect_villager(villager_id: int) -> void:
 		_publish_selection()
 
 
+func select_villagers(ids: Array) -> void:
+	selected_villagers = _empty_ids()
+	for value: Variant in ids:
+		selected_villagers.append(int(value))
+	selected_building_id = -1
+	_publish_selection()
+
+
 func deselect_building() -> void:
 	if selected_building_id >= 0:
 		selected_building_id = -1

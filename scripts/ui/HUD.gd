@@ -60,6 +60,9 @@ var demolish_button: Button = null
 var unassign_button: Button = null
 var placement_panel: PanelContainer = null
 var military_system: MilitarySystem = null
+var growth_system: GrowthSystem = null
+var train_button: Button = null
+var idle_button: Button = null
 var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
 var speed_buttons: Dictionary = {}
@@ -192,6 +195,12 @@ func _build_ui() -> void:
 	calendar_label.add_theme_color_override("font_color", Color("#bda981"))
 	top_labels["calendar"] = calendar_label
 	title_box.add_child(calendar_label)
+	idle_button = _make_button("", theme, false)
+	idle_button.name = "IdleButton"
+	idle_button.custom_minimum_size = Vector2(84, 30)
+	idle_button.text = "Idle: 0"
+	idle_button.pressed.connect(func() -> void: EventBus.command_select_idle.emit())
+	top_row.add_child(idle_button)
 	menu_button = _make_button("", theme, true)
 	_bind_localized(menu_button, "hud.menu", "Menu")
 	menu_button.name = "MenuButton"
@@ -457,6 +466,12 @@ func _build_ui() -> void:
 	var card_buttons := HBoxContainer.new()
 	card_buttons.add_theme_constant_override("separation", 4)
 	card_column.add_child(card_buttons)
+	train_button = Button.new()
+	train_button.name = "TrainVillagerButton"
+	train_button.theme = theme
+	train_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	train_button.pressed.connect(func() -> void: EventBus.command_train_villager.emit())
+	card_buttons.add_child(train_button)
 	unassign_button = Button.new()
 	_bind_localized(unassign_button, "hud.building.unassign_workers", "Unassign Selected")
 	unassign_button.theme = theme
@@ -679,6 +694,7 @@ func refresh() -> void:
 func _update_top_bar() -> void:
 	if calendar_manager == null or resource_manager == null or population_manager == null:
 		return
+	_update_idle_button()
 	var calendar: Dictionary = calendar_manager.get_snapshot()
 	var season_id: String = String(calendar.get("season", "spring"))
 	top_labels["calendar"].text = (
@@ -926,6 +942,17 @@ func _update_building_panel_content() -> void:
 	_update_workplace_panel()
 
 
+func set_growth_system(system: GrowthSystem) -> void:
+	growth_system = system
+
+
+func _update_idle_button() -> void:
+	if idle_button == null or population_manager == null:
+		return
+	var count: int = population_manager.get_idle_ids().size()
+	idle_button.text = localization.translate("hud.idle", "Idle: {count}").replace("{count}", str(count))
+
+
 func set_military_system(system: MilitarySystem) -> void:
 	military_system = system
 
@@ -961,6 +988,13 @@ func _update_building_card() -> void:
 		hint = localization.translate(
 			"hud.card.hint.build", "Right-click the site with villagers to build it."
 		)
+	elif instance.definition_id == "keep" and growth_system != null:
+		hint = (
+			localization
+			. translate("hud.card.housing", "Villagers: {count} / {capacity}")
+			. replace("{count}", str(population_manager.get_population_count()))
+			. replace("{capacity}", str(building_manager.get_total_housing_capacity()))
+		)
 	elif instance.definition_id == "barracks":
 		if military_system != null:
 			hint = (
@@ -980,6 +1014,13 @@ func _update_building_card() -> void:
 	building_hint_label.text = hint
 	building_hint_label.visible = not hint.is_empty()
 	unassign_button.visible = is_workplace or under_construction
+	train_button.visible = instance.definition_id == "keep" and instance.is_complete() and growth_system != null
+	if growth_system != null:
+		train_button.text = (
+			localization
+			. translate("hud.card.train_villager", "Train Villager ({cost} food)")
+			. replace("{cost}", str(growth_system.train_food_cost))
+		)
 	demolish_button.visible = instance.definition_id != "keep"
 	building_card.visible = true
 	_position_building_card()

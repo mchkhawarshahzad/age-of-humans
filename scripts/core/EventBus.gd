@@ -30,6 +30,8 @@ signal command_build_cancelled
 signal command_assign_builders
 signal command_spawn_raiders
 signal command_demolish(building_id)
+signal command_train_villager
+signal command_select_idle
 signal command_speed_selected(speed)
 signal command_new_game
 signal command_save_game
