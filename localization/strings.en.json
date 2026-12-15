@@ -132,6 +132,11 @@
     "terrain.stone": "stone",
     "terrain.water": "water",
     "hud.language.save_failed": "Language preference could not be saved.",
-    "hud.season.begins": "{season} begins in year {year}."
+    "hud.season.begins": "{season} begins in year {year}.",
+    "hud.objectives.title": "Objectives",
+    "objective.build_keep": "Build a Keep",
+    "objective.gather_food": "Gather {target} Food",
+    "objective.build_houses": "Build {target} Houses",
+    "objective.stockpile_wood": "Stockpile {target} Wood"
   }
 }

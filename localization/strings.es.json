@@ -132,6 +132,11 @@
     "terrain.stone": "piedra",
     "terrain.water": "agua",
     "hud.language.save_failed": "No se pudo guardar la preferencia de idioma.",
-    "hud.season.begins": "Cambio de estación: {season}, año {year}."
+    "hud.season.begins": "Cambio de estación: {season}, año {year}.",
+    "hud.objectives.title": "Objetivos",
+    "objective.build_keep": "Construir una fortaleza",
+    "objective.gather_food": "Reunir {target} de comida",
+    "objective.build_houses": "Construir {target} casas",
+    "objective.stockpile_wood": "Acumular {target} de madera"
   }
 }

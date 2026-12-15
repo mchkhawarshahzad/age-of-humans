@@ -19,6 +19,8 @@ var left_panel: PanelContainer = null
 var right_panel: PanelContainer = null
 var bottom_bar: PanelContainer = null
 var notification_box: VBoxContainer = null
+var objective_manager: ObjectiveManager = null
+var objectives_panel: ObjectivesPanel = null
 var drag_overlay: DragSelectionOverlay = null
 var minimap: Minimap = null
 var notification_log: NotificationLog = null
@@ -336,6 +338,18 @@ func _build_ui() -> void:
 	notification_box.add_theme_constant_override("separation", 3)
 	root.add_child(notification_box)
 
+	objective_manager = ObjectiveManager.new()
+	objective_manager.setup(resource_manager, building_manager)
+	objectives_panel = ObjectivesPanel.new()
+	objectives_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	# Sits just left of the construction panel and below the notification stack
+	# so it never overlaps the minimap, right panel or toast area.
+	objectives_panel.offset_left = -486.0
+	objectives_panel.offset_right = -252.0
+	objectives_panel.offset_top = 176.0
+	objectives_panel.set_translator(Callable(self, "_translate_objective"))
+	root.add_child(objectives_panel)
+
 	drag_overlay = DragSelectionOverlay.new()
 	drag_overlay.name = "DragSelectionOverlay"
 	root.add_child(drag_overlay)
@@ -475,6 +489,7 @@ func refresh() -> void:
 	if top_bar == null:
 		return
 	_update_top_bar()
+	_update_objectives()
 	_selection_refresh_pending = false
 	_update_selection_panel()
 	_update_building_panel()
@@ -523,6 +538,18 @@ func _update_top_bar() -> void:
 		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]
 	)
 	_update_speed_buttons()
+
+
+func _translate_objective(key: String, fallback: String) -> String:
+	return localization.translate(key, fallback)
+
+
+func _update_objectives() -> void:
+	if objectives_panel == null or objective_manager == null:
+		return
+	objective_manager.resource_manager = resource_manager
+	objective_manager.building_manager = building_manager
+	objectives_panel.render(objective_manager.get_snapshot())
 
 
 func _localized_speed_label() -> String:
