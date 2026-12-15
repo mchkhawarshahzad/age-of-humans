@@ -432,12 +432,16 @@ func _update_selection_panel() -> void:
 	if population_manager == null:
 		return
 	if _selected_villagers.is_empty():
-		left_labels["name"].text = "No villager selected."
+		left_labels["name"].text = localization.translate(
+			"hud.selection.none", "No villager selected."
+		)
 		for key: String in ["profession", "health", "needs", "task", "movement"]:
 			left_labels[key].text = ""
 		return
 	if _selected_villagers.size() > 1:
-		left_labels["name"].text = "%d villagers selected" % _selected_villagers.size()
+		left_labels["name"].text = localization.translate_count(
+			"hud.selection.group", _selected_villagers.size(), "{count} villagers selected"
+		)
 		var health_total: float = 0.0
 		var morale_total: float = 0.0
 		var idle_count: int = 0
@@ -452,14 +456,23 @@ func _update_selection_panel() -> void:
 			if int(member["activity"]) == GameEnums.Activity.IDLE:
 				idle_count += 1
 		left_labels["profession"].text = (
-			"%d idle / %d active" % [idle_count, valid_count - idle_count]
+			localization
+			. translate("hud.selection.activity", "{idle} idle / {active} active")
+			. replace("{idle}", str(idle_count))
+			. replace("{active}", str(valid_count - idle_count))
 		)
 		left_labels["health"].text = (
-			"Average health: %d%%    Morale: %d%%"
-			% [int(health_total / maxi(1, valid_count)), int(morale_total / maxi(1, valid_count))]
+			localization
+			. translate(
+				"hud.selection.group_health", "Average health: {health}%    Morale: {morale}%"
+			)
+			. replace("{health}", str(int(health_total / maxi(1, valid_count))))
+			. replace("{morale}", str(int(morale_total / maxi(1, valid_count))))
 		)
 		left_labels["needs"].text = ""
-		left_labels["task"].text = "Left-drag to select; right-click to move."
+		left_labels["task"].text = localization.translate(
+			"hud.selection.group_hint", "Left-drag to select; right-click to move."
+		)
 		left_labels["movement"].text = ""
 		return
 	var info: Dictionary = population_manager.get_villager_info(int(_selected_villagers[0]))

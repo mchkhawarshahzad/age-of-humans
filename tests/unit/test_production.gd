@@ -26,6 +26,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.workplace_system.reset_state()
 	var quarry_info: Dictionary = session.workplace_system.get_workplace_info(quarry.id)
 	a.check(not quarry_info.is_empty(), "completed quarry registers a workplace")
+	var before_duplicate: int = session.workplace_system.get_workplaces().size()
+	session.workplace_system._register_building(quarry)
+	a.equal(
+		session.workplace_system.get_workplaces().size(),
+		before_duplicate,
+		"indexed registration rejects duplicate IDs"
+	)
+	var snapshots: Array[Dictionary] = session.workplace_system.get_workplaces()
+	snapshots[0]["building_id"] = -999
+	a.check(
+		not session.workplace_system.get_workplace(quarry.id).is_empty(),
+		"snapshot mutation does not affect indexed workplace"
+	)
+	a.check(
+		session.workplace_system.get_workplace(-999).is_empty(), "unknown index lookup is empty"
+	)
 	a.equal(
 		String(quarry_info.get("profession_id", "")), "stone_miner", "quarry requires stone miners"
 	)
@@ -116,6 +132,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.workplace_system.unassign(miner_id), "worker can be unassigned")
 	a.equal(session.workplace_system.get_assignment(miner_id), -1, "assignment is cleared")
 	session.workplace_system.restore(saved)
+	a.check(
+		not session.workplace_system.get_workplace(quarry.id).is_empty(),
+		"restore rebuilds workplace index"
+	)
 	a.equal(
 		session.workplace_system.get_assignment(miner_id),
 		quarry.id,

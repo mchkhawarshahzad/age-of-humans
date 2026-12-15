@@ -18,6 +18,8 @@ var resource_manager: ResourceManager = null
 var season_manager: SeasonManager = null
 var calendar_manager: CalendarManager = null
 var _workplaces: Array[Dictionary] = []
+# References the same dictionaries as _workplaces; not part of the save format.
+var _workplaces_by_id: Dictionary = {}
 var assignments: Dictionary = {}
 var _progress: Dictionary = {}
 var _cycle_counts: Dictionary = {}
@@ -62,6 +64,7 @@ func reset_state() -> void:
 	_cycle_counts.clear()
 	_produced.clear()
 	_workplaces.clear()
+	_workplaces_by_id.clear()
 	if building_manager == null:
 		return
 	for instance: BuildingInstance in building_manager.get_all():
@@ -179,10 +182,7 @@ func get_workplaces() -> Array[Dictionary]:
 
 
 func get_workplace(building_id: int) -> Dictionary:
-	for workplace: Dictionary in _workplaces:
-		if int(workplace.get("building_id", -1)) == building_id:
-			return workplace
-	return {}
+	return _workplaces_by_id.get(building_id, {}) as Dictionary
 
 
 func get_workplace_info(building_id: int) -> Dictionary:
@@ -320,17 +320,14 @@ func _register_building(instance: BuildingInstance) -> void:
 			continue
 		if not get_workplace(instance.id).is_empty():
 			return
-		(
-			_workplaces
-			. append(
-				{
-					"building_id": instance.id,
-					"definition_id": definition.id,
-					"state": instance.state,
-					"workers": [],
-				}
-			)
-		)
+		var workplace: Dictionary = {
+			"building_id": instance.id,
+			"definition_id": definition.id,
+			"state": instance.state,
+			"workers": [],
+		}
+		_workplaces.append(workplace)
+		_workplaces_by_id[instance.id] = workplace
 		return
 
 

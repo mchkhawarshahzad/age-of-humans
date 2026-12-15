@@ -28,6 +28,13 @@ func translate(key: String, default_value: String = "") -> String:
 	return default_value if not default_value.is_empty() else key
 
 
+# Simple one/other forms for integer counts. This is not a full CLDR plural
+# rules engine; locales requiring additional categories need a later extension.
+func translate_count(key: String, count: int, default_value: String = "") -> String:
+	var form: String = "one" if count == 1 else "other"
+	return translate(key + "." + form, default_value).replace("{count}", str(count))
+
+
 func has_key(key: String) -> bool:
 	return strings.has(key) or fallback_strings.has(key)
 

@@ -39,6 +39,12 @@
     "hud.workplace.details": "Profession: %s  ·  Output: %s\nWorkers: %d/%d  ·  Progress: %d%%\nProduced: %d",
     "hud.workplace.on_shift": "On shift",
     "hud.workplace.off_shift": "Off shift",
-    "hud.workplace.shift": "Shift %s–%s · %s\nTime %s"
+    "hud.workplace.shift": "Shift %s–%s · %s\nTime %s",
+    "hud.selection.none": "No villager selected.",
+    "hud.selection.group.one": "{count} villager selected",
+    "hud.selection.group.other": "{count} villagers selected",
+    "hud.selection.activity": "{idle} idle / {active} active",
+    "hud.selection.group_health": "Average health: {health}%    Morale: {morale}%",
+    "hud.selection.group_hint": "Left-drag to select; right-click to move."
   }
 }

@@ -10,7 +10,7 @@ An original, single-player, 2D HD medieval RTS prototype for Linux, written in s
 
 **Prototype 0.2 additions:** quarry/iron/bakery/blacksmith/market production chains with building-linked workers; housing capacity and morale; click/drag minimap camera control; bounded notification history; wall-segment repeat placement; English localization catalog with fallback; 500-villager benchmark.
 
-**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The HUD reserves separate space for the minimap, and sprites cover the keep, house, woodcutter camp, storehouse, bakery, smithy, quarry, iron mine, market and oak, with procedural fallbacks. Group selection shows idle/active counts and average health and morale; a separate 600-villager benchmark exercises workplace assignment and a burst of movement path requests. The latest layout and artwork still need a graphical playtest.
+**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The HUD reserves separate space for the minimap, and sprites cover the keep, house, woodcutter camp, storehouse, bakery, smithy, quarry, iron mine, market and oak, with procedural fallbacks. Group selection shows idle/active counts and average health and morale, with localizable group strings and basic one/other count forms. Workplace lookup uses a runtime index and path retries rotate fairly as request slots become available; a 600-villager synthetic benchmark exercises assignment, a burst of path requests and simulated retry windows. The latest layout and artwork still need a graphical playtest.
 
 **Partially implemented:** production is abstract and cycle-based; workplace shifts do not include personal routines or travel; graphical export and appearance have not been verified. The custom validation template has no OpenGL renderer and cannot launch a graphical game. Selection feedback remains minimal.
 
@@ -90,7 +90,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-The lightweight custom test framework currently passes **569 checks**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
+The lightweight custom test framework passes **598 checks**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \

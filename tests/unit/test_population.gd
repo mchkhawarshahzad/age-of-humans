@@ -19,6 +19,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"villager has a prototype profession"
 		)
 
+	_test_fair_retries(a, session)
 	session.camera_controller.set_orientation(0)
 	await session.get_tree().process_frame
 	var first: Villager = session.population_manager.get_all_nodes()[0]
@@ -84,3 +85,86 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		if not bounds.has_point(point):
 			extreme_inside = false
 	a.check(extreme_inside, "pathfinder clamps extreme coordinates inside the map")
+
+
+class LimitedNavigation:
+	extends NavigationService
+	var slots: int = 0
+	var requests: Array[Vector2] = []
+
+	func can_request_path() -> bool:
+		return slots > 0
+
+	func find_path(_from_world: Vector2, to_world: Vector2) -> PackedVector2Array:
+		if slots > 0:
+			slots -= 1
+			requests.append(to_world)
+		return PackedVector2Array()
+
+	func get_nearest_walkable_world(point: Vector2) -> Vector2:
+		return point
+
+
+func _test_fair_retries(a: TestAssertions, session: GameSession) -> void:
+	var limiter := AStarNavigationService.new()
+	limiter._window_start_msec = Time.get_ticks_msec()
+	limiter._requests_in_window = AStarNavigationService.MAX_REQUESTS_PER_SECOND - 1
+	a.check(limiter.can_request_path(), "last navigation slot is available")
+	a.check(limiter.can_request_path(), "availability checks do not consume a slot")
+	a.check(limiter._consume_request_slot(), "final navigation slot can be consumed")
+	a.check(not limiter.can_request_path(), "limiter reports an exhausted window")
+	limiter._window_start_msec -= 1000
+	a.check(limiter.can_request_path(), "a new time window replenishes request slots")
+	var population: PopulationManager = session.population_manager
+	var original_navigation: NavigationService = population.navigation
+	var fake := LimitedNavigation.new()
+	population.navigation = fake
+	population._path_retry_cursor = 0
+	population._path_retry_countdown.clear()
+	var villagers: Array[Villager] = population.get_all_nodes()
+	var saved: Array[Dictionary] = []
+	for index: int in range(villagers.size()):
+		var node: Villager = villagers[index]
+		saved.append(
+			{"task": node.data.current_task, "activity": node.data.activity, "path": node.path}
+		)
+		node.data.current_task = VillagerTask.move(node.data.id, Vector2(5000 + index * 30, 5000))
+		node.data.activity = GameEnums.Activity.MOVING
+		node.set_path(PackedVector2Array())
+	fake.slots = 0
+	population.on_simulation_tick(0.1)
+	a.equal(fake.requests.size(), 0, "exhausted navigation slots do not issue retries")
+	a.equal(population._path_retry_countdown.size(), 0, "waiting for a slot incurs no cooldown")
+	for _tick: int in range(12):
+		fake.slots = 1
+		population.on_simulation_tick(0.1)
+	a.equal(fake.requests.size(), 10, "one retry is issued per available slot")
+	var per_destination: Dictionary = {}
+	for destination: Vector2 in fake.requests:
+		per_destination[destination] = int(per_destination.get(destination, 0)) + 1
+	a.equal(per_destination.size(), villagers.size(), "all waiting villagers receive a retry")
+	for destination: Variant in per_destination.keys():
+		a.equal(per_destination[destination], 2, "unreachable villagers share slots fairly")
+	var first_id: int = villagers[0].data.id
+	population._path_retry_countdown[first_id] = 5
+	fake.slots = 0
+	population.command_move([first_id], Vector2(7000, 7000))
+	a.check(
+		not population._path_retry_countdown.has(first_id), "new command clears old retry cooldown"
+	)
+	population._path_retry_countdown[first_id] = 5
+	population.cancel_tasks([first_id])
+	a.check(not population._path_retry_countdown.has(first_id), "cancelling clears retry cooldown")
+	a.equal(
+		villagers[0].data.current_task.type,
+		GameEnums.TaskType.NONE,
+		"cancelled task cannot be retried"
+	)
+	for index: int in range(villagers.size()):
+		var node: Villager = villagers[index]
+		node.data.current_task = saved[index]["task"] as VillagerTask
+		node.data.activity = int(saved[index]["activity"])
+		node.set_path(saved[index]["path"] as PackedVector2Array)
+	population._path_retry_countdown.clear()
+	population._path_retry_cursor = 0
+	population.navigation = original_navigation

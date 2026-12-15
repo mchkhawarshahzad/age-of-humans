@@ -105,12 +105,20 @@ func find_path(from_world: Vector2, to_world: Vector2) -> PackedVector2Array:
 	return points
 
 
-func _consume_request_slot() -> bool:
+func can_request_path() -> bool:
+	_refresh_request_window()
+	return _requests_in_window < MAX_REQUESTS_PER_SECOND
+
+
+func _refresh_request_window() -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - _window_start_msec >= 1000:
 		_window_start_msec = now
 		_requests_in_window = 0
-	if _requests_in_window >= MAX_REQUESTS_PER_SECOND:
+
+
+func _consume_request_slot() -> bool:
+	if not can_request_path():
 		return false
 	_requests_in_window += 1
 	return true
