@@ -39,13 +39,26 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 		return
 	var total_days: int = calendar_manager.clock.total_days if calendar_manager != null else 0
 	var source_id: String = "food:day:%d" % total_days
-	if resource_manager.has_applied_source(source_id):
+	if (
+		resource_manager.has_applied_source(source_id)
+		or resource_manager.has_applied_source(source_id + ":bread")
+	):
 		return
-	var available: int = resource_manager.get_quantity("food")
-	var consumed: int = mini(needed, available)
-	if consumed > 0:
-		resource_manager.debit("food", consumed, source_id, "Daily food consumption")
-	var shortage: int = needed - consumed
+	# Eat bread first, then raw food; each resource is debited atomically.
+	var remaining: int = needed
+	for resource_id: String in ResourceManager.RATION_ORDER:
+		if remaining <= 0:
+			break
+		var value: int = maxi(1, int(ResourceManager.RATION_VALUES.get(resource_id, 1)))
+		var units: int = mini(
+			resource_manager.get_quantity(resource_id), int(ceil(float(remaining) / float(value)))
+		)
+		if units <= 0:
+			continue
+		var unit_source: String = source_id if resource_id == "food" else source_id + ":" + resource_id
+		if resource_manager.debit(resource_id, units, unit_source, "Daily food consumption"):
+			remaining -= units * value
+	var shortage: int = maxi(0, remaining)
 	if shortage > 0:
 		population_manager.call("apply_food_shortage", shortage, _shortage_health_loss)
 		EventBus.notify(

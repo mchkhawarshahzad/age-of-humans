@@ -3,8 +3,8 @@
     "id": "farmer",
     "display_name": "Farmer",
     "work_rate": 1.0,
-    "prototype_enabled": false,
-    "description": "Planned crop production."
+    "prototype_enabled": true,
+    "description": "Grows wheat on a farm."
   },
   {
     "id": "woodcutter",
@@ -68,5 +68,12 @@
     "work_rate": 1.0,
     "prototype_enabled": false,
     "description": "Planned military system."
+  },
+  {
+    "id": "miller",
+    "display_name": "Miller",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Grinds wheat into flour at a mill."
   }
 ]

@@ -9,6 +9,8 @@ extends Resource
 @export var building_id: String = ""
 @export var profession_id: String = ""
 @export var source_kind: String = ""
+# SeasonManager modifier that scales this workplace (farms use "agriculture").
+@export var season_modifier: String = "production_speed"
 @export var inputs: Dictionary = {}
 @export var output_id: String = ""
 @export var yield_amount: int = 1
@@ -29,6 +31,7 @@ static func from_dictionary(data: Dictionary) -> WorkplaceDefinition:
 	definition.building_id = String(data.get("building_id", ""))
 	definition.profession_id = String(data.get("profession_id", ""))
 	definition.source_kind = String(data.get("source_kind", ""))
+	definition.season_modifier = String(data.get("season_modifier", "production_speed"))
 	definition.output_id = String(data.get("output_id", ""))
 	definition.yield_amount = maxi(1, int(data.get("yield_amount", 1)))
 	definition.cycle_seconds = maxf(0.1, float(data.get("cycle_seconds", 10.0)))
@@ -55,6 +58,7 @@ func is_valid() -> bool:
 		and not profession_id.is_empty()
 		and (source_kind.is_empty() or source_kind == "stone")
 		and not output_id.is_empty()
+		and not season_modifier.is_empty()
 		and yield_amount > 0
 		and cycle_seconds > 0.0
 		and is_finite(shift_start_hour)

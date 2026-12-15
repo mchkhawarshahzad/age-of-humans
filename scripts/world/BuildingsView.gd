@@ -108,6 +108,10 @@ func _draw() -> void:
 				draw_set_transform(Vector2.ZERO)
 			elif definition.id == "keep":
 				_draw_keep(rect)
+			elif definition.id == "farm":
+				_draw_farm(rect)
+			elif definition.id == "mill":
+				_draw_mill(rect)
 			else:
 				_draw_building(rect, base_color)
 		if instance.id == selected_building_id:
@@ -166,6 +170,49 @@ func _draw_keep(rect: Rect2) -> void:
 		Rect2(Vector2(center.x - unit * 0.09, body.end.y - 8.0), Vector2(unit * 0.18, 10.0)),
 		Color("#584334")
 	)
+
+
+func _draw_farm(rect: Rect2) -> void:
+	# Fenced plot with ploughed wheat rows; no imported artwork required.
+	var field: Rect2 = rect.grow(-3.0)
+	draw_rect(field, Color("#5b4630"))
+	var inner: Rect2 = field.grow(-3.0)
+	draw_rect(inner, Color("#8a7a3c"))
+	var rows: int = maxi(3, int(inner.size.y / 9.0))
+	for i: int in range(rows):
+		var y: float = inner.position.y + (float(i) + 0.5) * inner.size.y / float(rows)
+		draw_line(
+			Vector2(inner.position.x + 2.0, y),
+			Vector2(inner.end.x - 2.0, y),
+			Color("#d9b84e") if i % 2 == 0 else Color("#b89a3a"),
+			3.0
+		)
+	for i: int in range(5):
+		var x: float = field.position.x + float(i) * field.size.x / 4.0
+		draw_line(Vector2(x, field.position.y), Vector2(x, field.position.y + 5.0), Color("#7a5a38"), 2.0)
+		draw_line(Vector2(x, field.end.y - 5.0), Vector2(x, field.end.y), Color("#7a5a38"), 2.0)
+
+
+func _draw_mill(rect: Rect2) -> void:
+	# Stone tower with four sails.
+	var unit: float = minf(rect.size.x, rect.size.y)
+	var center: Vector2 = rect.get_center()
+	var base: Rect2 = Rect2(center - Vector2(unit * 0.2, unit * 0.12), Vector2(unit * 0.4, unit * 0.48))
+	draw_rect(base, Color("#4b473c"))
+	draw_rect(base.grow(-2.0), Color("#b3aa91"))
+	draw_rect(Rect2(base.position + Vector2(-2, -4), Vector2(base.size.x + 4, 7)), Color("#8d5e45"))
+	var hub: Vector2 = center + Vector2(0, -unit * 0.12)
+	for i: int in range(4):
+		var angle: float = float(i) * PI * 0.5 + PI * 0.25
+		var tip: Vector2 = hub + Vector2.from_angle(angle) * unit * 0.4
+		draw_line(hub, tip, Color("#6b4a2e"), 3.0)
+		draw_line(
+			hub + Vector2.from_angle(angle) * unit * 0.15,
+			tip,
+			Color("#e3d7b3"),
+			5.0
+		)
+	draw_circle(hub, 3.0, Color("#3a2c20"))
 
 
 func _draw_building(rect: Rect2, base_color: Color) -> void:

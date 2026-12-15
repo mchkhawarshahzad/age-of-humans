@@ -265,9 +265,6 @@ func unassign(villager_id: int) -> bool:
 func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day: float) -> void:
 	if resource_manager == null or population_manager == null or definitions.is_empty():
 		return
-	var seasonal_rate: float = (
-		season_manager.get_modifier("production_speed", 1.0) if season_manager != null else 1.0
-	)
 	for workplace: Dictionary in _workplaces:
 		var workers: Array = workplace.get("workers", [])
 		if workers.is_empty():
@@ -295,6 +292,11 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 		)
 		if active_seconds <= 0.0:
 			continue
+		var seasonal_rate: float = (
+			season_manager.get_modifier(definition.season_modifier, 1.0)
+			if season_manager != null
+			else 1.0
+		)
 		var cycle: float = definition.cycle_seconds
 		var current: float = get_progress(building_id)
 		current += (

@@ -67,7 +67,7 @@
     "building.house": "Small House",
     "building.woodcutter": "Woodcutter Camp",
     "building.storage": "Storehouse",
-    "building.farm": "Farm Plot",
+    "building.farm": "Wheat Farm",
     "building.quarry": "Stone Quarry",
     "building.iron_mine": "Iron Mine",
     "building.bakery": "Bakery",
@@ -152,6 +152,12 @@
     "hud.command.repair_soon": "Repair is not available yet.",
     "hud.menu": "Menu",
     "hud.details.title": "— DETAILS —",
-    "hud.banner": "AGE OF HUMANS"
+    "hud.banner": "AGE OF HUMANS",
+    "building.mill": "Flour Mill",
+    "profession.miller": "Miller",
+    "workplace.farm_wheat": "Wheat Farm",
+    "workplace.mill_flour": "Flour Mill",
+    "objective.build_farm": "Build a Wheat Farm",
+    "objective.build_mill": "Build a Flour Mill"
   }
 }

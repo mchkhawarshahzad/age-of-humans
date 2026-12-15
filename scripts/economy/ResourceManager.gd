@@ -7,6 +7,11 @@ extends Node
 signal inventory_changed(snapshot)
 
 const MAX_TRACKED_SOURCES: int = 1024
+## Edible resources and how many daily rations each unit feeds. Bread is more
+## filling than raw food, so a bakery chain can sustain a larger population.
+## Listed in the order villagers eat them.
+const RATION_ORDER: Array[String] = ["bread", "food"]
+const RATION_VALUES: Dictionary = {"bread": 3, "food": 1}
 
 var definitions: Dictionary = {}
 var _inventory: Dictionary = {}
@@ -39,6 +44,14 @@ func has_resource(resource_id: String) -> bool:
 
 func get_quantity(resource_id: String) -> int:
 	return int(_inventory.get(resource_id, 0))
+
+
+## Total daily rations currently stored across every edible resource.
+func get_ration_total() -> int:
+	var total: int = 0
+	for resource_id: String in RATION_ORDER:
+		total += get_quantity(resource_id) * int(RATION_VALUES.get(resource_id, 1))
+	return total
 
 
 func get_definition(resource_id: String) -> ResourceDefinition:

@@ -67,7 +67,7 @@
     "building.house": "Casa pequeña",
     "building.woodcutter": "Campamento de leñadores",
     "building.storage": "Almacén",
-    "building.farm": "Campo de cultivo",
+    "building.farm": "Granja de trigo",
     "building.quarry": "Cantera de piedra",
     "building.iron_mine": "Mina de hierro",
     "building.bakery": "Panadería",
@@ -152,6 +152,12 @@
     "hud.command.repair_soon": "Reparar aún no está disponible.",
     "hud.menu": "Menú",
     "hud.details.title": "— DETALLES —",
-    "hud.banner": "AGE OF HUMANS"
+    "hud.banner": "AGE OF HUMANS",
+    "building.mill": "Molino de harina",
+    "profession.miller": "Molinero",
+    "workplace.farm_wheat": "Granja de trigo",
+    "workplace.mill_flour": "Molino de harina",
+    "objective.build_farm": "Construir una granja de trigo",
+    "objective.build_mill": "Construir un molino"
   }
 }

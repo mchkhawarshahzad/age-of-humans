@@ -2,6 +2,41 @@
   "schema_version": 1,
   "workplaces": [
     {
+      "id": "farm_wheat",
+      "display_name": "Wheat Farm",
+      "building_id": "farm",
+      "profession_id": "farmer",
+      "source_kind": "",
+      "season_modifier": "agriculture",
+      "inputs": {},
+      "output_id": "wheat",
+      "yield_amount": 6,
+      "cycle_seconds": 8.0,
+      "work_rate": 1.0,
+      "max_workers": 3,
+      "shift_start_hour": 6.0,
+      "shift_end_hour": 18.0,
+      "enabled": true
+    },
+    {
+      "id": "mill_flour",
+      "display_name": "Flour Mill",
+      "building_id": "mill",
+      "profession_id": "miller",
+      "source_kind": "",
+      "inputs": {
+        "wheat": 2
+      },
+      "output_id": "flour",
+      "yield_amount": 2,
+      "cycle_seconds": 6.0,
+      "work_rate": 1.0,
+      "max_workers": 2,
+      "shift_start_hour": 6.0,
+      "shift_end_hour": 18.0,
+      "enabled": true
+    },
+    {
       "id": "quarry_stone",
       "display_name": "Stone Quarry",
       "building_id": "quarry",
@@ -39,7 +74,10 @@
       "building_id": "bakery",
       "profession_id": "baker",
       "source_kind": "",
-      "inputs": {"flour": 1, "wood": 1},
+      "inputs": {
+        "flour": 1,
+        "wood": 1
+      },
       "output_id": "bread",
       "yield_amount": 2,
       "cycle_seconds": 12.0,
@@ -55,7 +93,10 @@
       "building_id": "smithy",
       "profession_id": "blacksmith",
       "source_kind": "",
-      "inputs": {"iron": 1, "wood": 1},
+      "inputs": {
+        "iron": 1,
+        "wood": 1
+      },
       "output_id": "tools",
       "yield_amount": 1,
       "cycle_seconds": 14.0,
@@ -71,7 +112,10 @@
       "building_id": "market",
       "profession_id": "merchant",
       "source_kind": "",
-      "inputs": {"bread": 1, "tools": 1},
+      "inputs": {
+        "bread": 1,
+        "tools": 1
+      },
       "output_id": "gold",
       "yield_amount": 3,
       "cycle_seconds": 16.0,

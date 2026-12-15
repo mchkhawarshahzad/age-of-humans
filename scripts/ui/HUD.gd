@@ -713,12 +713,12 @@ func _update_top_bar() -> void:
 	)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
+		# Food shows total daily rations (raw food plus bread at its ration value).
+		var shown: int = (
+			resource_manager.get_ration_total() if key == "food" else int(inventory.get(key, 0))
+		)
 		top_labels[key].text = (
-			"%s  %d"
-			% [
-				localization.translate("hud.top." + key, key.capitalize()),
-				int(inventory.get(key, 0))
-			]
+			"%s  %d" % [localization.translate("hud.top." + key, key.capitalize()), shown]
 		)
 	top_labels["speed"].text = (
 		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]

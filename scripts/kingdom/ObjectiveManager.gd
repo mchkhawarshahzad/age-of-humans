@@ -33,10 +33,26 @@ static func default_objectives() -> Array[Dictionary]:
 		{
 			"id": "gather_food",
 			"kind": Kind.RESOURCE_AMOUNT,
-			"target_id": "food",
+			"target_id": "rations",
 			"target": 500,
 			"title": "Gather {target} Food",
 			"title_key": "objective.gather_food",
+		},
+		{
+			"id": "build_farm",
+			"kind": Kind.BUILDING_COUNT,
+			"target_id": "farm",
+			"target": 1,
+			"title": "Build a Wheat Farm",
+			"title_key": "objective.build_farm",
+		},
+		{
+			"id": "build_mill",
+			"kind": Kind.BUILDING_COUNT,
+			"target_id": "mill",
+			"target": 1,
+			"title": "Build a Flour Mill",
+			"title_key": "objective.build_mill",
 		},
 		{
 			"id": "build_houses",
@@ -71,6 +87,9 @@ func get_progress(objective: Dictionary) -> int:
 		Kind.RESOURCE_AMOUNT:
 			if resource_manager == null:
 				return 0
+			# "rations" counts raw food plus bread at its ration value.
+			if target_id == "rations":
+				return resource_manager.get_ration_total()
 			return resource_manager.get_quantity(target_id)
 	return 0
 

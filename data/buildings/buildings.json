@@ -91,25 +91,25 @@
   },
   {
     "id": "farm",
-    "display_name": "Farm Plot",
+    "display_name": "Wheat Farm",
     "category": "agriculture",
     "footprint": [
       3,
       3
     ],
     "costs": {
-      "wood": 15,
+      "wood": 20,
       "stone": 0
     },
-    "construction_time": 10.0,
+    "construction_time": 12.0,
     "required_workers": 1,
     "allowed_terrain": [
       "grass"
     ],
     "visual_scene": "",
     "housing_capacity": 0,
-    "buildable": false,
-    "description": "Data definition only; farming is deferred."
+    "buildable": true,
+    "description": "Farmers grow wheat here. Idle in winter."
   },
   {
     "id": "quarry",
@@ -244,5 +244,27 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "A one-cell defensive segment; repeat placement stays active."
+  },
+  {
+    "id": "mill",
+    "display_name": "Flour Mill",
+    "category": "production",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 10
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Millers grind wheat into flour."
   }
 ]
