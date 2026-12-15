@@ -66,3 +66,16 @@ func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
 	hud.set_build_tab(BuildCategories.ALL)
 	a.check(not hud.build_empty_label.visible, "placeholder hides when buildings return")
 	a.equal(BuildCategories.tab_for("defense"), "military", "defense maps to Military")
+
+
+func run_health_bar(a: TestAssertions, session: GameSession) -> void:
+	a.section("Selection health bar")
+	var hud: HUD = session.hud
+	a.check(hud.health_bar != null, "selection panel owns a health bar")
+	hud._set_health_bar(80.0, true)
+	a.check(hud.health_bar.visible and is_equal_approx(hud.health_bar.value, 80.0), "bar shows value")
+	hud._set_health_bar(10.0, true)
+	var fill: StyleBoxFlat = hud.health_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	a.check(fill.bg_color == ThemeFactory.DANGER, "low health turns the bar red")
+	hud._set_health_bar(0.0, false)
+	a.check(not hud.health_bar.visible, "bar hides without a selection")

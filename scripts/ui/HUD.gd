@@ -37,6 +37,7 @@ const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
 var top_labels: Dictionary = {}
 var left_labels: Dictionary = {}
+var health_bar: ProgressBar = null
 var building_info_label: Label = null
 var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
@@ -128,6 +129,18 @@ func _build_ui() -> void:
 		label.add_theme_font_size_override("font_size", 14)
 		left_labels[key] = label
 		left_column.add_child(label)
+	health_bar = ProgressBar.new()
+	health_bar.name = "SelectionHealthBar"
+	health_bar.min_value = 0.0
+	health_bar.max_value = 100.0
+	health_bar.show_percentage = false
+	health_bar.custom_minimum_size = Vector2(196, 10)
+	health_bar.visible = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = ThemeFactory.SUCCESS
+	health_bar.add_theme_stylebox_override("fill", fill)
+	health_bar.add_theme_stylebox_override("background", ThemeFactory.dark_panel_style())
+	left_column.add_child(health_bar)
 
 	right_panel = _make_panel(
 		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -264.0
@@ -584,6 +597,20 @@ func _update_top_bar() -> void:
 	_update_speed_buttons()
 
 
+func _set_health_bar(value: float, show_bar: bool) -> void:
+	if health_bar == null:
+		return
+	health_bar.visible = show_bar
+	health_bar.value = clampf(value, 0.0, 100.0)
+	var fill: StyleBoxFlat = health_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if fill != null:
+		fill.bg_color = (
+			ThemeFactory.SUCCESS
+			if value >= 60.0
+			else (ThemeFactory.WARNING if value >= 30.0 else ThemeFactory.DANGER)
+		)
+
+
 func _translate_objective(key: String, fallback: String) -> String:
 	return localization.translate(key, fallback)
 
@@ -620,6 +647,7 @@ func _update_selection_panel() -> void:
 		)
 		for key: String in ["profession", "health", "needs", "task", "movement"]:
 			left_labels[key].text = ""
+		_set_health_bar(0.0, false)
 		return
 	if _selected_villagers.size() > 1:
 		left_labels["name"].text = localization.translate_count(
@@ -638,6 +666,7 @@ func _update_selection_panel() -> void:
 			morale_total += float(member["morale"])
 			if int(member["activity"]) == GameEnums.Activity.IDLE:
 				idle_count += 1
+		_set_health_bar(health_total / maxf(1.0, float(valid_count)), valid_count > 0)
 		left_labels["profession"].text = (
 			localization
 			. translate("hud.selection.activity", "{idle} idle / {active} active")
@@ -662,6 +691,7 @@ func _update_selection_panel() -> void:
 	if info.is_empty():
 		return
 	left_labels["name"].text = String(info["name"])
+	_set_health_bar(float(info["health"]), true)
 	left_labels["profession"].text = (
 		localization
 		. translate("hud.selection.profession", "Profession: {value}")
