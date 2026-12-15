@@ -21,7 +21,12 @@
     "visual_scene": "",
     "housing_capacity": 2,
     "buildable": false,
-    "description": "The starting seat of the settlement."
+    "description": "The starting seat of the settlement.",
+    "storage": {
+      "materials": 300,
+      "food": 300,
+      "goods": 100
+    }
   },
   {
     "id": "house",
@@ -87,7 +92,11 @@
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
-    "description": "Central storage. Storage capacity mechanics are deferred."
+    "description": "Stores wood, stone, iron and manufactured goods (+400 materials, +150 goods).",
+    "storage": {
+      "materials": 400,
+      "goods": 150
+    }
   },
   {
     "id": "farm",
@@ -266,5 +275,30 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "Millers grind wheat into flour."
+  },
+  {
+    "id": "granary",
+    "display_name": "Granary",
+    "category": "storage",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 10
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "storage": {
+      "food": 400
+    },
+    "description": "Stores wheat, flour, bread and food (+400 food)."
   }
 ]

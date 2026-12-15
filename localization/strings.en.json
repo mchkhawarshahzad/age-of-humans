@@ -158,6 +158,14 @@
     "workplace.farm_wheat": "Wheat Farm",
     "workplace.mill_flour": "Flour Mill",
     "objective.build_farm": "Build a Wheat Farm",
-    "objective.build_mill": "Build a Flour Mill"
+    "objective.build_mill": "Build a Flour Mill",
+    "building.granary": "Granary",
+    "hud.storage.full.materials": "Storage full: build a Storehouse for wood, stone and iron.",
+    "hud.storage.full.food": "Food storage full: build a Granary.",
+    "hud.storage.full.goods": "Goods storage full: build a Storehouse.",
+    "hud.storage.tooltip": "{group} storage: {stored} / {capacity}",
+    "storage.group.materials": "Materials",
+    "storage.group.food": "Food",
+    "storage.group.goods": "Goods"
   }
 }

@@ -14,6 +14,9 @@ extends Resource
 @export var visual_scene: String = ""
 @export var housing_capacity: int = 0
 @export var buildable: bool = false
+# Extra storage this building adds when complete, by storage group
+# ("materials", "food", "goods"); see ResourceManager.STORAGE_GROUPS.
+@export var storage_capacity: Dictionary = {}
 @export var description: String = ""
 
 
@@ -29,6 +32,13 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.housing_capacity = maxi(0, int(data.get("housing_capacity", 0)))
 	definition.buildable = bool(data.get("buildable", false))
 	definition.description = String(data.get("description", ""))
+	var raw_storage: Variant = data.get("storage", {})
+	if typeof(raw_storage) == TYPE_DICTIONARY:
+		var storage_data: Dictionary = raw_storage
+		for group: Variant in storage_data.keys():
+			var capacity: int = maxi(0, int(storage_data[group]))
+			if capacity > 0:
+				definition.storage_capacity[String(group)] = capacity
 	var raw_costs: Variant = data.get("costs", {})
 	if typeof(raw_costs) == TYPE_DICTIONARY:
 		var costs_dictionary: Dictionary = raw_costs

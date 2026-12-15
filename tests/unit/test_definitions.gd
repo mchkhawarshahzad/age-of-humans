@@ -12,7 +12,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	var workplaces: Array[WorkplaceDefinition] = DefinitionRepository.load_workplaces()
 	a.equal(resources.size(), 14, "14 resource definitions loaded")
 	a.equal(professions.size(), 11, "11 profession definitions loaded")
-	a.equal(buildings.size(), 12, "12 building definitions loaded")
+	a.equal(buildings.size(), 13, "13 building definitions loaded")
 	a.equal(seasons.size(), 4, "4 season definitions loaded")
 	a.equal(terrains.size(), 4, "4 terrain definitions loaded")
 	a.equal(config.get_int("world.width", 0), 128, "configured map width is 128")

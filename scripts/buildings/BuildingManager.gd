@@ -208,6 +208,18 @@ func get_total_housing_capacity() -> int:
 	return total
 
 
+## Total capacity of one storage group across completed buildings.
+func get_storage_capacity(group: String) -> int:
+	var total: int = 0
+	for instance: BuildingInstance in get_all():
+		if instance.state != GameEnums.BuildingState.COMPLETE:
+			continue
+		var definition: BuildingDefinition = get_definition(instance.definition_id)
+		if definition != null:
+			total += int(definition.storage_capacity.get(group, 0))
+	return total
+
+
 func get_building_info(building_id: int) -> Dictionary:
 	var instance: BuildingInstance = get_instance(building_id)
 	if instance == null:

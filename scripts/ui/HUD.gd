@@ -40,6 +40,8 @@ const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 const TOP_H: float = 52.0
 const BOTTOM_H: float = 150.0
 const LEFT_W: float = 224.0
+const STORAGE_WARN_MS: int = 20000
+var _storage_warned: Dictionary = {}
 var info_panel: PanelContainer = null
 var menu_panel: PanelContainer = null
 var menu_button: Button = null
@@ -155,6 +157,7 @@ func _build_ui() -> void:
 		label.add_theme_font_size_override("font_size", 14)
 		label.add_theme_color_override("font_color", ThemeFactory.INK)
 		label.clip_text = true
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		top_labels[key] = label
 		if ICON_KEYS.has(key):
 			# Icon + text share one cell; clipping keeps narrow windows from
@@ -272,16 +275,8 @@ func _build_ui() -> void:
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	building_info_label.custom_minimum_size = Vector2(0, 70)
 	right_column.add_child(building_info_label)
-	var assign_button := Button.new()
-	_bind_localized(assign_button, "hud.building.assign", "Assign Builders")
-	assign_button.theme = theme
-	assign_button.pressed.connect(Callable(self, "_on_assign_builders"))
-	right_column.add_child(assign_button)
-	var assign_workers_button := Button.new()
-	_bind_localized(assign_workers_button, "hud.building.assign_workers", "Assign Workers")
-	assign_workers_button.theme = theme
-	assign_workers_button.pressed.connect(Callable(self, "_on_assign_workers"))
-	right_column.add_child(assign_workers_button)
+	# Assigning builders and workers is done by right-clicking a site or
+	# workplace with villagers selected (see SmartCommand).
 	var unassign_workers_button := Button.new()
 	_bind_localized(unassign_workers_button, "hud.building.unassign_workers", "Unassign Selected")
 	unassign_workers_button.theme = theme
@@ -657,6 +652,7 @@ func _localized_resource(id: String) -> String:
 func _connect_signals() -> void:
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
 	EventBus.resource_gained.connect(_on_resource_gained)
+	EventBus.storage_full.connect(_on_storage_full)
 	EventBus.season_changed.connect(_on_season_changed)
 	EventBus.day_passed.connect(_on_day_passed)
 	EventBus.simulation_speed_changed.connect(_on_speed_changed)
@@ -720,6 +716,24 @@ func _update_top_bar() -> void:
 		top_labels[key].text = (
 			"%s  %d" % [localization.translate("hud.top." + key, key.capitalize()), shown]
 		)
+		var group: String = ResourceManager.storage_group_of(key)
+		var capacity: int = resource_manager.get_group_capacity(group)
+		var label: Label = top_labels[key] as Label
+		if capacity < 0:
+			label.tooltip_text = ""
+			label.add_theme_color_override("font_color", ThemeFactory.INK)
+		else:
+			var stored: int = resource_manager.get_group_total(group)
+			label.tooltip_text = (
+				localization
+				. translate("hud.storage.tooltip", "{group} storage: {stored} / {capacity}")
+				. replace("{group}", localization.translate("storage.group." + group, group))
+				. replace("{stored}", str(stored))
+				. replace("{capacity}", str(capacity))
+			)
+			label.add_theme_color_override(
+				"font_color", ThemeFactory.DANGER if stored >= capacity else ThemeFactory.INK
+			)
 	top_labels["speed"].text = (
 		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]
 	)
@@ -1237,6 +1251,21 @@ func _on_building_placed(_building_id: int, _definition_id: String) -> void:
 func _on_building_completed(_building_id: int) -> void:
 	_update_building_panel()
 	minimap.refresh()
+
+
+func _on_storage_full(group: String) -> void:
+	# Production keeps retrying every cycle, so warn at most once per interval.
+	var now: int = Time.get_ticks_msec()
+	if now - int(_storage_warned.get(group, -STORAGE_WARN_MS)) < STORAGE_WARN_MS:
+		return
+	_storage_warned[group] = now
+	var fallback: String = "Storage full: build a Storehouse."
+	if group == "food":
+		fallback = "Food storage full: build a Granary."
+	show_notification(
+		localization.translate("hud.storage.full." + group, fallback),
+		GameEnums.NotificationKind.WARNING
+	)
 
 
 func _on_menu_toggled(open: bool) -> void:

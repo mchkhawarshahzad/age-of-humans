@@ -7,6 +7,7 @@ extends Node
 signal resource_inventory_changed(snapshot)
 signal resource_transaction_rejected(reason, source_id)
 signal resource_gained(resource_id, amount, reason)
+signal storage_full(group)
 signal season_changed(season_id, year)
 signal day_passed(day, season_id, year)
 signal simulation_speed_changed(speed, paused)

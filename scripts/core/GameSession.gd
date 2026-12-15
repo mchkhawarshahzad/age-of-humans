@@ -98,6 +98,8 @@ func _build_systems() -> void:
 		building_definitions, grid, navigation, world_manager, world_view, id_generator
 	)
 
+	resource_manager.capacity_provider = Callable(building_manager, "get_storage_capacity")
+
 	population_manager = PopulationManager.new()
 	population_manager.name = "PopulationManager"
 	add_child(population_manager)

@@ -63,7 +63,12 @@ func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 	var seasonal_yield: int = maxi(
 		1, int(round(float(base_yield) * season_manager.get_modifier("wood_yield", 1.0)))
 	)
-	var amount: int = mini(seasonal_yield, remaining)
+	var space: int = resource_manager.get_space("wood")
+	if space <= 0:
+		# Storage is full: keep the tree intact and tell the player once.
+		EventBus.storage_full.emit(ResourceManager.storage_group_of("wood"))
+		return false
+	var amount: int = mini(mini(seasonal_yield, remaining), space)
 	var next_harvest: int = world_manager.get_tree_harvest_count(cell) + 1
 	var source_id: String = "gather:%d,%d:%d" % [cell.x, cell.y, next_harvest]
 	if resource_manager.has_applied_source(source_id):

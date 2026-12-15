@@ -158,6 +158,14 @@
     "workplace.farm_wheat": "Granja de trigo",
     "workplace.mill_flour": "Molino de harina",
     "objective.build_farm": "Construir una granja de trigo",
-    "objective.build_mill": "Construir un molino"
+    "objective.build_mill": "Construir un molino",
+    "building.granary": "Granero",
+    "hud.storage.full.materials": "Almacén lleno: construye un almacén para madera, piedra y hierro.",
+    "hud.storage.full.food": "Almacén de comida lleno: construye un granero.",
+    "hud.storage.full.goods": "Almacén de bienes lleno: construye un almacén.",
+    "hud.storage.tooltip": "Almacén de {group}: {stored} / {capacity}",
+    "storage.group.materials": "materiales",
+    "storage.group.food": "comida",
+    "storage.group.goods": "bienes"
   }
 }
