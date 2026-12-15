@@ -1,0 +1,74 @@
+extends Node
+
+## Autoload: application-level session lifecycle.
+## It owns no simulation state; the active GameSession owns all gameplay state.
+
+var session: Node = null
+var current_seed: int = 0
+
+
+func _ready() -> void:
+	current_seed = GameSettings.get_default_seed()
+
+
+func register_session(game_session: Node) -> void:
+	session = game_session
+
+
+func unregister_session(game_session: Node) -> void:
+	if session == game_session:
+		session = null
+
+
+func start_new_game(seed_value: int = -1) -> bool:
+	if seed_value < 0:
+		seed_value = GameSettings.get_default_seed()
+	if session == null or not session.has_method("start_new_game"):
+		EventBus.notify("No active game session.", GameEnums.NotificationKind.ERROR)
+		return false
+	var ok: bool = bool(session.call("start_new_game", seed_value))
+	if ok:
+		current_seed = seed_value
+		EventBus.notify(
+			"New settlement founded. Seed: %d" % seed_value, GameEnums.NotificationKind.SUCCESS
+		)
+	return ok
+
+
+func save_game() -> bool:
+	if session == null or not session.has_method("serialize"):
+		EventBus.notify("No active game session to save.", GameEnums.NotificationKind.ERROR)
+		return false
+	var state: Dictionary = session.call("serialize")
+	var result: Dictionary = SaveManager.save_state(state)
+	if bool(result.get("ok", false)):
+		EventBus.notify("Game saved.", GameEnums.NotificationKind.SUCCESS)
+		return true
+	EventBus.notify(String(result.get("error", "Save failed.")), GameEnums.NotificationKind.ERROR)
+	return false
+
+
+func load_game() -> bool:
+	var result: Dictionary = SaveManager.load_state()
+	if not bool(result.get("ok", false)):
+		EventBus.notify(
+			String(result.get("error", "Load failed.")), GameEnums.NotificationKind.ERROR
+		)
+		return false
+	if session == null or not session.has_method("restore_state"):
+		EventBus.notify("No active game session to restore into.", GameEnums.NotificationKind.ERROR)
+		return false
+	var state: Dictionary = result["state"]
+	var ok: bool = bool(session.call("restore_state", state))
+	if not ok:
+		EventBus.notify(
+			"Save could not be applied to the active session.", GameEnums.NotificationKind.ERROR
+		)
+		return false
+	current_seed = int(state.get("map_seed", current_seed))
+	EventBus.notify("Game loaded.", GameEnums.NotificationKind.SUCCESS)
+	return true
+
+
+func get_session() -> Node:
+	return session

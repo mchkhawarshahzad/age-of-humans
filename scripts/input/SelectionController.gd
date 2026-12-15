@@ -1,0 +1,211 @@
+class_name SelectionController
+extends Node
+
+## Mouse selection and command dispatch. All coordinates are converted through
+## CameraCoordinates, so every camera orientation uses the same logic.
+
+const DRAG_THRESHOLD: float = 6.0
+
+var camera_controller: CameraController = null
+var grid: GridManager = null
+var population_manager: PopulationManager = null
+var building_manager: BuildingManager = null
+var placement_manager: PlacementManager = null
+var world_view: WorldView = null
+var hud: HUD = null
+var tool: int = GameEnums.Tool.SELECT
+var selected_villagers: Array[int] = []
+var selected_building_id: int = -1
+var _drag_start: Vector2 = Vector2.ZERO
+var _drag_current: Vector2 = Vector2.ZERO
+var _dragging: bool = false
+
+
+func setup(
+	camera: CameraController,
+	grid_manager: GridManager,
+	population: PopulationManager,
+	buildings: BuildingManager,
+	placement: PlacementManager,
+	view: WorldView,
+	heads_up_display: HUD
+) -> void:
+	camera_controller = camera
+	grid = grid_manager
+	population_manager = population
+	building_manager = buildings
+	placement_manager = placement
+	world_view = view
+	hud = heads_up_display
+	set_process_unhandled_input(true)
+
+
+func set_tool(new_tool: int) -> void:
+	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.BUILD)
+	if tool != GameEnums.Tool.BUILD:
+		placement_manager.cancel()
+	EventBus.tool_changed.emit(tool)
+
+
+func get_selected_villager_ids() -> Array[int]:
+	return selected_villagers.duplicate()
+
+
+func get_selected_building_id() -> int:
+	return selected_building_id
+
+
+func clear_selection() -> void:
+	selected_villagers = _empty_ids()
+	selected_building_id = -1
+	_publish_selection()
+
+
+func center_on_selection() -> void:
+	if not selected_villagers.is_empty():
+		var total := Vector2.ZERO
+		var count: int = 0
+		for villager_id: int in selected_villagers:
+			var node: Villager = population_manager.get_villager_node(villager_id)
+			if node != null:
+				total += node.global_position
+				count += 1
+		if count > 0:
+			camera_controller.center_on(total / float(count))
+			return
+	if selected_building_id >= 0:
+		var instance: BuildingInstance = building_manager.get_instance(selected_building_id)
+		if instance != null:
+			var definition: BuildingDefinition = building_manager.get_definition(
+				instance.definition_id
+			)
+			if definition != null:
+				camera_controller.center_on(
+					(
+						grid.cell_to_world(instance.origin)
+						+ Vector2(instance.get_footprint(definition)) * grid.cell_size * 0.5
+					)
+				)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		_handle_mouse_button(event as InputEventMouseButton)
+	elif event is InputEventMouseMotion:
+		_handle_mouse_motion(event as InputEventMouseMotion)
+
+
+func _handle_mouse_button(event: InputEventMouseButton) -> void:
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_drag_start = event.position
+			_drag_current = event.position
+			_dragging = true
+			if tool == GameEnums.Tool.BUILD:
+				var world_position: Vector2 = camera_controller.screen_to_world(event.position)
+				placement_manager.set_hover_world(world_position)
+				var result: Dictionary = placement_manager.try_place(selected_villagers.duplicate())
+				_dragging = false
+				hud.set_drag_rect(Rect2(), false)
+				if bool(result.get("ok", false)):
+					set_tool(GameEnums.Tool.SELECT)
+				get_viewport().set_input_as_handled()
+		else:
+			_dragging = false
+			hud.set_drag_rect(Rect2(), false)
+			var drag_size: Vector2 = (event.position - _drag_start).abs()
+			if drag_size.x >= DRAG_THRESHOLD or drag_size.y >= DRAG_THRESHOLD:
+				_select_villagers_in_rect(
+					_rect_from_points(_drag_start, event.position), event.shift_pressed
+				)
+			else:
+				_handle_single_click(event.position, event.shift_pressed)
+			get_viewport().set_input_as_handled()
+		return
+	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_dragging = false
+		hud.set_drag_rect(Rect2(), false)
+		if placement_manager.is_active():
+			placement_manager.cancel()
+			set_tool(GameEnums.Tool.SELECT)
+		elif not selected_villagers.is_empty():
+			var world_position: Vector2 = camera_controller.screen_to_world(event.position)
+			population_manager.command_move(selected_villagers.duplicate(), world_position)
+		get_viewport().set_input_as_handled()
+
+
+func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
+	if placement_manager.is_active():
+		placement_manager.set_hover_world(camera_controller.screen_to_world(event.position))
+	if _dragging:
+		_drag_current = event.position
+		hud.set_drag_rect(_rect_from_points(_drag_start, _drag_current), true)
+
+
+func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
+	var world_position: Vector2 = camera_controller.screen_to_world(screen_position)
+	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
+	if tool == GameEnums.Tool.MOVE and not selected_villagers.is_empty():
+		population_manager.command_move(selected_villagers.duplicate(), world_position)
+		return
+	if tool == GameEnums.Tool.GATHER and not selected_villagers.is_empty():
+		population_manager.command_gather(selected_villagers.duplicate(), cell)
+		return
+	if tool == GameEnums.Tool.BUILD:
+		return
+	var villager_id: int = population_manager.get_villager_at_world(
+		world_position, 16.0 / maxf(0.5, camera_controller.zoom.x)
+	)
+	if villager_id >= 0:
+		if additive:
+			if not selected_villagers.has(villager_id):
+				selected_villagers.append(villager_id)
+		else:
+			selected_villagers = _empty_ids()
+			selected_villagers.append(villager_id)
+		selected_building_id = -1
+		_publish_selection()
+		return
+	var instance: BuildingInstance = building_manager.get_at_cell(cell)
+	if instance != null and not additive:
+		selected_villagers = _empty_ids()
+		selected_building_id = instance.id
+		_publish_selection()
+		return
+	if not additive:
+		clear_selection()
+
+
+func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:
+	var found: Array[int] = []
+	for node: Villager in population_manager.get_all_nodes():
+		if node.data == null:
+			continue
+		if CameraCoordinates.screen_rect_contains_world_point(
+			rect, node.global_position, camera_controller
+		):
+			found.append(node.data.id)
+	if additive:
+		for villager_id: int in found:
+			if not selected_villagers.has(villager_id):
+				selected_villagers.append(villager_id)
+	else:
+		selected_villagers = found
+	selected_building_id = -1
+	_publish_selection()
+
+
+func _publish_selection() -> void:
+	population_manager.set_selection(selected_villagers)
+	if world_view != null:
+		world_view.set_selected_building(selected_building_id)
+	EventBus.selection_changed.emit(selected_villagers.duplicate(), selected_building_id)
+
+
+static func _empty_ids() -> Array[int]:
+	var result: Array[int] = []
+	return result
+
+
+func _rect_from_points(a: Vector2, b: Vector2) -> Rect2:
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), Vector2(absf(a.x - b.x), absf(a.y - b.y)))

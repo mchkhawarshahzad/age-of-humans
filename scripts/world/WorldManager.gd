@@ -1,0 +1,204 @@
+class_name WorldManager
+extends Node
+
+## Owns logical terrain, deterministic seed, and harvestable resource nodes.
+## Rendering is delegated to WorldView; navigation is kept independent.
+
+var grid: GridManager = null
+var config: ConfigRepository = null
+var view: WorldView = null
+var navigation: NavigationService = null
+var terrain_definitions: Array[TerrainDefinition] = []
+var terrain: PackedByteArray = PackedByteArray()
+var trees: Dictionary = {}
+var stones: Dictionary = {}
+var seed_value: int = 0
+var _terrain_by_enum: Dictionary = {}
+var _terrain_by_id: Dictionary = {}
+
+
+func setup(
+	grid_manager: GridManager,
+	game_config: ConfigRepository,
+	world_view: WorldView,
+	navigation_service: NavigationService
+) -> bool:
+	grid = grid_manager
+	config = game_config
+	view = world_view
+	navigation = navigation_service
+	terrain_definitions = DefinitionRepository.load_terrains()
+	if terrain_definitions.is_empty():
+		push_error("WorldManager: no terrain definitions loaded.")
+		return false
+	for definition: TerrainDefinition in terrain_definitions:
+		_terrain_by_enum[definition.enum_value] = definition
+		_terrain_by_id[definition.id] = definition
+	return true
+
+
+func generate(new_seed: int) -> bool:
+	if grid == null or config == null:
+		return false
+	seed_value = new_seed
+	var generator := MapGenerator.new()
+	generator.setup(grid.size, config)
+	var result: Dictionary = generator.generate(seed_value)
+	terrain = result["terrain"]
+	trees = result["trees"]
+	stones = result["stones"]
+	_apply_navigation_solids()
+	_refresh_views()
+	return true
+
+
+func _apply_navigation_solids() -> void:
+	if navigation == null:
+		return
+	for y: int in range(grid.size.y):
+		for x: int in range(grid.size.x):
+			var cell := Vector2i(x, y)
+			var definition: TerrainDefinition = _definition_at(cell)
+			var solid: bool = definition != null and not definition.walkable
+			if grid.is_occupied(cell):
+				solid = true
+			navigation.set_solid(cell, solid)
+
+
+func _definition_at(cell: Vector2i) -> TerrainDefinition:
+	if not grid.is_inside(cell) or terrain.is_empty():
+		return null
+	var value: int = int(terrain[grid.index(cell)])
+	return _terrain_by_enum.get(value, null) as TerrainDefinition
+
+
+func get_terrain_value(cell: Vector2i) -> int:
+	if not grid.is_inside(cell) or terrain.is_empty():
+		return GameEnums.Terrain.WATER
+	return int(terrain[grid.index(cell)])
+
+
+func get_terrain_id(cell: Vector2i) -> String:
+	var definition: TerrainDefinition = _definition_at(cell)
+	return definition.id if definition != null else "water"
+
+
+func is_walkable_terrain(cell: Vector2i) -> bool:
+	var definition: TerrainDefinition = _definition_at(cell)
+	return definition != null and definition.walkable
+
+
+func has_resource_node(cell: Vector2i) -> bool:
+	var key: String = grid.cell_key(cell)
+	return trees.has(key) or stones.has(key)
+
+
+func has_tree(cell: Vector2i) -> bool:
+	return trees.has(grid.cell_key(cell))
+
+
+func get_tree_node(cell: Vector2i) -> ResourceNode:
+	return trees.get(grid.cell_key(cell), null) as ResourceNode
+
+
+func get_tree_remaining(cell: Vector2i) -> int:
+	var node: ResourceNode = get_tree_node(cell)
+	if node == null:
+		return 0
+	return int(node.amount)
+
+
+func get_tree_harvest_count(cell: Vector2i) -> int:
+	var node: ResourceNode = get_tree_node(cell)
+	if node == null:
+		return 0
+	return int(node.harvest_count)
+
+
+func harvest_tree(cell: Vector2i, amount: int) -> int:
+	var node: ResourceNode = get_tree_node(cell)
+	if node == null:
+		return 0
+	var harvested: int = node.harvest(maxi(0, amount))
+	if harvested > 0:
+		_refresh_views()
+	return harvested
+
+
+func refund_tree(cell: Vector2i, amount: int, previous_harvest_count: int) -> void:
+	var node: ResourceNode = get_tree_node(cell)
+	if node == null:
+		return
+	node.refund(amount, previous_harvest_count)
+	_refresh_views()
+
+
+func get_all_trees() -> Array[ResourceNode]:
+	var result: Array[ResourceNode] = []
+	for key: Variant in trees.keys():
+		var node: ResourceNode = trees[key] as ResourceNode
+		if node != null:
+			result.append(node)
+	return result
+
+
+func get_snapshot() -> Dictionary:
+	var walkable: int = 0
+	for y: int in range(grid.size.y):
+		for x: int in range(grid.size.x):
+			if is_walkable_terrain(Vector2i(x, y)):
+				walkable += 1
+	return {
+		"seed": seed_value,
+		"size": [grid.size.x, grid.size.y],
+		"cell_size": grid.cell_size,
+		"tree_count": trees.size(),
+		"stone_count": stones.size(),
+		"walkable_cells": walkable,
+	}
+
+
+func _refresh_views() -> void:
+	if view == null:
+		return
+	view.terrain_manager.render(terrain, seed_value)
+	view.render_resources(trees, stones)
+
+
+func serialize() -> Dictionary:
+	var depleted: Array = []
+	var nodes: Array = []
+	for key: Variant in trees.keys():
+		var tree: ResourceNode = trees[key] as ResourceNode
+		if tree == null:
+			continue
+		if tree.is_depleted():
+			depleted.append([tree.cell.x, tree.cell.y])
+		if tree.amount != tree.initial_amount or tree.harvest_count > 0:
+			nodes.append(tree.serialize())
+	for key: Variant in stones.keys():
+		var stone: ResourceNode = stones[key] as ResourceNode
+		if stone != null and (stone.amount != stone.initial_amount or stone.harvest_count > 0):
+			nodes.append(stone.serialize())
+	return {"seed": seed_value, "depleted_trees": depleted, "resource_nodes": nodes}
+
+
+func restore(state: Dictionary) -> bool:
+	if typeof(state) != TYPE_DICTIONARY:
+		return false
+	var saved_seed: int = int(state.get("seed", config.get_default_seed()))
+	if not generate(saved_seed):
+		return false
+	var nodes: Variant = state.get("resource_nodes", [])
+	if typeof(nodes) == TYPE_ARRAY:
+		for entry: Variant in nodes:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var node: ResourceNode = ResourceNode.from_dictionary(entry)
+			var key: String = grid.cell_key(node.cell)
+			if node.kind == "stone":
+				stones[key] = node
+			else:
+				trees[key] = node
+	_refresh_views()
+	return true

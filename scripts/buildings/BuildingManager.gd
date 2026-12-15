@@ -1,0 +1,256 @@
+class_name BuildingManager
+extends Node
+
+## Owns building instances, grid occupancy, navigation blocking and collision
+## bodies. Construction progress is driven by ConstructionManager.
+
+signal building_added(instance)
+signal building_completed(instance)
+
+var definitions: Dictionary = {}
+var instances: Dictionary = {}
+var grid: GridManager = null
+var navigation: NavigationService = null
+var world_manager: WorldManager = null
+var world_view: WorldView = null
+var id_generator: IdGenerator = null
+var _obstacles: Dictionary = {}
+
+
+func setup(
+	building_definitions: Array[BuildingDefinition],
+	grid_manager: GridManager,
+	navigation_service: NavigationService,
+	world: WorldManager,
+	view: WorldView,
+	ids: IdGenerator
+) -> void:
+	definitions.clear()
+	for definition: BuildingDefinition in building_definitions:
+		definitions[definition.id] = definition
+	grid = grid_manager
+	navigation = navigation_service
+	world_manager = world
+	world_view = view
+	id_generator = ids
+	if world_view != null:
+		world_view.buildings_view.setup(grid, definitions)
+
+
+func get_definition(definition_id: String) -> BuildingDefinition:
+	return definitions.get(definition_id, null) as BuildingDefinition
+
+
+func get_buildable_definitions() -> Array[BuildingDefinition]:
+	var result: Array[BuildingDefinition] = []
+	for id: Variant in definitions.keys():
+		var definition: BuildingDefinition = definitions[id] as BuildingDefinition
+		if definition != null and definition.buildable:
+			result.append(definition)
+	return result
+
+
+func validate_placement(
+	definition_id: String, origin: Vector2i, rotation: int, allow_unbuildable: bool = false
+) -> Dictionary:
+	var definition: BuildingDefinition = get_definition(definition_id)
+	if definition == null:
+		return {"ok": false, "reason": "Unknown building definition."}
+	if not definition.buildable and not allow_unbuildable:
+		return {"ok": false, "reason": "This building is not available for construction."}
+	var footprint: Vector2i = definition.get_rotated_footprint(rotation)
+	if not grid.is_inside(origin) or not grid.is_inside(origin + footprint - Vector2i.ONE):
+		return {"ok": false, "reason": "Outside map boundaries."}
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var cell := Vector2i(origin.x + x, origin.y + y)
+			if grid.is_occupied(cell):
+				return {"ok": false, "reason": "A building already occupies this cell."}
+			var terrain_id: String = world_manager.get_terrain_id(cell)
+			if not definition.terrain_allows(terrain_id):
+				return {"ok": false, "reason": "Terrain is not suitable: " + terrain_id + "."}
+			if world_manager.has_resource_node(cell):
+				return {"ok": false, "reason": "Clear trees or stone before building here."}
+	return {"ok": true, "reason": "", "footprint": footprint}
+
+
+func add_building(
+	definition_id: String,
+	origin: Vector2i,
+	rotation: int,
+	state: int,
+	costs_deducted: bool,
+	progress: float,
+	forced_id: int = -1,
+	allow_unbuildable: bool = false
+) -> BuildingInstance:
+	var validation: Dictionary = validate_placement(
+		definition_id, origin, rotation, allow_unbuildable
+	)
+	if not bool(validation.get("ok", false)):
+		return null
+	var definition: BuildingDefinition = get_definition(definition_id)
+	var footprint: Vector2i = validation["footprint"]
+	var instance := BuildingInstance.new()
+	instance.id = forced_id if forced_id > 0 else id_generator.next_id()
+	id_generator.observe(instance.id)
+	instance.definition_id = definition_id
+	instance.origin = origin
+	instance.rotation = clampi(rotation, 0, 3)
+	instance.state = state
+	instance.costs_deducted = costs_deducted
+	instance.progress = clampf(progress, 0.0, 1.0)
+	instance.completion_emitted = state == GameEnums.BuildingState.COMPLETE
+	if not grid.occupy_footprint(origin, footprint, instance.id):
+		return null
+	navigation.mark_footprint(origin, footprint, true)
+	_create_obstacle(instance, footprint)
+	instances[instance.id] = instance
+	_refresh_view()
+	building_added.emit(instance)
+	EventBus.building_placed.emit(instance.id, definition_id)
+	return instance
+
+
+func _create_obstacle(instance: BuildingInstance, footprint: Vector2i) -> void:
+	if world_view == null or world_view.obstacles_layer == null:
+		return
+	var body := StaticBody2D.new()
+	body.name = "BuildingObstacle_%d" % instance.id
+	body.collision_layer = 2
+	body.collision_mask = 0
+	var shape_node := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(footprint) * grid.cell_size * 0.9
+	shape_node.shape = shape
+	shape_node.position = Vector2(footprint) * grid.cell_size * 0.5
+	body.add_child(shape_node)
+	body.position = grid.cell_to_world_top_left(instance.origin)
+	world_view.obstacles_layer.add_child(body)
+	_obstacles[instance.id] = body
+
+
+func complete_building(building_id: int) -> bool:
+	var instance: BuildingInstance = get_instance(building_id)
+	if (
+		instance == null
+		or instance.state == GameEnums.BuildingState.COMPLETE
+		or instance.completion_emitted
+	):
+		return false
+	instance.state = GameEnums.BuildingState.COMPLETE
+	instance.progress = 1.0
+	instance.completion_emitted = true
+	_refresh_view()
+	building_completed.emit(instance)
+	EventBus.building_completed.emit(building_id)
+	return true
+
+
+func assign_workers(building_id: int, worker_ids: Array[int]) -> bool:
+	var instance: BuildingInstance = get_instance(building_id)
+	if instance == null:
+		return false
+	instance.assigned_workers = worker_ids.duplicate()
+	_refresh_view()
+	return true
+
+
+func get_instance(building_id: int) -> BuildingInstance:
+	return instances.get(building_id, null) as BuildingInstance
+
+
+func get_at_cell(cell: Vector2i) -> BuildingInstance:
+	var building_id: int = grid.get_occupant(cell)
+	return get_instance(building_id) if building_id >= 0 else null
+
+
+func get_all() -> Array[BuildingInstance]:
+	var result: Array[BuildingInstance] = []
+	for id: Variant in instances.keys():
+		var instance: BuildingInstance = instances[id] as BuildingInstance
+		if instance != null:
+			result.append(instance)
+	return result
+
+
+func get_count() -> int:
+	return instances.size()
+
+
+func get_building_info(building_id: int) -> Dictionary:
+	var instance: BuildingInstance = get_instance(building_id)
+	if instance == null:
+		return {}
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	return {
+		"id": instance.id,
+		"name": definition.display_name if definition != null else instance.definition_id,
+		"state": instance.state,
+		"progress": instance.progress,
+		"health": instance.health,
+		"workers": instance.assigned_workers.duplicate(),
+		"origin": [instance.origin.x, instance.origin.y],
+		"rotation": instance.rotation,
+	}
+
+
+func clear() -> void:
+	for id: Variant in instances.keys():
+		var instance: BuildingInstance = instances[id] as BuildingInstance
+		if instance == null:
+			continue
+		var definition: BuildingDefinition = get_definition(instance.definition_id)
+		if definition != null:
+			var footprint: Vector2i = instance.get_footprint(definition)
+			grid.clear_footprint(instance.origin, footprint, instance.id)
+			navigation.mark_footprint(instance.origin, footprint, false)
+	for id: Variant in _obstacles.keys():
+		var body: StaticBody2D = _obstacles[id] as StaticBody2D
+		if body != null and is_instance_valid(body):
+			body.queue_free()
+	_obstacles.clear()
+	instances.clear()
+	_refresh_view()
+
+
+func _refresh_view() -> void:
+	if world_view != null:
+		world_view.render_buildings(get_all())
+
+
+func serialize() -> Array:
+	var result: Array = []
+	for instance: BuildingInstance in get_all():
+		result.append(instance.serialize())
+	return result
+
+
+func restore(state: Variant) -> bool:
+	if typeof(state) != TYPE_ARRAY:
+		return false
+	clear()
+	for entry: Variant in state:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var saved: BuildingInstance = BuildingInstance.from_dictionary(entry)
+		var definition: BuildingDefinition = get_definition(saved.definition_id)
+		if definition == null:
+			continue
+		var instance: BuildingInstance = add_building(
+			saved.definition_id,
+			saved.origin,
+			saved.rotation,
+			saved.state,
+			saved.costs_deducted,
+			saved.progress,
+			saved.id,
+			true
+		)
+		if instance == null:
+			continue
+		instance.health = saved.health
+		instance.assigned_workers = saved.assigned_workers.duplicate()
+		instance.completion_emitted = saved.completion_emitted
+	_refresh_view()
+	return true

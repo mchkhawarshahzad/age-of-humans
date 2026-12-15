@@ -1,0 +1,41 @@
+extends Node
+
+## Autoload: global, stateless event channel.
+## Simulation systems publish facts; the UI publishes commands. No game state lives here.
+
+# --- Simulation facts ---
+signal resource_inventory_changed(snapshot)
+signal resource_transaction_rejected(reason, source_id)
+signal resource_gained(resource_id, amount, reason)
+signal season_changed(season_id, year)
+signal day_passed(day, season_id, year)
+signal simulation_speed_changed(speed, paused)
+signal selection_changed(villager_ids, building_id)
+signal villager_spawned(villager_id)
+signal villager_state_changed(villager_id)
+signal building_placed(building_id, definition_id)
+signal building_completed(building_id)
+signal placement_invalid(reason)
+signal camera_orientation_changed(orientation, radians)
+signal tool_changed(tool_id)
+signal notification(text, kind)
+signal game_saved(path)
+signal game_loaded(path)
+
+# --- UI commands ---
+signal command_tool_selected(tool_id)
+signal command_build_selected(definition_id)
+signal command_build_cancelled
+signal command_assign_builders
+signal command_speed_selected(speed)
+signal command_new_game
+signal command_save_game
+signal command_load_game
+signal command_center_selection
+signal command_rotate_building
+signal command_rotate_camera(direction)
+signal command_cancel
+
+
+func notify(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:
+	notification.emit(text, kind)

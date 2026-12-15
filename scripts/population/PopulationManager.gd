@@ -1,0 +1,530 @@
+class_name PopulationManager
+extends Node
+
+## Owns individual villager identities, scheduled needs, and task assignment.
+## Villager nodes handle only movement and presentation.
+
+signal population_changed(count)
+
+var config: ConfigRepository = null
+var profession_definitions: Dictionary = {}
+var id_generator: IdGenerator = null
+var navigation: NavigationService = null
+var world_manager: WorldManager = null
+var units_layer: Node2D = null
+var season_manager: SeasonManager = null
+var name_generator: NameGenerator = null
+
+var villagers: Dictionary = {}
+var nodes: Dictionary = {}
+var _needs_cursor: int = 0
+var _needs_batch: int = 8
+var _path_retry_countdown: Dictionary = {}
+var _adult_age: int = 16
+var _old_age: int = 60
+
+
+func setup(
+	game_config: ConfigRepository,
+	professions: Array[ProfessionDefinition],
+	ids: IdGenerator,
+	navigation_service: NavigationService,
+	world: WorldManager,
+	unit_parent: Node2D,
+	seasons: SeasonManager
+) -> void:
+	config = game_config
+	id_generator = ids
+	navigation = navigation_service
+	world_manager = world
+	units_layer = unit_parent
+	season_manager = seasons
+	profession_definitions.clear()
+	for definition: ProfessionDefinition in professions:
+		profession_definitions[definition.id] = definition
+	name_generator = NameGenerator.new()
+	name_generator.setup(DefinitionRepository.load_names())
+	_needs_batch = maxi(1, config.get_int("simulation.needs_update_batch", 8))
+	_adult_age = maxi(1, config.get_int("population.adult_age", 16))
+	_old_age = maxi(_adult_age + 1, config.get_int("population.old_age", 60))
+
+
+func spawn_starting_population(
+	count: int, origin_cell: Vector2i, seed_value: int, starting_home_id: int
+) -> bool:
+	clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 313
+	var min_age: int = config.get_int("population.starting_age_min", 18)
+	var max_age: int = maxi(min_age, config.get_int("population.starting_age_max", 38))
+	for i: int in range(maxi(0, count)):
+		var villager := VillagerData.new()
+		villager.id = id_generator.next_id()
+		villager.villager_name = name_generator.generate(i, seed_value)
+		villager.age = rng.randi_range(min_age, max_age)
+		villager.home_id = starting_home_id
+		villager.workplace_id = -1
+		villager.profession_id = "builder" if i == count - 1 else "woodcutter"
+		villager.health = 100.0
+		villager.hunger = 0.0
+		villager.warmth = 100.0
+		villager.morale = 75.0
+		villager.life_stage = villager.get_life_stage(_adult_age, _old_age)
+		villager.activity = GameEnums.Activity.IDLE
+		villager.current_task = VillagerTask.idle(villager.id)
+		var offset := Vector2(float(i % 3) - 1.0, float(int(i / 3))) * world_manager.grid.cell_size
+		var spawn_world: Vector2 = world_manager.grid.cell_to_world(origin_cell) + offset
+		villager.position = navigation.get_nearest_walkable_world(spawn_world)
+		_create_villager(villager)
+		EventBus.villager_spawned.emit(villager.id)
+	population_changed.emit(get_population_count())
+	return get_population_count() == count
+
+
+func _create_villager(villager: VillagerData) -> Villager:
+	var node := Villager.new()
+	node.name = "Villager_%d" % villager.id
+	units_layer.add_child(node)
+	node.setup(villager, config, world_manager.grid.world_bounds())
+	villagers[villager.id] = villager
+	nodes[villager.id] = node
+	return node
+
+
+func clear() -> void:
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	villagers.clear()
+	nodes.clear()
+	_needs_cursor = 0
+	_path_retry_countdown.clear()
+
+
+func has_villager(villager_id: int) -> bool:
+	return villagers.has(villager_id)
+
+
+func get_population_count() -> int:
+	return villagers.size()
+
+
+func get_villager_data(villager_id: int) -> VillagerData:
+	return villagers.get(villager_id, null) as VillagerData
+
+
+func get_villager_node(villager_id: int) -> Villager:
+	return nodes.get(villager_id, null) as Villager
+
+
+func get_all_nodes() -> Array[Villager]:
+	var result: Array[Villager] = []
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		if node != null:
+			result.append(node)
+	return result
+
+
+func get_villager_at_world(world_position: Vector2, radius: float = 14.0) -> int:
+	var best_id: int = -1
+	var best_distance: float = radius
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		if node == null:
+			continue
+		var distance: float = node.global_position.distance_to(world_position)
+		if distance <= best_distance:
+			best_distance = distance
+			best_id = int(id)
+	return best_id
+
+
+func command_move(villager_ids: Array, destination: Vector2) -> int:
+	var columns: int = maxi(1, int(ceil(sqrt(float(maxi(1, villager_ids.size()))))))
+	var index: int = 0
+	var commanded: int = 0
+	for value: Variant in villager_ids:
+		var villager_id: int = int(value)
+		var node: Villager = get_villager_node(villager_id)
+		var data: VillagerData = get_villager_data(villager_id)
+		if node == null or data == null:
+			continue
+		var offset := (
+			Vector2(float(index % columns) - float(columns - 1) * 0.5, float(int(index / columns)))
+			* world_manager.grid.cell_size
+			* 0.8
+		)
+		var target: Vector2 = navigation.get_nearest_walkable_world(destination + offset)
+		data.current_task = VillagerTask.move(villager_id, target)
+		data.activity = GameEnums.Activity.MOVING
+		node.set_path(navigation.find_path(node.global_position, target))
+		EventBus.villager_state_changed.emit(villager_id)
+		index += 1
+		commanded += 1
+	return commanded
+
+
+func command_gather(villager_ids: Array, cell: Vector2i) -> int:
+	if not world_manager.has_tree(cell):
+		EventBus.notify("No tree at that location.", GameEnums.NotificationKind.WARNING)
+		return 0
+	var commanded: int = 0
+	var index: int = 0
+	for value: Variant in villager_ids:
+		var villager_id: int = int(value)
+		var node: Villager = get_villager_node(villager_id)
+		var data: VillagerData = get_villager_data(villager_id)
+		if node == null or data == null:
+			continue
+		var offset: Vector2i = _adjacent_offset(index)
+		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + offset)
+		var work_position: Vector2 = navigation.get_nearest_walkable_world(
+			world_manager.grid.cell_to_world(work_cell)
+		)
+		data.current_task = VillagerTask.gather(villager_id, cell, work_position)
+		_assign_profession(villager_id, "woodcutter")
+		data.activity = GameEnums.Activity.MOVING
+		node.set_path(navigation.find_path(node.global_position, work_position))
+		EventBus.villager_state_changed.emit(villager_id)
+		index += 1
+		commanded += 1
+	return commanded
+
+
+func assign_builders(
+	building_id: int, preferred_ids: Array, max_workers: int, origin: Vector2i, footprint: Vector2i
+) -> int:
+	var candidates: Array[int] = []
+	for value: Variant in preferred_ids:
+		var villager_id: int = int(value)
+		if has_villager(villager_id) and not candidates.has(villager_id):
+			candidates.append(villager_id)
+	if candidates.is_empty():
+		candidates = _find_nearest_idle_villagers(origin, footprint, max_workers)
+	if candidates.is_empty():
+		return 0
+	var limit: int = mini(candidates.size(), maxi(1, max_workers))
+	var assigned: int = 0
+	for i: int in range(limit):
+		if _assign_build_task(candidates[i], building_id, origin, footprint, i):
+			assigned += 1
+	return assigned
+
+
+func _find_nearest_idle_villagers(origin: Vector2i, footprint: Vector2i, limit: int) -> Array[int]:
+	var center: Vector2 = (
+		world_manager.grid.cell_to_world(origin)
+		+ Vector2(footprint) * world_manager.grid.cell_size * 0.5
+	)
+	var radius: float = (
+		float(config.get_int("construction.builder_assign_radius_cells", 24))
+		* world_manager.grid.cell_size
+	)
+	var candidates: Array[Dictionary] = []
+	for id: Variant in villagers.keys():
+		var villager_id: int = int(id)
+		var data: VillagerData = get_villager_data(villager_id)
+		var node: Villager = get_villager_node(villager_id)
+		if data == null or node == null:
+			continue
+		var distance: float = node.global_position.distance_to(center)
+		if distance > radius:
+			continue
+		var idle_bonus: float = (
+			0.0 if data.current_task.type == GameEnums.TaskType.NONE else 100000.0
+		)
+		candidates.append({"id": villager_id, "sort": distance + idle_bonus})
+	candidates.sort_custom(func(a, b): return float(a["sort"]) < float(b["sort"]))
+	var result: Array[int] = []
+	for i: int in range(mini(limit, candidates.size())):
+		result.append(int(candidates[i]["id"]))
+	return result
+
+
+func _assign_build_task(
+	villager_id: int, building_id: int, origin: Vector2i, footprint: Vector2i, index: int
+) -> bool:
+	var node: Villager = get_villager_node(villager_id)
+	var data: VillagerData = get_villager_data(villager_id)
+	if node == null or data == null:
+		return false
+	var side: int = index % 4
+	var candidate: Vector2i = origin
+	match side:
+		0:
+			candidate = Vector2i(origin.x - 1, origin.y + index % maxi(1, footprint.y))
+		1:
+			candidate = Vector2i(origin.x + footprint.x, origin.y + index % maxi(1, footprint.y))
+		2:
+			candidate = Vector2i(origin.x + index % maxi(1, footprint.x), origin.y - 1)
+		3:
+			candidate = Vector2i(origin.x + index % maxi(1, footprint.x), origin.y + footprint.y)
+	var work_cell: Vector2i = world_manager.grid.clamp_cell(candidate)
+	var work_position: Vector2 = navigation.get_nearest_walkable_world(
+		world_manager.grid.cell_to_world(work_cell)
+	)
+	data.current_task = VillagerTask.build(villager_id, building_id, origin, work_position)
+	_assign_profession(villager_id, "builder")
+	data.activity = GameEnums.Activity.MOVING
+	node.set_path(navigation.find_path(node.global_position, work_position))
+	EventBus.villager_state_changed.emit(villager_id)
+	return true
+
+
+func _adjacent_offset(index: int) -> Vector2i:
+	var offsets: Array[Vector2i] = [
+		Vector2i(1, 0),
+		Vector2i(-1, 0),
+		Vector2i(0, 1),
+		Vector2i(0, -1),
+		Vector2i(1, 1),
+		Vector2i(-1, -1),
+		Vector2i(1, -1),
+		Vector2i(-1, 1),
+	]
+	return offsets[index % offsets.size()]
+
+
+func _assign_profession(villager_id: int, profession_id: String) -> void:
+	var definition: ProfessionDefinition = (
+		profession_definitions.get(profession_id, null) as ProfessionDefinition
+	)
+	if definition == null or not definition.prototype_enabled:
+		return
+	var data: VillagerData = get_villager_data(villager_id)
+	if data != null:
+		data.profession_id = profession_id
+
+
+func reissue_task_path(villager_id: int) -> void:
+	var node: Villager = get_villager_node(villager_id)
+	var data: VillagerData = get_villager_data(villager_id)
+	if node == null or data == null or data.current_task == null:
+		return
+	if data.current_task.type == GameEnums.TaskType.NONE or data.current_task.completed:
+		return
+	node.set_path(navigation.find_path(node.global_position, data.current_task.destination))
+
+
+func set_activity(villager_id: int, activity: int) -> void:
+	var data: VillagerData = get_villager_data(villager_id)
+	if data == null or data.activity == activity:
+		return
+	data.activity = activity
+	EventBus.villager_state_changed.emit(villager_id)
+
+
+func is_villager_near(villager_id: int, world_position: Vector2, distance: float) -> bool:
+	var node: Villager = get_villager_node(villager_id)
+	return node != null and node.global_position.distance_to(world_position) <= distance
+
+
+func get_active_tasks(task_type: int) -> Array[VillagerTask]:
+	var result: Array[VillagerTask] = []
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if (
+			data != null
+			and data.current_task != null
+			and data.current_task.type == task_type
+			and not data.current_task.completed
+		):
+			result.append(data.current_task)
+	return result
+
+
+func get_active_builder_count(building_id: int) -> int:
+	var count: int = 0
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if data == null or data.current_task == null:
+			continue
+		if (
+			data.current_task.type == GameEnums.TaskType.BUILD
+			and data.current_task.target_id == building_id
+			and data.activity == GameEnums.Activity.BUILDING
+		):
+			count += 1
+	return count
+
+
+func get_assigned_builder_ids(building_id: int) -> Array[int]:
+	var result: Array[int] = []
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if (
+			data != null
+			and data.current_task != null
+			and data.current_task.type == GameEnums.TaskType.BUILD
+			and data.current_task.target_id == building_id
+		):
+			result.append(data.id)
+	return result
+
+
+func cancel_tasks(villager_ids: Array) -> void:
+	for value: Variant in villager_ids:
+		var villager_id: int = int(value)
+		var data: VillagerData = get_villager_data(villager_id)
+		var node: Villager = get_villager_node(villager_id)
+		if data == null or node == null:
+			continue
+		data.current_task = VillagerTask.idle(villager_id)
+		data.activity = GameEnums.Activity.IDLE
+		node.set_path(PackedVector2Array())
+		EventBus.villager_state_changed.emit(villager_id)
+
+
+func complete_task(villager_id: int) -> void:
+	cancel_tasks([villager_id])
+
+
+func set_selection(villager_ids: Array) -> void:
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		if node != null:
+			node.set_selected(villager_ids.has(int(id)))
+
+
+func set_camera_rotation(radians: float) -> void:
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		if node != null:
+			node.set_camera_rotation(radians)
+
+
+func on_simulation_tick(_step: float) -> void:
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		var data: VillagerData = villagers[id] as VillagerData
+		if node == null or data == null or data.current_task == null:
+			continue
+		if not node.has_reached_destination():
+			continue
+		if data.activity == GameEnums.Activity.MOVING:
+			var distance_to_task: float = node.global_position.distance_to(
+				data.current_task.destination
+			)
+			if distance_to_task > node.arrival_distance * 2.0:
+				# A path request was rate-limited or denied. Retry on a cooldown
+				# instead of spamming AStar every simulation tick.
+				var countdown: int = int(_path_retry_countdown.get(data.id, 0))
+				if countdown > 0:
+					_path_retry_countdown[data.id] = countdown - 1
+				else:
+					reissue_task_path(data.id)
+					_path_retry_countdown[data.id] = 5
+				continue
+		match data.current_task.type:
+			GameEnums.TaskType.MOVE:
+				data.current_task.completed = true
+				set_activity(data.id, GameEnums.Activity.IDLE)
+			GameEnums.TaskType.GATHER:
+				set_activity(data.id, GameEnums.Activity.GATHERING)
+			GameEnums.TaskType.BUILD:
+				set_activity(data.id, GameEnums.Activity.BUILDING)
+
+
+func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+	if villagers.is_empty() or config == null or season_manager == null:
+		return
+	var ids: Array = villagers.keys()
+	var count: int = mini(_needs_batch, ids.size())
+	var hunger_gain: float = config.get_float("population.hunger_gain_per_day", 4.0)
+	var warmth_recovery: float = config.get_float("population.warmth_recovery_per_day", 5.0)
+	var warmth_loss: float = season_manager.get_modifier("warmth_loss", 0.0)
+	var health_recovery: float = (
+		config.get_float("population.health_regen_per_day", 0.5)
+		* season_manager.get_modifier("health_recovery", 1.0)
+	)
+	for i: int in range(count):
+		var index: int = (_needs_cursor + i) % ids.size()
+		var data: VillagerData = villagers[ids[index]] as VillagerData
+		if data == null:
+			continue
+		data.hunger = clampf(data.hunger + hunger_gain, 0.0, 100.0)
+		if warmth_loss > 0.0:
+			data.warmth = clampf(data.warmth - warmth_loss, 0.0, 100.0)
+		else:
+			data.warmth = clampf(data.warmth + warmth_recovery, 0.0, 100.0)
+		if data.warmth < 20.0:
+			data.health = clampf(data.health - 1.0, 0.0, 100.0)
+		elif data.hunger < 80.0:
+			data.health = clampf(data.health + health_recovery, 0.0, 100.0)
+		data.morale = clampf((data.health + (100.0 - data.hunger) + data.warmth) / 3.0, 0.0, 100.0)
+		data.life_stage = data.get_life_stage(_adult_age, _old_age)
+		EventBus.villager_state_changed.emit(data.id)
+	_needs_cursor = (_needs_cursor + count) % ids.size()
+
+
+func apply_food_shortage(_shortage: int, health_loss: float) -> void:
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if data == null:
+			continue
+		data.health = clampf(data.health - maxf(0.0, health_loss), 0.0, 100.0)
+		data.morale = clampf(data.morale - 1.0, 0.0, 100.0)
+		EventBus.villager_state_changed.emit(data.id)
+
+
+func get_villager_info(villager_id: int) -> Dictionary:
+	var data: VillagerData = get_villager_data(villager_id)
+	var node: Villager = get_villager_node(villager_id)
+	if data == null or node == null:
+		return {}
+	var profession: ProfessionDefinition = (
+		profession_definitions.get(data.profession_id, null) as ProfessionDefinition
+	)
+	return {
+		"id": data.id,
+		"name": data.villager_name,
+		"profession": profession.display_name if profession != null else data.profession_id,
+		"health": data.health,
+		"hunger": data.hunger,
+		"warmth": data.warmth,
+		"morale": data.morale,
+		"activity": data.activity,
+		"task": data.current_task.label if data.current_task != null else "Idle",
+		"movement": node.get_movement_status(),
+		"position": [data.position.x, data.position.y],
+	}
+
+
+func serialize() -> Dictionary:
+	var result: Array = []
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if data != null:
+			var node: Villager = get_villager_node(data.id)
+			if node != null:
+				data.position = node.global_position
+			result.append(data.serialize())
+	return {"villagers": result, "needs_cursor": _needs_cursor}
+
+
+func restore(state: Dictionary) -> bool:
+	if typeof(state) != TYPE_DICTIONARY:
+		return false
+	var saved: Variant = state.get("villagers", null)
+	if typeof(saved) != TYPE_ARRAY:
+		return false
+	clear()
+	for entry: Variant in saved:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var data: VillagerData = VillagerData.from_dictionary(entry)
+		if data.id < 0:
+			continue
+		id_generator.observe(data.id)
+		var node: Villager = _create_villager(data)
+		if (
+			data.current_task != null
+			and data.current_task.type != GameEnums.TaskType.NONE
+			and not data.current_task.completed
+		):
+			node.set_path(navigation.find_path(node.global_position, data.current_task.destination))
+	_needs_cursor = maxi(0, int(state.get("needs_cursor", 0)))
+	population_changed.emit(get_population_count())
+	return true

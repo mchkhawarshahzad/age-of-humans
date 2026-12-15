@@ -1,0 +1,52 @@
+extends Node
+
+## Headless automated test entry point.
+## Run with: godot --headless --rendering-method dummy --path . res://tests/Tests.tscn
+
+const TestDefinitionsScript = preload("res://tests/unit/test_definitions.gd")
+const TestWorldScript = preload("res://tests/unit/test_world.gd")
+const TestCameraScript = preload("res://tests/unit/test_camera.gd")
+const TestPopulationScript = preload("res://tests/unit/test_population.gd")
+const TestEconomyScript = preload("res://tests/unit/test_economy.gd")
+const TestConstructionScript = preload("res://tests/unit/test_construction.gd")
+const TestCalendarScript = preload("res://tests/unit/test_calendar.gd")
+const TestPersistenceScript = preload("res://tests/integration/test_persistence.gd")
+const TestPlaythroughScript = preload("res://tests/integration/test_playthrough.gd")
+
+var assertions: TestAssertions = null
+var session: GameSession = null
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	await get_tree().process_frame
+	assertions = TestAssertions.new()
+	var scene: PackedScene = load("res://scenes/main/Main.tscn")
+	session = scene.instantiate() as GameSession
+	get_tree().root.add_child(session)
+	await get_tree().process_frame
+	var simulation: Node = get_tree().root.get_node("SimulationManager")
+	simulation.call("set_paused", true)
+	var settings: Node = get_tree().root.get_node("GameSettings")
+	var config: ConfigRepository = settings.get("config") as ConfigRepository
+
+	await TestDefinitionsScript.new().run(assertions, config)
+	await TestWorldScript.new().run(assertions, session)
+	await TestCameraScript.new().run(assertions, session)
+	await TestPopulationScript.new().run(assertions, session)
+	await TestEconomyScript.new().run(assertions, session)
+	await TestConstructionScript.new().run(assertions, session)
+	await TestCalendarScript.new().run(assertions, session)
+	await TestPersistenceScript.new().run(assertions, session)
+	await TestPlaythroughScript.new().run(assertions, session)
+
+	var result: Dictionary = assertions.summary()
+	print("\n=== TEST SUMMARY ===")
+	print("checks: ", int(result["checks"]))
+	print("failures: ", (result["failures"] as Array).size())
+	for failure: String in result["failures"]:
+		print("  FAILED: ", failure)
+	get_tree().quit(0 if bool(result["passed"]) else 1)

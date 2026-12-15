@@ -1,0 +1,12 @@
+[
+  {"id": "farmer", "display_name": "Farmer", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned crop production."},
+  {"id": "woodcutter", "display_name": "Woodcutter", "work_rate": 1.0, "prototype_enabled": true, "description": "Fells trees and delivers wood to the central inventory."},
+  {"id": "stone_miner", "display_name": "Stone miner", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned stone quarrying."},
+  {"id": "iron_miner", "display_name": "Iron miner", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned iron extraction."},
+  {"id": "builder", "display_name": "Builder", "work_rate": 1.0, "prototype_enabled": true, "description": "Contributes labour to construction sites."},
+  {"id": "baker", "display_name": "Baker", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned bread production chain."},
+  {"id": "blacksmith", "display_name": "Blacksmith", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned tool and weapon production."},
+  {"id": "merchant", "display_name": "Merchant", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned trade and market systems."},
+  {"id": "hunter", "display_name": "Hunter", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned hunting and meat production."},
+  {"id": "soldier", "display_name": "Soldier", "work_rate": 1.0, "prototype_enabled": false, "description": "Planned military system."}
+]

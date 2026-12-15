@@ -1,0 +1,91 @@
+{
+  "game": {
+    "version": "0.1.0",
+    "save_schema_version": 1,
+    "default_seed": 20261215,
+    "starting_villagers": 5
+  },
+  "simulation": {
+    "fixed_step": 0.1,
+    "speed_options": [
+      0.0,
+      1.0,
+      2.0,
+      4.0
+    ],
+    "default_speed": 1.0,
+    "needs_update_batch": 8,
+    "max_catch_up_steps": 8
+  },
+  "world": {
+    "width": 128,
+    "height": 128,
+    "cell_size": 32,
+    "forest_density": 0.1,
+    "stone_density": 0.012,
+    "water_density": 0.0,
+    "forest_cluster_passes": 2,
+    "keep_origin": [
+      62,
+      62
+    ],
+    "spawn_origin": [
+      59,
+      65
+    ],
+    "tree_wood": 30,
+    "tree_yield": 5,
+    "gather_interval_seconds": 2.5
+  },
+  "calendar": {
+    "days_per_season": 30,
+    "seasons_per_year": 4,
+    "seconds_per_day": 8.0,
+    "start_year": 1,
+    "start_season": "spring",
+    "start_day": 1
+  },
+  "camera": {
+    "pan_speed": 480.0,
+    "edge_margin": 14,
+    "edge_scroll_speed": 420.0,
+    "edge_scroll_enabled": true,
+    "zoom_min": 0.5,
+    "zoom_max": 2.5,
+    "zoom_step": 0.12,
+    "initial_zoom": 1.0,
+    "limit_margin": 96.0
+  },
+  "economy": {
+    "starting_inventory": {
+      "wood": 100,
+      "stone": 50,
+      "food": 100,
+      "iron": 0,
+      "gold": 0
+    },
+    "food_per_villager_per_day": 1,
+    "food_shortage_health_loss": 2.0
+  },
+  "construction": {
+    "labour_multiplier": 1.0,
+    "builder_assign_radius_cells": 24
+  },
+  "population": {
+    "move_speed": 96.0,
+    "arrival_distance": 8.0,
+    "starting_age_min": 18,
+    "starting_age_max": 38,
+    "adult_age": 16,
+    "old_age": 60,
+    "warmth_winter_loss_per_day": 3.0,
+    "hunger_gain_per_day": 4.0,
+    "health_regen_per_day": 0.5,
+    "warmth_recovery_per_day": 5.0
+  },
+  "save": {
+    "path": "user://saves/prototype_01.json",
+    "backup_suffix": ".bak",
+    "temporary_suffix": ".tmp"
+  }
+}
