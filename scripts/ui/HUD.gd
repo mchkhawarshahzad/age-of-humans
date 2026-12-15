@@ -138,9 +138,8 @@ func _build_ui() -> void:
 		var speed_value: float = float(entry[0])
 		var speed_button := _make_button(String(entry[3]), theme, true)
 		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
-		speed_button.custom_minimum_size = Vector2(38, 30)
-		speed_button.clip_text = true
-		speed_button.add_theme_font_size_override("font_size", 14)
+		speed_button.custom_minimum_size = Vector2(46, 30)
+		speed_button.add_theme_font_size_override("font_size", 13)
 		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
 		speed_buttons[speed_value] = speed_button
 		speed_box.add_child(speed_button)
