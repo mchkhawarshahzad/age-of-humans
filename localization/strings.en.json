@@ -142,6 +142,13 @@
     "hud.build.tab.economy": "Economy",
     "hud.build.tab.military": "Military",
     "hud.build.tab.infrastructure": "Infra",
-    "hud.build.tab.empty": "Nothing to build here yet."
+    "hud.build.tab.empty": "Nothing to build here yet.",
+    "hud.command.title": "— COMMANDS —",
+    "hud.command.move": "Move",
+    "hud.command.gather": "Gather",
+    "hud.command.build": "Build",
+    "hud.command.repair": "Repair",
+    "hud.command.stop": "Stop",
+    "hud.command.repair_soon": "Repair is not available yet."
   }
 }

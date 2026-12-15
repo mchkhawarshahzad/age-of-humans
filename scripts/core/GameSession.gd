@@ -229,6 +229,7 @@ func _connect_signals() -> void:
 	EventBus.command_rotate_building.connect(_on_rotate_building)
 	EventBus.command_rotate_camera.connect(_on_rotate_camera)
 	EventBus.command_cancel.connect(_on_cancel)
+	EventBus.command_stop.connect(_on_stop)
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -315,6 +316,11 @@ func _on_cancel() -> void:
 	placement_manager.cancel()
 	hud.set_active_building("")
 	selection_controller.set_tool(GameEnums.Tool.SELECT)
+	population_manager.cancel_tasks(selection_controller.get_selected_villager_ids())
+
+
+func _on_stop() -> void:
+	# Halts the selected villagers where they stand without changing the tool.
 	population_manager.cancel_tasks(selection_controller.get_selected_villager_ids())
 
 

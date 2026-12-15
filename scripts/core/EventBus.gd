@@ -39,6 +39,7 @@ signal command_wall_toggled(enabled)
 signal command_rotate_building
 signal command_rotate_camera(direction)
 signal command_cancel
+signal command_stop
 
 
 func notify(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:

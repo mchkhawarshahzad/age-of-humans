@@ -79,3 +79,37 @@ func run_health_bar(a: TestAssertions, session: GameSession) -> void:
 	a.check(fill.bg_color == ThemeFactory.DANGER, "low health turns the bar red")
 	hud._set_health_bar(0.0, false)
 	a.check(not hud.health_bar.visible, "bar hides without a selection")
+
+
+func run_command_panel(a: TestAssertions, session: GameSession) -> void:
+	a.section("Command panel")
+	var hud: HUD = session.hud
+	for command_id: String in ["move", "gather", "build", "repair", "stop"]:
+		a.check(hud.command_buttons.has(command_id), "command panel has %s" % command_id)
+	a.check(hud.command_buttons["repair"].disabled, "repair stays disabled until implemented")
+	var left_rect: Rect2 = hud.left_panel.get_global_rect()
+	for button: Button in hud.command_buttons.values():
+		a.check(
+			left_rect.encloses(button.get_global_rect()) or not button.is_visible_in_tree(),
+			"command button %s stays inside the left panel" % button.name
+		)
+
+	hud._on_tool_changed(GameEnums.Tool.GATHER)
+	a.check(hud.command_buttons["gather"].button_pressed, "active tool highlights its command")
+	a.check(not hud.command_buttons["move"].button_pressed, "other commands are not highlighted")
+	hud._on_tool_changed(GameEnums.Tool.SELECT)
+
+	var villager: Villager = session.population_manager.get_all_nodes()[0]
+	var villager_id: int = villager.data.id
+	session.population_manager.command_move([villager_id], villager.global_position + Vector2(300, 0))
+	session.selection_controller.selected_villagers.append(villager_id)
+	a.check(
+		villager.data.current_task.type != GameEnums.TaskType.NONE, "villager has a move task"
+	)
+	hud.command_buttons["stop"].pressed.emit()
+	a.equal(
+		villager.data.current_task.type, GameEnums.TaskType.NONE, "Stop clears the selected task"
+	)
+	a.equal(villager.data.activity, GameEnums.Activity.IDLE, "Stop leaves the villager idle")
+	a.check(villager.has_reached_destination(), "Stop clears the movement path")
+	session.selection_controller.selected_villagers.clear()

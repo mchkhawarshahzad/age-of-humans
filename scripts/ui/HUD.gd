@@ -38,6 +38,8 @@ const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 var top_labels: Dictionary = {}
 var left_labels: Dictionary = {}
 var health_bar: ProgressBar = null
+var command_buttons: Dictionary = {}
+var command_panel: VBoxContainer = null
 var building_info_label: Label = null
 var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
@@ -141,6 +143,42 @@ func _build_ui() -> void:
 	health_bar.add_theme_stylebox_override("fill", fill)
 	health_bar.add_theme_stylebox_override("background", ThemeFactory.dark_panel_style())
 	left_column.add_child(health_bar)
+
+	command_panel = VBoxContainer.new()
+	command_panel.name = "CommandPanel"
+	command_panel.add_theme_constant_override("separation", 3)
+	left_column.add_child(command_panel)
+	var command_title := Label.new()
+	_bind_localized(command_title, "hud.command.title", "— COMMANDS —")
+	command_title.add_theme_font_size_override("font_size", 13)
+	command_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	command_panel.add_child(command_title)
+	# id, localization key, English fallback, tool or -1, toggle
+	var commands: Array = [
+		["move", "hud.command.move", "Move", GameEnums.Tool.MOVE, true],
+		["gather", "hud.command.gather", "Gather", GameEnums.Tool.GATHER, true],
+		["build", "hud.command.build", "Build", GameEnums.Tool.BUILD, true],
+		["repair", "hud.command.repair", "Repair", -1, false],
+		["stop", "hud.command.stop", "Stop", -1, false],
+	]
+	for entry: Array in commands:
+		var command_button := _make_button("", theme, bool(entry[4]))
+		_bind_localized(command_button, String(entry[1]), String(entry[2]))
+		command_button.name = "Command_" + String(entry[0])
+		command_button.custom_minimum_size = Vector2(0, 26)
+		command_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if int(entry[3]) >= 0:
+			command_button.pressed.connect(Callable(self, "_on_tool_button").bind(int(entry[3])))
+		elif String(entry[0]) == "stop":
+			command_button.pressed.connect(Callable(self, "_on_stop_command"))
+		else:
+			# Repair has no simulation behind it yet; keep it visible but inert.
+			command_button.disabled = true
+			command_button.tooltip_text = localization.translate(
+				"hud.command.repair_soon", "Repair is not available yet."
+			)
+		command_buttons[String(entry[0])] = command_button
+		command_panel.add_child(command_button)
 
 	right_panel = _make_panel(
 		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -264.0
@@ -1099,7 +1137,18 @@ func _on_building_completed(_building_id: int) -> void:
 	minimap.refresh()
 
 
+func _on_stop_command() -> void:
+	EventBus.command_stop.emit()
+
+
 func _on_tool_changed(tool_id: int) -> void:
+	var tool_commands: Dictionary = {
+		"move": GameEnums.Tool.MOVE, "gather": GameEnums.Tool.GATHER, "build": GameEnums.Tool.BUILD
+	}
+	for command_id: Variant in tool_commands.keys():
+		var command_button: Button = command_buttons.get(command_id, null) as Button
+		if command_button != null:
+			command_button.set_pressed_no_signal(int(tool_commands[command_id]) == tool_id)
 	for value: Variant in tool_buttons.keys():
 		var button: Button = tool_buttons[value] as Button
 		if button != null:
