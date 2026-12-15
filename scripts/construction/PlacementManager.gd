@@ -25,6 +25,7 @@ var repeat_mode: bool = false
 
 func _ready() -> void:
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
+	EventBus.resource_node_changed.connect(_on_resource_node_changed)
 
 
 func setup(
@@ -128,6 +129,10 @@ func _on_inventory_changed(_snapshot: Variant) -> void:
 		_validate()
 		_update_preview()
 		status_changed.emit()
+
+
+func _on_resource_node_changed(_cell: Vector2i) -> void:
+	_on_inventory_changed(null)
 
 
 func _update_preview() -> void:
