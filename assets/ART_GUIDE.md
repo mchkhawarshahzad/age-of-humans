@@ -37,6 +37,7 @@ hand-painted art of the same name and it is used instead.
 
 Building ids: `keep`, `house`, `woodcutter`, `storage`, `farm`, `quarry`,
 `iron_mine`, `bakery`, `smithy`, `market`, `mill`, `granary`, `barracks`.
+Art-less (code-drawn fallbacks): sheep_pen, orchard, gold_mine.
 Already drawn: keep, house, woodcutter, storage, bakery, smithy, quarry, iron_mine, market.
 Still code-drawn: farm, mill, granary, barracks (and the wall, which is built
 from segments and stays procedural).

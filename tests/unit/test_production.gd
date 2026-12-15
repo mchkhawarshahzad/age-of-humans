@@ -10,7 +10,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(definition.is_valid(), "workplace definition valid: " + definition.id)
 	a.check(session.workplace_system != null, "session owns a workplace system")
 	a.equal(
-		session.workplace_system.definitions.size(), 7, "workplace system registers seven chains"
+		session.workplace_system.definitions.size(), 10, "workplace system registers ten chains"
 	)
 
 	var quarry_cell: Vector2i = _find_free_cell(session, "quarry")

@@ -75,5 +75,26 @@
     "work_rate": 1.0,
     "prototype_enabled": true,
     "description": "Grinds wheat into flour at a mill."
+  },
+  {
+    "id": "shepherd",
+    "display_name": "Shepherd",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Tends sheep and delivers meat."
+  },
+  {
+    "id": "orchardist",
+    "display_name": "Orchardist",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Picks apples from the orchard."
+  },
+  {
+    "id": "gold_miner",
+    "display_name": "Gold miner",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Digs gold from rocky ground."
   }
 ]

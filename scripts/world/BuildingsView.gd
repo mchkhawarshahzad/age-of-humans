@@ -36,7 +36,8 @@ var _prev_rects: Dictionary = {}
 var _effects: Array = []
 
 const ANIMATED_WORKPLACES: Array[String] = [
-	"farm", "mill", "bakery", "smithy", "quarry", "iron_mine", "market"
+	"farm", "mill", "bakery", "smithy", "quarry", "iron_mine", "market",
+	"sheep_pen", "orchard", "gold_mine"
 ]
 const EFFECT_DURATION: Dictionary = {"pop": 0.7, "complete": 1.0, "collapse": 1.2}
 
@@ -220,6 +221,10 @@ func _draw() -> void:
 				_draw_keep(rect)
 			elif definition.id == "farm":
 				_draw_farm(rect)
+			elif definition.id == "sheep_pen":
+				_draw_sheep_pen(rect, instance)
+			elif definition.id == "orchard":
+				_draw_orchard(rect)
 			elif definition.id == "mill":
 				_spin = anim_time * 2.0 if _is_working(instance) else 0.0
 				_draw_mill(rect)
@@ -309,6 +314,41 @@ func _draw_farm(rect: Rect2) -> void:
 		draw_line(Vector2(x, field.end.y - 5.0), Vector2(x, field.end.y), Color("#7a5a38"), 2.0)
 
 
+func _draw_sheep_pen(rect: Rect2, instance: BuildingInstance) -> void:
+	# Grass pen with a wooden fence and wandering sheep.
+	var field: Rect2 = rect.grow(-3.0)
+	draw_rect(field, Color("#4f6b34"))
+	draw_rect(field, Color("#6f4f2c"), false, 3.0)
+	for i: int in range(5):
+		var x: float = field.position.x + float(i) * field.size.x / 4.0
+		draw_line(Vector2(x, field.position.y - 2.0), Vector2(x, field.position.y + 5.0), Color("#8a6a3c"), 2.0)
+		draw_line(Vector2(x, field.end.y - 5.0), Vector2(x, field.end.y + 2.0), Color("#8a6a3c"), 2.0)
+	var sheep_count: int = 3
+	for i: int in range(sheep_count):
+		var phase: float = anim_time * 0.6 + float(i) * 2.1 + float(instance.id)
+		var inner: Rect2 = field.grow(-10.0)
+		var pos := Vector2(
+			inner.position.x + (0.5 + 0.5 * sin(phase)) * inner.size.x,
+			inner.position.y + (0.5 + 0.5 * cos(phase * 0.7 + float(i))) * inner.size.y
+		)
+		draw_circle(pos, 5.0, Color("#f1ede0"))
+		draw_circle(pos + Vector2(4.5, -1.0), 2.5, Color("#3a2f2a"))
+
+
+func _draw_orchard(rect: Rect2) -> void:
+	var field: Rect2 = rect.grow(-3.0)
+	draw_rect(field, Color("#547a38"))
+	for gx: int in range(2):
+		for gy: int in range(2):
+			var c: Vector2 = field.position + Vector2(
+				field.size.x * (0.27 + 0.46 * float(gx)), field.size.y * (0.27 + 0.46 * float(gy))
+			)
+			draw_rect(Rect2(c + Vector2(-2.0, 2.0), Vector2(4.0, 8.0)), Color("#5a3d22"))
+			draw_circle(c, 8.0, Color("#2f6b2a"))
+			draw_circle(c + Vector2(-3.0, -2.0), 1.8, Color("#c8322a"))
+			draw_circle(c + Vector2(3.0, 1.0), 1.8, Color("#c8322a"))
+
+
 func _draw_mill(rect: Rect2) -> void:
 	# Stone tower with four sails.
 	var unit: float = minf(rect.size.x, rect.size.y)
@@ -359,7 +399,22 @@ func _draw_working_effect(rect: Rect2, instance: BuildingInstance, definition_id
 				draw_line(Vector2(x, field.position.y), Vector2(x - 6.0, field.end.y), Color(1.0, 0.95, 0.6, 0.28), 4.0)
 		"bakery", "smithy":
 			_draw_smoke(rect, seed_offset)
-		"quarry", "iron_mine":
+		"sheep_pen":
+			# Hay-coloured sparkle as the shepherd works.
+			for i: int in range(3):
+				var t: float = fposmod(anim_time * 0.9 + float(i) / 3.0 + seed_offset, 1.0)
+				draw_circle(
+					rect.get_center() + Vector2((float(i) - 1.0) * rect.size.x * 0.25, -t * 12.0),
+					2.0 - t, Color(0.95, 0.9, 0.55, 1.0 - t)
+				)
+		"orchard":
+			for i: int in range(3):
+				var t: float = fposmod(anim_time * 1.2 + float(i) / 3.0 + seed_offset, 1.0)
+				draw_circle(
+					rect.position + Vector2(rect.size.x * (0.25 + 0.25 * float(i)), 6.0 + t * (rect.size.y - 12.0)),
+					2.5, Color(0.85, 0.2, 0.15, 1.0 - t)
+				)
+		"quarry", "iron_mine", "gold_mine":
 			var center: Vector2 = rect.get_center()
 			for i: int in range(4):
 				var t: float = fposmod(anim_time * 1.4 + float(i) * 0.25 + seed_offset, 1.0)

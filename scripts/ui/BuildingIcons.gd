@@ -9,7 +9,7 @@ static var _cache: Dictionary = {}
 
 
 static func has_icon(definition_id: String) -> bool:
-	return ["farm", "wall", "mill", "granary", "barracks"].has(definition_id)
+	return ["farm", "wall", "mill", "granary", "barracks", "sheep_pen", "orchard", "gold_mine"].has(definition_id)
 
 
 static func make(definition_id: String) -> Texture2D:
@@ -30,6 +30,12 @@ static func make(definition_id: String) -> Texture2D:
 			_granary(image)
 		"barracks":
 			_barracks(image)
+		"sheep_pen":
+			_sheep_pen(image)
+		"orchard":
+			_orchard(image)
+		"gold_mine":
+			_gold_mine(image)
 	var texture := ImageTexture.create_from_image(image)
 	_cache[definition_id] = texture
 	return texture
@@ -46,6 +52,34 @@ static func _line(image: Image, from: Vector2i, to: Vector2i, color: Color) -> v
 		var p := Vector2i(roundi(lerpf(from.x, to.x, t)), roundi(lerpf(from.y, to.y, t)))
 		if p.x >= 0 and p.y >= 0 and p.x < SIZE and p.y < SIZE:
 			image.set_pixelv(p, color)
+
+
+static func _sheep_pen(image: Image) -> void:
+	_rect(image, 4, 10, 40, 32, Color("#587a38"))
+	_rect(image, 4, 10, 40, 2, Color("#8a6a3c"))
+	_rect(image, 4, 40, 40, 2, Color("#8a6a3c"))
+	_rect(image, 4, 10, 2, 32, Color("#8a6a3c"))
+	_rect(image, 42, 10, 2, 32, Color("#8a6a3c"))
+	for p: Vector2i in [Vector2i(14, 22), Vector2i(30, 18), Vector2i(26, 32)]:
+		_rect(image, p.x, p.y, 10, 7, Color("#f1ede0"))
+		_rect(image, p.x + 8, p.y + 1, 4, 4, Color("#3a2f2a"))
+
+
+static func _orchard(image: Image) -> void:
+	_rect(image, 4, 10, 40, 32, Color("#547a38"))
+	for p: Vector2i in [Vector2i(8, 14), Vector2i(26, 14), Vector2i(8, 28), Vector2i(26, 28)]:
+		_rect(image, p.x + 6, p.y + 8, 3, 6, Color("#5a3d22"))
+		_rect(image, p.x, p.y, 15, 10, Color("#2f6b2a"))
+		_rect(image, p.x + 3, p.y + 3, 2, 2, Color("#c8322a"))
+		_rect(image, p.x + 10, p.y + 5, 2, 2, Color("#c8322a"))
+
+
+static func _gold_mine(image: Image) -> void:
+	_rect(image, 4, 14, 40, 28, Color("#6b6a62"))
+	_rect(image, 12, 22, 24, 20, Color("#1d1a16"))
+	_rect(image, 10, 20, 28, 3, Color("#8a6a3c"))
+	for p: Vector2i in [Vector2i(6, 16), Vector2i(36, 18), Vector2i(20, 34), Vector2i(28, 28)]:
+		_rect(image, p.x, p.y, 4, 4, Color("#f0c63a"))
 
 
 static func _farm(image: Image) -> void:

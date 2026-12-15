@@ -322,5 +322,72 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "Right-click it with villagers to train soldiers (5 per barracks)."
+  },
+  {
+    "id": "sheep_pen",
+    "display_name": "Sheep Pen",
+    "category": "agriculture",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 0
+    },
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Shepherds tend sheep for meat. Idle in winter."
+  },
+  {
+    "id": "orchard",
+    "display_name": "Orchard",
+    "category": "agriculture",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 0
+    },
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Orchardists pick apples. Idle in winter."
+  },
+  {
+    "id": "gold_mine",
+    "display_name": "Gold Mine",
+    "category": "production",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 20
+    },
+    "construction_time": 18.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass",
+      "stone"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Building-linked gold extraction workplace."
   }
 ]

@@ -42,6 +42,8 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 	if (
 		resource_manager.has_applied_source(source_id)
 		or resource_manager.has_applied_source(source_id + ":bread")
+		or resource_manager.has_applied_source(source_id + ":meat")
+		or resource_manager.has_applied_source(source_id + ":apples")
 	):
 		return
 	# Eat bread first, then raw food; each resource is debited atomically.
