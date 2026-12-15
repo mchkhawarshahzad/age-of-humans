@@ -9,6 +9,7 @@ var grid: GridManager = null
 var camera_controller: CameraController = null
 var building_manager: BuildingManager = null
 var season_tint: Color = Color.WHITE
+var _panning: bool = false
 
 
 func setup(
@@ -22,6 +23,36 @@ func setup(
 	camera_controller = camera
 	building_manager = buildings
 	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _ready() -> void:
+	mouse_exited.connect(func() -> void: _panning = false)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if grid == null or camera_controller == null:
+		return
+	if event is InputEventMouseButton:
+		var button_event: InputEventMouseButton = event as InputEventMouseButton
+		if button_event.button_index != MOUSE_BUTTON_LEFT:
+			return
+		_panning = button_event.pressed
+		if button_event.pressed:
+			EventBus.command_center_world.emit(_local_to_world(button_event.position))
+		accept_event()
+	elif event is InputEventMouseMotion and _panning:
+		var motion_event: InputEventMouseMotion = event as InputEventMouseMotion
+		EventBus.command_center_world.emit(_local_to_world(motion_event.position))
+		accept_event()
+
+
+func _local_to_world(local_point: Vector2) -> Vector2:
+	var map_rect := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+	var safe_size := Vector2(maxf(1.0, map_rect.size.x), maxf(1.0, map_rect.size.y))
+	var normalized: Vector2 = (local_point - map_rect.position) / safe_size
+	normalized = Vector2(clampf(normalized.x, 0.0, 1.0), clampf(normalized.y, 0.0, 1.0))
+	var world_size: Vector2 = grid.world_bounds().size
+	return grid.clamp_world(Vector2(normalized.x * world_size.x, normalized.y * world_size.y))
 
 
 func set_season_tint(tint: Color) -> void:
@@ -79,10 +110,17 @@ func _draw() -> void:
 				true
 			)
 	if camera_controller != null:
-		var viewport_size: Vector2 = (
-			camera_controller.get_viewport_rect().size / maxf(0.1, camera_controller.zoom.x)
-		)
-		var top_left: Vector2 = camera_controller.position - viewport_size * 0.5
-		var view_rect := Rect2(map_rect.position + top_left * scale, viewport_size * scale)
+		var view_rect: Rect2 = _camera_view_rect(map_rect)
 		draw_rect(view_rect, Color(0.95, 0.85, 0.55, 0.08), true)
 		draw_rect(view_rect, Color("#e8cf86"), false, 1.0)
+
+
+func _camera_view_rect(map_rect: Rect2) -> Rect2:
+	var viewport_size: Vector2 = (
+		camera_controller.get_viewport_rect().size / maxf(0.1, camera_controller.zoom.x)
+	)
+	if camera_controller.orientation % 2 != 0:
+		viewport_size = Vector2(viewport_size.y, viewport_size.x)
+	var world_scale: Vector2 = map_rect.size / grid.world_bounds().size
+	var top_left: Vector2 = camera_controller.position - viewport_size * 0.5
+	return Rect2(map_rect.position + top_left * world_scale, viewport_size * world_scale)

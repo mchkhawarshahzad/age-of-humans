@@ -18,7 +18,9 @@ var population_manager: PopulationManager = null
 var construction_manager: ConstructionManager = null
 var placement_manager: PlacementManager = null
 var woodcutting_system: WoodcuttingSystem = null
+var workplace_system: WorkplaceSystem = null
 var subsistence_system: SubsistenceSystem = null
+var housing_system: HousingSystem = null
 var camera_controller: CameraController = null
 var selection_controller: SelectionController = null
 var input_router: InputRouter = null
@@ -27,6 +29,7 @@ var resource_definitions: Array[ResourceDefinition] = []
 var profession_definitions: Array[ProfessionDefinition] = []
 var building_definitions: Array[BuildingDefinition] = []
 var season_definitions: Array[SeasonDefinition] = []
+var workplace_definitions: Array[WorkplaceDefinition] = []
 var terrain_definitions: Array[TerrainDefinition] = []
 var starting_inventory: Dictionary = {}
 
@@ -45,6 +48,7 @@ func _build_systems() -> void:
 	building_definitions = DefinitionRepository.load_buildings()
 	season_definitions = DefinitionRepository.load_seasons()
 	terrain_definitions = DefinitionRepository.load_terrains()
+	workplace_definitions = DefinitionRepository.load_workplaces()
 	starting_inventory = config.get_dictionary(
 		"economy.starting_inventory", {"wood": 100, "stone": 50, "food": 100}
 	)
@@ -140,6 +144,21 @@ func _build_systems() -> void:
 		resource_manager, population_manager, season_manager, calendar_manager, config
 	)
 
+	housing_system = HousingSystem.new()
+	housing_system.setup(config, population_manager, building_manager)
+
+	workplace_system = WorkplaceSystem.new()
+	workplace_system.name = "WorkplaceSystem"
+	add_child(workplace_system)
+	workplace_system.setup(
+		workplace_definitions,
+		world_manager,
+		population_manager,
+		building_manager,
+		resource_manager,
+		season_manager
+	)
+
 	camera_controller = CameraController.new()
 	camera_controller.name = "CameraController"
 	add_child(camera_controller)
@@ -171,6 +190,7 @@ func _build_systems() -> void:
 		hud
 	)
 	add_child(hud)
+	hud.set_workplace_system(workplace_system)
 
 	input_router = InputRouter.new()
 	input_router.name = "InputRouter"
@@ -189,6 +209,7 @@ func _connect_signals() -> void:
 	SimulationManager.simulation_tick.connect(_on_simulation_tick)
 	calendar_manager.day_passed.connect(subsistence_system.on_day_passed)
 	calendar_manager.day_passed.connect(population_manager.on_day_passed)
+	calendar_manager.day_passed.connect(housing_system.on_day_passed)
 	season_manager.season_changed.connect(_on_season_modifiers_changed)
 	EventBus.camera_orientation_changed.connect(_on_camera_orientation_changed)
 	EventBus.command_tool_selected.connect(_on_tool_selected)
@@ -200,6 +221,10 @@ func _connect_signals() -> void:
 	EventBus.command_save_game.connect(_on_save_game)
 	EventBus.command_load_game.connect(_on_load_game)
 	EventBus.command_center_selection.connect(_on_center_selection)
+	EventBus.command_center_world.connect(_on_center_world)
+	EventBus.command_assign_workers.connect(_on_assign_workers)
+	EventBus.command_unassign_workers.connect(_on_unassign_workers)
+	EventBus.command_wall_toggled.connect(_on_wall_toggled)
 	EventBus.command_rotate_building.connect(_on_rotate_building)
 	EventBus.command_rotate_camera.connect(_on_rotate_camera)
 	EventBus.command_cancel.connect(_on_cancel)
@@ -234,6 +259,7 @@ func start_new_game(seed_value: int) -> bool:
 		villager_count, spawn_origin, seed_value, keep.id
 	):
 		return false
+	workplace_system.reset_state()
 	var initial_camera: Dictionary = {
 		"position": [grid.cell_to_world(spawn_origin).x, grid.cell_to_world(spawn_origin).y],
 		"orientation": 0,
@@ -251,6 +277,7 @@ func _on_simulation_tick(step: float) -> void:
 	calendar_manager.on_simulation_tick(step)
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
+	workplace_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
 	hud.refresh()
 
@@ -325,6 +352,50 @@ func _on_center_selection() -> void:
 	selection_controller.center_on_selection()
 
 
+func _on_center_world(world_position: Vector2) -> void:
+	camera_controller.center_on(world_position)
+
+
+func _on_assign_workers(building_id: int) -> void:
+	if building_id < 0:
+		EventBus.notify("Select a completed workplace first.", GameEnums.NotificationKind.WARNING)
+		return
+	var ids: Array[int] = selection_controller.get_selected_villager_ids()
+	if ids.is_empty():
+		EventBus.notify("Select villagers to assign.", GameEnums.NotificationKind.WARNING)
+		return
+	var assigned: int = 0
+	for villager_id: int in ids:
+		if bool(workplace_system.assign(building_id, villager_id).get("ok", false)):
+			assigned += 1
+	if assigned > 0:
+		EventBus.notify("%d worker(s) assigned." % assigned, GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify("No villagers could be assigned.", GameEnums.NotificationKind.WARNING)
+	hud.refresh()
+
+
+func _on_unassign_workers(building_id: int) -> void:
+	var ids: Array[int] = selection_controller.get_selected_villager_ids()
+	var removed: int = 0
+	for villager_id: int in ids:
+		if workplace_system.get_assignment(villager_id) == building_id:
+			if workplace_system.unassign(villager_id):
+				removed += 1
+	EventBus.notify("%d worker(s) unassigned." % removed, GameEnums.NotificationKind.INFO)
+	hud.refresh()
+
+
+func _on_wall_toggled(enabled: bool) -> void:
+	if enabled:
+		_on_build_selected("wall")
+		placement_manager.set_repeat_mode(true)
+	else:
+		placement_manager.set_repeat_mode(false)
+		_on_cancel()
+		hud.set_wall_toggle_state(false)
+
+
 func _on_rotate_building() -> void:
 	placement_manager.rotate()
 
@@ -346,6 +417,7 @@ func serialize() -> Dictionary:
 		"villagers": population_state["villagers"],
 		"buildings": building_manager.serialize(),
 		"camera": camera_controller.serialize(),
+		"workplaces": workplace_system.serialize(),
 		"settings":
 		{
 			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
@@ -386,6 +458,11 @@ func restore_state(state: Dictionary) -> bool:
 	if not population_manager.restore(population_state):
 		return false
 	construction_manager.reconcile_assignments()
+	var workplace_state: Variant = state.get("workplaces", {})
+	if typeof(workplace_state) == TYPE_DICTIONARY:
+		workplace_system.restore(workplace_state)
+	else:
+		workplace_system.reset_state()
 	if not camera_controller.restore(state["camera"]):
 		return false
 	population_manager.set_camera_rotation(camera_controller.rotation)
@@ -401,12 +478,14 @@ func restore_state(state: Dictionary) -> bool:
 
 func get_debug_snapshot() -> Dictionary:
 	return {
+		"housing": housing_system.get_snapshot(),
 		"world": world_manager.get_snapshot(),
 		"inventory": resource_manager.get_snapshot(),
 		"villagers": population_manager.serialize()["villagers"],
 		"buildings": building_manager.serialize(),
 		"calendar": calendar_manager.serialize(),
 		"camera": camera_controller.get_state(),
+		"workplaces": workplace_system.serialize(),
 		"selection":
 		{
 			"villagers": selection_controller.get_selected_villager_ids(),

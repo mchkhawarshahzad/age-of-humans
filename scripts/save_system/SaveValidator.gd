@@ -30,6 +30,30 @@ static func validate(state: Variant) -> Dictionary:
 	for key: String in ["villagers", "buildings"]:
 		if typeof(data.get(key, null)) != TYPE_ARRAY:
 			return _fail("Missing or invalid array: " + key)
+	var workplaces: Variant = data.get("workplaces", null)
+	if workplaces != null:
+		if typeof(workplaces) != TYPE_DICTIONARY:
+			return _fail("Workplaces section invalid.")
+		var workplace_data: Dictionary = workplaces
+		if typeof(workplace_data.get("workplaces", [])) != TYPE_ARRAY:
+			return _fail("Workplace list invalid.")
+		for entry: Variant in workplace_data.get("workplaces", []):
+			if typeof(entry) != TYPE_DICTIONARY:
+				return _fail("Workplace entry invalid.")
+			var workplace: Dictionary = entry
+			if not _is_number(workplace.get("building_id", null)):
+				return _fail("Workplace building ID invalid.")
+			if typeof(workplace.get("workers", null)) != TYPE_ARRAY:
+				return _fail("Workplace workers invalid.")
+			for worker: Variant in workplace["workers"]:
+				if not _is_number(worker) or int(worker) < 0:
+					return _fail("Workplace worker ID invalid.")
+		for key: String in ["progress", "cycle_counts", "produced"]:
+			if typeof(workplace_data.get(key, {})) != TYPE_DICTIONARY:
+				return _fail("Workplace " + key + " invalid.")
+			for value: Variant in (workplace_data.get(key, {}) as Dictionary).values():
+				if not _is_number(value) or not is_finite(float(value)) or float(value) < 0:
+					return _fail("Workplace " + key + " value invalid.")
 
 	var calendar: Dictionary = data["calendar"]
 	for key: String in ["total_days", "day_progress", "year", "day"]:

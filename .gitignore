@@ -18,3 +18,7 @@ __pycache__/
 # OS/editor noise
 .DS_Store
 *.swp
+
+# Editor-generated import and script UID metadata
+*.gd.uid
+*.import

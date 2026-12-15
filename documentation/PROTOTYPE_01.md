@@ -77,4 +77,4 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy --fixed-fps 60 -
 
 ## 8. Next milestone
 
-Prototype 0.2: official self-contained executable export and graphical verification; production chains and building-linked professions; interactive minimap; housing/morale effects; 500-villager benchmark; flexible wall-segment interface; original art/audio pass.
+Prototype 0.2 work has since been started. See `PROTOTYPE_02.md` for the headless-tested embedded-PCK export preset, production chains, interactive minimap, housing/morale, 500-villager benchmark, wall segments, localization scaffolding, and remaining limits. Graphical verification and the original art/audio pass remain future work.

@@ -459,6 +459,36 @@ func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 	_needs_cursor = (_needs_cursor + count) % ids.size()
 
 
+func assign_workplace(villager_id: int, building_id: int, profession_id: String) -> bool:
+	var data: VillagerData = get_villager_data(villager_id)
+	if data == null or profession_id.is_empty():
+		return false
+	data.workplace_id = building_id
+	data.profession_id = profession_id
+	EventBus.villager_state_changed.emit(villager_id)
+	return true
+
+
+func clear_workplace(villager_id: int) -> bool:
+	var data: VillagerData = get_villager_data(villager_id)
+	if data == null:
+		return false
+	data.workplace_id = -1
+	EventBus.villager_state_changed.emit(villager_id)
+	return true
+
+
+func apply_housing_morale(delta: float) -> void:
+	if is_zero_approx(delta):
+		return
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if data == null:
+			continue
+		data.morale = clampf(data.morale + delta, 0.0, 100.0)
+		EventBus.villager_state_changed.emit(data.id)
+
+
 func apply_food_shortage(_shortage: int, health_loss: float) -> void:
 	for id: Variant in villagers.keys():
 		var data: VillagerData = villagers[id] as VillagerData

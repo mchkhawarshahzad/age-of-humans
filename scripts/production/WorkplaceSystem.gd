@@ -1,0 +1,389 @@
+class_name WorkplaceSystem
+extends Node
+
+## Building-linked production chains for Prototype 0.2.
+##
+## Each completed workplace has one static definition, a bounded list of assigned
+## villagers and per-cycle progress. Every inventory change is a single atomic
+## ResourceManager transaction; world-node harvests are refunded if a credit is
+## rejected. The system owns no villager or building state.
+
+signal workplace_progress(building_id, ratio)
+
+var definitions: Array[WorkplaceDefinition] = []
+var world_manager: WorldManager = null
+var population_manager: PopulationManager = null
+var building_manager: BuildingManager = null
+var resource_manager: ResourceManager = null
+var season_manager: SeasonManager = null
+var _workplaces: Array[Dictionary] = []
+var assignments: Dictionary = {}
+var _progress: Dictionary = {}
+var _cycle_counts: Dictionary = {}
+var _produced: Dictionary = {}
+
+
+func setup(
+	workplace_definitions: Array[WorkplaceDefinition],
+	world: WorldManager,
+	population: PopulationManager,
+	buildings: BuildingManager,
+	resources: ResourceManager,
+	seasons: SeasonManager
+) -> void:
+	definitions.clear()
+	for definition: WorkplaceDefinition in workplace_definitions:
+		if definition != null and definition.is_valid():
+			definitions.append(definition)
+	world_manager = world
+	population_manager = population
+	building_manager = buildings
+	resource_manager = resources
+	season_manager = seasons
+	if (
+		building_manager != null
+		and not building_manager.is_connected(
+			"building_completed", Callable(self, "_on_building_completed")
+		)
+	):
+		building_manager.building_completed.connect(_on_building_completed)
+	reset_state()
+
+
+func reset_state() -> void:
+	if population_manager != null:
+		for key: Variant in assignments.keys():
+			population_manager.clear_workplace(int(key))
+	assignments.clear()
+	_progress.clear()
+	_cycle_counts.clear()
+	_produced.clear()
+	_workplaces.clear()
+	if building_manager == null:
+		return
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance != null and instance.state == GameEnums.BuildingState.COMPLETE:
+			_register_building(instance)
+
+
+func serialize() -> Dictionary:
+	var saved_workplaces: Array = []
+	for workplace: Dictionary in _workplaces:
+		(
+			saved_workplaces
+			. append(
+				{
+					"building_id": int(workplace.get("building_id", -1)),
+					"definition_id": String(workplace.get("definition_id", "")),
+					"workers": (workplace.get("workers", []) as Array).duplicate(true),
+				}
+			)
+		)
+	return {
+		"workplaces": saved_workplaces,
+		"assignments": assignments.duplicate(true),
+		"progress": _progress.duplicate(true),
+		"cycle_counts": _cycle_counts.duplicate(true),
+		"produced": _produced.duplicate(true),
+	}
+
+
+func restore(state: Dictionary) -> void:
+	reset_state()
+	var saved_workplaces: Variant = state.get("workplaces", [])
+	if typeof(saved_workplaces) == TYPE_ARRAY:
+		for entry: Variant in saved_workplaces:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var saved: Dictionary = entry
+			var building_id: int = int(saved.get("building_id", -1))
+			var workplace: Dictionary = get_workplace(building_id)
+			if workplace.is_empty():
+				continue
+			var workers: Variant = saved.get("workers", [])
+			if typeof(workers) == TYPE_ARRAY:
+				var normalized_workers: Array = []
+				for value: Variant in workers:
+					normalized_workers.append(int(value))
+				workplace["workers"] = normalized_workers
+				var definition: WorkplaceDefinition = get_definition(
+					String(workplace.get("definition_id", ""))
+				)
+				for value: Variant in normalized_workers:
+					var villager_id: int = int(value)
+					assignments[str(villager_id)] = building_id
+					if (
+						definition != null
+						and population_manager != null
+						and population_manager.has_villager(villager_id)
+					):
+						population_manager.assign_workplace(
+							villager_id, building_id, definition.profession_id
+						)
+	var raw_progress: Variant = state.get("progress", {})
+	if typeof(raw_progress) == TYPE_DICTIONARY:
+		_progress = (raw_progress as Dictionary).duplicate(true)
+	var raw_cycles: Variant = state.get("cycle_counts", {})
+	if typeof(raw_cycles) == TYPE_DICTIONARY:
+		for key: Variant in raw_cycles:
+			_cycle_counts[String(key)] = int(raw_cycles[key])
+	var raw_produced: Variant = state.get("produced", {})
+	if typeof(raw_produced) == TYPE_DICTIONARY:
+		for key: Variant in raw_produced:
+			_produced[String(key)] = int(raw_produced[key])
+	reconcile_assignments()
+
+
+func reconcile_assignments() -> void:
+	var stale: Array[int] = []
+	for key: Variant in assignments.keys():
+		var villager_id: int = int(key)
+		var building_id: int = int(assignments[key])
+		var workplace: Dictionary = get_workplace(building_id)
+		if population_manager == null or not population_manager.has_villager(villager_id):
+			stale.append(villager_id)
+			continue
+		var data: VillagerData = population_manager.get_villager_data(villager_id)
+		if data == null or workplace.is_empty() or data.workplace_id != building_id:
+			stale.append(villager_id)
+	for villager_id: int in stale:
+		unassign(villager_id)
+
+
+func get_snapshot() -> Dictionary:
+	return {
+		"definitions": definitions.size(),
+		"workplaces": get_workplaces(),
+		"assignments": assignments.duplicate(true),
+		"progress": _progress.duplicate(true),
+		"cycle_counts": _cycle_counts.duplicate(true),
+		"produced": _produced.duplicate(true),
+	}
+
+
+func get_definition(definition_id: String) -> WorkplaceDefinition:
+	for definition: WorkplaceDefinition in definitions:
+		if definition.id == definition_id:
+			return definition
+	return null
+
+
+func get_workplaces() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for workplace: Dictionary in _workplaces:
+		result.append(workplace.duplicate(true))
+	return result
+
+
+func get_workplace(building_id: int) -> Dictionary:
+	for workplace: Dictionary in _workplaces:
+		if int(workplace.get("building_id", -1)) == building_id:
+			return workplace
+	return {}
+
+
+func get_workplace_info(building_id: int) -> Dictionary:
+	var workplace: Dictionary = get_workplace(building_id)
+	if workplace.is_empty():
+		return {}
+	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+	if definition == null:
+		return {}
+	return {
+		"building_id": building_id,
+		"display_name": definition.display_name,
+		"profession_id": definition.profession_id,
+		"output_id": definition.output_id,
+		"workers": (workplace.get("workers", []) as Array).duplicate(true),
+		"max_workers": definition.max_workers,
+		"progress": get_progress(building_id),
+		"cycle_seconds": definition.cycle_seconds,
+		"produced": int(_produced.get(str(building_id), 0)),
+	}
+
+
+func get_progress(building_id: int) -> float:
+	return float(_progress.get(str(building_id), 0.0))
+
+
+func get_assignment(villager_id: int) -> int:
+	return int(assignments.get(str(villager_id), -1))
+
+
+func assign(building_id: int, villager_id: int) -> Dictionary:
+	var workplace: Dictionary = get_workplace(building_id)
+	if workplace.is_empty():
+		return {"ok": false, "reason": "No completed workplace at this building."}
+	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+	if definition == null or population_manager == null:
+		return {"ok": false, "reason": "Workplace is unavailable."}
+	if not population_manager.has_villager(villager_id):
+		return {"ok": false, "reason": "Villager not found."}
+	if get_assignment(villager_id) >= 0:
+		return {"ok": false, "reason": "Villager already has a workplace."}
+	var workers: Array = workplace.get("workers", [])
+	if workers.size() >= definition.max_workers:
+		return {"ok": false, "reason": "Workplace is at capacity."}
+	population_manager.cancel_tasks([villager_id])
+	if not population_manager.assign_workplace(villager_id, building_id, definition.profession_id):
+		return {"ok": false, "reason": "Could not assign villager."}
+	workers.append(villager_id)
+	workplace["workers"] = workers
+	assignments[str(villager_id)] = building_id
+	_progress[str(building_id)] = get_progress(building_id)
+	return {"ok": true, "reason": ""}
+
+
+func unassign(villager_id: int) -> bool:
+	var key: String = str(villager_id)
+	if not assignments.has(key):
+		return false
+	var building_id: int = int(assignments[key])
+	var workplace: Dictionary = get_workplace(building_id)
+	if not workplace.is_empty():
+		var workers: Array = workplace.get("workers", [])
+		workers.erase(villager_id)
+		workplace["workers"] = workers
+	assignments.erase(key)
+	if population_manager != null:
+		population_manager.clear_workplace(villager_id)
+	return true
+
+
+func on_simulation_tick(delta: float) -> void:
+	if resource_manager == null or definitions.is_empty():
+		return
+	var seasonal_rate: float = (
+		season_manager.get_modifier("production_speed", 1.0) if season_manager != null else 1.0
+	)
+	for workplace: Dictionary in _workplaces:
+		var workers: Array = workplace.get("workers", [])
+		if workers.is_empty():
+			continue
+		var building_id: int = int(workplace.get("building_id", -1))
+		var definition: WorkplaceDefinition = get_definition(
+			String(workplace.get("definition_id", ""))
+		)
+		if definition == null:
+			continue
+		var active_workers: int = 0
+		for worker_id: Variant in workers:
+			var data: VillagerData = population_manager.get_villager_data(int(worker_id))
+			if (
+				data != null
+				and data.workplace_id == building_id
+				and data.profession_id == definition.profession_id
+				and data.activity == GameEnums.Activity.IDLE
+			):
+				active_workers += 1
+		if active_workers == 0:
+			continue
+		var cycle: float = definition.cycle_seconds
+		var current: float = get_progress(building_id)
+		current += (
+			maxf(0.0, delta)
+			* definition.work_rate
+			* maxf(0.0, seasonal_rate)
+			* float(active_workers)
+		)
+		var cycles: int = 0
+		while current >= cycle and cycles < 4:
+			current -= cycle
+			cycles += 1
+			var next_cycle: int = int(_cycle_counts.get(str(building_id), 0)) + 1
+			_cycle_counts[str(building_id)] = next_cycle
+			var amount: int = _produce(definition, building_id, next_cycle)
+			if amount > 0:
+				_produced[str(building_id)] = int(_produced.get(str(building_id), 0)) + amount
+		_progress[str(building_id)] = current
+		workplace_progress.emit(building_id, clampf(current / cycle, 0.0, 1.0))
+
+
+func _register_building(instance: BuildingInstance) -> void:
+	if instance == null or building_manager == null:
+		return
+	for definition: WorkplaceDefinition in definitions:
+		if definition.building_id != instance.definition_id:
+			continue
+		if not get_workplace(instance.id).is_empty():
+			return
+		(
+			_workplaces
+			. append(
+				{
+					"building_id": instance.id,
+					"definition_id": definition.id,
+					"state": instance.state,
+					"workers": [],
+				}
+			)
+		)
+		return
+
+
+func _on_building_completed(instance: BuildingInstance) -> void:
+	if instance == null:
+		return
+	var workplace: Dictionary = get_workplace(instance.id)
+	if workplace.is_empty():
+		_register_building(instance)
+	else:
+		workplace["state"] = instance.state
+
+
+func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
+	if definition.source_kind == "stone":
+		return _produce_from_stone(definition, building_id, cycle_count)
+	return _produce_from_inventory(definition, building_id, cycle_count)
+
+
+func _produce_from_inventory(
+	definition: WorkplaceDefinition, building_id: int, cycle_count: int
+) -> int:
+	var source_id: String = "workplace:%s:%d:%d" % [definition.id, building_id, cycle_count]
+	var transaction := ResourceTransaction.create(source_id, definition.display_name)
+	for resource_id: Variant in definition.inputs.keys():
+		if not transaction.add_debit(String(resource_id), int(definition.inputs[resource_id])):
+			return 0
+	if not transaction.add_credit(definition.output_id, definition.yield_amount):
+		return 0
+	var result: Dictionary = resource_manager.try_apply(transaction)
+	if not bool(result.get("ok", false)):
+		return 0
+	EventBus.resource_gained.emit(
+		definition.output_id, definition.yield_amount, definition.display_name
+	)
+	return definition.yield_amount
+
+
+func _produce_from_stone(
+	definition: WorkplaceDefinition, building_id: int, cycle_count: int
+) -> int:
+	if world_manager == null:
+		return 0
+	for node: ResourceNode in world_manager.get_all_stones():
+		if node == null or node.is_depleted():
+			continue
+		var previous_harvest_count: int = node.harvest_count
+		var source_id: String = (
+			"workplace:%s:%d,%d:%d"
+			% [definition.id, node.cell.x, node.cell.y, previous_harvest_count + 1]
+		)
+		if resource_manager.has_applied_source(source_id):
+			return 0
+		var harvested: int = world_manager.harvest_stone(node.cell, 1)
+		if harvested <= 0:
+			continue
+		var transaction := ResourceTransaction.create(source_id, definition.display_name)
+		if not transaction.add_credit(definition.output_id, definition.yield_amount):
+			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)
+			return 0
+		var result: Dictionary = resource_manager.try_apply(transaction)
+		if not bool(result.get("ok", false)):
+			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)
+			return 0
+		EventBus.resource_gained.emit(
+			definition.output_id, definition.yield_amount, definition.display_name
+		)
+		return definition.yield_amount
+	return 0

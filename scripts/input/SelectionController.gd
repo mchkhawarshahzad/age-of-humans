@@ -107,7 +107,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 				var result: Dictionary = placement_manager.try_place(selected_villagers.duplicate())
 				_dragging = false
 				hud.set_drag_rect(Rect2(), false)
-				if bool(result.get("ok", false)):
+				if bool(result.get("ok", false)) and not placement_manager.is_active():
 					set_tool(GameEnums.Tool.SELECT)
 				get_viewport().set_input_as_handled()
 		else:
@@ -163,12 +163,14 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 		else:
 			selected_villagers = _empty_ids()
 			selected_villagers.append(villager_id)
-		selected_building_id = -1
+		if not additive:
+			selected_building_id = -1
 		_publish_selection()
 		return
 	var instance: BuildingInstance = building_manager.get_at_cell(cell)
-	if instance != null and not additive:
-		selected_villagers = _empty_ids()
+	if instance != null:
+		if not additive:
+			selected_villagers = _empty_ids()
 		selected_building_id = instance.id
 		_publish_selection()
 		return

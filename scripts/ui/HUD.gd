@@ -21,6 +21,14 @@ var bottom_bar: PanelContainer = null
 var notification_box: VBoxContainer = null
 var drag_overlay: DragSelectionOverlay = null
 var minimap: Minimap = null
+var notification_log: NotificationLog = null
+var notification_history_label: RichTextLabel = null
+var notification_toggle_button: Button = null
+var notification_history_visible: bool = false
+var localization: LocalizationRepository = null
+var workplace_system: WorkplaceSystem = null
+var workplace_info_label: Label = null
+var wall_toggle_button: Button = null
 
 var top_labels: Dictionary = {}
 var left_labels: Dictionary = {}
@@ -56,6 +64,12 @@ func setup(
 
 
 func _ready() -> void:
+	notification_log = NotificationLog.new(32)
+	localization = LocalizationRepository.new()
+	localization.setup(
+		GameSettings.get_string("localization.locale", "en"),
+		GameSettings.get_string("localization.fallback_locale", "en")
+	)
 	_build_ui()
 	_connect_signals()
 	_populate_build_menu()
@@ -77,7 +91,7 @@ func _build_ui() -> void:
 	for key: String in ["calendar", "population", "wood", "stone", "food", "iron", "gold", "speed"]:
 		var label := Label.new()
 		label.name = "Top_" + key
-		label.text = key.capitalize()
+		label.text = localization.translate("hud.top." + key, key.capitalize())
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override("font_size", 15)
@@ -90,7 +104,7 @@ func _build_ui() -> void:
 	left_column.add_theme_constant_override("separation", 5)
 	left_panel.add_child(left_column)
 	var left_title := Label.new()
-	left_title.text = "— SELECTED VILLAGER —"
+	left_title.text = localization.translate("hud.selection.title", "— SELECTED VILLAGER —")
 	left_title.add_theme_font_size_override("font_size", 13)
 	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	left_column.add_child(left_title)
@@ -110,16 +124,27 @@ func _build_ui() -> void:
 	right_column.add_theme_constant_override("separation", 6)
 	right_panel.add_child(right_column)
 	var build_title := Label.new()
-	build_title.text = "— CONSTRUCTION —"
+	build_title.text = localization.translate("hud.construction.title", "— CONSTRUCTION —")
 	build_title.add_theme_font_size_override("font_size", 13)
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	right_column.add_child(build_title)
 	build_menu = VBoxContainer.new()
 	build_menu.name = "BuildMenu"
 	build_menu.add_theme_constant_override("separation", 4)
-	right_column.add_child(build_menu)
+	var build_scroll := ScrollContainer.new()
+	build_scroll.name = "BuildMenuScroll"
+	build_scroll.custom_minimum_size = Vector2(212, 176)
+	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	build_scroll.add_child(build_menu)
+	right_column.add_child(build_scroll)
+	wall_toggle_button = _make_button(
+		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
+	)
+	wall_toggle_button.custom_minimum_size = Vector2(212, 30)
+	wall_toggle_button.toggled.connect(Callable(self, "_on_wall_toggled"))
+	right_column.add_child(wall_toggle_button)
 	var info_title := Label.new()
-	info_title.text = "— SELECTED BUILDING —"
+	info_title.text = localization.translate("hud.building.title", "— SELECTED BUILDING —")
 	info_title.add_theme_font_size_override("font_size", 13)
 	info_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	right_column.add_child(info_title)
@@ -129,16 +154,55 @@ func _build_ui() -> void:
 	building_info_label.custom_minimum_size = Vector2(210, 70)
 	right_column.add_child(building_info_label)
 	var assign_button := Button.new()
-	assign_button.text = "Assign Builders"
+	assign_button.text = localization.translate("hud.building.assign", "Assign Builders")
 	assign_button.theme = theme
 	assign_button.pressed.connect(Callable(self, "_on_assign_builders"))
 	right_column.add_child(assign_button)
+	var assign_workers_button := Button.new()
+	assign_workers_button.text = localization.translate(
+		"hud.building.assign_workers", "Assign Workers"
+	)
+	assign_workers_button.theme = theme
+	assign_workers_button.pressed.connect(Callable(self, "_on_assign_workers"))
+	right_column.add_child(assign_workers_button)
+	var unassign_workers_button := Button.new()
+	unassign_workers_button.text = localization.translate(
+		"hud.building.unassign_workers", "Unassign Selected"
+	)
+	unassign_workers_button.theme = theme
+	unassign_workers_button.pressed.connect(Callable(self, "_on_unassign_workers"))
+	right_column.add_child(unassign_workers_button)
+	workplace_info_label = Label.new()
+	workplace_info_label.name = "WorkplaceInfo"
+	workplace_info_label.text = localization.translate("hud.workplace.none", "No linked workplace.")
+	workplace_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	workplace_info_label.custom_minimum_size = Vector2(210, 58)
+	workplace_info_label.add_theme_font_size_override("font_size", 12)
+	right_column.add_child(workplace_info_label)
 	placement_status_label = Label.new()
 	placement_status_label.text = ""
 	placement_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	placement_status_label.custom_minimum_size = Vector2(210, 46)
 	placement_status_label.add_theme_font_size_override("font_size", 12)
 	right_column.add_child(placement_status_label)
+
+	notification_toggle_button = _make_button(
+		localization.translate("hud.log.toggle", "Notification Log") + " ▾", theme, true
+	)
+	notification_toggle_button.custom_minimum_size = Vector2(212, 28)
+	notification_toggle_button.pressed.connect(Callable(self, "_on_toggle_notification_history"))
+	right_column.add_child(notification_toggle_button)
+	notification_history_label = RichTextLabel.new()
+	notification_history_label.name = "NotificationHistory"
+	notification_history_label.bbcode_enabled = true
+	notification_history_label.scroll_active = true
+	notification_history_label.scroll_following = true
+	notification_history_label.custom_minimum_size = Vector2(210, 104)
+	notification_history_label.visible = false
+	notification_history_label.add_theme_stylebox_override(
+		"normal", ThemeFactory.dark_panel_style()
+	)
+	right_column.add_child(notification_history_label)
 
 	bottom_bar = _make_panel("BottomToolbar", Control.PRESET_BOTTOM_WIDE, 0.0, -112.0, 0.0, 0.0)
 	var bottom_column := VBoxContainer.new()
@@ -148,10 +212,10 @@ func _build_ui() -> void:
 	tool_row.add_theme_constant_override("separation", 6)
 	bottom_column.add_child(tool_row)
 	var tools: Array = [
-		[GameEnums.Tool.SELECT, "Select [1]"],
-		[GameEnums.Tool.MOVE, "Move [2]"],
-		[GameEnums.Tool.GATHER, "Gather [3]"],
-		[GameEnums.Tool.BUILD, "Build [4]"],
+		[GameEnums.Tool.SELECT, localization.translate("hud.tool.select", "Select [1]")],
+		[GameEnums.Tool.MOVE, localization.translate("hud.tool.move", "Move [2]")],
+		[GameEnums.Tool.GATHER, localization.translate("hud.tool.gather", "Gather [3]")],
+		[GameEnums.Tool.BUILD, localization.translate("hud.tool.build", "Build [4]")],
 	]
 	for entry: Array in tools:
 		var tool_id: int = int(entry[0])
@@ -159,7 +223,9 @@ func _build_ui() -> void:
 		button.pressed.connect(Callable(self, "_on_tool_button").bind(tool_id))
 		tool_buttons[tool_id] = button
 		tool_row.add_child(button)
-	var cancel_button := _make_button("Cancel [Esc]", theme, false)
+	var cancel_button := _make_button(
+		localization.translate("hud.tool.cancel", "Cancel [Esc]"), theme, false
+	)
 	cancel_button.pressed.connect(Callable(self, "_on_cancel"))
 	tool_row.add_child(cancel_button)
 	var speed_row := HBoxContainer.new()
@@ -169,7 +235,12 @@ func _build_ui() -> void:
 	speed_label.text = "Speed:"
 	speed_label.add_theme_font_size_override("font_size", 13)
 	speed_row.add_child(speed_label)
-	var speeds: Array = [[0.0, "Pause"], [1.0, "1x"], [2.0, "2x"], [4.0, "4x"]]
+	var speeds: Array = [
+		[0.0, localization.translate("hud.speed.pause", "Pause")],
+		[1.0, localization.translate("hud.speed.normal", "1x")],
+		[2.0, localization.translate("hud.speed.fast", "2x")],
+		[4.0, localization.translate("hud.speed.very_fast", "4x")],
+	]
 	for entry: Array in speeds:
 		var speed_value: float = float(entry[0])
 		var button := _make_button(String(entry[1]), theme, true)
@@ -179,17 +250,24 @@ func _build_ui() -> void:
 	var session_row := HBoxContainer.new()
 	session_row.add_theme_constant_override("separation", 6)
 	bottom_column.add_child(session_row)
-	var new_button := _make_button("New", theme, false)
+	var new_button := _make_button(localization.translate("hud.session.new", "New"), theme, false)
 	new_button.pressed.connect(Callable(self, "_on_new_game"))
 	session_row.add_child(new_button)
-	var save_button := _make_button("Save [Ctrl+S]", theme, false)
+	var save_button := _make_button(
+		localization.translate("hud.session.save", "Save [Ctrl+S]"), theme, false
+	)
 	save_button.pressed.connect(Callable(self, "_on_save_game"))
 	session_row.add_child(save_button)
-	var load_button := _make_button("Load [Ctrl+L]", theme, false)
+	var load_button := _make_button(
+		localization.translate("hud.session.load", "Load [Ctrl+L]"), theme, false
+	)
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	session_row.add_child(load_button)
 	var hint := Label.new()
-	hint.text = "WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
+	hint.text = localization.translate(
+		"hud.hint.controls",
+		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
+	)
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color("#bda981"))
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -321,11 +399,21 @@ func _update_top_bar() -> void:
 			int(calendar.get("day", 1))
 		]
 	)
-	top_labels["population"].text = "Population  %d" % population_manager.get_population_count()
+	top_labels["population"].text = (
+		"%s  %d / %d"
+		% [
+			localization.translate("hud.top.population", "Population"),
+			population_manager.get_population_count(),
+			building_manager.get_total_housing_capacity()
+		]
+	)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
 		top_labels[key].text = "%s  %d" % [key.capitalize(), int(inventory.get(key, 0))]
-	top_labels["speed"].text = "Speed  %s" % SimulationManager.get_speed_label()
+	top_labels["speed"].text = (
+		"%s  %s"
+		% [localization.translate("hud.top.speed", "Speed"), SimulationManager.get_speed_label()]
+	)
 	_update_speed_buttons()
 
 
@@ -365,10 +453,12 @@ func _update_building_panel() -> void:
 		return
 	if _selected_building_id < 0:
 		building_info_label.text = "None"
+		_update_workplace_panel()
 		return
 	var info: Dictionary = building_manager.get_building_info(_selected_building_id)
 	if info.is_empty():
 		building_info_label.text = "None"
+		_update_workplace_panel()
 		return
 	var state_text: String = (
 		"Complete"
@@ -384,6 +474,7 @@ func _update_building_panel() -> void:
 			(info["workers"] as Array).size()
 		]
 	)
+	_update_workplace_panel()
 
 
 func _update_placement_status() -> void:
@@ -417,6 +508,9 @@ func set_drag_rect(rect: Rect2, active: bool) -> void:
 func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:
 	if notification_box == null:
 		return
+	if notification_log != null:
+		notification_log.add(text, kind, _calendar_label())
+		_update_notification_history()
 	while notification_box.get_child_count() >= 5:
 		var oldest: Node = notification_box.get_child(0)
 		notification_box.remove_child(oldest)
@@ -440,6 +534,132 @@ func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO
 	await fade.finished
 	if is_instance_valid(label):
 		label.queue_free()
+
+
+func _update_workplace_panel() -> void:
+	if workplace_info_label == null:
+		return
+	if workplace_system == null or _selected_building_id < 0:
+		workplace_info_label.text = localization.translate(
+			"hud.workplace.none", "No linked workplace."
+		)
+		return
+	var info: Dictionary = workplace_system.get_workplace_info(_selected_building_id)
+	if info.is_empty():
+		workplace_info_label.text = localization.translate(
+			"hud.workplace.none", "No linked workplace."
+		)
+		return
+	var cycle: float = maxf(0.01, float(info.get("cycle_seconds", 1.0)))
+	var percent: int = int(
+		round(clampf(float(info.get("progress", 0.0)) / cycle, 0.0, 1.0) * 100.0)
+	)
+	workplace_info_label.text = (
+		(
+			localization.translate("hud.workplace.title", "Workplace: %s")
+			% String(info["display_name"])
+		)
+		+ "\n"
+		+ (
+			(
+				localization
+				. translate(
+					"hud.workplace.details",
+					"Profession: %s  ·  Output: %s\nWorkers: %d/%d  ·  Progress: %d%%\nProduced: %d",
+				)
+			)
+			% [
+				String(info.get("profession_id", "")),
+				String(info.get("output_id", "")),
+				(info.get("workers", []) as Array).size(),
+				int(info.get("max_workers", 1)),
+				percent,
+				int(info.get("produced", 0)),
+			]
+		)
+	)
+
+
+func set_workplace_system(system: WorkplaceSystem) -> void:
+	workplace_system = system
+	_update_workplace_panel()
+
+
+func set_wall_toggle_state(enabled: bool) -> void:
+	if wall_toggle_button != null:
+		wall_toggle_button.set_pressed_no_signal(enabled)
+
+
+func _on_assign_workers() -> void:
+	EventBus.command_assign_workers.emit(_selected_building_id)
+
+
+func _on_unassign_workers() -> void:
+	EventBus.command_unassign_workers.emit(_selected_building_id)
+
+
+func _on_wall_toggled(enabled: bool) -> void:
+	EventBus.command_wall_toggled.emit(enabled)
+
+
+func _calendar_label() -> String:
+	if calendar_manager == null:
+		return ""
+	var state: Dictionary = calendar_manager.get_snapshot()
+	return (
+		"Y%d %s D%d"
+		% [
+			int(state.get("year", 1)),
+			String(state.get("season_name", "Spring")).substr(0, 3),
+			int(state.get("day", 1)),
+		]
+	)
+
+
+func _notification_bbcode_color(kind: int) -> String:
+	match kind:
+		GameEnums.NotificationKind.SUCCESS:
+			return "#8fce7f"
+		GameEnums.NotificationKind.WARNING:
+			return "#e6b45c"
+		GameEnums.NotificationKind.ERROR:
+			return "#e07a63"
+		_:
+			return "#e8d9b0"
+
+
+func _update_notification_history() -> void:
+	if notification_history_label == null or notification_log == null:
+		return
+	var lines: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in notification_log.get_recent(8):
+		var color: String = _notification_bbcode_color(int(entry.get("kind", 0)))
+		lines.append(
+			(
+				"[color=%s]%s  %s[/color]"
+				% [color, String(entry.get("day", "")), String(entry.get("text", ""))]
+			)
+		)
+	notification_history_label.text = "\n".join(lines)
+
+
+func _on_toggle_notification_history() -> void:
+	notification_history_visible = not notification_history_visible
+	if notification_history_label != null:
+		notification_history_label.visible = notification_history_visible
+	if notification_toggle_button != null:
+		notification_toggle_button.text = (
+			localization.translate("hud.log.toggle", "Notification Log")
+			+ (" ▴" if notification_history_visible else " ▾")
+		)
+
+
+func get_notification_history() -> Array[Dictionary]:
+	return notification_log.get_entries() if notification_log != null else []
+
+
+func is_notification_history_visible() -> bool:
+	return notification_history_visible
 
 
 func _notification_color(kind: int) -> Color:

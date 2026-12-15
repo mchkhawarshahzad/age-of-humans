@@ -142,6 +142,55 @@ func get_all_trees() -> Array[ResourceNode]:
 	return result
 
 
+func has_stone(cell: Vector2i) -> bool:
+	return stones.has(grid.cell_key(cell))
+
+
+func get_stone_node(cell: Vector2i) -> ResourceNode:
+	return stones.get(grid.cell_key(cell), null) as ResourceNode
+
+
+func get_stone_remaining(cell: Vector2i) -> int:
+	var node: ResourceNode = get_stone_node(cell)
+	if node == null:
+		return 0
+	return int(node.amount)
+
+
+func get_stone_harvest_count(cell: Vector2i) -> int:
+	var node: ResourceNode = get_stone_node(cell)
+	if node == null:
+		return 0
+	return int(node.harvest_count)
+
+
+func harvest_stone(cell: Vector2i, amount: int) -> int:
+	var node: ResourceNode = get_stone_node(cell)
+	if node == null:
+		return 0
+	var harvested: int = node.harvest(maxi(0, amount))
+	if harvested > 0:
+		_refresh_views()
+	return harvested
+
+
+func refund_stone(cell: Vector2i, amount: int, previous_harvest_count: int) -> void:
+	var node: ResourceNode = get_stone_node(cell)
+	if node == null:
+		return
+	node.refund(amount, previous_harvest_count)
+	_refresh_views()
+
+
+func get_all_stones() -> Array[ResourceNode]:
+	var result: Array[ResourceNode] = []
+	for key: Variant in stones.keys():
+		var node: ResourceNode = stones[key] as ResourceNode
+		if node != null:
+			result.append(node)
+	return result
+
+
 func get_snapshot() -> Dictionary:
 	var walkable: int = 0
 	for y: int in range(grid.size.y):
