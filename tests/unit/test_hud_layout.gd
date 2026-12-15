@@ -68,6 +68,29 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"%s: last building is reachable" % viewport_size
 		)
 		build_scroll.scroll_vertical = 0
+	# The new language control remains reachable in a smaller viewport even
+	# when translated labels and notification history occupy the same panel.
+	hud.set_locale("es")
+	root.size = Vector2(1024, 600)
+	await session.get_tree().process_frame
+	await session.get_tree().process_frame
+	scroll.ensure_control_visible(hud.locale_selector)
+	await session.get_tree().process_frame
+	a.check(
+		scroll.get_global_rect().intersects(hud.locale_selector.get_global_rect()),
+		"language selector is reachable in Spanish at 1024x600"
+	)
+	a.check(
+		not hud.right_panel.get_global_rect().intersects(hud.minimap.get_global_rect()),
+		"Spanish construction panel does not overlap minimap"
+	)
+	var toolbar_rect: Rect2 = hud.bottom_bar.get_global_rect()
+	for button: Button in hud.tool_buttons.values():
+		a.check(
+			toolbar_rect.encloses(button.get_global_rect()),
+			"Spanish tool button remains inside toolbar at 1024x600"
+		)
+	hud.set_locale("en")
 	hud.workplace_info_label.text = original_workplace_text
 	hud.notification_history_label.visible = original_log_visibility
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

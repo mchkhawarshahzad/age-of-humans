@@ -50,6 +50,18 @@
     "hud.speed.label_normal": "Normal",
     "hud.speed.label_fast": "Fast",
     "hud.speed.label_very_fast": "Very fast",
-    "hud.speed.label_custom": "{speed}x"
+    "hud.speed.label_custom": "{speed}x",
+    "hud.language": "Language:",
+    "hud.speed.caption": "Speed:",
+    "hud.calendar.date": "{season} · Year {year} · Day {day}",
+    "season.spring": "Spring",
+    "season.summer": "Summer",
+    "season.autumn": "Autumn",
+    "season.winter": "Winter",
+    "hud.selection.profession": "Profession: {value}",
+    "hud.selection.health": "Health: {health}%    Morale: {morale}%",
+    "hud.selection.needs": "Hunger: {hunger}    Warmth: {warmth}",
+    "hud.selection.task": "Task: {value}",
+    "hud.selection.movement": "Movement: {value}"
   }
 }

@@ -40,6 +40,18 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 	a.check(repository.has_key("hud.tool.select"), "tool strings are present")
 	a.check(not repository.has_key("missing.key"), "missing keys are reported as absent")
+	a.check(repository.set_locale("es"), "Spanish catalog can be loaded transactionally")
+	a.equal(
+		repository.translate("hud.top.wood"),
+		"Madera",
+		"Spanish catalog provides translated strings"
+	)
+	repository.strings.erase("hud.top.wood")
+	a.equal(
+		repository.translate("hud.top.wood"), "Wood", "missing Spanish key falls back to English"
+	)
+	a.check(not repository.set_locale("missing-locale"), "missing catalog is rejected")
+	a.equal(repository.get_locale(), "es", "failed catalog switch preserves active locale")
 
 	var missing_locale := LocalizationRepository.new()
 	a.check(missing_locale.setup("zz", "en"), "unknown locale falls back to English")
@@ -110,3 +122,69 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.hud.localization.strings = original_strings
 	session.hud._update_top_bar()
 	session.hud._on_selection_changed([], -1)
+
+	a.section("In-session language switching")
+	var hud: HUD = session.hud
+	a.check(hud.locale_selector != null, "language selector exists")
+	if hud.locale_selector == null:
+		return
+	a.equal(hud.locale_selector.item_count, 2, "English and Spanish are available")
+	var state_before: Dictionary = SaveSerializer.pack(session.serialize())
+	var connection_count: int = EventBus.selection_changed.get_connections().size()
+	var member_ids: Array = session.population_manager.villagers.keys()
+	hud._on_selection_changed([member_ids[0], member_ids[1]], -1)
+	var old_history_visibility: bool = hud.notification_history_visible
+	if not old_history_visibility:
+		hud._on_toggle_notification_history()
+	hud.locale_selector.select(1)
+	hud.locale_selector.item_selected.emit(1)
+	a.equal(hud.localization.get_locale(), "es", "selector switches active language")
+	a.check(
+		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Seleccionar"),
+		"tool button updates without rebuilding"
+	)
+	a.check(hud.top_labels["wood"].text.begins_with("Madera"), "live resource counter updates")
+	a.check(hud.top_labels["calendar"].text.contains("Año"), "calendar date updates")
+	a.check(
+		hud.left_labels["name"].text.contains("aldeanos seleccionados"), "selected group updates"
+	)
+	a.equal(hud._selected_villagers.size(), 2, "switching preserves current selection")
+	a.check(hud.notification_history_visible, "language switch preserves open notification history")
+	a.check(
+		hud.notification_toggle_button.text.begins_with("Registro de avisos"),
+		"open notification toggle is localized"
+	)
+	a.check(hud.workplace_info_label.text.begins_with("Sin lugar"), "empty workplace panel updates")
+	var selected_node: Button = hud.tool_buttons[GameEnums.Tool.SELECT] as Button
+	a.check(not hud.set_locale("unsupported"), "unsupported locale is rejected")
+	a.equal(hud.localization.get_locale(), "es", "rejected switch leaves active locale intact")
+	a.check(
+		hud.tool_buttons[GameEnums.Tool.SELECT] == selected_node,
+		"switching retains the same controls"
+	)
+	a.equal(
+		EventBus.selection_changed.get_connections().size(),
+		connection_count,
+		"switching does not duplicate event connections"
+	)
+	a.equal(
+		SaveSerializer.pack(session.serialize()),
+		state_before,
+		"language changes do not alter saved simulation state"
+	)
+	hud._on_selection_changed([member_ids[0]], -1)
+	a.check(
+		hud.left_labels["health"].text.begins_with("Salud:"),
+		"single-villager panel uses selected language"
+	)
+	a.check(hud.set_locale("en"), "switching back to English succeeds")
+	a.check(
+		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
+		"static tool text switches back"
+	)
+	a.check(
+		hud.left_labels["health"].text.begins_with("Health:"), "single-villager panel switches back"
+	)
+	if not old_history_visibility:
+		hud._on_toggle_notification_history()
+	hud._on_selection_changed([], -1)

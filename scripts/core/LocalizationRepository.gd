@@ -20,6 +20,17 @@ func setup(initial_locale: String = "en", initial_fallback_locale: String = "en"
 	return not strings.is_empty() or not fallback_strings.is_empty()
 
 
+# Switching is transactional: unsupported or invalid catalogs leave the
+# current locale intact. Fallback lookup remains available per key.
+func set_locale(code: String) -> bool:
+	var loaded: Dictionary = _load_locale(code)
+	if loaded.is_empty():
+		return false
+	locale = code
+	strings = loaded
+	return true
+
+
 func translate(key: String, default_value: String = "") -> String:
 	if strings.has(key):
 		return String(strings[key])
