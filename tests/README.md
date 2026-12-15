@@ -1,6 +1,6 @@
 # Tests
 
-Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **356 checks, 0 failures**.
+Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **399 checks, 0 failures**.
 
 Run from the project root:
 
@@ -11,7 +11,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
 
 - `TestAssertions.gd` — checks, sections, and compact failure reporting.
 - `run_tests.gd` / `Tests.tscn` — composition root; instantiates `Main.tscn`.
-- `unit/` — definitions, world, camera, minimap, notifications, localization, population, economy, construction, housing, production, wall placement and connectivity, calendar.
+- `unit/` — definitions, world, camera, minimap, notifications, localization, population, economy, construction, housing, production and daily workplace shifts, wall placement and connectivity, calendar.
 - `integration/` — persistence and a scripted real-time playthrough.
 
 Standalone 500-villager scheduled-update benchmark:

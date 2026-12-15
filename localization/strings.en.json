@@ -36,6 +36,9 @@
     "hud.wall.toggle": "Wall Segment (repeat)",
     "hud.workplace.none": "No linked workplace.",
     "hud.workplace.title": "Workplace: %s",
-    "hud.workplace.details": "Profession: %s  ·  Output: %s\nWorkers: %d/%d  ·  Progress: %d%%\nProduced: %d"
+    "hud.workplace.details": "Profession: %s  ·  Output: %s\nWorkers: %d/%d  ·  Progress: %d%%\nProduced: %d",
+    "hud.workplace.on_shift": "On shift",
+    "hud.workplace.off_shift": "Off shift",
+    "hud.workplace.shift": "Shift %s–%s · %s\nTime %s"
   }
 }

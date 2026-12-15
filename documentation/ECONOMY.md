@@ -28,9 +28,13 @@
 
 `data/resources/resources.json` now defines 14 resources, adding `tools` for the blacksmith/market chain. `data/production/workplaces.json` defines five versioned recipes: quarry and iron mine consume one unit from a stone world node and credit stone/iron; bakery consumes flour + wood and credits bread; blacksmith consumes iron + wood and credits tools; market consumes bread + tools and credits gold. `WorkplaceSystem` links each recipe to a completed building, assigns villagers with the matching profession, applies the centralized seasonal `production_speed` modifier, and commits every inventory recipe through one atomic `ResourceTransaction`. World-node harvests use stable source IDs and are refunded if the output credit is rejected. Production progress, cycle counters, worker lists, and totals are serialized in the optional `workplaces` save section.
 
+## Workplace shift hours
+
+Workplace recipes specify daily shift start and end hours. The default five recipes run from 06:00 to 18:00, with partial overlap calculated for ticks crossing a shift boundary. Only assigned idle workers contribute; production progress is retained while off shift. Manual gathering and construction are not scheduled, and worker travel and hauling remain deferred. See `POPULATION.md` for timekeeping and save behavior.
+
 ## Status
 
 - **Implemented:** typed definitions, centralized inventory, atomic transactions, source-ID deduplication, nonnegative validation, woodcutting, daily subsistence, seasonal modifiers, building-linked production chains, HUD events, save/restore of workplace state.
-- **Partially implemented:** storage capacity, hauling, daily profession schedules, merchant pricing.
+- **Partially implemented:** storage capacity, hauling, personal profession routines, merchant pricing.
 - **Planned:** repair/upgrade material chains, configurable recipe UI.
 - **Deferred:** complete food chains, taxation, trade routes, full economic simulation.
