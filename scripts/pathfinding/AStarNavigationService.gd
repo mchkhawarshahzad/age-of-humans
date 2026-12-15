@@ -98,9 +98,14 @@ func find_path(from_world: Vector2, to_world: Vector2) -> PackedVector2Array:
 	var points: PackedVector2Array = astar.get_point_path(from_cell, to_cell, true)
 	if points.is_empty():
 		return PackedVector2Array()
-	# Preserve the precise clicked destination within the destination cell.
+	# AStar can return a partial path when the goal is unreachable. Never
+	# replace its last reachable waypoint with a point across an obstacle.
 	var clamped_destination: Vector2 = grid.clamp_world(to_world)
-	if is_walkable_world(clamped_destination):
+	if (
+		grid.world_to_cell(points[points.size() - 1]) == to_cell
+		and grid.world_to_cell(clamped_destination) == to_cell
+		and is_walkable_world(clamped_destination)
+	):
 		points[points.size() - 1] = clamped_destination
 	return points
 

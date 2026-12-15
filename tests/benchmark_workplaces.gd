@@ -69,9 +69,31 @@ func _run() -> void:
 		return
 	navigation._window_start_msec = Time.get_ticks_msec()
 	navigation._requests_in_window = 0
+	# Include a selected 600-unit group so the command burst also exercises HUD
+	# signal handling. Flush once after the burst, as the deferred update would.
+	start = Time.get_ticks_usec()
+	population.set_selection(ids)
+	session.hud._on_selection_changed(ids, -1)
+	var selection_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
 	start = Time.get_ticks_usec()
 	var commanded: int = population.command_move(ids, session.grid.cell_to_world(Vector2i(60, 60)))
 	var command_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
+	var refresh_pending: bool = session.hud._selection_refresh_pending
+	start = Time.get_ticks_usec()
+	session.hud._flush_selection_refresh()
+	var selection_refresh_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
+	var expected_activity: String = (
+		session
+		. hud
+		. localization
+		. translate("hud.selection.activity", "{idle} idle / {active} active")
+		. replace("{idle}", "0")
+		. replace("{active}", str(VILLAGERS))
+	)
+	var selection_current: bool = (
+		not session.hud._selection_refresh_pending
+		and session.hud.left_labels["profession"].text == expected_activity
+	)
 	var paths: int = 0
 	for id: Variant in ids:
 		if not population.get_villager_node(int(id)).path.is_empty():
@@ -90,8 +112,17 @@ func _run() -> void:
 			after_retries += 1
 	var passed: bool = spawned and ids.size() == VILLAGERS and assigned == VILLAGERS and consistent
 	passed = passed and commanded == VILLAGERS and paths > 0 and after_retries > paths
+	passed = passed and refresh_pending and selection_current
 	print("=== 600-VILLAGER WORKPLACE / PATH REQUEST BURST ===")
 	print("workplaces: ", workplace_count, " capacity_each: ", definition.max_workers)
+	print(
+		"selected: ",
+		ids.size(),
+		" selection_ms: ",
+		snappedf(selection_ms, 0.001),
+		" coalesced_refresh_ms: ",
+		snappedf(selection_refresh_ms, 0.001)
+	)
 	print(
 		"assigned: ",
 		assigned,

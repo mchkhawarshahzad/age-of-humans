@@ -13,7 +13,7 @@ class CenterRecorder:
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Interactive minimap pan")
 	var ids: Array = session.population_manager.villagers.keys()
-	if ids.size() >= 2:
+	if ids.size() >= 3:
 		var first: VillagerData = session.population_manager.get_villager_data(int(ids[0]))
 		var second: VillagerData = session.population_manager.get_villager_data(int(ids[1]))
 		var old_first: float = first.health
@@ -30,10 +30,55 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"group selection shows activity counts"
 		)
 		first.health = 20.0
-		session.hud._on_villager_state_changed(int(ids[0]))
+		session.hud._on_villager_state_changed(int(ids[2]))
+		a.check(
+			not session.hud._selection_refresh_pending,
+			"unselected changes do not schedule a refresh"
+		)
+		for _i: int in range(20):
+			session.hud._on_villager_state_changed(int(ids[0]))
+		a.check(
+			session.hud._selection_refresh_pending, "selected changes schedule one deferred refresh"
+		)
+		a.check(
+			session.hud.left_labels["health"].text.contains("60%"),
+			"selection panel remains unchanged until deferred refresh"
+		)
+		await session.get_tree().process_frame
+		a.check(not session.hud._selection_refresh_pending, "deferred refresh clears pending state")
 		a.check(
 			session.hud.left_labels["health"].text.contains("50%"),
 			"group feedback refreshes on state change"
+		)
+		first.health = 30.0
+		session.hud._on_villager_state_changed(int(ids[0]))
+		session.hud.refresh()
+		a.check(
+			not session.hud._selection_refresh_pending,
+			"full HUD refresh clears pending selection refresh"
+		)
+		a.check(
+			session.hud.left_labels["health"].text.contains("55%"),
+			"full HUD refresh displays current group health"
+		)
+		await session.get_tree().process_frame
+		a.check(
+			session.hud.left_labels["health"].text.contains("55%"),
+			"stale deferred callback leaves full refresh intact"
+		)
+		first.health = 10.0
+		session.hud._on_villager_state_changed(int(ids[0]))
+		session.hud._on_selection_changed([ids[1]], -1)
+		a.check(
+			not session.hud._selection_refresh_pending,
+			"selection changes cancel stale group refresh"
+		)
+		second.health = 70.0
+		session.hud._on_villager_state_changed(int(ids[1]))
+		await session.get_tree().process_frame
+		a.check(
+			session.hud.left_labels["health"].text.contains("70%"),
+			"new selection receives later deferred update"
 		)
 		first.health = old_first
 		second.health = old_second

@@ -35,6 +35,21 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"drag rectangle selects multiple villagers"
 	)
 	session.selection_controller.clear_selection()
+	var selection_ids: Array = session.population_manager.villagers.keys()
+	session.population_manager.set_selection(
+		[selection_ids[0], selection_ids[2], selection_ids[0], -1]
+	)
+	for i: int in range(selection_ids.size()):
+		a.equal(
+			session.population_manager.get_villager_node(int(selection_ids[i])).is_selected(),
+			i == 0 or i == 2,
+			"selection membership is correct for villager %d" % i
+		)
+	session.population_manager.set_selection([])
+	a.check(
+		not session.population_manager.get_villager_node(int(selection_ids[0])).is_selected(),
+		"clearing selection removes visual state"
+	)
 
 	Engine.time_scale = 4.0
 	var moving_ids: Array[int] = []

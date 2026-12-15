@@ -388,10 +388,13 @@ func complete_task(villager_id: int) -> void:
 
 
 func set_selection(villager_ids: Array) -> void:
+	var selected: Dictionary = {}
+	for id: Variant in villager_ids:
+		selected[int(id)] = true
 	for id: Variant in nodes.keys():
 		var node: Villager = nodes[id] as Villager
 		if node != null:
-			node.set_selected(villager_ids.has(int(id)))
+			node.set_selected(selected.has(int(id)))
 
 
 func set_camera_rotation(radians: float) -> void:
