@@ -137,6 +137,11 @@
     "objective.build_keep": "Construir una fortaleza",
     "objective.gather_food": "Reunir {target} de comida",
     "objective.build_houses": "Construir {target} casas",
-    "objective.stockpile_wood": "Acumular {target} de madera"
+    "objective.stockpile_wood": "Acumular {target} de madera",
+    "hud.build.tab.all": "Todo",
+    "hud.build.tab.economy": "Economía",
+    "hud.build.tab.military": "Militar",
+    "hud.build.tab.infrastructure": "Infra",
+    "hud.build.tab.empty": "Aún no hay nada que construir aquí."
   }
 }

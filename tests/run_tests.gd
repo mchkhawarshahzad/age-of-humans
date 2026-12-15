@@ -83,6 +83,7 @@ func _run() -> void:
 	await TestConstructionScript.new().run(assertions, session)
 	await TestHousingScript.new().run(assertions, session)
 	await TestObjectivesScript.new().run(assertions, session)
+	TestObjectivesScript.new().run_build_tabs(assertions, session)
 	await TestProductionScript.new().run(assertions, session)
 	await TestWorkSchedulesScript.new().run(assertions, session)
 	await TestWallsScript.new().run(assertions, session)

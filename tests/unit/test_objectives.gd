@@ -41,3 +41,28 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		not hud.objectives_panel.get_global_rect().intersects(hud.right_panel.get_global_rect()),
 		"objectives panel does not overlap the construction panel"
 	)
+
+
+func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
+	a.section("Build category tabs")
+	var hud: HUD = session.hud
+	a.equal(hud.active_build_tab, BuildCategories.ALL, "construction list starts on All")
+	var total: int = hud.build_buttons.size()
+	var all_visible: int = 0
+	for button: Button in hud.build_buttons.values():
+		if button.visible:
+			all_visible += 1
+	a.equal(all_visible, total, "All tab shows every building")
+	hud.set_build_tab(BuildCategories.ECONOMY)
+	var economy_ok: bool = true
+	for id: Variant in hud.build_buttons.keys():
+		var definition: BuildingDefinition = session.building_manager.get_definition(String(id))
+		var button: Button = hud.build_buttons[id] as Button
+		if button.visible != (BuildCategories.tab_for(definition.category) == "economy"):
+			economy_ok = false
+	a.check(economy_ok, "Economy tab shows only economy buildings")
+	hud.set_build_tab(BuildCategories.INFRASTRUCTURE)
+	a.check(hud.build_empty_label.visible, "empty tab shows a placeholder message")
+	hud.set_build_tab(BuildCategories.ALL)
+	a.check(not hud.build_empty_label.visible, "placeholder hides when buildings return")
+	a.equal(BuildCategories.tab_for("defense"), "military", "defense maps to Military")

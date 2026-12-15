@@ -137,6 +137,11 @@
     "objective.build_keep": "Build a Keep",
     "objective.gather_food": "Gather {target} Food",
     "objective.build_houses": "Build {target} Houses",
-    "objective.stockpile_wood": "Stockpile {target} Wood"
+    "objective.stockpile_wood": "Stockpile {target} Wood",
+    "hud.build.tab.all": "All",
+    "hud.build.tab.economy": "Economy",
+    "hud.build.tab.military": "Military",
+    "hud.build.tab.infrastructure": "Infra",
+    "hud.build.tab.empty": "Nothing to build here yet."
   }
 }

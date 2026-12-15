@@ -43,6 +43,9 @@ var tool_buttons: Dictionary = {}
 var speed_buttons: Dictionary = {}
 var build_buttons: Dictionary = {}
 var build_menu: VBoxContainer = null
+var build_tab_buttons: Dictionary = {}
+var build_empty_label: Label = null
+var active_build_tab: String = BuildCategories.ALL
 var _selected_villagers: Array = []
 var _selected_villager_ids: Dictionary = {}
 var _selection_refresh_pending: bool = false
@@ -148,6 +151,26 @@ func _build_ui() -> void:
 	build_menu.name = "BuildMenu"
 	build_menu.add_theme_constant_override("separation", 4)
 	build_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tab_row := HBoxContainer.new()
+	tab_row.name = "BuildTabs"
+	tab_row.add_theme_constant_override("separation", 3)
+	right_column.add_child(tab_row)
+	for tab: Array in BuildCategories.TABS:
+		var tab_button := _make_button("", theme, true)
+		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
+		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_button.clip_text = true
+		tab_button.custom_minimum_size = Vector2(0, 26)
+		tab_button.add_theme_font_size_override("font_size", 11)
+		tab_button.pressed.connect(Callable(self, "set_build_tab").bind(String(tab[0])))
+		build_tab_buttons[String(tab[0])] = tab_button
+		tab_row.add_child(tab_button)
+	build_empty_label = Label.new()
+	build_empty_label.name = "BuildTabEmpty"
+	build_empty_label.visible = false
+	build_empty_label.add_theme_font_size_override("font_size", 12)
+	_bind_localized(build_empty_label, "hud.build.tab.empty", "Nothing to build here yet.")
+	right_column.add_child(build_empty_label)
 	var build_scroll := ScrollContainer.new()
 	build_scroll.name = "BuildMenuScroll"
 	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -449,6 +472,27 @@ func _populate_build_menu() -> void:
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
+	set_build_tab(active_build_tab)
+
+
+func set_build_tab(tab_id: String) -> void:
+	if not build_tab_buttons.has(tab_id):
+		return
+	active_build_tab = tab_id
+	var visible_count: int = 0
+	for id: Variant in build_buttons.keys():
+		var definition: BuildingDefinition = building_manager.get_definition(String(id))
+		var button: Button = build_buttons[id] as Button
+		if definition == null or button == null:
+			continue
+		button.visible = BuildCategories.matches(tab_id, definition.category)
+		if button.visible:
+			visible_count += 1
+	for key: Variant in build_tab_buttons.keys():
+		(build_tab_buttons[key] as Button).button_pressed = String(key) == tab_id
+	if build_empty_label != null:
+		build_empty_label.visible = visible_count == 0
+		(build_menu.get_parent() as Control).visible = visible_count > 0
 
 
 func _building_button_text(definition: BuildingDefinition) -> String:
