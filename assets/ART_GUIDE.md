@@ -8,6 +8,12 @@ named here are loaded.
 Art must be original or properly licensed (GDD section 16). Do not copy
 artwork from other games.
 
+## Generated stand-ins
+`python3 tools/generate_art.py` renders original, procedurally shaded art for
+grass, water, rock, farm, mill, granary, barracks, villager, soldier, raider and
+two portraits (needs Pillow and numpy). They are stand-ins: replace any file with
+hand-painted art of the same name and it is used instead.
+
 ## Style
 - One consistent painted style and the same light direction (from the top-left) in every file.
 - Camera: the game is a square grid seen from above at a slight angle. Draw buildings and
