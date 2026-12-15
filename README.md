@@ -2,7 +2,7 @@
 
 An original, single-player, 2D HD medieval RTS prototype for Linux, written in statically typed GDScript for Godot 4.8. Prototype 0.1 delivered the playable first settlement; Prototype 0.2 adds building-linked production, housing morale, an interactive minimap, notification history, wall-segment placement, localization scaffolding, a 500-villager benchmark, and an embedded-PCK Linux export configuration.
 
-> Most artwork is procedurally drawn at runtime. The keep, house and oak use AI-generated sprites created for this project, with procedural fallbacks. No proprietary sprites, UI, maps, sounds, or names from commercial RTS titles are used. See `LICENSE` (MIT) and `assets/README.md`.
+> Most artwork is procedurally drawn at runtime. The keep, house, woodcutter camp, storehouse and oak use AI-generated sprites created for this project, with procedural fallbacks. No proprietary sprites, UI, maps, sounds, or names from commercial RTS titles are used. See `LICENSE` (MIT) and `assets/README.md`.
 
 ## Status
 
@@ -10,7 +10,7 @@ An original, single-player, 2D HD medieval RTS prototype for Linux, written in s
 
 **Prototype 0.2 additions:** quarry/iron/bakery/blacksmith/market production chains with building-linked workers; housing capacity and morale; click/drag minimap camera control; bounded notification history; wall-segment repeat placement; English localization catalog with fallback; 500-villager benchmark.
 
-**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The HUD reserves separate space for the minimap, and an initial sprite pass adds keep, house and oak artwork with procedural fallbacks. The latest layout and artwork still need a graphical playtest.
+**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The HUD reserves separate space for the minimap, and an initial sprite pass adds keep, house, woodcutter camp, storehouse and oak artwork with procedural fallbacks. The latest layout and artwork still need a graphical playtest.
 
 **Partially implemented:** production is abstract and cycle-based; workplace shifts do not include personal routines or travel; graphical export and appearance have not been verified. The custom validation template has no OpenGL renderer and cannot launch a graphical game. Selection feedback remains minimal.
 
@@ -90,7 +90,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-The lightweight custom test framework currently runs **510 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
+The lightweight custom test framework currently runs **531 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \

@@ -1,6 +1,6 @@
 # Tests
 
-Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **510 checks, 0 failures**.
+Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **531 checks, 0 failures**.
 
 Run from the project root (use a Godot editor import first on a fresh checkout). Persistence checks use a separate temporary save path and do not overwrite the player's save:
 

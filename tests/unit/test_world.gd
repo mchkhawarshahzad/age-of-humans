@@ -14,6 +14,40 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var used_cells: Array = session.world_view.terrain_manager.tile_map.get_used_cells()
 	a.equal(used_cells.size(), 128 * 128, "TileMapLayer has one visible cell per logical cell")
 	var terrain_view: TerrainManager = session.world_view.terrain_manager
+	var grass: TerrainDefinition = terrain_view.definitions[GameEnums.Terrain.GRASS]
+	var forest: TerrainDefinition = terrain_view.definitions[GameEnums.Terrain.FOREST]
+	var stone: TerrainDefinition = terrain_view.definitions[GameEnums.Terrain.STONE]
+	var water: TerrainDefinition = terrain_view.definitions[GameEnums.Terrain.WATER]
+	a.equal(
+		terrain_view._ground_color(forest),
+		grass.color,
+		"forest objects use a non-blocky grass ground"
+	)
+	a.equal(terrain_view._ground_color(stone), grass.color, "stone deposits use grass ground")
+	a.equal(terrain_view._ground_color(water), water.color, "water retains its own ground color")
+	a.equal(forest.id, "forest", "forest remains a distinct logical terrain type")
+	if not session.world_manager.trees.is_empty():
+		var tree_node: ResourceNode = session.world_manager.trees.values()[0] as ResourceNode
+		a.equal(
+			session.world_manager.get_terrain_id(tree_node.cell),
+			"forest",
+			"tree cells retain forest terrain"
+		)
+		a.check(
+			session.world_manager.is_walkable_terrain(tree_node.cell),
+			"forest walkability is unchanged"
+		)
+	if not session.world_manager.stones.is_empty():
+		var stone_node: ResourceNode = session.world_manager.stones.values()[0] as ResourceNode
+		a.equal(
+			session.world_manager.get_terrain_id(stone_node.cell),
+			"stone",
+			"deposit cells retain stone terrain"
+		)
+		a.check(
+			not session.world_manager.is_walkable_terrain(stone_node.cell),
+			"stone walkability is unchanged"
+		)
 	var visual_variants: Dictionary = {}
 	var variants_valid: bool = true
 	for y: int in range(8):

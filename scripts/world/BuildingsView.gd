@@ -11,6 +11,8 @@ var buildings: Array[BuildingInstance] = []
 var selected_building_id: int = -1
 var keep_texture: Texture2D = null
 var house_texture: Texture2D = null
+var woodcutter_texture: Texture2D = null
+var storage_texture: Texture2D = null
 
 # Cardinal bits are in world coordinates; camera rotation does not affect them.
 const WALL_NORTH: int = 1
@@ -28,6 +30,8 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 	definitions = building_definitions
 	keep_texture = AssetTextureLoader.load_optional("res://assets/buildings/keep.png")
 	house_texture = AssetTextureLoader.load_optional("res://assets/buildings/house.png")
+	woodcutter_texture = AssetTextureLoader.load_optional("res://assets/buildings/woodcutter.png")
+	storage_texture = AssetTextureLoader.load_optional("res://assets/buildings/storage.png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
@@ -110,6 +114,10 @@ func get_building_texture(definition_id: String) -> Texture2D:
 			return keep_texture
 		"house":
 			return house_texture
+		"woodcutter":
+			return woodcutter_texture
+		"storage":
+			return storage_texture
 		_:
 			return null
 
