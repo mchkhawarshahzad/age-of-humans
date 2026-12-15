@@ -29,6 +29,15 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
 
 Last measured result: 500 villagers, 100 scheduled ticks + 10 day events, **48.974 ms total / 0.4897 ms per tick-equivalent (including day events), PASS**.
 
+600-villager synthetic workplace-assignment and path-request burst:
+
+```bash
+godot4 --headless --rendering-method dummy --audio-driver Dummy \
+  --fixed-fps 60 --path . res://tests/BenchmarkWorkplaces.tscn
+```
+
+One headless run registered 300 synthetic bakeries (two workers each), assigned all 600 consistently in **16.739 ms**, and issued 600 movement commands in **11.407 ms**. 120 received initial nonempty paths and 480 did not; the navigation service caps requests at 120 per second. Empty paths can also reflect unreachable destinations. The benchmark does not measure retries, travel, production, placement, rendering, or frame rate; its PASS is a correctness check, not a performance guarantee. Timings depend on hardware and load.
+
 Build and test the PCK from an isolated working directory (without source-tree fallback):
 
 ```bash
