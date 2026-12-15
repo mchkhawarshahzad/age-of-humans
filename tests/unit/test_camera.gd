@@ -1,0 +1,118 @@
+class_name TestCamera
+extends RefCounted
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Rotatable camera and coordinate transforms")
+	var camera: CameraController = session.camera_controller
+	var hud: HUD = session.hud
+	var original: Dictionary = camera.serialize()
+	var hud_rect: Rect2 = hud.top_bar.get_global_rect()
+	a.check(hud is CanvasLayer, "HUD is a fixed-screen CanvasLayer")
+
+	for orientation: int in range(4):
+		camera.set_orientation(orientation)
+		await session.get_tree().process_frame
+		a.approx(
+			camera.rotation,
+			float(orientation) * PI * 0.5,
+			0.001,
+			"orientation %d uses exact quarter-turn" % orientation
+		)
+		var center: Vector2 = camera.get_viewport_rect().size * 0.5
+		var world_center: Vector2 = camera.screen_to_world(center)
+		var round_trip: Vector2 = camera.world_to_screen(world_center)
+		a.approx(
+			round_trip.x, center.x, 0.05, "orientation %d screen->world->screen X" % orientation
+		)
+		a.approx(
+			round_trip.y, center.y, 0.05, "orientation %d screen->world->screen Y" % orientation
+		)
+		var screen_direction := Vector2(0, -1)
+		var actual_direction: Vector2 = (
+			(camera.screen_to_world(center + screen_direction * 100.0) - world_center).normalized()
+		)
+		var expected_direction: Vector2 = (
+			CameraCoordinates
+			. screen_direction_to_world_direction(screen_direction, orientation)
+			. normalized()
+		)
+		a.check(
+			actual_direction.dot(expected_direction) > 0.99,
+			"orientation %d screen-up maps to correct world direction" % orientation
+		)
+
+	var hud_rect_after: Rect2 = hud.top_bar.get_global_rect()
+	a.approx(hud_rect_after.position.x, hud_rect.position.x, 0.001, "HUD top bar X does not rotate")
+	a.approx(hud_rect_after.position.y, hud_rect.position.y, 0.001, "HUD top bar Y does not rotate")
+
+	var start_zoom: float = camera.zoom.x
+	camera.apply_zoom(1, camera.get_viewport_rect().size * 0.5)
+	a.check(camera.zoom.x > start_zoom, "mouse wheel zoom in increases zoom")
+	camera.apply_zoom(-1, camera.get_viewport_rect().size * 0.5)
+	a.approx(camera.zoom.x, start_zoom, 0.001, "mouse wheel zoom out reverses zoom")
+	camera.center_on(Vector2(1.0e6, 1.0e6))
+	var limits: Rect2 = session.grid.world_bounds().grow(camera.limit_margin)
+	a.check(limits.has_point(camera.position), "camera limits keep position near the map")
+
+	# Selection and placement coordinate checks at all four orientations.
+	var villager: Villager = session.population_manager.get_all_nodes()[0]
+	var villager_id: int = villager.data.id
+	for orientation: int in range(4):
+		camera.set_orientation(orientation)
+		await session.get_tree().process_frame
+		var screen_point: Vector2 = CameraCoordinates.world_to_screen(
+			villager.global_position, camera
+		)
+		var drag_rect := Rect2(screen_point - Vector2(18, 18), Vector2(36, 36))
+		session.selection_controller.call("_select_villagers_in_rect", drag_rect, false)
+		a.check(
+			session.selection_controller.get_selected_villager_ids().has(villager_id),
+			"orientation %d drag selection finds villager" % orientation
+		)
+
+	var free_cell: Vector2i = _find_free_house_cell(session)
+	a.check(free_cell.x >= 0, "found a free grass cell for placement test")
+	if free_cell.x >= 0:
+		session.placement_manager.begin("house")
+		for orientation: int in range(4):
+			camera.set_orientation(orientation)
+			await session.get_tree().process_frame
+			var cell_world: Vector2 = session.grid.cell_to_world(free_cell)
+			var screen_point: Vector2 = camera.world_to_screen(cell_world)
+			var world_back: Vector2 = camera.screen_to_world(screen_point)
+			session.placement_manager.set_hover_world(world_back)
+			var status: Dictionary = session.placement_manager.get_status()
+			a.check(
+				bool(status.get("valid", false)),
+				"orientation %d placement preview is valid" % orientation
+			)
+			a.equal(
+				session.grid.world_to_cell(world_back),
+				free_cell,
+				"orientation %d placement maps to same logical cell" % orientation
+			)
+		session.placement_manager.cancel()
+
+	camera.set_orientation(0)
+	camera.restore(original)
+	await session.get_tree().process_frame
+	session.selection_controller.clear_selection()
+
+
+func _find_free_house_cell(session: GameSession) -> Vector2i:
+	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(2, 20):
+		for y: int in range(center.y - radius, center.y + radius + 1):
+			for x: int in range(center.x - radius, center.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if (
+					session.grid.is_inside(cell)
+					and bool(
+						session.building_manager.validate_placement("house", cell, 0).get(
+							"ok", false
+						)
+					)
+				):
+					return cell
+	return Vector2i(-1, -1)

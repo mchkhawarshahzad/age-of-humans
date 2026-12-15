@@ -1,0 +1,6 @@
+[
+  {"id": "grass", "enum_value": 0, "display_name": "Grassland", "walkable": true, "color": "#547a45"},
+  {"id": "forest", "enum_value": 1, "display_name": "Forest floor", "walkable": true, "color": "#3f6037"},
+  {"id": "stone", "enum_value": 2, "display_name": "Stone deposit", "walkable": false, "color": "#777b74"},
+  {"id": "water", "enum_value": 3, "display_name": "Water", "walkable": false, "color": "#315d78"}
+]

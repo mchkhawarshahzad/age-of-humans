@@ -1,0 +1,42 @@
+; Age of Humans — Prototype 0.1: The First Settlement
+; Godot 4 project configuration. All gameplay code is original GDScript.
+
+config_version=5
+
+[application]
+
+config/name="Age of Humans"
+config/description="A medieval civilization and kingdom-building RTS."
+config/version="0.1.0"
+run/main_scene="res://scenes/main/Main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/show_image=false
+
+[autoload]
+
+GameSettings="*res://scripts/core/GameSettings.gd"
+EventBus="*res://scripts/core/EventBus.gd"
+SimulationManager="*res://scripts/core/SimulationManager.gd"
+SaveManager="*res://scripts/save_system/SaveManager.gd"
+GameManager="*res://scripts/core/GameManager.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=false

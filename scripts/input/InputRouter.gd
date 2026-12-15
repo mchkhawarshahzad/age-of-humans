@@ -1,0 +1,78 @@
+class_name InputRouter
+extends Node
+
+## Global keyboard and mouse-wheel bindings. Camera panning uses polled keys in
+## CameraController; discrete actions are routed through EventBus commands.
+
+var camera_controller: CameraController = null
+var placement_manager: PlacementManager = null
+
+
+func setup(camera: CameraController, placement: PlacementManager) -> void:
+	camera_controller = camera
+	placement_manager = placement
+	set_process_unhandled_input(true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+		if not mouse_event.pressed:
+			return
+		if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_controller.apply_zoom(1, mouse_event.position)
+			get_viewport().set_input_as_handled()
+		elif mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_controller.apply_zoom(-1, mouse_event.position)
+			get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	var code: int = key_event.keycode
+	if key_event.ctrl_pressed:
+		match code:
+			KEY_S:
+				EventBus.command_save_game.emit()
+				get_viewport().set_input_as_handled()
+				return
+			KEY_L:
+				EventBus.command_load_game.emit()
+				get_viewport().set_input_as_handled()
+				return
+			KEY_N:
+				EventBus.command_new_game.emit()
+				get_viewport().set_input_as_handled()
+				return
+	match code:
+		KEY_E:
+			EventBus.command_rotate_camera.emit(1)
+		KEY_Q:
+			EventBus.command_rotate_camera.emit(-1)
+		KEY_R:
+			EventBus.command_rotate_building.emit()
+		KEY_ESCAPE:
+			EventBus.command_cancel.emit()
+		KEY_SPACE:
+			EventBus.command_center_selection.emit()
+		KEY_1:
+			EventBus.command_tool_selected.emit(GameEnums.Tool.SELECT)
+		KEY_2:
+			EventBus.command_tool_selected.emit(GameEnums.Tool.MOVE)
+		KEY_3:
+			EventBus.command_tool_selected.emit(GameEnums.Tool.GATHER)
+		KEY_4:
+			EventBus.command_tool_selected.emit(GameEnums.Tool.BUILD)
+		KEY_F1:
+			EventBus.command_speed_selected.emit(1.0)
+		KEY_F2:
+			EventBus.command_speed_selected.emit(2.0)
+		KEY_F3:
+			EventBus.command_speed_selected.emit(4.0)
+		KEY_0, KEY_P:
+			EventBus.command_speed_selected.emit(0.0)
+		_:
+			return
+	get_viewport().set_input_as_handled()

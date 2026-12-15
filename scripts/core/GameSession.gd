@@ -1,0 +1,415 @@
+class_name GameSession
+extends Node2D
+
+## Composition root for one playable session. It wires independent systems,
+## routes UI commands, and coordinates save/load. It does not own subsystem state.
+
+var config: ConfigRepository = null
+var id_generator: IdGenerator = null
+var grid: GridManager = null
+var navigation: AStarNavigationService = null
+var world_view: WorldView = null
+var world_manager: WorldManager = null
+var resource_manager: ResourceManager = null
+var season_manager: SeasonManager = null
+var calendar_manager: CalendarManager = null
+var building_manager: BuildingManager = null
+var population_manager: PopulationManager = null
+var construction_manager: ConstructionManager = null
+var placement_manager: PlacementManager = null
+var woodcutting_system: WoodcuttingSystem = null
+var subsistence_system: SubsistenceSystem = null
+var camera_controller: CameraController = null
+var selection_controller: SelectionController = null
+var input_router: InputRouter = null
+var hud: HUD = null
+var resource_definitions: Array[ResourceDefinition] = []
+var profession_definitions: Array[ProfessionDefinition] = []
+var building_definitions: Array[BuildingDefinition] = []
+var season_definitions: Array[SeasonDefinition] = []
+var terrain_definitions: Array[TerrainDefinition] = []
+var starting_inventory: Dictionary = {}
+
+
+func _ready() -> void:
+	_build_systems()
+	_connect_signals()
+	GameManager.register_session(self)
+	start_new_game(GameSettings.get_default_seed())
+
+
+func _build_systems() -> void:
+	config = GameSettings.config
+	resource_definitions = DefinitionRepository.load_resources()
+	profession_definitions = DefinitionRepository.load_professions()
+	building_definitions = DefinitionRepository.load_buildings()
+	season_definitions = DefinitionRepository.load_seasons()
+	terrain_definitions = DefinitionRepository.load_terrains()
+	starting_inventory = config.get_dictionary(
+		"economy.starting_inventory", {"wood": 100, "stone": 50, "food": 100}
+	)
+
+	grid = GridManager.new()
+	grid.setup(
+		Vector2i(config.get_int("world.width", 128), config.get_int("world.height", 128)),
+		config.get_float("world.cell_size", 32.0)
+	)
+	navigation = AStarNavigationService.new()
+	navigation.setup(grid)
+
+	var building_definition_map: Dictionary = {}
+	for definition: BuildingDefinition in building_definitions:
+		building_definition_map[definition.id] = definition
+
+	world_view = WorldView.new()
+	world_view.name = "WorldView"
+	add_child(world_view)
+	world_view.setup(grid, terrain_definitions, building_definition_map)
+
+	world_manager = WorldManager.new()
+	world_manager.name = "WorldManager"
+	add_child(world_manager)
+	world_manager.setup(grid, config, world_view, navigation)
+
+	resource_manager = ResourceManager.new()
+	resource_manager.name = "ResourceManager"
+	add_child(resource_manager)
+	resource_manager.setup(resource_definitions, starting_inventory)
+
+	season_manager = SeasonManager.new()
+	season_manager.name = "SeasonManager"
+	add_child(season_manager)
+	season_manager.setup(season_definitions, config)
+
+	calendar_manager = CalendarManager.new()
+	calendar_manager.name = "CalendarManager"
+	add_child(calendar_manager)
+	calendar_manager.setup(GameClock.new(), season_manager, config)
+
+	id_generator = IdGenerator.new()
+	building_manager = BuildingManager.new()
+	building_manager.name = "BuildingManager"
+	add_child(building_manager)
+	building_manager.setup(
+		building_definitions, grid, navigation, world_manager, world_view, id_generator
+	)
+
+	population_manager = PopulationManager.new()
+	population_manager.name = "PopulationManager"
+	add_child(population_manager)
+	population_manager.setup(
+		config,
+		profession_definitions,
+		id_generator,
+		navigation,
+		world_manager,
+		world_view.units_layer,
+		season_manager
+	)
+
+	construction_manager = ConstructionManager.new()
+	construction_manager.name = "ConstructionManager"
+	add_child(construction_manager)
+	construction_manager.setup(
+		building_manager, resource_manager, population_manager, season_manager, id_generator, config
+	)
+
+	placement_manager = PlacementManager.new()
+	placement_manager.name = "PlacementManager"
+	add_child(placement_manager)
+	placement_manager.setup(
+		building_manager, resource_manager, construction_manager, grid, world_view.placement_preview
+	)
+
+	woodcutting_system = WoodcuttingSystem.new()
+	woodcutting_system.name = "WoodcuttingSystem"
+	add_child(woodcutting_system)
+	woodcutting_system.setup(
+		world_manager,
+		population_manager,
+		resource_manager,
+		season_manager,
+		config,
+		_get_profession("woodcutter")
+	)
+
+	subsistence_system = SubsistenceSystem.new()
+	subsistence_system.name = "SubsistenceSystem"
+	add_child(subsistence_system)
+	subsistence_system.setup(
+		resource_manager, population_manager, season_manager, calendar_manager, config
+	)
+
+	camera_controller = CameraController.new()
+	camera_controller.name = "CameraController"
+	add_child(camera_controller)
+	camera_controller.setup(grid, config)
+
+	hud = HUD.new()
+	hud.name = "HUD"
+	hud.setup(
+		resource_manager,
+		population_manager,
+		building_manager,
+		calendar_manager,
+		world_manager,
+		grid,
+		camera_controller,
+		placement_manager
+	)
+
+	selection_controller = SelectionController.new()
+	selection_controller.name = "SelectionController"
+	add_child(selection_controller)
+	selection_controller.setup(
+		camera_controller,
+		grid,
+		population_manager,
+		building_manager,
+		placement_manager,
+		world_view,
+		hud
+	)
+	add_child(hud)
+
+	input_router = InputRouter.new()
+	input_router.name = "InputRouter"
+	add_child(input_router)
+	input_router.setup(camera_controller, placement_manager)
+
+
+func _get_profession(profession_id: String) -> ProfessionDefinition:
+	for definition: ProfessionDefinition in profession_definitions:
+		if definition.id == profession_id:
+			return definition
+	return null
+
+
+func _connect_signals() -> void:
+	SimulationManager.simulation_tick.connect(_on_simulation_tick)
+	calendar_manager.day_passed.connect(subsistence_system.on_day_passed)
+	calendar_manager.day_passed.connect(population_manager.on_day_passed)
+	season_manager.season_changed.connect(_on_season_modifiers_changed)
+	EventBus.camera_orientation_changed.connect(_on_camera_orientation_changed)
+	EventBus.command_tool_selected.connect(_on_tool_selected)
+	EventBus.command_build_selected.connect(_on_build_selected)
+	EventBus.command_build_cancelled.connect(_on_cancel)
+	EventBus.command_assign_builders.connect(_on_assign_builders)
+	EventBus.command_speed_selected.connect(_on_speed_selected)
+	EventBus.command_new_game.connect(_on_new_game)
+	EventBus.command_save_game.connect(_on_save_game)
+	EventBus.command_load_game.connect(_on_load_game)
+	EventBus.command_center_selection.connect(_on_center_selection)
+	EventBus.command_rotate_building.connect(_on_rotate_building)
+	EventBus.command_rotate_camera.connect(_on_rotate_camera)
+	EventBus.command_cancel.connect(_on_cancel)
+
+
+func start_new_game(seed_value: int) -> bool:
+	if world_manager == null:
+		return false
+	placement_manager.cancel()
+	selection_controller.clear_selection()
+	population_manager.clear()
+	building_manager.clear()
+	construction_manager.reset()
+	id_generator.restore(1)
+	if not world_manager.generate(seed_value):
+		return false
+	resource_manager.restore({"inventory": starting_inventory, "applied_sources": []})
+	SimulationManager.set_speed(config.get_float("simulation.default_speed", 1.0))
+	SimulationManager.set_paused(false)
+	calendar_manager.reset()
+
+	var keep_origin: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	var keep: BuildingInstance = building_manager.add_building(
+		"keep", keep_origin, 0, GameEnums.BuildingState.COMPLETE, false, 1.0, -1, true
+	)
+	if keep == null:
+		push_error("GameSession: could not place the starting keep.")
+		return false
+	var spawn_origin: Vector2i = config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var villager_count: int = config.get_int("game.starting_villagers", 5)
+	if not population_manager.spawn_starting_population(
+		villager_count, spawn_origin, seed_value, keep.id
+	):
+		return false
+	var initial_camera: Dictionary = {
+		"position": [grid.cell_to_world(spawn_origin).x, grid.cell_to_world(spawn_origin).y],
+		"orientation": 0,
+		"zoom": config.get_float("camera.initial_zoom", 1.0),
+	}
+	camera_controller.restore(initial_camera)
+	population_manager.set_camera_rotation(camera_controller.rotation)
+	world_view.set_season_tint(season_manager.get_tint())
+	hud.set_active_building("")
+	hud.refresh()
+	return true
+
+
+func _on_simulation_tick(step: float) -> void:
+	calendar_manager.on_simulation_tick(step)
+	population_manager.on_simulation_tick(step)
+	woodcutting_system.on_simulation_tick(step)
+	construction_manager.on_simulation_tick(step)
+	hud.refresh()
+
+
+func _on_season_modifiers_changed(_season_id: String, _year: int, _day: int) -> void:
+	world_view.set_season_tint(season_manager.get_tint())
+	hud.minimap.set_season_tint(season_manager.get_tint())
+
+
+func _on_camera_orientation_changed(_orientation: int, radians: float) -> void:
+	population_manager.set_camera_rotation(radians)
+
+
+func _on_tool_selected(tool_id: int) -> void:
+	if tool_id == GameEnums.Tool.BUILD and not placement_manager.is_active():
+		var definitions: Array[BuildingDefinition] = building_manager.get_buildable_definitions()
+		if not definitions.is_empty():
+			_on_build_selected(definitions[0].id)
+			return
+	selection_controller.set_tool(tool_id)
+
+
+func _on_build_selected(definition_id: String) -> void:
+	if placement_manager.begin(definition_id):
+		selection_controller.set_tool(GameEnums.Tool.BUILD)
+		hud.set_active_building(definition_id)
+
+
+func _on_cancel() -> void:
+	placement_manager.cancel()
+	hud.set_active_building("")
+	selection_controller.set_tool(GameEnums.Tool.SELECT)
+	population_manager.cancel_tasks(selection_controller.get_selected_villager_ids())
+
+
+func _on_assign_builders() -> void:
+	var building_id: int = selection_controller.get_selected_building_id()
+	if building_id < 0:
+		for instance: BuildingInstance in building_manager.get_all():
+			if instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION:
+				building_id = instance.id
+				break
+	if building_id < 0:
+		EventBus.notify("No construction site available.", GameEnums.NotificationKind.WARNING)
+		return
+	var assigned: int = construction_manager.assign_builders_to_building(
+		building_id, selection_controller.get_selected_villager_ids()
+	)
+	if assigned > 0:
+		EventBus.notify("%d builder(s) assigned." % assigned, GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify("No builders could be assigned.", GameEnums.NotificationKind.WARNING)
+
+
+func _on_speed_selected(speed: float) -> void:
+	SimulationManager.set_speed(speed)
+
+
+func _on_new_game() -> void:
+	GameManager.start_new_game(int(Time.get_unix_time_from_system()))
+
+
+func _on_save_game() -> void:
+	GameManager.save_game()
+
+
+func _on_load_game() -> void:
+	GameManager.load_game()
+
+
+func _on_center_selection() -> void:
+	selection_controller.center_on_selection()
+
+
+func _on_rotate_building() -> void:
+	placement_manager.rotate()
+
+
+func _on_rotate_camera(direction: int) -> void:
+	camera_controller.rotate(direction)
+
+
+func serialize() -> Dictionary:
+	var population_state: Dictionary = population_manager.serialize()
+	return {
+		"map_seed": world_manager.seed_value,
+		"next_id": id_generator.serialize(),
+		"simulation": SimulationManager.serialize(),
+		"calendar": calendar_manager.serialize(),
+		"world": world_manager.serialize(),
+		"resources": resource_manager.serialize(),
+		"population": {"needs_cursor": int(population_state.get("needs_cursor", 0))},
+		"villagers": population_state["villagers"],
+		"buildings": building_manager.serialize(),
+		"camera": camera_controller.serialize(),
+		"settings":
+		{
+			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
+			"days_per_season": config.get_int("calendar.days_per_season", 30),
+			"seconds_per_day": config.get_float("calendar.seconds_per_day", 8.0),
+			"fixed_step": config.get_float("simulation.fixed_step", 0.1),
+		},
+	}
+
+
+func restore_state(state: Dictionary) -> bool:
+	var validation: Dictionary = SaveValidator.validate(state)
+	if not bool(validation.get("ok", false)):
+		push_warning(
+			"GameSession: rejected invalid save: " + String(validation.get("error", "unknown"))
+		)
+		return false
+	placement_manager.cancel()
+	selection_controller.clear_selection()
+	population_manager.clear()
+	building_manager.clear()
+	construction_manager.reset()
+	id_generator.restore(maxi(1, int(state.get("next_id", 1))))
+	if not world_manager.restore(state["world"]):
+		return false
+	if not resource_manager.restore(state["resources"]):
+		return false
+	if not SimulationManager.restore(state["simulation"]):
+		return false
+	if not calendar_manager.restore(state["calendar"]):
+		return false
+	if not building_manager.restore(state["buildings"]):
+		return false
+	var population_state: Dictionary = {
+		"villagers": state["villagers"],
+		"needs_cursor": int((state.get("population", {}) as Dictionary).get("needs_cursor", 0)),
+	}
+	if not population_manager.restore(population_state):
+		return false
+	construction_manager.reconcile_assignments()
+	if not camera_controller.restore(state["camera"]):
+		return false
+	population_manager.set_camera_rotation(camera_controller.rotation)
+	world_view.set_season_tint(season_manager.get_tint())
+	hud.minimap.set_season_tint(season_manager.get_tint())
+	var settings: Dictionary = state["settings"]
+	camera_controller.edge_scroll_enabled = bool(settings.get("edge_scroll_enabled", true))
+	selection_controller.clear_selection()
+	hud.set_active_building("")
+	hud.refresh()
+	return true
+
+
+func get_debug_snapshot() -> Dictionary:
+	return {
+		"world": world_manager.get_snapshot(),
+		"inventory": resource_manager.get_snapshot(),
+		"villagers": population_manager.serialize()["villagers"],
+		"buildings": building_manager.serialize(),
+		"calendar": calendar_manager.serialize(),
+		"camera": camera_controller.get_state(),
+		"selection":
+		{
+			"villagers": selection_controller.get_selected_villager_ids(),
+			"building": selection_controller.get_selected_building_id(),
+		},
+	}

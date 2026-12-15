@@ -1,0 +1,172 @@
+class_name CameraController
+extends Camera2D
+
+## RTS camera: WASD/edge pan, discrete four-way rotation, zoom and limits.
+## The HUD is a CanvasLayer and is therefore unaffected by this rotation.
+
+var grid: GridManager = null
+var config: ConfigRepository = null
+var orientation: int = 0
+var pan_speed: float = 480.0
+var edge_scroll_speed: float = 420.0
+var edge_margin: float = 14.0
+var edge_scroll_enabled: bool = true
+var zoom_min: float = 0.5
+var zoom_max: float = 2.5
+var zoom_step: float = 0.12
+var limit_margin: float = 96.0
+
+
+func setup(grid_manager: GridManager, game_config: ConfigRepository) -> void:
+	grid = grid_manager
+	config = game_config
+	pan_speed = config.get_float("camera.pan_speed", 480.0)
+	edge_scroll_speed = config.get_float("camera.edge_scroll_speed", 420.0)
+	edge_margin = config.get_float("camera.edge_margin", 14.0)
+	edge_scroll_enabled = config.get_bool("camera.edge_scroll_enabled", true)
+	zoom_min = maxf(0.1, config.get_float("camera.zoom_min", 0.5))
+	zoom_max = maxf(zoom_min + 0.1, config.get_float("camera.zoom_max", 2.5))
+	zoom_step = maxf(0.01, config.get_float("camera.zoom_step", 0.12))
+	limit_margin = config.get_float("camera.limit_margin", 96.0)
+	var initial_zoom: float = clampf(
+		config.get_float("camera.initial_zoom", 1.0), zoom_min, zoom_max
+	)
+	zoom = Vector2(initial_zoom, initial_zoom)
+	enabled = true
+	ignore_rotation = false
+	_apply_limits()
+	position = grid.cell_to_world(Vector2i(grid.size.x / 2, grid.size.y / 2))
+	set_orientation(0, false)
+	set_process(true)
+
+
+func _apply_limits() -> void:
+	if grid == null:
+		return
+	var bounds: Rect2 = grid.world_bounds().grow(limit_margin)
+	limit_left = int(bounds.position.x)
+	limit_top = int(bounds.position.y)
+	limit_right = int(bounds.end.x)
+	limit_bottom = int(bounds.end.y)
+
+
+func _process(delta: float) -> void:
+	if grid == null:
+		return
+	var screen_direction := Vector2.ZERO
+	var using_edge_scroll: bool = false
+	if Input.is_key_pressed(KEY_W):
+		screen_direction.y -= 1.0
+	if Input.is_key_pressed(KEY_S):
+		screen_direction.y += 1.0
+	if Input.is_key_pressed(KEY_A):
+		screen_direction.x -= 1.0
+	if Input.is_key_pressed(KEY_D):
+		screen_direction.x += 1.0
+	if screen_direction == Vector2.ZERO and edge_scroll_enabled:
+		screen_direction = _edge_direction()
+		using_edge_scroll = screen_direction != Vector2.ZERO
+	if screen_direction == Vector2.ZERO:
+		return
+	var world_direction: Vector2 = CameraCoordinates.screen_direction_to_world_direction(
+		screen_direction.normalized(), orientation
+	)
+	var speed: float = edge_scroll_speed if using_edge_scroll else pan_speed
+	position = _clamp_position(position + world_direction * speed * delta / maxf(0.1, zoom.x))
+
+
+func _edge_direction() -> Vector2:
+	var viewport: Viewport = get_viewport()
+	if viewport == null or viewport.gui_get_hovered_control() != null:
+		return Vector2.ZERO
+	var mouse: Vector2 = viewport.get_mouse_position()
+	var size: Vector2 = get_viewport_rect().size
+	if mouse.x < 0.0 or mouse.y < 0.0 or mouse.x > size.x or mouse.y > size.y:
+		return Vector2.ZERO
+	var result := Vector2.ZERO
+	if mouse.x <= edge_margin:
+		result.x -= 1.0
+	elif mouse.x >= size.x - edge_margin:
+		result.x += 1.0
+	if mouse.y <= edge_margin:
+		result.y -= 1.0
+	elif mouse.y >= size.y - edge_margin:
+		result.y += 1.0
+	return result
+
+
+func _clamp_position(value: Vector2) -> Vector2:
+	var bounds: Rect2 = grid.world_bounds().grow(limit_margin)
+	var safe_end: Vector2 = bounds.end - Vector2(0.001, 0.001)
+	return Vector2(
+		clampf(value.x, bounds.position.x, safe_end.x),
+		clampf(value.y, bounds.position.y, safe_end.y)
+	)
+
+
+func set_orientation(new_orientation: int, emit_event: bool = true) -> void:
+	orientation = CameraCoordinates.normalize_orientation(new_orientation)
+	rotation = CameraCoordinates.orientation_to_radians(orientation)
+	if emit_event:
+		EventBus.camera_orientation_changed.emit(orientation, rotation)
+
+
+func rotate(direction: int) -> void:
+	set_orientation(orientation + signi(direction))
+
+
+func apply_zoom(direction: int, screen_position: Vector2) -> void:
+	if direction == 0:
+		return
+	var before: Vector2 = screen_to_world(screen_position)
+	var new_zoom: float = clampf(zoom.x + float(direction) * zoom_step, zoom_min, zoom_max)
+	if is_equal_approx(new_zoom, zoom.x):
+		return
+	zoom = Vector2(new_zoom, new_zoom)
+	var after: Vector2 = screen_to_world(screen_position)
+	position = _clamp_position(position + before - after)
+
+
+func center_on(world_position: Vector2) -> void:
+	position = _clamp_position(world_position)
+
+
+func screen_to_world(screen_position: Vector2) -> Vector2:
+	return CameraCoordinates.screen_to_world(screen_position, self)
+
+
+func world_to_screen(world_position: Vector2) -> Vector2:
+	return CameraCoordinates.world_to_screen(world_position, self)
+
+
+func get_state() -> Dictionary:
+	return {
+		"position": [position.x, position.y],
+		"orientation": orientation,
+		"rotation": rotation,
+		"zoom": zoom.x,
+	}
+
+
+func serialize() -> Dictionary:
+	return {
+		"position": [position.x, position.y],
+		"orientation": orientation,
+		"zoom": zoom.x,
+	}
+
+
+func restore(state: Dictionary) -> bool:
+	if typeof(state) != TYPE_DICTIONARY:
+		return false
+	var raw_position: Variant = state.get("position", [0, 0])
+	if typeof(raw_position) != TYPE_ARRAY:
+		return false
+	var items: Array = raw_position
+	if items.size() < 2:
+		return false
+	var new_zoom: float = clampf(float(state.get("zoom", 1.0)), zoom_min, zoom_max)
+	zoom = Vector2(new_zoom, new_zoom)
+	position = _clamp_position(Vector2(float(items[0]), float(items[1])))
+	set_orientation(int(state.get("orientation", 0)), true)
+	return true

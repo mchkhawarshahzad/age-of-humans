@@ -1,0 +1,20 @@
+# Godot 4 generated files
+.godot/
+.import/
+export.cfg
+export_presets.cfg.user
+*.translation
+*.tmp
+*.bak
+# Build and runtime output
+build/*.pck
+build/*.zip
+build/*.x86_64
+build/godot*
+logs/
+# Python tooling
+__pycache__/
+.venv/
+# OS/editor noise
+.DS_Store
+*.swp

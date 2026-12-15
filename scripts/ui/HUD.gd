@@ -1,0 +1,561 @@
+class_name HUD
+extends CanvasLayer
+
+## Fixed-screen classic RTS HUD. It reads system snapshots and emits commands
+## through EventBus; it never mutates simulation state directly.
+
+var resource_manager: ResourceManager = null
+var population_manager: PopulationManager = null
+var building_manager: BuildingManager = null
+var calendar_manager: CalendarManager = null
+var world_manager: WorldManager = null
+var grid: GridManager = null
+var camera_controller: CameraController = null
+var placement_manager: PlacementManager = null
+
+var root: Control = null
+var top_bar: PanelContainer = null
+var left_panel: PanelContainer = null
+var right_panel: PanelContainer = null
+var bottom_bar: PanelContainer = null
+var notification_box: VBoxContainer = null
+var drag_overlay: DragSelectionOverlay = null
+var minimap: Minimap = null
+
+var top_labels: Dictionary = {}
+var left_labels: Dictionary = {}
+var building_info_label: Label = null
+var placement_status_label: Label = null
+var tool_buttons: Dictionary = {}
+var speed_buttons: Dictionary = {}
+var build_buttons: Dictionary = {}
+var build_menu: VBoxContainer = null
+var _selected_villagers: Array = []
+var _selected_building_id: int = -1
+var _last_minimap_refresh: int = 0
+
+
+func setup(
+	resources: ResourceManager,
+	population: PopulationManager,
+	buildings: BuildingManager,
+	calendar: CalendarManager,
+	world: WorldManager,
+	grid_manager: GridManager,
+	camera: CameraController,
+	placement: PlacementManager
+) -> void:
+	resource_manager = resources
+	population_manager = population
+	building_manager = buildings
+	calendar_manager = calendar
+	world_manager = world
+	grid = grid_manager
+	camera_controller = camera
+	placement_manager = placement
+
+
+func _ready() -> void:
+	_build_ui()
+	_connect_signals()
+	_populate_build_menu()
+	refresh()
+
+
+func _build_ui() -> void:
+	var theme: Theme = ThemeFactory.button_theme()
+	root = Control.new()
+	root.name = "HUDRoot"
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+
+	top_bar = _make_panel("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, 44.0)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 10)
+	top_bar.add_child(top_row)
+	for key: String in ["calendar", "population", "wood", "stone", "food", "iron", "gold", "speed"]:
+		var label := Label.new()
+		label.name = "Top_" + key
+		label.text = key.capitalize()
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_color_override("font_color", ThemeFactory.INK)
+		top_labels[key] = label
+		top_row.add_child(label)
+
+	left_panel = _make_panel("SelectionPanel", Control.PRESET_LEFT_WIDE, 0.0, 44.0, 224.0, -112.0)
+	var left_column := VBoxContainer.new()
+	left_column.add_theme_constant_override("separation", 5)
+	left_panel.add_child(left_column)
+	var left_title := Label.new()
+	left_title.text = "— SELECTED VILLAGER —"
+	left_title.add_theme_font_size_override("font_size", 13)
+	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	left_column.add_child(left_title)
+	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
+		var label := Label.new()
+		label.text = ""
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(196, 0)
+		label.add_theme_font_size_override("font_size", 14)
+		left_labels[key] = label
+		left_column.add_child(label)
+
+	right_panel = _make_panel(
+		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -160.0
+	)
+	var right_column := VBoxContainer.new()
+	right_column.add_theme_constant_override("separation", 6)
+	right_panel.add_child(right_column)
+	var build_title := Label.new()
+	build_title.text = "— CONSTRUCTION —"
+	build_title.add_theme_font_size_override("font_size", 13)
+	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	right_column.add_child(build_title)
+	build_menu = VBoxContainer.new()
+	build_menu.name = "BuildMenu"
+	build_menu.add_theme_constant_override("separation", 4)
+	right_column.add_child(build_menu)
+	var info_title := Label.new()
+	info_title.text = "— SELECTED BUILDING —"
+	info_title.add_theme_font_size_override("font_size", 13)
+	info_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	right_column.add_child(info_title)
+	building_info_label = Label.new()
+	building_info_label.text = "None"
+	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_info_label.custom_minimum_size = Vector2(210, 70)
+	right_column.add_child(building_info_label)
+	var assign_button := Button.new()
+	assign_button.text = "Assign Builders"
+	assign_button.theme = theme
+	assign_button.pressed.connect(Callable(self, "_on_assign_builders"))
+	right_column.add_child(assign_button)
+	placement_status_label = Label.new()
+	placement_status_label.text = ""
+	placement_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	placement_status_label.custom_minimum_size = Vector2(210, 46)
+	placement_status_label.add_theme_font_size_override("font_size", 12)
+	right_column.add_child(placement_status_label)
+
+	bottom_bar = _make_panel("BottomToolbar", Control.PRESET_BOTTOM_WIDE, 0.0, -112.0, 0.0, 0.0)
+	var bottom_column := VBoxContainer.new()
+	bottom_column.add_theme_constant_override("separation", 6)
+	bottom_bar.add_child(bottom_column)
+	var tool_row := HBoxContainer.new()
+	tool_row.add_theme_constant_override("separation", 6)
+	bottom_column.add_child(tool_row)
+	var tools: Array = [
+		[GameEnums.Tool.SELECT, "Select [1]"],
+		[GameEnums.Tool.MOVE, "Move [2]"],
+		[GameEnums.Tool.GATHER, "Gather [3]"],
+		[GameEnums.Tool.BUILD, "Build [4]"],
+	]
+	for entry: Array in tools:
+		var tool_id: int = int(entry[0])
+		var button := _make_button(String(entry[1]), theme, true)
+		button.pressed.connect(Callable(self, "_on_tool_button").bind(tool_id))
+		tool_buttons[tool_id] = button
+		tool_row.add_child(button)
+	var cancel_button := _make_button("Cancel [Esc]", theme, false)
+	cancel_button.pressed.connect(Callable(self, "_on_cancel"))
+	tool_row.add_child(cancel_button)
+	var speed_row := HBoxContainer.new()
+	speed_row.add_theme_constant_override("separation", 6)
+	bottom_column.add_child(speed_row)
+	var speed_label := Label.new()
+	speed_label.text = "Speed:"
+	speed_label.add_theme_font_size_override("font_size", 13)
+	speed_row.add_child(speed_label)
+	var speeds: Array = [[0.0, "Pause"], [1.0, "1x"], [2.0, "2x"], [4.0, "4x"]]
+	for entry: Array in speeds:
+		var speed_value: float = float(entry[0])
+		var button := _make_button(String(entry[1]), theme, true)
+		button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
+		speed_buttons[speed_value] = button
+		speed_row.add_child(button)
+	var session_row := HBoxContainer.new()
+	session_row.add_theme_constant_override("separation", 6)
+	bottom_column.add_child(session_row)
+	var new_button := _make_button("New", theme, false)
+	new_button.pressed.connect(Callable(self, "_on_new_game"))
+	session_row.add_child(new_button)
+	var save_button := _make_button("Save [Ctrl+S]", theme, false)
+	save_button.pressed.connect(Callable(self, "_on_save_game"))
+	session_row.add_child(save_button)
+	var load_button := _make_button("Load [Ctrl+L]", theme, false)
+	load_button.pressed.connect(Callable(self, "_on_load_game"))
+	session_row.add_child(load_button)
+	var hint := Label.new()
+	hint.text = "WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color("#bda981"))
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	session_row.add_child(hint)
+
+	minimap = Minimap.new()
+	minimap.name = "Minimap"
+	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	minimap.offset_left = -208.0
+	minimap.offset_top = -264.0
+	minimap.offset_right = -8.0
+	minimap.offset_bottom = -120.0
+	minimap.setup(world_manager, grid, camera_controller, building_manager)
+	root.add_child(minimap)
+
+	notification_box = VBoxContainer.new()
+	notification_box.name = "Notifications"
+	notification_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notification_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	notification_box.offset_left = -190.0
+	notification_box.offset_right = 190.0
+	notification_box.offset_top = 52.0
+	notification_box.offset_bottom = 170.0
+	notification_box.add_theme_constant_override("separation", 3)
+	root.add_child(notification_box)
+
+	drag_overlay = DragSelectionOverlay.new()
+	drag_overlay.name = "DragSelectionOverlay"
+	root.add_child(drag_overlay)
+	_on_tool_changed(GameEnums.Tool.SELECT)
+
+
+func _make_panel(
+	panel_name: String, preset: int, left: float, top: float, right: float, bottom: float
+) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = panel_name
+	panel.set_anchors_preset(preset)
+	panel.offset_left = left
+	panel.offset_top = top
+	panel.offset_right = right
+	panel.offset_bottom = bottom
+	panel.add_theme_stylebox_override("panel", ThemeFactory.panel_style())
+	root.add_child(panel)
+	return panel
+
+
+func _make_button(text: String, theme: Theme, toggle: bool) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.theme = theme
+	button.toggle_mode = toggle
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(88, 30)
+	return button
+
+
+func _populate_build_menu() -> void:
+	if build_menu == null or building_manager == null:
+		return
+	for child: Node in build_menu.get_children():
+		child.queue_free()
+	var theme: Theme = ThemeFactory.button_theme()
+	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
+		var button := _make_button(_building_button_text(definition), theme, true)
+		button.custom_minimum_size = Vector2(212, 32)
+		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
+		build_buttons[definition.id] = button
+		build_menu.add_child(button)
+
+
+func _building_button_text(definition: BuildingDefinition) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for resource_id: Variant in definition.costs.keys():
+		parts.append(
+			(
+				"%d %s"
+				% [
+					int(definition.costs[resource_id]),
+					(
+						resource_manager.get_display_name(String(resource_id))
+						if resource_manager != null
+						else String(resource_id)
+					)
+				]
+			)
+		)
+	return definition.display_name + (" · " + ", ".join(parts) if not parts.is_empty() else "")
+
+
+func _connect_signals() -> void:
+	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
+	EventBus.resource_gained.connect(_on_resource_gained)
+	EventBus.season_changed.connect(_on_season_changed)
+	EventBus.day_passed.connect(_on_day_passed)
+	EventBus.simulation_speed_changed.connect(_on_speed_changed)
+	EventBus.selection_changed.connect(_on_selection_changed)
+	EventBus.villager_state_changed.connect(_on_villager_state_changed)
+	EventBus.building_placed.connect(_on_building_placed)
+	EventBus.building_completed.connect(_on_building_completed)
+	EventBus.notification.connect(show_notification)
+	EventBus.tool_changed.connect(_on_tool_changed)
+	EventBus.placement_invalid.connect(_on_placement_invalid)
+	EventBus.command_build_selected.connect(_on_build_selected_command)
+
+
+func refresh() -> void:
+	if top_bar == null:
+		return
+	_update_top_bar()
+	_update_selection_panel()
+	_update_building_panel()
+	_update_placement_status()
+	var now: int = Time.get_ticks_msec()
+	if now - _last_minimap_refresh > 750:
+		_last_minimap_refresh = now
+		minimap.refresh()
+
+
+func _update_top_bar() -> void:
+	if calendar_manager == null or resource_manager == null or population_manager == null:
+		return
+	var calendar: Dictionary = calendar_manager.get_snapshot()
+	top_labels["calendar"].text = (
+		"%s · Year %d · Day %d"
+		% [
+			String(calendar.get("season_name", "Spring")),
+			int(calendar.get("year", 1)),
+			int(calendar.get("day", 1))
+		]
+	)
+	top_labels["population"].text = "Population  %d" % population_manager.get_population_count()
+	var inventory: Dictionary = resource_manager.get_snapshot()
+	for key: String in ["wood", "stone", "food", "iron", "gold"]:
+		top_labels[key].text = "%s  %d" % [key.capitalize(), int(inventory.get(key, 0))]
+	top_labels["speed"].text = "Speed  %s" % SimulationManager.get_speed_label()
+	_update_speed_buttons()
+
+
+func _update_selection_panel() -> void:
+	if population_manager == null:
+		return
+	if _selected_villagers.is_empty():
+		left_labels["name"].text = "No villager selected."
+		for key: String in ["profession", "health", "needs", "task", "movement"]:
+			left_labels[key].text = ""
+		return
+	if _selected_villagers.size() > 1:
+		left_labels["name"].text = "%d villagers selected" % _selected_villagers.size()
+		left_labels["profession"].text = "Group command ready."
+		left_labels["health"].text = ""
+		left_labels["needs"].text = ""
+		left_labels["task"].text = "Left-drag to select; right-click to move."
+		left_labels["movement"].text = ""
+		return
+	var info: Dictionary = population_manager.get_villager_info(int(_selected_villagers[0]))
+	if info.is_empty():
+		return
+	left_labels["name"].text = String(info["name"])
+	left_labels["profession"].text = "Profession: %s" % String(info["profession"])
+	left_labels["health"].text = (
+		"Health: %d%%    Morale: %d%%" % [int(info["health"]), int(info["morale"])]
+	)
+	left_labels["needs"].text = (
+		"Hunger: %d    Warmth: %d" % [int(info["hunger"]), int(info["warmth"])]
+	)
+	left_labels["task"].text = "Task: %s" % String(info["task"])
+	left_labels["movement"].text = "Movement: %s" % String(info["movement"])
+
+
+func _update_building_panel() -> void:
+	if building_manager == null or building_info_label == null:
+		return
+	if _selected_building_id < 0:
+		building_info_label.text = "None"
+		return
+	var info: Dictionary = building_manager.get_building_info(_selected_building_id)
+	if info.is_empty():
+		building_info_label.text = "None"
+		return
+	var state_text: String = (
+		"Complete"
+		if int(info["state"]) == GameEnums.BuildingState.COMPLETE
+		else "Under construction"
+	)
+	building_info_label.text = (
+		"%s\nState: %s\nProgress: %d%%\nBuilders: %d"
+		% [
+			String(info["name"]),
+			state_text,
+			int(float(info["progress"]) * 100.0),
+			(info["workers"] as Array).size()
+		]
+	)
+
+
+func _update_placement_status() -> void:
+	if placement_manager == null or placement_status_label == null:
+		return
+	var status: Dictionary = placement_manager.get_status()
+	if not bool(status.get("active", false)):
+		placement_status_label.text = "Choose a building, then left-click a valid grass tile."
+		return
+	var reason: String = String(status.get("reason", ""))
+	var validity: String = "Valid" if bool(status.get("valid", false)) else ("Invalid: " + reason)
+	placement_status_label.text = (
+		"%s · Rotation %d°\n%s"
+		% [String(status.get("name", "")), int(status.get("rotation", 0)) * 90, validity]
+	)
+
+
+func _update_speed_buttons() -> void:
+	var effective: float = SimulationManager.get_effective_speed()
+	for value: Variant in speed_buttons.keys():
+		var button: Button = speed_buttons[value] as Button
+		if button != null:
+			button.set_pressed_no_signal(is_equal_approx(float(value), effective))
+
+
+func set_drag_rect(rect: Rect2, active: bool) -> void:
+	if drag_overlay != null:
+		drag_overlay.set_rect(rect, active)
+
+
+func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:
+	if notification_box == null:
+		return
+	while notification_box.get_child_count() >= 5:
+		var oldest: Node = notification_box.get_child(0)
+		notification_box.remove_child(oldest)
+		oldest.queue_free()
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", _notification_color(kind))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.modulate.a = 0.0
+	notification_box.add_child(label)
+	var tween: Tween = create_tween()
+	tween.tween_property(label, "modulate:a", 1.0, 0.15)
+	await get_tree().create_timer(2.4).timeout
+	if not is_instance_valid(label):
+		return
+	var fade: Tween = create_tween()
+	fade.tween_property(label, "modulate:a", 0.0, 0.35)
+	await fade.finished
+	if is_instance_valid(label):
+		label.queue_free()
+
+
+func _notification_color(kind: int) -> Color:
+	match kind:
+		GameEnums.NotificationKind.SUCCESS:
+			return ThemeFactory.SUCCESS
+		GameEnums.NotificationKind.WARNING:
+			return ThemeFactory.WARNING
+		GameEnums.NotificationKind.ERROR:
+			return ThemeFactory.DANGER
+		_:
+			return ThemeFactory.INK
+
+
+func _on_inventory_changed(_snapshot: Variant) -> void:
+	_update_top_bar()
+
+
+func _on_resource_gained(resource_id: String, amount: int, _reason: String) -> void:
+	var display: String = (
+		resource_manager.get_display_name(resource_id) if resource_manager != null else resource_id
+	)
+	show_notification("+%d %s" % [amount, display], GameEnums.NotificationKind.SUCCESS)
+
+
+func _on_season_changed(season_id: String, year: int) -> void:
+	if minimap != null and calendar_manager != null and calendar_manager.season_manager != null:
+		minimap.set_season_tint(calendar_manager.season_manager.get_tint())
+	show_notification(
+		"%s begins in year %d." % [season_id.capitalize(), year], GameEnums.NotificationKind.INFO
+	)
+	_update_top_bar()
+
+
+func _on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+	_update_top_bar()
+
+
+func _on_speed_changed(_speed: float, _paused: bool) -> void:
+	_update_top_bar()
+
+
+func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
+	_selected_villagers = villager_ids.duplicate()
+	_selected_building_id = building_id
+	_update_selection_panel()
+	_update_building_panel()
+
+
+func _on_villager_state_changed(_villager_id: int) -> void:
+	if _selected_villagers.has(_villager_id):
+		_update_selection_panel()
+
+
+func _on_building_placed(_building_id: int, _definition_id: String) -> void:
+	_update_building_panel()
+	minimap.refresh()
+
+
+func _on_building_completed(_building_id: int) -> void:
+	_update_building_panel()
+	minimap.refresh()
+
+
+func _on_tool_changed(tool_id: int) -> void:
+	for value: Variant in tool_buttons.keys():
+		var button: Button = tool_buttons[value] as Button
+		if button != null:
+			button.set_pressed_no_signal(int(value) == tool_id)
+
+
+func _on_placement_invalid(reason: String) -> void:
+	show_notification(reason, GameEnums.NotificationKind.WARNING)
+
+
+func _on_build_selected_command(definition_id: String) -> void:
+	for value: Variant in build_buttons.keys():
+		var button: Button = build_buttons[value] as Button
+		if button != null:
+			button.set_pressed_no_signal(String(value) == definition_id)
+
+
+func set_active_building(definition_id: String) -> void:
+	for value: Variant in build_buttons.keys():
+		var button: Button = build_buttons[value] as Button
+		if button != null:
+			button.set_pressed_no_signal(String(value) == definition_id)
+
+
+func _on_tool_button(tool_id: int) -> void:
+	EventBus.command_tool_selected.emit(tool_id)
+
+
+func _on_build_button(definition_id: String) -> void:
+	EventBus.command_build_selected.emit(definition_id)
+
+
+func _on_speed_button(speed: float) -> void:
+	EventBus.command_speed_selected.emit(speed)
+
+
+func _on_assign_builders() -> void:
+	EventBus.command_assign_builders.emit()
+
+
+func _on_cancel() -> void:
+	EventBus.command_cancel.emit()
+
+
+func _on_new_game() -> void:
+	EventBus.command_new_game.emit()
+
+
+func _on_save_game() -> void:
+	EventBus.command_save_game.emit()
+
+
+func _on_load_game() -> void:
+	EventBus.command_load_game.emit()

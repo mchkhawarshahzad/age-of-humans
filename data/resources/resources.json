@@ -1,0 +1,15 @@
+[
+  {"id": "wood", "display_name": "Wood", "category": "raw", "stack_limit": 99999, "prototype_enabled": true},
+  {"id": "stone", "display_name": "Stone", "category": "raw", "stack_limit": 99999, "prototype_enabled": true},
+  {"id": "iron", "display_name": "Iron", "category": "raw", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "gold", "display_name": "Gold", "category": "currency", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "food", "display_name": "Food", "category": "consumable", "stack_limit": 99999, "prototype_enabled": true},
+  {"id": "wheat", "display_name": "Wheat", "category": "agricultural", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "flour", "display_name": "Flour", "category": "processed", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "bread", "display_name": "Bread", "category": "processed", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "meat", "display_name": "Meat", "category": "consumable", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "milk", "display_name": "Milk", "category": "consumable", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "cheese", "display_name": "Cheese", "category": "processed", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "apples", "display_name": "Apples", "category": "consumable", "stack_limit": 99999, "prototype_enabled": false},
+  {"id": "leather", "display_name": "Leather", "category": "processed", "stack_limit": 99999, "prototype_enabled": false}
+]

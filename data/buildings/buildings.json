@@ -1,0 +1,72 @@
+[
+  {
+    "id": "keep",
+    "display_name": "Small Keep",
+    "category": "civic",
+    "footprint": [3, 3],
+    "costs": {"wood": 0, "stone": 0},
+    "construction_time": 0.0,
+    "required_workers": 0,
+    "allowed_terrain": ["grass", "forest", "stone"],
+    "visual_scene": "",
+    "housing_capacity": 2,
+    "buildable": false,
+    "description": "The starting seat of the settlement."
+  },
+  {
+    "id": "house",
+    "display_name": "Small House",
+    "category": "housing",
+    "footprint": [2, 2],
+    "costs": {"wood": 25, "stone": 5},
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": ["grass"],
+    "visual_scene": "",
+    "housing_capacity": 4,
+    "buildable": true,
+    "description": "A timber-framed home for villagers."
+  },
+  {
+    "id": "woodcutter",
+    "display_name": "Woodcutter Camp",
+    "category": "production",
+    "footprint": [2, 2],
+    "costs": {"wood": 20, "stone": 0},
+    "construction_time": 10.0,
+    "required_workers": 1,
+    "allowed_terrain": ["grass"],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A work camp supporting the woodcutting profession."
+  },
+  {
+    "id": "storage",
+    "display_name": "Storehouse",
+    "category": "storage",
+    "footprint": [2, 2],
+    "costs": {"wood": 30, "stone": 10},
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": ["grass"],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Central storage. Storage capacity mechanics are deferred."
+  },
+  {
+    "id": "farm",
+    "display_name": "Farm Plot",
+    "category": "agriculture",
+    "footprint": [3, 3],
+    "costs": {"wood": 15, "stone": 0},
+    "construction_time": 10.0,
+    "required_workers": 1,
+    "allowed_terrain": ["grass"],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": false,
+    "description": "Data definition only; farming is deferred."
+  }
+]

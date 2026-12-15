@@ -1,0 +1,129 @@
+class_name PlacementManager
+extends Node
+
+## Player-facing building placement mode: preview, validation, rotation, commit.
+
+var building_manager: BuildingManager = null
+var resource_manager: ResourceManager = null
+var construction_manager: ConstructionManager = null
+var grid: GridManager = null
+var preview: PlacementPreview = null
+
+var active_definition_id: String = ""
+var rotation: int = 0
+var hover_cell: Vector2i = Vector2i.ZERO
+var valid: bool = false
+var reason: String = ""
+var footprint: Vector2i = Vector2i.ONE
+
+
+func setup(
+	buildings: BuildingManager,
+	resources: ResourceManager,
+	construction: ConstructionManager,
+	grid_manager: GridManager,
+	placement_preview: PlacementPreview
+) -> void:
+	building_manager = buildings
+	resource_manager = resources
+	construction_manager = construction
+	grid = grid_manager
+	preview = placement_preview
+
+
+func begin(definition_id: String) -> bool:
+	var definition: BuildingDefinition = building_manager.get_definition(definition_id)
+	if definition == null or not definition.buildable:
+		EventBus.notify("That building cannot be constructed.", GameEnums.NotificationKind.WARNING)
+		return false
+	active_definition_id = definition_id
+	rotation = 0
+	valid = false
+	reason = ""
+	footprint = definition.get_rotated_footprint(rotation)
+	_update_preview()
+	return true
+
+
+func cancel() -> void:
+	active_definition_id = ""
+	valid = false
+	reason = ""
+	if preview != null:
+		preview.set_preview(false, Vector2i.ZERO, Vector2i.ONE, false)
+
+
+func is_active() -> bool:
+	return not active_definition_id.is_empty()
+
+
+func rotate() -> void:
+	if not is_active():
+		return
+	rotation = (rotation + 1) % 4
+	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+	footprint = definition.get_rotated_footprint(rotation) if definition != null else Vector2i.ONE
+	_validate()
+	_update_preview()
+
+
+func set_hover_world(world_position: Vector2) -> void:
+	if not is_active():
+		return
+	hover_cell = grid.clamp_cell(grid.world_to_cell(world_position))
+	_validate()
+	_update_preview()
+
+
+func _validate() -> void:
+	var result: Dictionary = building_manager.validate_placement(
+		active_definition_id, hover_cell, rotation
+	)
+	valid = bool(result.get("ok", false))
+	footprint = result.get("footprint", Vector2i.ONE)
+	reason = String(result.get("reason", ""))
+	if valid:
+		var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+		if definition != null and not resource_manager.can_afford(definition.costs):
+			valid = false
+			reason = "Not enough resources."
+
+
+func _update_preview() -> void:
+	if preview == null:
+		return
+	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+	var display_name: String = (
+		definition.display_name if definition != null else active_definition_id
+	)
+	preview.set_preview(is_active(), hover_cell, footprint, valid, display_name)
+
+
+func try_place(preferred_worker_ids: Array) -> Dictionary:
+	if not is_active():
+		return {"ok": false, "error": "No building selected.", "instance_id": -1}
+	_validate()
+	if not valid:
+		EventBus.placement_invalid.emit(reason)
+		EventBus.notify(reason, GameEnums.NotificationKind.WARNING)
+		return {"ok": false, "error": reason, "instance_id": -1}
+	var result: Dictionary = construction_manager.place_building(
+		active_definition_id, hover_cell, rotation, preferred_worker_ids
+	)
+	if bool(result.get("ok", false)):
+		cancel()
+	return result
+
+
+func get_status() -> Dictionary:
+	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+	return {
+		"active": is_active(),
+		"definition_id": active_definition_id,
+		"name": definition.display_name if definition != null else "",
+		"rotation": rotation,
+		"valid": valid,
+		"reason": reason,
+		"cell": [hover_cell.x, hover_cell.y],
+		"costs": definition.costs.duplicate(true) if definition != null else {},
+	}
