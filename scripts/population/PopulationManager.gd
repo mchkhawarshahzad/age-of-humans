@@ -539,6 +539,9 @@ func get_villager_info(villager_id: int) -> Dictionary:
 		"id": data.id,
 		"name": data.villager_name,
 		"profession": profession.display_name if profession != null else data.profession_id,
+		"profession_id": data.profession_id,
+		"task_type":
+		data.current_task.type if data.current_task != null else GameEnums.TaskType.NONE,
 		"health": data.health,
 		"hunger": data.hunger,
 		"warmth": data.warmth,

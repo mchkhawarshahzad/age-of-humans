@@ -72,9 +72,11 @@ func _ready() -> void:
 	notification_log = NotificationLog.new(32)
 	localization = LocalizationRepository.new()
 	localization.setup(
-		GameSettings.get_string("localization.locale", "en"),
+		GameSettings.preferences.get_locale(GameSettings.get_string("localization.locale", "en")),
 		GameSettings.get_string("localization.fallback_locale", "en")
 	)
+	if localization.strings.is_empty():
+		localization.set_locale(GameSettings.get_string("localization.fallback_locale", "en"))
 	_build_ui()
 	_connect_signals()
 	_populate_build_menu()
@@ -374,13 +376,22 @@ func set_locale(code: String) -> bool:
 			localization.translate("hud.log.toggle", "Notification Log")
 			+ (" ▴" if notification_history_visible else " ▾")
 		)
+	for id: Variant in build_buttons.keys():
+		var definition: BuildingDefinition = building_manager.get_definition(String(id))
+		var button: Button = build_buttons[id] as Button
+		if definition != null and button != null:
+			button.text = _building_button_text(definition)
 	refresh()
 	return true
 
 
 func _on_locale_selected(index: int) -> void:
 	if index >= 0 and index < locale_selector.item_count:
-		set_locale(String(locale_selector.get_item_metadata(index)))
+		var code: String = String(locale_selector.get_item_metadata(index))
+		if set_locale(code) and not GameSettings.preferences.set_locale(code):
+			EventBus.notify(
+				"Language preference could not be saved.", GameEnums.NotificationKind.WARNING
+			)
 
 
 func _make_panel(
@@ -427,19 +438,17 @@ func _building_button_text(definition: BuildingDefinition) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for resource_id: Variant in definition.costs.keys():
 		parts.append(
-			(
-				"%d %s"
-				% [
-					int(definition.costs[resource_id]),
-					(
-						resource_manager.get_display_name(String(resource_id))
-						if resource_manager != null
-						else String(resource_id)
-					)
-				]
-			)
+			"%d %s" % [int(definition.costs[resource_id]), _localized_resource(String(resource_id))]
 		)
-	return definition.display_name + (" · " + ", ".join(parts) if not parts.is_empty() else "")
+	return (
+		localization.translate("building." + definition.id, definition.display_name)
+		+ (" · " + ", ".join(parts) if not parts.is_empty() else "")
+	)
+
+
+func _localized_resource(id: String) -> String:
+	var fallback: String = resource_manager.get_display_name(id) if resource_manager != null else id
+	return localization.translate("resource." + id, fallback)
 
 
 func _connect_signals() -> void:
@@ -581,7 +590,12 @@ func _update_selection_panel() -> void:
 	left_labels["profession"].text = (
 		localization
 		. translate("hud.selection.profession", "Profession: {value}")
-		. replace("{value}", String(info["profession"]))
+		. replace(
+			"{value}",
+			localization.translate(
+				"profession." + String(info["profession_id"]), String(info["profession"])
+			)
+		)
 	)
 	left_labels["health"].text = (
 		localization
@@ -598,12 +612,20 @@ func _update_selection_panel() -> void:
 	left_labels["task"].text = (
 		localization
 		. translate("hud.selection.task", "Task: {value}")
-		. replace("{value}", String(info["task"]))
+		. replace(
+			"{value}",
+			localization.translate("task." + str(int(info["task_type"])), String(info["task"]))
+		)
 	)
 	left_labels["movement"].text = (
 		localization
 		. translate("hud.selection.movement", "Movement: {value}")
-		. replace("{value}", String(info["movement"]))
+		. replace(
+			"{value}",
+			localization.translate(
+				"movement." + String(info["movement"]).to_lower(), String(info["movement"])
+			)
+		)
 	)
 
 
@@ -611,27 +633,34 @@ func _update_building_panel() -> void:
 	if building_manager == null or building_info_label == null:
 		return
 	if _selected_building_id < 0:
-		building_info_label.text = "None"
+		building_info_label.text = localization.translate("hud.building.none", "None")
 		_update_workplace_panel()
 		return
 	var info: Dictionary = building_manager.get_building_info(_selected_building_id)
 	if info.is_empty():
-		building_info_label.text = "None"
+		building_info_label.text = localization.translate("hud.building.none", "None")
 		_update_workplace_panel()
 		return
 	var state_text: String = (
-		"Complete"
+		localization.translate("hud.building.complete", "Complete")
 		if int(info["state"]) == GameEnums.BuildingState.COMPLETE
-		else "Under construction"
+		else localization.translate("hud.building.in_progress", "Under construction")
 	)
 	building_info_label.text = (
-		"%s\nState: %s\nProgress: %d%%\nBuilders: %d"
-		% [
-			String(info["name"]),
-			state_text,
-			int(float(info["progress"]) * 100.0),
-			(info["workers"] as Array).size()
-		]
+		localization
+		. translate(
+			"hud.building.details",
+			"{name}\nState: {state}\nProgress: {progress}%\nBuilders: {workers}"
+		)
+		. replace(
+			"{name}",
+			localization.translate(
+				"building." + String(info["definition_id"]), String(info["name"])
+			)
+		)
+		. replace("{state}", state_text)
+		. replace("{progress}", str(int(float(info["progress"]) * 100.0)))
+		. replace("{workers}", str((info["workers"] as Array).size()))
 	)
 	_update_workplace_panel()
 
@@ -641,13 +670,30 @@ func _update_placement_status() -> void:
 		return
 	var status: Dictionary = placement_manager.get_status()
 	if not bool(status.get("active", false)):
-		placement_status_label.text = "Choose a building, then left-click a valid grass tile."
+		placement_status_label.text = localization.translate(
+			"hud.placement.choose", "Choose a building, then left-click a valid grass tile."
+		)
 		return
 	var reason: String = String(status.get("reason", ""))
-	var validity: String = "Valid" if bool(status.get("valid", false)) else ("Invalid: " + reason)
+	var validity: String = (
+		localization.translate("hud.placement.valid", "Valid")
+		if bool(status.get("valid", false))
+		else localization.translate("hud.placement.invalid", "Invalid: {reason}").replace(
+			"{reason}", reason
+		)
+	)
 	placement_status_label.text = (
-		"%s · Rotation %d°\n%s"
-		% [String(status.get("name", "")), int(status.get("rotation", 0)) * 90, validity]
+		localization
+		. translate("hud.placement.details", "{name} · Rotation {rotation}°\n{validity}")
+		. replace(
+			"{name}",
+			localization.translate(
+				"building." + String(status.get("definition_id", "")),
+				String(status.get("name", ""))
+			)
+		)
+		. replace("{rotation}", str(int(status.get("rotation", 0)) * 90))
+		. replace("{validity}", validity)
 	)
 
 
@@ -716,7 +762,9 @@ func _update_workplace_panel() -> void:
 	workplace_info_label.text = (
 		(
 			localization.translate("hud.workplace.title", "Workplace: %s")
-			% String(info["display_name"])
+			% localization.translate(
+				"workplace." + String(info.get("definition_id", "")), String(info["display_name"])
+			)
 		)
 		+ "\n"
 		+ (
@@ -728,8 +776,11 @@ func _update_workplace_panel() -> void:
 				)
 			)
 			% [
-				String(info.get("profession_id", "")),
-				String(info.get("output_id", "")),
+				localization.translate(
+					"profession." + String(info.get("profession_id", "")),
+					String(info.get("profession_id", ""))
+				),
+				_localized_resource(String(info.get("output_id", ""))),
 				(info.get("workers", []) as Array).size(),
 				int(info.get("max_workers", 1)),
 				percent,
@@ -865,9 +916,7 @@ func _on_inventory_changed(_snapshot: Variant) -> void:
 
 
 func _on_resource_gained(resource_id: String, amount: int, _reason: String) -> void:
-	var display: String = (
-		resource_manager.get_display_name(resource_id) if resource_manager != null else resource_id
-	)
+	var display: String = _localized_resource(resource_id)
 	show_notification("+%d %s" % [amount, display], GameEnums.NotificationKind.SUCCESS)
 
 

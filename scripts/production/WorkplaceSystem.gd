@@ -195,6 +195,7 @@ func get_workplace_info(building_id: int) -> Dictionary:
 	return {
 		"building_id": building_id,
 		"display_name": definition.display_name,
+		"definition_id": definition.id,
 		"profession_id": definition.profession_id,
 		"output_id": definition.output_id,
 		"workers": (workplace.get("workers", []) as Array).duplicate(true),

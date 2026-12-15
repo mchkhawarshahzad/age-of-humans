@@ -1,6 +1,8 @@
 class_name TestLocalization
 extends RefCounted
 
+const PreferencesStore = preload("res://scripts/core/PreferencesRepository.gd")
+
 
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Localization scaffolding")
@@ -139,11 +141,59 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	hud.locale_selector.select(1)
 	hud.locale_selector.item_selected.emit(1)
 	a.equal(hud.localization.get_locale(), "es", "selector switches active language")
+	var reloaded_preferences = PreferencesStore.new()
+	reloaded_preferences.setup(GameSettings.preferences.path)
+	a.equal(
+		reloaded_preferences.get_locale("en"), "es", "selector persists language outside the save"
+	)
+	# Re-read from disk and construct a new HUD to exercise startup, not just the live selector.
+	GameSettings.preferences.setup(GameSettings.preferences.path)
+	var fresh_hud := HUD.new()
+	fresh_hud.setup(
+		session.resource_manager,
+		session.population_manager,
+		session.building_manager,
+		session.calendar_manager,
+		session.world_manager,
+		session.grid,
+		session.camera_controller,
+		session.placement_manager
+	)
+	session.add_child(fresh_hud)
+	a.equal(fresh_hud.localization.get_locale(), "es", "fresh HUD restores saved language")
+	a.equal(fresh_hud.locale_selector.selected, 1, "fresh HUD selector reflects saved language")
+	a.check(
+		fresh_hud.build_buttons["house"].text.contains("Casa pequeña"),
+		"fresh HUD starts translated"
+	)
+	fresh_hud.free()
+	a.check(session.placement_manager.begin("house"), "house placement starts")
+	hud._update_placement_status()
+	a.check(
+		hud.placement_status_label.text.contains("Casa pequeña"),
+		"placement localizes building name"
+	)
+	a.check(
+		hud.placement_status_label.text.contains("No válido"), "placement localizes invalid status"
+	)
+	session.placement_manager.cancel()
+	hud._update_placement_status()
+	a.check(
+		hud.placement_status_label.text.begins_with("Elige"),
+		"inactive placement instructions are localized"
+	)
 	a.check(
 		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Seleccionar"),
 		"tool button updates without rebuilding"
 	)
 	a.check(hud.top_labels["wood"].text.begins_with("Madera"), "live resource counter updates")
+	a.check(
+		hud.build_buttons["house"].text.contains("Casa pequeña"),
+		"build menu localizes building name"
+	)
+	a.check(
+		hud.build_buttons["house"].text.contains("Madera"), "build menu localizes resource costs"
+	)
 	a.check(hud.top_labels["calendar"].text.contains("Año"), "calendar date updates")
 	a.check(
 		hud.left_labels["name"].text.contains("aldeanos seleccionados"), "selected group updates"
@@ -172,12 +222,32 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		state_before,
 		"language changes do not alter saved simulation state"
 	)
+	var keep_id: int = -1
+	for building: BuildingInstance in session.building_manager.get_all():
+		if building.definition_id == "keep":
+			keep_id = building.id
+			break
+	hud._on_selection_changed([], keep_id)
+	a.check(
+		hud.building_info_label.text.contains("Torre del homenaje"),
+		"building panel localizes building name"
+	)
+	a.check(hud.building_info_label.text.contains("Completado"), "building panel localizes state")
 	hud._on_selection_changed([member_ids[0]], -1)
+	a.check(
+		hud.left_labels["profession"].text.contains("Leñador"), "villager profession is localized"
+	)
+	a.check(hud.left_labels["task"].text.contains("Inactivo"), "villager task is localized")
+	a.check(hud.left_labels["movement"].text.contains("Inactivo"), "villager movement is localized")
 	a.check(
 		hud.left_labels["health"].text.begins_with("Salud:"),
 		"single-villager panel uses selected language"
 	)
-	a.check(hud.set_locale("en"), "switching back to English succeeds")
+	hud.locale_selector.select(0)
+	hud.locale_selector.item_selected.emit(0)
+	a.equal(hud.localization.get_locale(), "en", "switching back to English succeeds")
+	reloaded_preferences.setup(GameSettings.preferences.path)
+	a.equal(reloaded_preferences.get_locale("es"), "en", "switching back persists English")
 	a.check(
 		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
 		"static tool text switches back"

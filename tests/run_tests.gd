@@ -11,6 +11,7 @@ const TestHudLayoutScript = preload("res://tests/unit/test_hud_layout.gd")
 const TestMinimapScript = preload("res://tests/unit/test_minimap.gd")
 const TestNotificationsScript = preload("res://tests/unit/test_notifications.gd")
 const TestLocalizationScript = preload("res://tests/unit/test_localization.gd")
+const TestPreferencesScript = preload("res://tests/unit/test_preferences.gd")
 const TestPopulationScript = preload("res://tests/unit/test_population.gd")
 const TestMovementSpeedScript = preload("res://tests/unit/test_movement_speed.gd")
 const TestNavigationPathsScript = preload("res://tests/unit/test_navigation_paths.gd")
@@ -52,6 +53,11 @@ func _run() -> void:
 	assertions.check(
 		test_save_path != original_save_path, "test saves are isolated from the player's save"
 	)
+	# Switching the selector must never write the player's actual preferences.
+	var test_preferences_path: String = (
+		"user://test_preferences/session-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+	)
+	GameSettings.preferences.setup(test_preferences_path)
 	var scene: PackedScene = load("res://scenes/main/Main.tscn")
 	session = scene.instantiate() as GameSession
 	get_tree().root.add_child(session)
@@ -65,6 +71,7 @@ func _run() -> void:
 	await TestHudLayoutScript.new().run(assertions, session)
 	await TestMinimapScript.new().run(assertions, session)
 	await TestNotificationsScript.new().run(assertions, session)
+	await TestPreferencesScript.new().run(assertions)
 	await TestLocalizationScript.new().run(assertions, session)
 	await TestNavigationPathsScript.new().run(assertions)
 	await TestMovementSpeedScript.new().run(assertions, session)
@@ -90,4 +97,6 @@ func _run() -> void:
 		var test_file: String = test_save_path + suffix
 		if FileAccess.file_exists(test_file):
 			DirAccess.remove_absolute(test_file)
+	if FileAccess.file_exists(test_preferences_path):
+		DirAccess.remove_absolute(test_preferences_path)
 	get_tree().quit(0 if bool(result["passed"]) else 1)

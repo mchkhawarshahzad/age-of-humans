@@ -51,6 +51,10 @@ The tree and building views explicitly preload the optional artwork loader rathe
 
 The discrete camera command is `rotate_camera(int)`, avoiding a name conflict with `Node2D.rotate(float)`. Camera input and the scripted playthrough call the new method; building placement continues to use its separate `rotate()` method. The source and isolated PCK suites each passed **509 checks, 0 failures**, including both camera command directions, wrapping and the building rotation command. Validation was headless.
 
+## Prototype 0.3 persistent language and expanded HUD coverage
+
+The English/Spanish selector saves its choice in `user://preferences.json`, independently of settlement saves. Missing, invalid or unsupported preferences fall back to the configured locale. Writes use a same-directory temporary file and rename; on failure the current language remains active for the session and the player sees a warning. The HUD now localizes shipped building, resource, profession and workplace names, villager task/movement values, construction and placement status, and resource-gain labels. Existing definition IDs and English fallbacks support unknown content. Placement failure reasons, preview text, other gameplay messages and old notification history remain untranslated. Catalog tests enforce matching keys, placeholders and shipped definition-name coverage. Source, isolated PCK and stale-cache suites each passed 707 checks; Spanish wording and graphical layout still need human review.
+
 ## Prototype 0.3 in-session language selection
 
 A language selector in the scrollable construction panel switches the existing HUD between English and Spanish without rebuilding controls or changing saved simulation state. Locale changes refresh bound static text and dynamic calendar, resource, speed, workplace and selection labels; unknown catalogs are rejected without changing the current language. Missing keys fall back to the configured fallback catalog (English by default). Single-villager labels and calendar dates/seasons have catalog entries. The preference is session-only; names, task values, gameplay messages and existing notification history are not fully localized. A catalog test checks shipped keys and placeholders. Headless source, isolated PCK and stale-class-cache suites each passed 677 checks; graphical layout and translations still need visual review.
@@ -148,7 +152,7 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 - **Limited graphical verification:** no X server / Xvfb is available in the validation environment, and its template was built with `opengl3=no`. A user shared screenshots of an earlier build, but this incremental art pass and graphical export have not been visually inspected. Headless boot, packed boot, coordinate/HUD geometry tests, and the full suite pass.
 - Production is abstract and cycle-based, with daily workplace shifts; assigned idle villagers do not travel to workplaces, and there is no hauling, storage capacity, repair, or upgrade simulation. Seasonal rates use the season after the tick’s calendar update, even when a tick crosses a season boundary.
 - Selection feedback remains the existing drag overlay plus the new minimap interaction; richer feedback is future work.
-- Localization currently has one English catalog and key/fallback mechanics; locale switching UI, pluralization, and full coverage are future work.
+- Localization supports persistent English/Spanish selection and simple one/other plurals; richer pluralization and complete gameplay coverage remain future work.
 - A complete sprite and audio pass remains deferred; the keep, house, woodcutter camp, storehouse and oak sprites are AI-generated, while most visuals remain procedural placeholders.
 - Deferred definitions and systems remain listed in `GDD.md` and `ROADMAP.md`.
 

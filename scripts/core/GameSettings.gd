@@ -4,11 +4,14 @@ extends Node
 ## All tunable balance values live in data/config/game_config.json.
 
 const CONFIG_PATH: String = "res://data/config/game_config.json"
+const PreferencesStore = preload("res://scripts/core/PreferencesRepository.gd")
 
 var config: ConfigRepository = null
+var preferences = PreferencesStore.new()
 
 
 func _ready() -> void:
+	preferences.setup()
 	config = ConfigRepository.new()
 	if not config.load_from_file(CONFIG_PATH):
 		push_error("GameSettings: falling back to in-code defaults; config could not be loaded.")
