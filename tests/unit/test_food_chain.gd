@@ -81,11 +81,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		bool(session.workplace_system.assign(mill_site.id, miller_id).get("ok", false)),
 		"a villager can mill"
 	)
+	# Stop the farm so only the mill changes the wheat total in this tick.
+	session.workplace_system.unassign(farmer_id)
 	var flour_before: int = resources.get_quantity("flour")
 	var wheat_mid: int = resources.get_quantity("wheat")
 	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
 	a.equal(resources.get_quantity("flour"), flour_before + 4, "two mill cycles make four flour")
-	a.equal(resources.get_quantity("wheat"), wheat_mid + 6 - 4, "the mill consumed four wheat")
+	a.equal(resources.get_quantity("wheat"), wheat_mid - 4, "the mill consumed four wheat")
 
 	# Eating: bread first, then food.
 	resources.debit("food", resources.get_quantity("food"), "test:clear_food")
