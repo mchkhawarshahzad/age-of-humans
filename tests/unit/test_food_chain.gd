@@ -62,7 +62,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"farm workers become farmers"
 	)
 	var wheat_before: int = resources.get_quantity("wheat")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(resources.get_quantity("wheat"), wheat_before + 6, "a farm cycle grows six wheat")
 
 	var mill_cell: Vector2i = _find_free_cell(session, "mill")
@@ -85,7 +85,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.workplace_system.unassign(farmer_id)
 	var flour_before: int = resources.get_quantity("flour")
 	var wheat_mid: int = resources.get_quantity("wheat")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(resources.get_quantity("flour"), flour_before + 4, "two mill cycles make four flour")
 	a.equal(resources.get_quantity("wheat"), wheat_mid - 4, "the mill consumed four wheat")
 

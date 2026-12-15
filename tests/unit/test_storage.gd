@@ -84,7 +84,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"a farmer is assigned"
 	)
 	var wheat_before: int = resources.get_quantity("wheat")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(resources.get_quantity("wheat"), wheat_before, "a full granary stops wheat")
 	var granary_cell: Vector2i = _find_free_cell(session, "granary")
 	a.check(granary_cell.x >= 0, "found land for a granary")
@@ -95,7 +95,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 	a.check(granary != null, "granary exists")
 	a.equal(buildings.get_storage_capacity("food"), 700, "a granary adds 400 food")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.check(resources.get_quantity("wheat") > wheat_before, "wheat resumes with more room")
 
 	# HUD feedback.

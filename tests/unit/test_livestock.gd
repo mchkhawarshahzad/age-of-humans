@@ -47,7 +47,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"%s workers become %s" % [spec[0], spec[1]]
 		)
 		var before: int = resources.get_quantity(String(spec[2]))
-		session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+		session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 		a.check(resources.get_quantity(String(spec[2])) > before, "%s produces %s" % [spec[0], spec[2]])
 
 	# Gold mine registers as a workplace that outputs gold.

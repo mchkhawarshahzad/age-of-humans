@@ -4,10 +4,15 @@ extends RefCounted
 
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Workplace daily shifts")
-	var definition: WorkplaceDefinition = session.workplace_system.get_definition("bake_bread")
-	a.check(definition != null and definition.is_valid(), "bakery shift definition loads")
-	if definition == null:
-		return
+	# Shipped workplaces run around the clock; the shift mechanism is still supported.
+	var shipped: WorkplaceDefinition = session.workplace_system.get_definition("bake_bread")
+	a.approx(shipped.work_seconds(0.0, 2.0, 8.0), 2.0, 0.0001, "shipped bakery works day and night")
+	var definition: WorkplaceDefinition = WorkplaceDefinition.from_dictionary({
+		"id": "shift_test", "building_id": "bakery", "profession_id": "baker",
+		"output_id": "bread", "enabled": true,
+		"shift_start_hour": 6.0, "shift_end_hour": 18.0
+	})
+	a.check(definition.is_valid(), "bakery shift definition loads")
 	a.approx(definition.shift_start_hour, 6.0, 0.001, "shift starts at 06:00")
 	a.approx(definition.shift_end_hour, 18.0, 0.001, "shift ends at 18:00")
 	a.check(not definition.is_on_shift(0.0), "midnight is off shift")
@@ -95,6 +100,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(bakery_id >= 0, "production fixture has a completed bakery")
 	if bakery_id < 0:
 		return
+	# The shipped bakery runs all day; exercise the shift mechanism on a 06-18 schedule.
+	shipped.shift_start_hour = 6.0
+	shipped.shift_end_hour = 18.0
 	var saved: Dictionary = SaveSerializer.pack(session.serialize())
 	var clock: GameClock = session.calendar_manager.clock
 	var season_rate: float = session.season_manager.get_modifier("production_speed", 1.0)
@@ -189,3 +197,5 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		0.0001,
 		"partial workplace progress is restored"
 	)
+	shipped.shift_start_hour = 0.0
+	shipped.shift_end_hour = 24.0

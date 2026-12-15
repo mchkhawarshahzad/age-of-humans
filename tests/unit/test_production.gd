@@ -96,7 +96,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var first_stone: ResourceNode = session.world_manager.get_all_stones()[0]
 	var harvest_before: int = first_stone.harvest_count
 	var stone_before: int = session.resource_manager.get_quantity("stone")
-	session.workplace_system.on_simulation_tick(16.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(8.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("stone"),
 		stone_before + 2,
@@ -105,7 +105,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var miner: VillagerData = session.population_manager.get_villager_data(miner_id)
 	miner.activity = GameEnums.Activity.MOVING
 	var before_busy_tick: int = session.resource_manager.get_quantity("stone")
-	session.workplace_system.on_simulation_tick(16.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(8.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("stone"),
 		before_busy_tick,
@@ -167,11 +167,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var flour_before: int = session.resource_manager.get_quantity("flour")
 	var wood_before: int = session.resource_manager.get_quantity("wood")
 	var bread_before: int = session.resource_manager.get_quantity("bread")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("bread"),
-		bread_before + 2,
-		"bakery cycle produces two bread"
+		bread_before + 5,
+		"bakery cycle produces five bread"
 	)
 	a.equal(
 		session.resource_manager.get_quantity("flour"),
@@ -191,7 +191,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 	var wood_at_failure: int = session.resource_manager.get_quantity("wood")
 	var bread_at_failure: int = session.resource_manager.get_quantity("bread")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("wood"),
 		wood_at_failure,

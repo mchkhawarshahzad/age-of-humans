@@ -14,8 +14,8 @@
       "cycle_seconds": 8.0,
       "work_rate": 1.0,
       "max_workers": 3,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -32,8 +32,8 @@
       "cycle_seconds": 6.0,
       "work_rate": 1.0,
       "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -48,8 +48,8 @@
       "cycle_seconds": 8.0,
       "work_rate": 1.0,
       "max_workers": 3,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -64,8 +64,8 @@
       "cycle_seconds": 10.0,
       "work_rate": 1.0,
       "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -79,12 +79,12 @@
         "wood": 1
       },
       "output_id": "bread",
-      "yield_amount": 2,
+      "yield_amount": 5,
       "cycle_seconds": 12.0,
       "work_rate": 1.0,
-      "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "max_workers": 1,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -102,8 +102,8 @@
       "cycle_seconds": 14.0,
       "work_rate": 1.0,
       "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -121,8 +121,8 @@
       "cycle_seconds": 16.0,
       "work_rate": 1.0,
       "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -138,8 +138,8 @@
       "cycle_seconds": 9.0,
       "work_rate": 1.0,
       "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -155,8 +155,8 @@
       "cycle_seconds": 8.0,
       "work_rate": 1.0,
       "max_workers": 3,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     },
     {
@@ -171,8 +171,8 @@
       "cycle_seconds": 12.0,
       "work_rate": 1.0,
       "max_workers": 2,
-      "shift_start_hour": 6.0,
-      "shift_end_hour": 18.0,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
       "enabled": true
     }
   ]

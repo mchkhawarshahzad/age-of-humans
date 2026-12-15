@@ -11,6 +11,7 @@ var season_manager: SeasonManager = null
 var config: ConfigRepository = null
 var gather_interval: float = 2.5
 var work_rate: float = 1.0
+const SEARCH_RADIUS: int = 24
 
 
 func setup(
@@ -39,7 +40,7 @@ func on_simulation_tick(step: float) -> void:
 			continue
 		var cell: Vector2i = task.target_cell
 		if not world_manager.has_tree(cell) or world_manager.get_tree_remaining(cell) <= 0:
-			population_manager.complete_task(task.villager_id)
+			_continue_or_finish(task, cell)
 			continue
 		var data: VillagerData = population_manager.get_villager_data(task.villager_id)
 		if data == null or data.activity != GameEnums.Activity.GATHERING:
@@ -57,7 +58,7 @@ func on_simulation_tick(step: float) -> void:
 func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 	var remaining: int = world_manager.get_tree_remaining(cell)
 	if remaining <= 0:
-		population_manager.complete_task(task.villager_id)
+		_continue_or_finish(task, cell)
 		return false
 	var base_yield: int = maxi(1, config.get_int("world.tree_yield", 5))
 	var seasonal_yield: int = maxi(
@@ -86,6 +87,34 @@ func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 		return false
 	EventBus.resource_gained.emit("wood", harvested, "Woodcutting")
 	if world_manager.get_tree_remaining(cell) <= 0:
-		population_manager.complete_task(task.villager_id)
+		_continue_or_finish(task, cell)
 		return false
 	return true
+
+
+## A finished tree sends the woodcutter to the nearest standing tree, one after
+## another, until the player stops them or no tree is left in range.
+func _continue_or_finish(task: VillagerTask, from_cell: Vector2i) -> void:
+	var villager_id: int = task.villager_id
+	var next_cell: Vector2i = find_nearest_tree(from_cell, SEARCH_RADIUS)
+	if next_cell.x < 0 or population_manager.command_gather([villager_id], next_cell) <= 0:
+		population_manager.complete_task(villager_id)
+
+
+func find_nearest_tree(origin: Vector2i, max_radius: int) -> Vector2i:
+	for radius: int in range(0, max_radius + 1):
+		var best := Vector2i(-1, -1)
+		var best_distance: float = INF
+		for y: int in range(origin.y - radius, origin.y + radius + 1):
+			for x: int in range(origin.x - radius, origin.x + radius + 1):
+				if maxi(absi(x - origin.x), absi(y - origin.y)) != radius:
+					continue
+				var cell := Vector2i(x, y)
+				if world_manager.has_tree(cell) and world_manager.get_tree_remaining(cell) > 0:
+					var distance: float = Vector2(cell - origin).length()
+					if distance < best_distance:
+						best_distance = distance
+						best = cell
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
