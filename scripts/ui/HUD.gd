@@ -29,6 +29,9 @@ var localization: LocalizationRepository = null
 var workplace_system: WorkplaceSystem = null
 var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
+var locale_selector: OptionButton = null
+var _localized_controls: Array[Dictionary] = []
+const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
 var top_labels: Dictionary = {}
 var left_labels: Dictionary = {}
@@ -106,7 +109,7 @@ func _build_ui() -> void:
 	left_column.add_theme_constant_override("separation", 5)
 	left_panel.add_child(left_column)
 	var left_title := Label.new()
-	left_title.text = localization.translate("hud.selection.title", "— SELECTED VILLAGER —")
+	_bind_localized(left_title, "hud.selection.title", "— SELECTED VILLAGER —")
 	left_title.add_theme_font_size_override("font_size", 13)
 	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	left_column.add_child(left_title)
@@ -133,7 +136,7 @@ func _build_ui() -> void:
 	right_column.add_theme_constant_override("separation", 6)
 	right_scroll.add_child(right_column)
 	var build_title := Label.new()
-	build_title.text = localization.translate("hud.construction.title", "— CONSTRUCTION —")
+	_bind_localized(build_title, "hud.construction.title", "— CONSTRUCTION —")
 	build_title.add_theme_font_size_override("font_size", 13)
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	right_column.add_child(build_title)
@@ -150,11 +153,12 @@ func _build_ui() -> void:
 	wall_toggle_button = _make_button(
 		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
 	)
+	_bind_localized(wall_toggle_button, "hud.wall.toggle", "Wall Segment (repeat)")
 	wall_toggle_button.custom_minimum_size = Vector2(0, 30)
 	wall_toggle_button.toggled.connect(Callable(self, "_on_wall_toggled"))
 	right_column.add_child(wall_toggle_button)
 	var info_title := Label.new()
-	info_title.text = localization.translate("hud.building.title", "— SELECTED BUILDING —")
+	_bind_localized(info_title, "hud.building.title", "— SELECTED BUILDING —")
 	info_title.add_theme_font_size_override("font_size", 13)
 	info_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	right_column.add_child(info_title)
@@ -164,21 +168,17 @@ func _build_ui() -> void:
 	building_info_label.custom_minimum_size = Vector2(0, 70)
 	right_column.add_child(building_info_label)
 	var assign_button := Button.new()
-	assign_button.text = localization.translate("hud.building.assign", "Assign Builders")
+	_bind_localized(assign_button, "hud.building.assign", "Assign Builders")
 	assign_button.theme = theme
 	assign_button.pressed.connect(Callable(self, "_on_assign_builders"))
 	right_column.add_child(assign_button)
 	var assign_workers_button := Button.new()
-	assign_workers_button.text = localization.translate(
-		"hud.building.assign_workers", "Assign Workers"
-	)
+	_bind_localized(assign_workers_button, "hud.building.assign_workers", "Assign Workers")
 	assign_workers_button.theme = theme
 	assign_workers_button.pressed.connect(Callable(self, "_on_assign_workers"))
 	right_column.add_child(assign_workers_button)
 	var unassign_workers_button := Button.new()
-	unassign_workers_button.text = localization.translate(
-		"hud.building.unassign_workers", "Unassign Selected"
-	)
+	_bind_localized(unassign_workers_button, "hud.building.unassign_workers", "Unassign Selected")
 	unassign_workers_button.theme = theme
 	unassign_workers_button.pressed.connect(Callable(self, "_on_unassign_workers"))
 	right_column.add_child(unassign_workers_button)
@@ -195,6 +195,23 @@ func _build_ui() -> void:
 	placement_status_label.custom_minimum_size = Vector2(0, 46)
 	placement_status_label.add_theme_font_size_override("font_size", 12)
 	right_column.add_child(placement_status_label)
+
+	var language_row := HBoxContainer.new()
+	language_row.name = "LanguageRow"
+	right_column.add_child(language_row)
+	var language_label := Label.new()
+	_bind_localized(language_label, "hud.language", "Language:")
+	language_row.add_child(language_label)
+	locale_selector = OptionButton.new()
+	locale_selector.name = "LanguageSelector"
+	locale_selector.theme = theme
+	locale_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for locale_entry: Array in LOCALES:
+		locale_selector.add_item(String(locale_entry[1]))
+		locale_selector.set_item_metadata(locale_selector.item_count - 1, String(locale_entry[0]))
+	locale_selector.item_selected.connect(_on_locale_selected)
+	language_row.add_child(locale_selector)
+	_select_locale_option(localization.get_locale())
 
 	notification_toggle_button = _make_button(
 		localization.translate("hud.log.toggle", "Notification Log") + " ▾", theme, true
@@ -222,38 +239,41 @@ func _build_ui() -> void:
 	tool_row.add_theme_constant_override("separation", 6)
 	bottom_column.add_child(tool_row)
 	var tools: Array = [
-		[GameEnums.Tool.SELECT, localization.translate("hud.tool.select", "Select [1]")],
-		[GameEnums.Tool.MOVE, localization.translate("hud.tool.move", "Move [2]")],
-		[GameEnums.Tool.GATHER, localization.translate("hud.tool.gather", "Gather [3]")],
-		[GameEnums.Tool.BUILD, localization.translate("hud.tool.build", "Build [4]")],
+		[GameEnums.Tool.SELECT, "hud.tool.select", "Select [1]"],
+		[GameEnums.Tool.MOVE, "hud.tool.move", "Move [2]"],
+		[GameEnums.Tool.GATHER, "hud.tool.gather", "Gather [3]"],
+		[GameEnums.Tool.BUILD, "hud.tool.build", "Build [4]"],
 	]
 	for entry: Array in tools:
 		var tool_id: int = int(entry[0])
-		var button := _make_button(String(entry[1]), theme, true)
+		var button := _make_button("", theme, true)
+		_bind_localized(button, String(entry[1]), String(entry[2]))
 		button.pressed.connect(Callable(self, "_on_tool_button").bind(tool_id))
 		tool_buttons[tool_id] = button
 		tool_row.add_child(button)
 	var cancel_button := _make_button(
 		localization.translate("hud.tool.cancel", "Cancel [Esc]"), theme, false
 	)
+	_bind_localized(cancel_button, "hud.tool.cancel", "Cancel [Esc]")
 	cancel_button.pressed.connect(Callable(self, "_on_cancel"))
 	tool_row.add_child(cancel_button)
 	var speed_row := HBoxContainer.new()
 	speed_row.add_theme_constant_override("separation", 6)
 	bottom_column.add_child(speed_row)
 	var speed_label := Label.new()
-	speed_label.text = "Speed:"
+	_bind_localized(speed_label, "hud.speed.caption", "Speed:")
 	speed_label.add_theme_font_size_override("font_size", 13)
 	speed_row.add_child(speed_label)
 	var speeds: Array = [
-		[0.0, localization.translate("hud.speed.pause", "Pause")],
-		[1.0, localization.translate("hud.speed.normal", "1x")],
-		[2.0, localization.translate("hud.speed.fast", "2x")],
-		[4.0, localization.translate("hud.speed.very_fast", "4x")],
+		[0.0, "hud.speed.pause", "Pause"],
+		[1.0, "hud.speed.normal", "1x"],
+		[2.0, "hud.speed.fast", "2x"],
+		[4.0, "hud.speed.very_fast", "4x"],
 	]
 	for entry: Array in speeds:
 		var speed_value: float = float(entry[0])
-		var button := _make_button(String(entry[1]), theme, true)
+		var button := _make_button("", theme, true)
+		_bind_localized(button, String(entry[1]), String(entry[2]))
 		button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
 		speed_buttons[speed_value] = button
 		speed_row.add_child(button)
@@ -261,20 +281,28 @@ func _build_ui() -> void:
 	session_row.add_theme_constant_override("separation", 6)
 	bottom_column.add_child(session_row)
 	var new_button := _make_button(localization.translate("hud.session.new", "New"), theme, false)
+	_bind_localized(new_button, "hud.session.new", "New")
 	new_button.pressed.connect(Callable(self, "_on_new_game"))
 	session_row.add_child(new_button)
 	var save_button := _make_button(
 		localization.translate("hud.session.save", "Save [Ctrl+S]"), theme, false
 	)
+	_bind_localized(save_button, "hud.session.save", "Save [Ctrl+S]")
 	save_button.pressed.connect(Callable(self, "_on_save_game"))
 	session_row.add_child(save_button)
 	var load_button := _make_button(
 		localization.translate("hud.session.load", "Load [Ctrl+L]"), theme, false
 	)
+	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	session_row.add_child(load_button)
 	var hint := Label.new()
 	hint.text = localization.translate(
+		"hud.hint.controls",
+		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
+	)
+	_bind_localized(
+		hint,
 		"hud.hint.controls",
 		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
 	)
@@ -310,6 +338,49 @@ func _build_ui() -> void:
 	drag_overlay.name = "DragSelectionOverlay"
 	root.add_child(drag_overlay)
 	_on_tool_changed(GameEnums.Tool.SELECT)
+
+
+func _bind_localized(control: Control, key: String, fallback: String) -> void:
+	_localized_controls.append({"control": control, "key": key, "fallback": fallback})
+	control.set("text", localization.translate(key, fallback))
+
+
+func _select_locale_option(code: String) -> void:
+	if locale_selector == null:
+		return
+	for index: int in range(locale_selector.item_count):
+		if String(locale_selector.get_item_metadata(index)) == code:
+			locale_selector.select(index)
+			return
+
+
+func set_locale(code: String) -> bool:
+	var supported: bool = false
+	for entry: Array in LOCALES:
+		if String(entry[0]) == code:
+			supported = true
+	if not supported or not localization.set_locale(code):
+		_select_locale_option(localization.get_locale())
+		return false
+	_select_locale_option(code)
+	for binding: Dictionary in _localized_controls:
+		var control: Control = binding["control"] as Control
+		if is_instance_valid(control):
+			control.set(
+				"text", localization.translate(String(binding["key"]), String(binding["fallback"]))
+			)
+	if notification_toggle_button != null:
+		notification_toggle_button.text = (
+			localization.translate("hud.log.toggle", "Notification Log")
+			+ (" ▴" if notification_history_visible else " ▾")
+		)
+	refresh()
+	return true
+
+
+func _on_locale_selected(index: int) -> void:
+	if index >= 0 and index < locale_selector.item_count:
+		set_locale(String(locale_selector.get_item_metadata(index)))
 
 
 func _make_panel(
@@ -405,13 +476,18 @@ func _update_top_bar() -> void:
 	if calendar_manager == null or resource_manager == null or population_manager == null:
 		return
 	var calendar: Dictionary = calendar_manager.get_snapshot()
+	var season_id: String = String(calendar.get("season", "spring"))
 	top_labels["calendar"].text = (
-		"%s · Year %d · Day %d"
-		% [
-			String(calendar.get("season_name", "Spring")),
-			int(calendar.get("year", 1)),
-			int(calendar.get("day", 1))
-		]
+		localization
+		. translate("hud.calendar.date", "{season} · Year {year} · Day {day}")
+		. replace(
+			"{season}",
+			localization.translate(
+				"season." + season_id, String(calendar.get("season_name", "Spring"))
+			)
+		)
+		. replace("{year}", str(int(calendar.get("year", 1))))
+		. replace("{day}", str(int(calendar.get("day", 1))))
 	)
 	top_labels["population"].text = (
 		"%s  %d / %d"
@@ -502,15 +578,33 @@ func _update_selection_panel() -> void:
 	if info.is_empty():
 		return
 	left_labels["name"].text = String(info["name"])
-	left_labels["profession"].text = "Profession: %s" % String(info["profession"])
+	left_labels["profession"].text = (
+		localization
+		. translate("hud.selection.profession", "Profession: {value}")
+		. replace("{value}", String(info["profession"]))
+	)
 	left_labels["health"].text = (
-		"Health: %d%%    Morale: %d%%" % [int(info["health"]), int(info["morale"])]
+		localization
+		. translate("hud.selection.health", "Health: {health}%    Morale: {morale}%")
+		. replace("{health}", str(int(info["health"])))
+		. replace("{morale}", str(int(info["morale"])))
 	)
 	left_labels["needs"].text = (
-		"Hunger: %d    Warmth: %d" % [int(info["hunger"]), int(info["warmth"])]
+		localization
+		. translate("hud.selection.needs", "Hunger: {hunger}    Warmth: {warmth}")
+		. replace("{hunger}", str(int(info["hunger"])))
+		. replace("{warmth}", str(int(info["warmth"])))
 	)
-	left_labels["task"].text = "Task: %s" % String(info["task"])
-	left_labels["movement"].text = "Movement: %s" % String(info["movement"])
+	left_labels["task"].text = (
+		localization
+		. translate("hud.selection.task", "Task: {value}")
+		. replace("{value}", String(info["task"]))
+	)
+	left_labels["movement"].text = (
+		localization
+		. translate("hud.selection.movement", "Movement: {value}")
+		. replace("{value}", String(info["movement"]))
+	)
 
 
 func _update_building_panel() -> void:
