@@ -132,6 +132,12 @@ func _draw() -> void:
 	if _selected:
 		draw_arc(Vector2.ZERO, 13.0, 0.0, TAU, 24, Color("#f4d67a"), 2.0)
 	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.08, 0.05, 0.35))
+	var art: Texture2D = CharacterSprites.sprite(profession)
+	if art != null:
+		draw_texture_rect(art, Rect2(-20.0, -34.0, 40.0, 44.0), false)
+		if data != null and data.health < 35.0:
+			draw_circle(Vector2(12, -30), 2.5, Color("#d9534f"))
+		return
 	# Readable silhouette, coat, belt and boots at the default camera zoom.
 	draw_rect(Rect2(-5.5, -1.5, 11.0, 9.0), coat.darkened(0.28))
 	draw_rect(Rect2(-4.5, -1.5, 9.0, 7.5), coat)

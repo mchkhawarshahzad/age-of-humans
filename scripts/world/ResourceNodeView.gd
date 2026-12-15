@@ -10,12 +10,14 @@ var grid: GridManager = null
 var trees: Dictionary = {}
 var stones: Dictionary = {}
 var oak_texture: Texture2D = null
+var rock_texture: Texture2D = null
 var season_tint: Color = Color.WHITE
 
 
 func setup(grid_manager: GridManager) -> void:
 	grid = grid_manager
 	oak_texture = AssetTextureLoader.load_optional("res://assets/terrain/oak.png")
+	rock_texture = AssetTextureLoader.load_optional("res://assets/terrain/rock.png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
@@ -75,6 +77,11 @@ func _draw() -> void:
 		if node == null or node.is_depleted():
 			continue
 		var center: Vector2 = grid.cell_to_world(node.cell)
+		if rock_texture != null:
+			draw_texture_rect(
+				rock_texture, Rect2(center - Vector2(16, 18), Vector2(32, 32)), false, season_tint
+			)
+			continue
 		var rock: PackedVector2Array = PackedVector2Array(
 			[
 				center + Vector2(-10, 5),

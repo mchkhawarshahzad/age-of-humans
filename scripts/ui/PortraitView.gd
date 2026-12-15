@@ -64,6 +64,12 @@ func _draw() -> void:
 	var w: float = size.x
 	var h: float = size.y
 	var k: float = size.x / 44.0
+	var portrait_art: Texture2D = CharacterSprites.portrait(profession_id) if group_count <= 1 else null
+	if portrait_art != null:
+		draw_texture_rect(portrait_art, Rect2(Vector2(2, 2), size - Vector2(4, 4)), false)
+		if health < 35.0:
+			draw_circle(Vector2(w - 7.0 * k, 7.0 * k), 3.0 * k, ThemeFactory.DANGER)
+		return
 	var coat: Color = coat_color(profession_id)
 	if group_count > 1:
 		coat = Color("#6b7892")

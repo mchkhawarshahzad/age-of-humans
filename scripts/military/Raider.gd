@@ -25,6 +25,13 @@ func is_dead() -> bool:
 
 func _draw() -> void:
 	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.05, 0.05, 0.35))
+	var art: Texture2D = CharacterSprites.sprite("raider")
+	if art != null:
+		draw_texture_rect(art, Rect2(-20.0, -34.0, 40.0, 44.0), false)
+		if health < max_health:
+			draw_rect(Rect2(-8.0, -40.0, 16.0, 3.0), Color("#2a1210"))
+			draw_rect(Rect2(-8.0, -40.0, 16.0 * (health / maxf(1.0, max_health)), 3.0), Color("#d9534f"))
+		return
 	# Dark red tunic, iron cap and an axe, readable against grass at default zoom.
 	draw_rect(Rect2(-5.5, -1.5, 11.0, 9.0), Color("#3a1d1b"))
 	draw_rect(Rect2(-4.5, -1.5, 9.0, 7.5), Color("#7a2b25"))

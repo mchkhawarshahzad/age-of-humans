@@ -52,6 +52,19 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 		workplace_textures[id] = AssetTextureLoader.load_optional(
 			"res://assets/buildings/%s.png" % id
 		)
+	# Any other building ships art by dropping assets/buildings/<id>.png.
+	for key: Variant in definitions.keys():
+		var building_id: String = String(key)
+		if (
+			["keep", "house", "woodcutter", "storage", WALL_ID].has(building_id)
+			or workplace_textures.has(building_id)
+		):
+			continue
+		var art: Texture2D = AssetTextureLoader.load_optional(
+			"res://assets/buildings/%s.png" % building_id
+		)
+		if art != null:
+			workplace_textures[building_id] = art
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 

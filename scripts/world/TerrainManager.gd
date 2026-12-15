@@ -59,8 +59,18 @@ func _create_tile_set() -> TileSet:
 	for i: int in range(definitions.size()):
 		var definition: TerrainDefinition = definitions[i]
 		var ground: Color = _ground_color(definition)
+		var art: Image = _terrain_art(_ground_id(definition), tile_size)
 		for variant: int in range(VARIANTS_PER_TERRAIN):
 			var origin := Vector2i((i * VARIANTS_PER_TERRAIN + variant) * tile_size, 0)
+			if art != null:
+				# Painted tiles: mirrored copies break up visible repetition.
+				var tile: Image = art.duplicate() as Image
+				if variant & 1:
+					tile.flip_x()
+				if variant & 2:
+					tile.flip_y()
+				image.blit_rect(tile, Rect2i(0, 0, tile_size, tile_size), origin)
+				continue
 			image.fill_rect(Rect2i(origin, Vector2i(tile_size, tile_size)), ground)
 			for dot: int in range(32):
 				var px: int = rng.randi_range(0, tile_size - 1)
@@ -79,6 +89,23 @@ func _create_tile_set() -> TileSet:
 	result.tile_size = Vector2i(tile_size, tile_size)
 	result.add_source(atlas, 0)
 	return result
+
+
+## Optional painted tile: assets/terrain/<terrain id>.png (seamless, square).
+func _terrain_art(terrain_id: String, tile_size: int) -> Image:
+	var texture: Texture2D = AssetTextures.load_optional("res://assets/terrain/%s.png" % terrain_id)
+	if texture == null:
+		return null
+	var art: Image = texture.get_image()
+	if art == null or art.is_empty():
+		return null
+	art.convert(Image.FORMAT_RGBA8)
+	art.resize(tile_size, tile_size, Image.INTERPOLATE_LANCZOS)
+	return art
+
+
+func _ground_id(definition: TerrainDefinition) -> String:
+	return "grass" if definition.id in ["forest", "stone"] else definition.id
 
 
 func _ground_color(definition: TerrainDefinition) -> Color:
