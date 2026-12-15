@@ -24,6 +24,7 @@ var objectives_panel: ObjectivesPanel = null
 var top_right_column: VBoxContainer = null
 var drag_overlay: DragSelectionOverlay = null
 var minimap: Minimap = null
+var minimap_panel: PanelContainer = null
 var notification_log: NotificationLog = null
 var notification_history_label: RichTextLabel = null
 var notification_toggle_button: Button = null
@@ -135,10 +136,17 @@ func _build_ui() -> void:
 		else:
 			top_row.add_child(label)
 
-	left_panel = _make_panel("SelectionPanel", Control.PRESET_LEFT_WIDE, 0.0, 44.0, 224.0, -112.0)
+	# The minimap now owns the bottom-left corner, so this panel stops above it
+	# and scrolls instead of growing into the minimap on short windows.
+	left_panel = _make_panel("SelectionPanel", Control.PRESET_LEFT_WIDE, 0.0, 44.0, 224.0, -264.0)
+	var left_scroll := ScrollContainer.new()
+	left_scroll.name = "SelectionScroll"
+	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left_panel.add_child(left_scroll)
 	var left_column := VBoxContainer.new()
+	left_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_column.add_theme_constant_override("separation", 5)
-	left_panel.add_child(left_column)
+	left_scroll.add_child(left_column)
 	var left_title := Label.new()
 	_bind_localized(left_title, "hud.selection.title", "— SELECTED VILLAGER —")
 	left_title.add_theme_font_size_override("font_size", 13)
@@ -183,6 +191,12 @@ func _build_ui() -> void:
 	command_title.add_theme_font_size_override("font_size", 13)
 	command_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	command_panel.add_child(command_title)
+	var command_grid := GridContainer.new()
+	command_grid.name = "CommandGrid"
+	command_grid.columns = 2
+	command_grid.add_theme_constant_override("h_separation", 3)
+	command_grid.add_theme_constant_override("v_separation", 3)
+	command_panel.add_child(command_grid)
 	# id, localization key, English fallback, tool or -1, toggle
 	var commands: Array = [
 		["move", "hud.command.move", "Move", GameEnums.Tool.MOVE, true],
@@ -207,8 +221,10 @@ func _build_ui() -> void:
 			command_button.tooltip_text = localization.translate(
 				"hud.command.repair_soon", "Repair is not available yet."
 			)
+		command_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		command_button.clip_text = true
 		command_buttons[String(entry[0])] = command_button
-		command_panel.add_child(command_button)
+		command_grid.add_child(command_button)
 
 	right_panel = _make_panel(
 		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -264.0
@@ -420,15 +436,16 @@ func _build_ui() -> void:
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	session_row.add_child(hint)
 
-	# Give the minimap a dedicated backdrop instead of drawing it over controls.
-	_make_panel("MinimapPanel", Control.PRESET_BOTTOM_RIGHT, -244.0, -264.0, 0.0, -112.0)
+	# Bottom-left corner, directly above the toolbar and under the selection
+	# panel, like the reference layout. It keeps its own backdrop.
+	minimap_panel = _make_panel("MinimapPanel", Control.PRESET_BOTTOM_LEFT, 0.0, -264.0, 224.0, -112.0)
 	minimap = Minimap.new()
 	minimap.name = "Minimap"
-	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	minimap.offset_left = -208.0
-	minimap.offset_top = -264.0
-	minimap.offset_right = -8.0
-	minimap.offset_bottom = -120.0
+	minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	minimap.offset_left = 12.0
+	minimap.offset_top = -258.0
+	minimap.offset_right = 212.0
+	minimap.offset_bottom = -118.0
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
 	root.add_child(minimap)
 

@@ -87,11 +87,10 @@ func run_command_panel(a: TestAssertions, session: GameSession) -> void:
 	for command_id: String in ["move", "gather", "build", "repair", "stop"]:
 		a.check(hud.command_buttons.has(command_id), "command panel has %s" % command_id)
 	a.check(hud.command_buttons["repair"].disabled, "repair stays disabled until implemented")
-	var left_rect: Rect2 = hud.left_panel.get_global_rect()
 	for button: Button in hud.command_buttons.values():
 		a.check(
-			left_rect.encloses(button.get_global_rect()) or not button.is_visible_in_tree(),
-			"command button %s stays inside the left panel" % button.name
+			hud.left_panel.is_ancestor_of(button),
+			"command button %s lives inside the left panel" % button.name
 		)
 
 	hud._on_tool_changed(GameEnums.Tool.GATHER)
@@ -181,3 +180,35 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 	for tab: Array in BuildCategories.TABS:
 		full_names.append((hud.build_tab_buttons[String(tab[0])] as Button).text)
 	a.check(full_names.has("Infrastructure"), "Infrastructure tab shows its full name")
+
+
+func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
+	a.section("Minimap bottom-left")
+	var hud: HUD = session.hud
+	var root: Control = hud.root
+	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	for viewport_size: Vector2 in [Vector2(1280, 720), Vector2(1024, 600)]:
+		root.size = viewport_size
+		await session.get_tree().process_frame
+		await session.get_tree().process_frame
+		var map_rect: Rect2 = hud.minimap.get_global_rect()
+		var backdrop: Rect2 = hud.minimap_panel.get_global_rect()
+		a.check(map_rect.position.x < viewport_size.x * 0.25, "%s: minimap is on the left" % viewport_size)
+		a.check(map_rect.position.y > viewport_size.y * 0.5, "%s: minimap is in the lower half" % viewport_size)
+		a.check(backdrop.encloses(map_rect), "%s: backdrop frames the minimap" % viewport_size)
+		a.check(
+			not hud.left_panel.get_global_rect().intersects(map_rect),
+			"%s: selection panel does not overlap the minimap" % viewport_size
+		)
+		a.check(
+			not hud.bottom_bar.get_global_rect().intersects(map_rect),
+			"%s: toolbar does not overlap the minimap" % viewport_size
+		)
+		a.check(
+			not hud.right_panel.get_global_rect().intersects(map_rect),
+			"%s: construction panel does not overlap the minimap" % viewport_size
+		)
+		var scroll: ScrollContainer = hud.left_panel.get_node("SelectionScroll") as ScrollContainer
+		a.check(scroll != null and scroll.size.y > 0, "%s: selection area stays visible" % viewport_size)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await session.get_tree().process_frame
