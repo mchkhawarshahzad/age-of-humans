@@ -197,6 +197,7 @@ func get_building_info(building_id: int) -> Dictionary:
 	return {
 		"id": instance.id,
 		"name": definition.display_name if definition != null else instance.definition_id,
+		"definition_id": instance.definition_id,
 		"state": instance.state,
 		"progress": instance.progress,
 		"health": instance.health,

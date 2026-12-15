@@ -58,6 +58,8 @@ def main() -> int:
         sentinel = data_home / "godot/app_userdata/Age of Humans/saves/prototype_01.json"
         sentinel.parent.mkdir(parents=True)
         sentinel.write_text("real-save-sentinel", encoding="utf-8")
+        preferences = sentinel.parent.parent / "preferences.json"
+        preferences.write_text('{"locale":"es","sentinel":true}', encoding="utf-8")
         env = os.environ.copy()
         env["XDG_DATA_HOME"] = str(data_home)
         env["XDG_CONFIG_HOME"] = str(project / "xdg-config")
@@ -85,6 +87,9 @@ def main() -> int:
             return 1
         if sentinel.read_text(encoding="utf-8") != "real-save-sentinel":
             print("The suite modified the normal save file.", file=sys.stderr)
+            return 1
+        if preferences.read_text(encoding="utf-8") != '{"locale":"es","sentinel":true}':
+            print("The suite modified the player's preferences.", file=sys.stderr)
             return 1
         test_saves = sentinel.parent.parent / "test_saves"
         if test_saves.exists() and any(test_saves.iterdir()):

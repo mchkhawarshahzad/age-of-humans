@@ -15,6 +15,26 @@ def placeholders(text):
 
 
 class CatalogTests(unittest.TestCase):
+    def test_gameplay_definition_names_are_covered(self):
+        project = ROOT.parent
+        definitions = [
+            ("buildings/buildings.json", "buildings", "building"),
+            ("resources/resources.json", "resources", "resource"),
+            ("professions/professions.json", "professions", "profession"),
+            ("production/workplaces.json", "workplaces", "workplace"),
+        ]
+        for locale in ("en", "es"):
+            entries = json.loads((ROOT / f"strings.{locale}.json").read_text(encoding="utf-8"))["strings"]
+            for path, collection, prefix in definitions:
+                document = json.loads((project / "data" / path).read_text(encoding="utf-8"))
+                data = document[collection] if isinstance(document, dict) else document
+                for item in data:
+                    with self.subTest(locale=locale, definition=item["id"]):
+                        key = f"{prefix}.{item['id']}"
+                        self.assertTrue(entries.get(key), f"missing {key}")
+                        if locale == "en":
+                            self.assertEqual(entries[key], item["display_name"])
+
     def test_spanish_keys_and_placeholders_match_english(self):
         english = json.loads((ROOT / "strings.en.json").read_text(encoding="utf-8"))
         spanish = json.loads((ROOT / "strings.es.json").read_text(encoding="utf-8"))

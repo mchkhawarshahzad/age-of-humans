@@ -47,7 +47,7 @@ See `PROTOTYPE_02.md` for the full milestone report and exact validation command
 1. Graphical windowed verification on an X11/Wayland host with an OpenGL-enabled Godot 4.8 build; capture screenshots and verify HUD/minimap/production visuals.
 2. Further sprite and audio work while preserving procedural fallbacks (an initial AI-generated keep, house, woodcutter camp, storehouse and oak sprite pass is in progress).
 3. Workplace production shifts (implemented for the five linked recipes), personal profession routines, hauling to storehouses, and storage capacity. Group selection now reports idle/active counts and average health and morale.
-4. An in-session English/Spanish selector updates localized HUD controls, calendar and selection text. Broader gameplay coverage, persistent language preferences, and full plural rules remain future work.
+4. A persistent English/Spanish selector updates localized HUD controls, calendar, selection, construction and workplace values. Remaining gameplay messages, graphical and translation review, and full plural rules remain future work.
 5. Workplace lookups use a runtime index and rate-limited path retries rotate fairly across villagers. Partial paths retain their reachable endpoints and group-selection updates are coalesced. Villager physics movement respects pause and simulation-speed controls. A synthetic 600-villager benchmark exercises assignment, selection and retries; end-to-end scalability and full pathfinding improvements remain future work.
 6. Wall connectivity visuals (implemented procedurally for completed cardinal neighbors; graphical verification pending), repair/upgrade chains, and flexible-castle layout tools; combat remains deferred.
 

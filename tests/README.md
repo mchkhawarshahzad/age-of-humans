@@ -1,8 +1,8 @@
 # Tests
 
-Dependency-free lightweight test framework for Godot 4.8. Latest source, isolated PCK and stale-cache results: **677 checks, 0 failures**.
+Dependency-free lightweight test framework for Godot 4.8. Latest source, isolated PCK and stale-cache results: **707 checks, 0 failures**.
 
-Run from the project root (use a Godot editor import first on a fresh checkout). Persistence checks use a separate temporary save path and do not overwrite the player's save:
+Run from the project root (use a Godot editor import first on a fresh checkout). Persistence checks use separate temporary save and preference paths and do not overwrite the player's files:
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
@@ -14,7 +14,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
 - `unit/` — definitions, world, camera, HUD geometry and scrolling, sprite loading and fallbacks, minimap, notifications, localization, population, pause/speed-controlled physics movement, economy, construction, housing, production and daily workplace shifts, wall placement and connectivity, calendar.
 - `integration/` — persistence and a scripted real-time playthrough.
 
-Check localization catalogs and their interpolation placeholders:
+Check localization catalogs, their interpolation placeholders, and shipped gameplay definition-name coverage:
 
 ```bash
 python3 tests/test_catalogs.py

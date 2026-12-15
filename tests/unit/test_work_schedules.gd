@@ -123,6 +123,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(bool(info.get("on_shift", false)), "workplace reports on-shift status after boundary")
 	session.hud._on_selection_changed([], bakery_id)
 	a.check(session.hud.workplace_info_label.text.contains("On shift"), "HUD shows on-shift status")
+	session.hud.set_locale("es")
+	a.check(
+		session.hud.workplace_info_label.text.contains("Panadería"), "workplace name is localized"
+	)
+	a.check(
+		session.hud.workplace_info_label.text.contains("Panadero"),
+		"workplace profession is localized"
+	)
+	a.check(session.hud.workplace_info_label.text.contains("Pan"), "workplace output is localized")
+	session.hud.set_locale("en")
 	a.check(
 		session.hud.workplace_info_label.text.contains("06:00–18:00"), "HUD shows scheduled hours"
 	)
