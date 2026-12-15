@@ -35,12 +35,9 @@ func _draw() -> void:
 		return
 	for key: Variant in trees.keys():
 		var node: ResourceNode = trees[key] as ResourceNode
-		if node == null:
+		if node == null or node.is_depleted():
 			continue
 		var center: Vector2 = grid.cell_to_world(node.cell)
-		if node.is_depleted():
-			draw_circle(center, 4.0, Color("#5b4530"))
-			continue
 		if oak_texture != null:
 			var extent: float = (
 				12.0 + 3.0 * float(node.amount) / maxf(1.0, float(node.initial_amount))

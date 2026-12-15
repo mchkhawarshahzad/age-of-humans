@@ -30,10 +30,16 @@ func render(terrain: PackedByteArray, seed_value: int) -> void:
 		for x: int in range(grid.size.x):
 			var cell := Vector2i(x, y)
 			var value: int = int(terrain[grid.index(cell)])
-			var terrain_index: int = clampi(value, 0, definitions.size() - 1)
-			var variant: int = _variant_for_cell(cell, seed_value)
-			tile_map.set_cell(cell, 0, Vector2i(terrain_index * VARIANTS_PER_TERRAIN + variant, 0))
+			render_cell(cell, value, seed_value)
 	tile_map.queue_redraw()
+
+
+func render_cell(cell: Vector2i, value: int, seed_value: int) -> void:
+	if grid == null or tile_map == null or not grid.is_inside(cell):
+		return
+	var terrain_index: int = clampi(value, 0, definitions.size() - 1)
+	var variant: int = _variant_for_cell(cell, seed_value)
+	tile_map.set_cell(cell, 0, Vector2i(terrain_index * VARIANTS_PER_TERRAIN + variant, 0))
 
 
 func set_season_tint(tint: Color) -> void:

@@ -457,6 +457,7 @@ func _localized_resource(id: String) -> String:
 func _connect_signals() -> void:
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
 	EventBus.resource_gained.connect(_on_resource_gained)
+	EventBus.resource_node_changed.connect(_on_resource_node_changed)
 	EventBus.season_changed.connect(_on_season_changed)
 	EventBus.day_passed.connect(_on_day_passed)
 	EventBus.simulation_speed_changed.connect(_on_speed_changed)
@@ -937,6 +938,11 @@ func _on_inventory_changed(_snapshot: Variant) -> void:
 func _on_resource_gained(resource_id: String, amount: int, _reason: String) -> void:
 	var display: String = _localized_resource(resource_id)
 	show_notification("+%d %s" % [amount, display], GameEnums.NotificationKind.SUCCESS)
+
+
+func _on_resource_node_changed(_cell: Vector2i) -> void:
+	if minimap != null:
+		minimap.refresh()
 
 
 func _on_season_changed(season_id: String, year: int) -> void:

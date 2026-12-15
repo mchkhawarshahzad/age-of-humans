@@ -68,14 +68,24 @@ func _apply_navigation_solids() -> void:
 func _definition_at(cell: Vector2i) -> TerrainDefinition:
 	if not grid.is_inside(cell) or terrain.is_empty():
 		return null
-	var value: int = int(terrain[grid.index(cell)])
-	return _terrain_by_enum.get(value, null) as TerrainDefinition
+	return _terrain_by_enum.get(get_terrain_value(cell), null) as TerrainDefinition
 
 
 func get_terrain_value(cell: Vector2i) -> int:
 	if not grid.is_inside(cell) or terrain.is_empty():
 		return GameEnums.Terrain.WATER
-	return int(terrain[grid.index(cell)])
+	var base: int = int(terrain[grid.index(cell)])
+	# Keep original terrain and depleted nodes as tombstones for rollback and
+	# save compatibility; derive the cleared surface from the node's state.
+	if base == GameEnums.Terrain.FOREST:
+		var tree: ResourceNode = get_tree_node(cell)
+		if tree != null and tree.is_depleted():
+			return GameEnums.Terrain.GRASS
+	elif base == GameEnums.Terrain.STONE:
+		var stone: ResourceNode = get_stone_node(cell)
+		if stone != null and stone.is_depleted():
+			return GameEnums.Terrain.GRASS
+	return base
 
 
 func get_terrain_id(cell: Vector2i) -> String:
@@ -89,14 +99,16 @@ func is_walkable_terrain(cell: Vector2i) -> bool:
 
 
 func has_resource_node(cell: Vector2i) -> bool:
-	var key: String = grid.cell_key(cell)
-	return trees.has(key) or stones.has(key)
+	return has_tree(cell) or has_stone(cell)
 
 
 func has_tree(cell: Vector2i) -> bool:
-	return trees.has(grid.cell_key(cell))
+	var node: ResourceNode = get_tree_node(cell)
+	return node != null and not node.is_depleted()
 
 
+# Getters retain depleted tombstones for refunds and stable harvest IDs.
+# Use has_tree / has_stone to test whether a source is still harvestable.
 func get_tree_node(cell: Vector2i) -> ResourceNode:
 	return trees.get(grid.cell_key(cell), null) as ResourceNode
 
@@ -119,9 +131,10 @@ func harvest_tree(cell: Vector2i, amount: int) -> int:
 	var node: ResourceNode = get_tree_node(cell)
 	if node == null:
 		return 0
+	var was_depleted: bool = node.is_depleted()
 	var harvested: int = node.harvest(maxi(0, amount))
 	if harvested > 0:
-		_refresh_views()
+		_resource_changed(node, was_depleted)
 	return harvested
 
 
@@ -129,8 +142,9 @@ func refund_tree(cell: Vector2i, amount: int, previous_harvest_count: int) -> vo
 	var node: ResourceNode = get_tree_node(cell)
 	if node == null:
 		return
+	var was_depleted: bool = node.is_depleted()
 	node.refund(amount, previous_harvest_count)
-	_refresh_views()
+	_resource_changed(node, was_depleted)
 
 
 func get_all_trees() -> Array[ResourceNode]:
@@ -143,7 +157,8 @@ func get_all_trees() -> Array[ResourceNode]:
 
 
 func has_stone(cell: Vector2i) -> bool:
-	return stones.has(grid.cell_key(cell))
+	var node: ResourceNode = get_stone_node(cell)
+	return node != null and not node.is_depleted()
 
 
 func get_stone_node(cell: Vector2i) -> ResourceNode:
@@ -168,9 +183,10 @@ func harvest_stone(cell: Vector2i, amount: int) -> int:
 	var node: ResourceNode = get_stone_node(cell)
 	if node == null:
 		return 0
+	var was_depleted: bool = node.is_depleted()
 	var harvested: int = node.harvest(maxi(0, amount))
 	if harvested > 0:
-		_refresh_views()
+		_resource_changed(node, was_depleted)
 	return harvested
 
 
@@ -178,8 +194,25 @@ func refund_stone(cell: Vector2i, amount: int, previous_harvest_count: int) -> v
 	var node: ResourceNode = get_stone_node(cell)
 	if node == null:
 		return
+	var was_depleted: bool = node.is_depleted()
 	node.refund(amount, previous_harvest_count)
-	_refresh_views()
+	_resource_changed(node, was_depleted)
+
+
+# Recompute only the affected cell; normal partial harvests need no tile-map rebuild.
+func _resource_changed(node: ResourceNode, was_depleted: bool) -> void:
+	if node.is_depleted() != was_depleted:
+		_update_navigation_cell(node.cell)
+		if view != null and view.terrain_manager != null:
+			view.terrain_manager.render_cell(node.cell, get_terrain_value(node.cell), seed_value)
+		EventBus.resource_node_changed.emit(node.cell)
+	if view != null:
+		view.render_resources(trees, stones)
+
+
+func _update_navigation_cell(cell: Vector2i) -> void:
+	if navigation != null and grid.is_inside(cell):
+		navigation.set_solid(cell, grid.is_occupied(cell) or not is_walkable_terrain(cell))
 
 
 func get_all_stones() -> Array[ResourceNode]:
@@ -210,7 +243,11 @@ func get_snapshot() -> Dictionary:
 func _refresh_views() -> void:
 	if view == null:
 		return
-	view.terrain_manager.render(terrain, seed_value)
+	var visible_terrain: PackedByteArray = terrain.duplicate()
+	for node: ResourceNode in get_all_trees() + get_all_stones():
+		if node != null and node.is_depleted() and grid.is_inside(node.cell):
+			visible_terrain[grid.index(node.cell)] = get_terrain_value(node.cell)
+	view.terrain_manager.render(visible_terrain, seed_value)
 	view.render_resources(trees, stones)
 
 
@@ -238,10 +275,22 @@ func restore(state: Dictionary) -> bool:
 	var saved_seed: int = int(state.get("seed", config.get_default_seed()))
 	if not generate(saved_seed):
 		return false
+	# Older schema-1 saves may only have the legacy depleted tree list.
+	# Explicit resource node records, when present, take precedence.
+	var depleted: Variant = state.get("depleted_trees", [])
+	if typeof(depleted) == TYPE_ARRAY:
+		for raw_cell: Variant in depleted:
+			if not _valid_saved_cell(raw_cell):
+				continue
+			var parts: Array = raw_cell
+			var cell := Vector2i(int(parts[0]), int(parts[1]))
+			var tree: ResourceNode = get_tree_node(cell)
+			if tree != null:
+				tree.amount = 0
 	var nodes: Variant = state.get("resource_nodes", [])
 	if typeof(nodes) == TYPE_ARRAY:
 		for entry: Variant in nodes:
-			if typeof(entry) != TYPE_DICTIONARY:
+			if typeof(entry) != TYPE_DICTIONARY or not _valid_saved_cell(entry.get("cell", null)):
 				continue
 			var node: ResourceNode = ResourceNode.from_dictionary(entry)
 			var key: String = grid.cell_key(node.cell)
@@ -249,5 +298,26 @@ func restore(state: Dictionary) -> bool:
 				stones[key] = node
 			else:
 				trees[key] = node
+	# generate() applied navigation before saved depletion was overlaid.
+	_apply_navigation_solids()
 	_refresh_views()
+	return true
+
+
+func _valid_saved_cell(value: Variant) -> bool:
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 2:
+		return false
+	var parts: Array = value
+	for i: int in range(2):
+		if typeof(parts[i]) not in [TYPE_INT, TYPE_FLOAT]:
+			return false
+		var coordinate: float = float(parts[i])
+		var limit: int = grid.size.x if i == 0 else grid.size.y
+		if (
+			not is_finite(coordinate)
+			or coordinate < 0
+			or coordinate >= limit
+			or floor(coordinate) != coordinate
+		):
+			return false
 	return true
