@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "workplaces": [
+    {
+      "id": "quarry_stone",
+      "display_name": "Stone Quarry",
+      "building_id": "quarry",
+      "profession_id": "stone_miner",
+      "source_kind": "stone",
+      "inputs": {},
+      "output_id": "stone",
+      "yield_amount": 2,
+      "cycle_seconds": 8.0,
+      "work_rate": 1.0,
+      "max_workers": 3,
+      "enabled": true
+    },
+    {
+      "id": "mine_iron",
+      "display_name": "Iron Mine",
+      "building_id": "iron_mine",
+      "profession_id": "iron_miner",
+      "source_kind": "stone",
+      "inputs": {},
+      "output_id": "iron",
+      "yield_amount": 1,
+      "cycle_seconds": 10.0,
+      "work_rate": 1.0,
+      "max_workers": 2,
+      "enabled": true
+    },
+    {
+      "id": "bake_bread",
+      "display_name": "Bakery",
+      "building_id": "bakery",
+      "profession_id": "baker",
+      "source_kind": "",
+      "inputs": {"flour": 1, "wood": 1},
+      "output_id": "bread",
+      "yield_amount": 2,
+      "cycle_seconds": 12.0,
+      "work_rate": 1.0,
+      "max_workers": 2,
+      "enabled": true
+    },
+    {
+      "id": "forge_tools",
+      "display_name": "Blacksmith",
+      "building_id": "smithy",
+      "profession_id": "blacksmith",
+      "source_kind": "",
+      "inputs": {"iron": 1, "wood": 1},
+      "output_id": "tools",
+      "yield_amount": 1,
+      "cycle_seconds": 14.0,
+      "work_rate": 1.0,
+      "max_workers": 2,
+      "enabled": true
+    },
+    {
+      "id": "market_trade",
+      "display_name": "Market Stall",
+      "building_id": "market",
+      "profession_id": "merchant",
+      "source_kind": "",
+      "inputs": {"bread": 1, "tools": 1},
+      "output_id": "gold",
+      "yield_amount": 3,
+      "cycle_seconds": 16.0,
+      "work_rate": 1.0,
+      "max_workers": 2,
+      "enabled": true
+    }
+  ]
+}

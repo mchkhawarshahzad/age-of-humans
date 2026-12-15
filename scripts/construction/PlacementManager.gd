@@ -15,6 +15,7 @@ var hover_cell: Vector2i = Vector2i.ZERO
 var valid: bool = false
 var reason: String = ""
 var footprint: Vector2i = Vector2i.ONE
+var repeat_mode: bool = false
 
 
 func setup(
@@ -37,6 +38,7 @@ func begin(definition_id: String) -> bool:
 		EventBus.notify("That building cannot be constructed.", GameEnums.NotificationKind.WARNING)
 		return false
 	active_definition_id = definition_id
+	repeat_mode = false
 	rotation = 0
 	valid = false
 	reason = ""
@@ -45,8 +47,13 @@ func begin(definition_id: String) -> bool:
 	return true
 
 
+func set_repeat_mode(enabled: bool) -> void:
+	repeat_mode = enabled
+
+
 func cancel() -> void:
 	active_definition_id = ""
+	repeat_mode = false
 	valid = false
 	reason = ""
 	if preview != null:
@@ -111,7 +118,11 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 		active_definition_id, hover_cell, rotation, preferred_worker_ids
 	)
 	if bool(result.get("ok", false)):
-		cancel()
+		if repeat_mode and active_definition_id == "wall":
+			_validate()
+			_update_preview()
+		else:
+			cancel()
 	return result
 
 

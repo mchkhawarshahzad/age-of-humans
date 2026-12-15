@@ -94,6 +94,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"building states, progress and workers restored"
 	)
 	a.equal(
+		JSON.stringify(after["workplaces"]),
+		JSON.stringify(before["workplaces"]),
+		"workplace state restored from disk"
+	)
+	a.equal(
 		after_snapshot["inventory"],
 		before_snapshot["inventory"],
 		"HUD-facing inventory snapshot restored"

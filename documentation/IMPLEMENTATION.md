@@ -2,38 +2,62 @@
 
 ## Engine inspection and environment
 
-The repository originally contained only a 16-byte `README.md` and `.git`. No Godot binary was installed and no apt package metadata was available. Godot 4.8-stable source was downloaded from `codeload.github.com/godotengine/godot` and inspected for the exact 4.8 APIs used by this project: `Camera2D.ignore_rotation` (default `true`), `AStarGrid2D` heuristics and `update()`, `TileMapLayer.set_cell()`, `TileSetAtlasSource`, `Image.create_empty()/fill_rect()`, `ImageTexture.create_from_image()`, `DirAccess` atomic rename helpers, `Color.html()`, and `--rendering-method dummy`.
+The repository originally contained only a 16-byte `README.md` and `.git`. No Godot binary was installed, no apt package metadata was available, and official prebuilt 4.8 editor/template downloads were unreachable. Godot 4.8-stable source was downloaded from `codeload.github.com/godotengine/godot` and inspected for the exact 4.8 APIs used by this project: `Camera2D.ignore_rotation` (default `true`), `AStarGrid2D` heuristics and `update()`, `TileMapLayer.set_cell()`, `TileSetAtlasSource`, `Image.create_empty()/fill_rect()`, `ImageTexture.create_from_image()`, `DirAccess` atomic rename helpers, `Color.html()`, `PCKPacker`, and `--rendering-method dummy`.
 
-A stripped LinuxBSD `template_release` binary was built with SCons 4.10.1, `gdtoolkit` 4.8.0, `zstandard`, `scu_build=yes`, `use_sowrap=yes`, `disable_path_overrides=no`, and 3D/physics/navigation/audio/video modules disabled. It reports `4.8.stable.custom_build`. Because a template build does not scan the editor filesystem, `tools/prepare_headless_cache.py` generates `.godot/global_script_class_cache.cfg` from `class_name` declarations before headless runs. This cache is ignored by Git but included in the generated PCK.
+Two source-built binaries were produced with SCons 4.10.1, `gdtoolkit` 4.8.0, `zstandard`, `scu_build=yes`, `use_sowrap=yes`, `disable_path_overrides=no`, with different feature sets: the release template disables 3D/physics/navigation and OpenGL, while the editor retains editor-required 3D support. Both disable OpenGL and several audio/video features:
+
+- a stripped LinuxBSD `template_release` runtime, `4.8.stable.custom_build`, for headless source/PCK validation;
+- a LinuxBSD `editor` binary, also `4.8.stable.custom_build`, for self-contained executable export.
+
+Because template builds do not scan the editor filesystem, `tools/prepare_headless_cache.py` generates `.godot/global_script_class_cache.cfg` from `class_name` declarations before headless runs. The cache is ignored by Git but included in generated PCKs. The source-built template was also copied to `~/.local/share/godot/export_templates/4.8.stable/linux_release.x86_64` (and `linux_debug.x86_64`) so the source-built editor could export. These binaries are validation tooling, not repository assets.
 
 `project.godot` declares `config_version=5` and `PackedStringArray("4.8", "GL Compatibility")`.
 
 ## Files created / modified
 
-- **Root:** `README.md` (expanded), `LICENSE`, `project.godot`, `icon.svg`, `.gitignore`, `export_presets.cfg`.
-- **Data:** `data/config/game_config.json`; resources, professions, buildings, seasons, terrains, villager names JSON.
-- **Core / save:** `GameEnums.gd`, `ConfigRepository.gd`, `DefinitionRepository.gd`, `IdGenerator.gd`, `GameSettings.gd`, `EventBus.gd`, `SimulationManager.gd`, `GameManager.gd`, `GameSession.gd`; `SaveValidator.gd`, `SaveSerializer.gd`, `SaveManager.gd`.
+- **Root:** `README.md`, `LICENSE`, `project.godot`, `icon.svg`, `.gitignore`, `export_presets.cfg`.
+- **Data:** `data/config/game_config.json`; `resources/`, `professions/`, `buildings/`, `seasons/`, `world/`, `units/` JSON; 0.2 `data/production/workplaces.json`; `localization/strings.en.json`.
+- **Core / save:** `GameEnums.gd`, `ConfigRepository.gd`, `DefinitionRepository.gd`, `LocalizationRepository.gd`, `IdGenerator.gd`, `GameSettings.gd`, `EventBus.gd`, `SimulationManager.gd`, `GameManager.gd`, `GameSession.gd`; `SaveValidator.gd`, `SaveSerializer.gd`, `SaveManager.gd`.
 - **Calendar:** `SeasonDefinition.gd`, `SeasonalEffects.gd`, `GameClock.gd`, `SeasonManager.gd`, `CalendarManager.gd`.
 - **World / pathfinding:** `TerrainDefinition.gd`, `GridManager.gd`, `ResourceNode.gd`, `MapGenerator.gd`, `WorldManager.gd`, `WorldView.gd`, `TerrainManager.gd`, `ResourceNodeView.gd`, `BuildingsView.gd`, `WorldBoundaryView.gd`, `NavigationService.gd`, `AStarNavigationService.gd`.
-- **Population:** `ProfessionDefinition.gd`, `VillagerData.gd`, `VillagerTask.gd`, `Villager.gd`, `NameGenerator.gd`, `PopulationManager.gd`.
-- **Economy:** `ResourceDefinition.gd`, `ResourceTransaction.gd`, `ResourceManager.gd`, `WoodcuttingSystem.gd`, `SubsistenceSystem.gd`.
+- **Population:** `ProfessionDefinition.gd`, `VillagerData.gd`, `VillagerTask.gd`, `Villager.gd`, `NameGenerator.gd`, `PopulationManager.gd`, `HousingSystem.gd`.
+- **Economy / production:** `ResourceDefinition.gd`, `ResourceTransaction.gd`, `ResourceManager.gd`, `WoodcuttingSystem.gd`, `SubsistenceSystem.gd`, `WorkplaceDefinition.gd`, `WorkplaceSystem.gd`.
 - **Buildings / construction:** `BuildingDefinition.gd`, `BuildingInstance.gd`, `BuildingManager.gd`, `PlacementManager.gd`, `PlacementPreview.gd`, `ConstructionManager.gd`.
-- **Camera / input / UI:** `CameraCoordinates.gd`, `CameraController.gd`, `SelectionController.gd`, `InputRouter.gd`, `HUD.gd`, `Minimap.gd`, `ThemeFactory.gd`, `DragSelectionOverlay.gd`.
+- **Camera / input / UI:** `CameraCoordinates.gd`, `CameraController.gd`, `SelectionController.gd`, `InputRouter.gd`, `HUD.gd`, `Minimap.gd`, `NotificationLog.gd`, `ThemeFactory.gd`, `DragSelectionOverlay.gd`.
 - **Scenes:** `scenes/main/Main.tscn`, `scenes/units/Villager.tscn`, `scenes/world/WorldView.tscn`, `scenes/interface/HUD.tscn`.
-- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, seven unit suites, two integration suites.
+- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 13 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
 - **Tools / build:** `tools/prepare_headless_cache.py`, `tools/pack_pck.gd`, `build/run-linux.sh`, `build/README.md`.
-- **Documentation:** this directory's documentation set.
+- **Documentation:** this directory's 12-document set, including `PROTOTYPE_02.md`.
 
-All GDScript files in `scripts/`, `tests/`, and `tools/` were normalized with `gdformat` 4.8.0; `gdformat --check` reports 66 files unchanged.
+All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **78 files unchanged**.
+
+## Prototype 0.2 implementation notes
+
+- `WorkplaceSystem` owns per-building workers, progress, cycle counters, and production totals; it does not own villager or building state. Assignment updates `VillagerData.workplace_id` and profession.
+- Inventory recipes use one `ResourceTransaction` containing all debits and the output credit, so a missing input cannot partially consume resources. Stone-node harvests use a stable source ID and are refunded if the credit is rejected.
+- `HousingSystem` derives capacity from completed buildings and applies configurable morale deltas on day boundaries. It owns no population state.
+- `Minimap` emits `command_center_world(world_position)` on click/drag; `GameSession` clamps and centers the camera.
+- `NotificationLog` is bounded UI-side presentation state; it is not serialized.
+- `LocalizationRepository` loads `strings.<locale>.json` with fallback-locale and key fallback. HUD labels and controls use it.
+- `PlacementManager.repeat_mode` keeps wall-segment placement active after each successful placement; `SelectionController` only exits build mode when placement is no longer active.
+- Save schema remains **version 1**. `SaveValidator` validates an optional `workplaces` section; older valid saves without it still load.
+- `export_presets.cfg` sets `binary_format/embed_pck=true` and `include_filter="*.json"` so the self-contained executable embeds the PCK and all versioned JSON data.
 
 ## Runtime validation performed
 
-1. Headless project boot: no script errors, no warnings.
-2. `tests/Tests.tscn`: **201 checks, 0 failures**.
-3. Scripted real-time playthrough inside the suite: world generation, all four camera orientations, group selection, woodcutting, house construction to completion, season advance, save/load.
-4. Packed PCK boot: 120 headless frames, no errors.
-5. Full test suite run from the packed PCK: **201 checks, 0 failures**.
+1. Headless source project boot: no script errors.
+2. `tests/Tests.tscn`: **318 checks, 0 failures**.
+3. `tests/Benchmark.tscn`: 500 villagers, 100 scheduled ticks + 10 day events, **48.974 ms total / 0.4897 ms per tick-equivalent (including day events), PASS**.
+4. Scripted real-time playthrough inside the suite: world generation, all four camera orientations, group selection, woodcutting, house construction, season advance, save/load.
+5. Packed PCK boot and full packed suite: exit 0 and **318 checks, 0 failures**.
 6. `build/run-linux.sh` headless launch: no errors.
+7. Embedded-PCK `build/age-of-humans.x86_64` headless boot: exit 0.
+8. Headless-only executable full test suite: **318 checks, 0 failures**.
+9. `gdformat --check`: 78 files unchanged; headless global-class cache: 70 classes.
+
+The source-built editor logged missing fontconfig support while exporting.
+
+Expected `ERROR: Parse JSON failed. Error at line 0: Expected key` lines come from the intentional malformed-save rejection tests.
 
 ## Exact commands
 
@@ -48,6 +72,10 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy --path . --quit
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 
+# 500-villager benchmark
+godot4 --headless --rendering-method dummy --audio-driver Dummy \
+  --fixed-fps 60 --path . res://tests/Benchmark.tscn
+
 # Format check
 gdformat --check $(find scripts tests tools -name '*.gd' -print)
 
@@ -57,25 +85,31 @@ godot4 --headless --path . --script res://tools/pack_pck.gd
 # Run the PCK with a 4.8 runtime
 ./build/run-linux.sh
 
-# Run tests from the PCK
+# Export the self-contained executable (requires matching 4.8 export templates)
+godot4 --headless --path . --export-release "Linux x86_64"
+./build/age-of-humans.x86_64
+
+# Run tests from the PCK or the self-contained executable
 godot4 --headless --rendering-method dummy --audio-driver Dummy --fixed-fps 60 \
   --main-pack build/age-of-humans.pck --scene res://tests/Tests.tscn
+
+./build/age-of-humans.x86_64 --headless --rendering-method dummy \
+  --audio-driver Dummy --fixed-fps 60 --scene res://tests/Tests.tscn
 ```
 
-In this sandbox the engine binary was `/tmp/bin/godot`; substitute it for `godot4` above.
+In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/godot-editor`; substitute them for `godot4` above where appropriate.
 
 ## Known issues and limits
 
-- A full self-contained executable export was not produced: the sandbox had no official 4.8 export templates and no editor build. A verified `.pck` plus launcher and a Linux `export_presets.cfg` are provided instead.
-- The custom validation binary was built with `opengl3=no`, so graphical rendering was not visually inspected here. Use an official Godot 4.8 GL Compatibility build for the playable window.
-- Final art, sound, localization strings, and animation are placeholders or absent.
-- No performance measurement at 500+ villagers has been performed; the architecture avoids per-frame full-need updates and unlimited path requests, but scalability is not yet benchmarked.
-- Minimap is a read-only placeholder; it does not yet support click-to-pan.
-- Deferred definitions exist for professions/buildings whose production chains are not simulated.
+- **No graphical visual playtest:** no X server / Xvfb is available, and the validation template was built with `opengl3=no`, so that particular exported executable cannot run a graphical game. Headless boot, packed boot, coordinate/HUD geometry tests, and the full suite pass; windowed appearance and input feel have not been visually inspected.
+- Production is abstract and cycle-based, not schedule-based; assigned idle villagers do not travel to workplaces, and there is no hauling, storage capacity, repair, or upgrade simulation.
+- Selection feedback remains the existing drag overlay plus the new minimap interaction; richer feedback is future work.
+- Localization currently has one English catalog and key/fallback mechanics; locale switching UI, pluralization, and full coverage are future work.
+- Final original sprite and audio assets remain deferred; all visuals are procedural placeholders.
+- Deferred definitions and systems remain listed in `GDD.md` and `ROADMAP.md`.
 
 ## Status
 
-- **Implemented:** everything listed in "Runtime validation performed" and the Prototype 0.1 acceptance scope.
-- **Partially implemented:** PCK-only Linux build artifact, minimap, lifecycle foundation, data-only deferred definitions.
-- **Planned:** official self-contained Linux executable export, visual polish, minimap interaction, performance benchmark.
+- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check source/PCK/executable suite, 500-villager benchmark, save/load compatibility.
+- **Partially implemented:** graphical export and verification, daily profession schedules, selection feedback richness, localization coverage.
 - **Deferred:** out-of-scope systems listed in `GDD.md` and `ROADMAP.md`.

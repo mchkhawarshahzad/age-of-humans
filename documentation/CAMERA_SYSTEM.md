@@ -16,9 +16,13 @@
 
 `HUD` is a `CanvasLayer`, so top bar, panels, toolbar, notifications, and minimap stay fixed during world rotation. `Villager` nodes counter-rotate by the camera angle so character art is never upside-down. Selection rectangles are screen-space and transformed through `CameraCoordinates`, not rotated with world art.
 
+## Prototype 0.2 interactive minimap
+
+`Minimap` now handles left-button and motion input, maps local minimap coordinates into clamped world coordinates, and emits `EventBus.command_center_world(world_position)`. `GameSession` centers `CameraController` on that position. The minimap remains a fixed-screen `CanvasLayer` control and still draws terrain, resource nodes, buildings, seasonal tint, and the camera viewport rectangle. Automated tests verify center-click mapping, drag direction, release behavior, out-of-bounds clamping, and camera position restoration after the test.
+
 ## Status
 
-- **Implemented:** four orientations, rotation event, coordinate transforms, WASD/edge pan, wheel zoom, limits, center-on-selection, fixed HUD, upright villager art, orientation-independent selection/placement, camera save/restore.
-- **Partially implemented:** minimap shows a viewport rectangle but is read-only.
-- **Planned:** click-to-pan minimap, smooth rotation transition option, bookmarked camera positions.
+- **Implemented:** four orientations, rotation event, coordinate transforms, WASD/edge pan, wheel zoom, limits, center-on-selection, fixed HUD, upright villager art, orientation-independent selection/placement, camera save/restore, click/drag minimap pan.
+- **Partially implemented:** minimap remains schematic rather than a full terrain/texture render.
+- **Planned:** smooth rotation transition option, bookmarked camera positions, minimap unit dots.
 - **Deferred:** free continuous rotation, picture-in-picture views.

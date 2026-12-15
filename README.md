@@ -1,41 +1,53 @@
-# Age of Humans — Prototype 0.1: The First Settlement
+# Age of Humans — Prototype 0.2: Workplaces, Walls and a Self-Contained Build
 
-An original, single-player, 2D HD medieval RTS prototype for Linux, written in statically typed GDScript for Godot 4.8. The goal of this milestone is a playable first settlement: generate a deterministic grassland world, move and rotate the camera, select and command five individually simulated villagers, gather wood, manage resources, construct a house, advance through seasons, and save/restore the settlement.
+An original, single-player, 2D HD medieval RTS prototype for Linux, written in statically typed GDScript for Godot 4.8. Prototype 0.1 delivered the playable first settlement; Prototype 0.2 adds building-linked production, housing morale, an interactive minimap, notification history, wall-segment placement, localization scaffolding, a 500-villager benchmark, and an embedded-PCK Linux export configuration.
 
 > All artwork is original and procedurally drawn at runtime. No proprietary sprites, UI, maps, sounds, or names from commercial RTS titles are used. See `LICENSE` (MIT).
 
 ## Status
 
-**Implemented:** foundation, deterministic world, four-orientation camera, fixed HUD, villager selection/movement, atomic economy, woodcutting, building placement/construction, seasonal calendar, pause/speed, versioned save/load, automated tests, and a Linux PCK build.
+**Implemented:** deterministic 128×128 world; four-orientation camera with fixed HUD; five unique villagers; selection/movement; centralized atomic economy; woodcutting; house construction with builders; Spring→Summer→Autumn→Winter calendar; pause/1×/2×/4×; versioned save/load with malformed-file rejection; classic-RTS HUD; automated tests; PCK build; and an embedded-PCK Linux export preset tested headlessly.
 
-**Partially implemented:** population lifecycle foundation, data-driven professions, strategic minimap, and building definitions for deferred production chains.
+**Prototype 0.2 additions:** quarry/iron/bakery/blacksmith/market production chains with building-linked workers; housing capacity and morale; click/drag minimap camera control; bounded notification history; wall-segment repeat placement; English localization catalog with fallback; 500-villager benchmark.
 
-**Deferred:** military combat, enemies, multiplayer, advanced castle construction, full lifecycle, complete food chains, technology tree, campaign, and final art/audio. See `documentation/ROADMAP.md`.
+**Partially implemented:** production is abstract and cycle-based, with no travel or schedules; graphical export and appearance have not been verified. The custom validation template has no OpenGL renderer and cannot launch a graphical game. Selection feedback remains minimal.
+
+**Deferred:** military combat, enemies, multiplayer, advanced castle construction, full lifecycle, complete food chains, technology tree, campaign, and final sprite/audio art. See `documentation/ROADMAP.md`.
 
 ## Requirements
 
-- Linux (Ubuntu 24.04+ target)
+- Linux x86_64 (Ubuntu 24.04+ target)
 - Godot **4.8** with the **GL Compatibility** renderer
-- No third-party runtime dependencies
+- Godot 4.8 export templates installed for self-contained executable export
+- No third-party runtime dependencies for the exported binary
 
-The sandbox used for development had no system Godot, so a stripped 4.8-stable `template_release` binary was built from source for headless validation. That binary is not part of the repository.
+The sandbox used for development had no system Godot and no reachable official prebuilt editor/template download, so both the editor and export template were built from the Godot 4.8-stable source tarball. Those validation binaries are not part of the repository.
 
 ## Launch
 
-From the project root:
+From source:
 
 ```bash
 godot4 --path .
 ```
 
-Or launch the packed build (after generating the PCK):
+Generate and launch a PCK with an external Godot 4.8 runtime:
 
 ```bash
 godot4 --headless --path . --script res://tools/pack_pck.gd
 ./build/run-linux.sh
 ```
 
-If your binary is named `godot` instead of `godot4`, substitute accordingly. `build/run-linux.sh` also accepts `GODOT_BIN=/path/to/godot4`.
+`build/run-linux.sh` also accepts `GODOT_BIN=/path/to/godot4`.
+
+Export with a standard OpenGL-enabled Godot 4.8 editor and matching export templates, then launch:
+
+```bash
+godot4 --headless --path . --export-release "Linux x86_64"
+./build/age-of-humans.x86_64
+```
+
+The generated `build/age-of-humans.x86_64` embeds its PCK and is Git-ignored. It requires matching 4.8 export templates at export time, but no external Godot runtime afterward. The custom executable produced in this sandbox is **headless-only**; a graphical export requires an OpenGL-enabled template and has not been tested.
 
 ## Controls
 
@@ -45,26 +57,37 @@ If your binary is named `godot` instead of `godot4`, substitute accordingly. `bu
 | Rotate world | `Q` / `E` (0° / 90° / 180° / 270°) |
 | Zoom | Mouse wheel |
 | Center on selection | `Space` |
+| Pan from minimap | Left-click or left-drag the minimap |
 | Select villagers | Left-click or left-drag; `Shift` adds to selection |
 | Move selected villagers | Right-click, or `2` then left-click |
 | Gather wood | `3` then left-click a tree |
 | Build | `4`, choose a building, left-click a valid tile |
 | Rotate building preview | `R` |
 | Assign builders | Select villagers, then **Assign Builders** |
+| Assign workplace workers | Select villagers, Shift-click a completed workplace, then **Assign Workers** |
+| Place wall segments | Toggle **Wall Segment (repeat)**, then left-click adjacent valid tiles |
+| Toggle notification history | **Notification Log** button |
 | Cancel / deselect | `Esc` |
 | Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F3` 4×, or HUD buttons |
 | Save / load / new | `Ctrl+S` / `Ctrl+L` / `Ctrl+N`, or HUD buttons |
 
 The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement.
 
-## Tests
+## Tests and benchmark
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-This runs the lightweight custom test framework in `tests/` (201 checks at the time of this milestone). It covers world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, and a scripted real-time playthrough.
+The lightweight custom test framework currently runs **318 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, wall segments, and a scripted real-time playthrough.
+
+```bash
+godot4 --headless --rendering-method dummy --audio-driver Dummy \
+  --fixed-fps 60 --path . res://tests/Benchmark.tscn
+```
+
+The 500-villager benchmark runs 100 scheduled population ticks and 10 day events (not rendering, movement or pathfinding); the last measured result was **48.974 ms total / 0.4897 ms per tick-equivalent (including day events) (PASS)**.
 
 Quick project smoke test:
 
@@ -72,14 +95,25 @@ Quick project smoke test:
 godot4 --headless --rendering-method dummy --audio-driver Dummy --path . --quit
 ```
 
+The same suite can run from the PCK or the self-contained executable:
+
+```bash
+godot4 --headless --rendering-method dummy --audio-driver Dummy --fixed-fps 60 \
+  --main-pack build/age-of-humans.pck --scene res://tests/Tests.tscn
+
+./build/age-of-humans.x86_64 --headless --rendering-method dummy \
+  --audio-driver Dummy --fixed-fps 60 --scene res://tests/Tests.tscn
+```
+
 ## Documentation
 
-- `documentation/GDD.md` — game design and finalized decisions
+- `documentation/GDD.md` — game vision, finalized 0.1 decisions, scope
 - `documentation/ARCHITECTURE.md` — pillars, composition root, data flow
-- `documentation/IMPLEMENTATION.md` — actual status, engine build, commands
-- `documentation/PROTOTYPE_01.md` — milestone report and acceptance mapping
+- `documentation/IMPLEMENTATION.md` — current implementation status, engine environment, exact commands
+- `documentation/PROTOTYPE_01.md` — Prototype 0.1 milestone report
+- `documentation/PROTOTYPE_02.md` — Prototype 0.2 milestone report
 - `documentation/ECONOMY.md`, `POPULATION.md`, `SEASONS.md`, `BUILDING_SYSTEM.md`, `CAMERA_SYSTEM.md`
-- `documentation/ROADMAP.md` — phases and next milestone
+- `documentation/ROADMAP.md` — phase status and next milestone
 
 ## License
 

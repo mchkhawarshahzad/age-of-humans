@@ -7,8 +7,8 @@ extends SceneTree
 ## The generated PCK is ignored by Git. It is loaded by a Godot 4.8 runtime:
 ##   godot --main-pack build/age-of-humans.pck
 
-const ROOT: String = "/home/user/age-of-humans"
-const OUTPUT: String = ROOT + "/build/age-of-humans.pck"
+var project_root: String = ProjectSettings.globalize_path("res://").trim_suffix("/")
+var output: String = project_root.path_join("build/age-of-humans.pck")
 
 const EXCLUDED_TOP_LEVEL = [
 	".git",
@@ -28,16 +28,16 @@ func _initialize() -> void:
 
 
 func _pack() -> void:
-	DirAccess.make_dir_recursive_absolute(ROOT + "/build")
+	DirAccess.make_dir_recursive_absolute(project_root + "/build")
 	var packer := PCKPacker.new()
-	var result: Error = packer.pck_start(OUTPUT, 32)
+	var result: Error = packer.pck_start(output, 32)
 	if result != OK:
 		printerr("PCKPacker start failed: ", result)
 		quit(1)
 		return
 	var count: int = 0
-	for relative_path: String in _collect_files(ROOT):
-		var source_path: String = ROOT + "/" + relative_path
+	for relative_path: String in _collect_files(project_root):
+		var source_path: String = project_root + "/" + relative_path
 		var target_path: String = "res://" + relative_path
 		result = packer.add_file(target_path, source_path)
 		if result != OK:
@@ -50,7 +50,7 @@ func _pack() -> void:
 		printerr("PCKPacker flush failed: ", result)
 		quit(1)
 		return
-	print("Packed ", count, " files into ", OUTPUT)
+	print("Packed ", count, " files into ", output)
 	quit(0)
 
 
@@ -66,7 +66,7 @@ func _collect_files(directory_path: String) -> PackedStringArray:
 			if entry == ".godot":
 				for included: String in INCLUDED_DOT_GODOT:
 					var relative: String = included.substr(6)
-					if FileAccess.file_exists(ROOT + "/" + relative):
+					if FileAccess.file_exists(project_root + "/" + relative):
 						result.append(relative)
 			entry = directory.get_next()
 			continue
@@ -79,7 +79,12 @@ func _collect_files(directory_path: String) -> PackedStringArray:
 			for child: String in children:
 				result.append(entry + "/" + child)
 		else:
-			if entry.ends_with(".tmp") or entry.ends_with(".bak"):
+			if (
+				entry.ends_with(".tmp")
+				or entry.ends_with(".bak")
+				or entry.ends_with(".gd.uid")
+				or entry.ends_with(".import")
+			):
 				entry = directory.get_next()
 				continue
 			result.append(entry)

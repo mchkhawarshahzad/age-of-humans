@@ -10,6 +10,7 @@ const BUILDINGS_PATH: String = "res://data/buildings/buildings.json"
 const SEASONS_PATH: String = "res://data/seasons/seasons.json"
 const NAMES_PATH: String = "res://data/units/villager_names.json"
 const TERRAINS_PATH: String = "res://data/world/terrains.json"
+const WORKPLACES_PATH: String = "res://data/production/workplaces.json"
 
 
 static func load_json(path: String) -> Variant:
@@ -88,6 +89,25 @@ static func load_terrains() -> Array[TerrainDefinition]:
 	for entry: Variant in parsed:
 		if typeof(entry) == TYPE_DICTIONARY:
 			var definition: TerrainDefinition = TerrainDefinition.from_dictionary(entry)
+			if definition.is_valid():
+				result.append(definition)
+	return result
+
+
+static func load_workplaces() -> Array[WorkplaceDefinition]:
+	var result: Array[WorkplaceDefinition] = []
+	var parsed: Variant = load_json(WORKPLACES_PATH)
+	var entries: Variant = []
+	if typeof(parsed) == TYPE_DICTIONARY:
+		var document: Dictionary = parsed
+		entries = document.get("workplaces", [])
+	elif typeof(parsed) == TYPE_ARRAY:
+		entries = parsed
+	if typeof(entries) != TYPE_ARRAY:
+		return result
+	for entry: Variant in entries:
+		if typeof(entry) == TYPE_DICTIONARY:
+			var definition: WorkplaceDefinition = WorkplaceDefinition.from_dictionary(entry)
 			if definition.is_valid():
 				result.append(definition)
 	return result

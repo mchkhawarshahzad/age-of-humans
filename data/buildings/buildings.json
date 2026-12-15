@@ -3,11 +3,21 @@
     "id": "keep",
     "display_name": "Small Keep",
     "category": "civic",
-    "footprint": [3, 3],
-    "costs": {"wood": 0, "stone": 0},
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 0,
+      "stone": 0
+    },
     "construction_time": 0.0,
     "required_workers": 0,
-    "allowed_terrain": ["grass", "forest", "stone"],
+    "allowed_terrain": [
+      "grass",
+      "forest",
+      "stone"
+    ],
     "visual_scene": "",
     "housing_capacity": 2,
     "buildable": false,
@@ -17,11 +27,19 @@
     "id": "house",
     "display_name": "Small House",
     "category": "housing",
-    "footprint": [2, 2],
-    "costs": {"wood": 25, "stone": 5},
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 5
+    },
     "construction_time": 12.0,
     "required_workers": 1,
-    "allowed_terrain": ["grass"],
+    "allowed_terrain": [
+      "grass"
+    ],
     "visual_scene": "",
     "housing_capacity": 4,
     "buildable": true,
@@ -31,11 +49,19 @@
     "id": "woodcutter",
     "display_name": "Woodcutter Camp",
     "category": "production",
-    "footprint": [2, 2],
-    "costs": {"wood": 20, "stone": 0},
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 0
+    },
     "construction_time": 10.0,
     "required_workers": 1,
-    "allowed_terrain": ["grass"],
+    "allowed_terrain": [
+      "grass"
+    ],
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
@@ -45,11 +71,19 @@
     "id": "storage",
     "display_name": "Storehouse",
     "category": "storage",
-    "footprint": [2, 2],
-    "costs": {"wood": 30, "stone": 10},
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 10
+    },
     "construction_time": 14.0,
     "required_workers": 1,
-    "allowed_terrain": ["grass"],
+    "allowed_terrain": [
+      "grass"
+    ],
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
@@ -59,14 +93,156 @@
     "id": "farm",
     "display_name": "Farm Plot",
     "category": "agriculture",
-    "footprint": [3, 3],
-    "costs": {"wood": 15, "stone": 0},
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 15,
+      "stone": 0
+    },
     "construction_time": 10.0,
     "required_workers": 1,
-    "allowed_terrain": ["grass"],
+    "allowed_terrain": [
+      "grass"
+    ],
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": false,
     "description": "Data definition only; farming is deferred."
+  },
+  {
+    "id": "quarry",
+    "display_name": "Stone Quarry",
+    "category": "production",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 0
+    },
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass",
+      "stone"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Building-linked stone extraction workplace."
+  },
+  {
+    "id": "iron_mine",
+    "display_name": "Iron Mine",
+    "category": "production",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 10
+    },
+    "construction_time": 15.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass",
+      "stone"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Building-linked iron extraction workplace."
+  },
+  {
+    "id": "bakery",
+    "display_name": "Bakery",
+    "category": "production",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 10
+    },
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Converts flour and firewood into bread."
+  },
+  {
+    "id": "smithy",
+    "display_name": "Blacksmith",
+    "category": "production",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 15
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Converts iron and wood into tools."
+  },
+  {
+    "id": "market",
+    "display_name": "Market Stall",
+    "category": "commerce",
+    "footprint": [
+      3,
+      2
+    ],
+    "costs": {
+      "wood": 35,
+      "stone": 15
+    },
+    "construction_time": 16.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Trades bread and tools for coin."
+  },
+  {
+    "id": "wall",
+    "display_name": "Wall Segment",
+    "category": "defense",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 5,
+      "stone": 2
+    },
+    "construction_time": 2.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A one-cell defensive segment; repeat placement stays active."
   }
 ]

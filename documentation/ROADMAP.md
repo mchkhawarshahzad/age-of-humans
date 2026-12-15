@@ -11,7 +11,9 @@
 | 5 | Economy: definitions, atomic transactions, woodcutting, subsistence | **Implemented** |
 | 6 | Construction: definitions, placement, costs, builders, completion | **Implemented** |
 | 7 | Seasons: calendar, modifiers, pause/speed | **Implemented** |
-| 8 | Save/load, tests, Linux export | **Implemented** (PCK export; self-contained executable export **Partially implemented**) |
+| 8 | Save/load, tests, Linux PCK build | **Implemented** |
+| 9 | Self-contained Linux executable export | **Partially implemented** (embedded PCK validated headlessly; graphical build unverified) |
+| 10 | Production chains, workplaces, housing, minimap, notification history, walls, localization, benchmark | **Implemented** (schedules and art/audio pass remain **Partially implemented / Deferred**) |
 
 ## Completed in Prototype 0.1
 
@@ -27,18 +29,30 @@
 - Classic-RTS HUD: top bar, selection panel, toolbar, construction panel, notifications, minimap placeholder.
 - 201 automated checks and a scripted real-time playthrough.
 
-## Next milestone — Prototype 0.2
+## Completed in Prototype 0.2
 
-1. Official self-contained Linux executable export using Godot 4.8 export templates; verify a windowed graphical launch.
-2. Stone/iron production, baker/blacksmith/merchant profession schedules, and building-linked workplaces.
-3. Interactive minimap pan, improved selection feedback, and resource notification history.
-4. Housing capacity, morale effects, and measurable 500-villager performance benchmark.
-5. Wall-segment / flexible-castle placement interface; still no combat.
-6. Localization scaffolding and original sprite/audio pass.
+- Linux x86_64 embedded-PCK export preset, tested with a source-built 4.8 editor and headless-only template; the 318-check suite also passes in that headless executable. A graphical executable has not been verified.
+- Five building-linked production chains (quarry, iron mine, bakery, blacksmith, market) with atomic recipes, worker assignment, seasonal `production_speed`, and save/restore of workplace state.
+- Housing capacity from completed buildings, configurable morale bonus/overcrowding penalty, and HUD population capacity display.
+- Interactive click/drag minimap camera control and a bounded, toggleable notification history.
+- 1×1 wall-segment definition with repeat-placement interface; still no combat.
+- English localization catalog with active/fallback locale repository and deterministic key fallback.
+- Standalone 500-villager benchmark: 100 scheduled ticks + 10 day events, 48.974 ms total / 0.4897 ms per tick-equivalent (including day events).
+- Expanded suite: 318 checks, 0 failures; `gdformat` 78 files unchanged; 70 global classes in the headless cache.
+
+See `PROTOTYPE_02.md` for the full milestone report and exact validation commands.
+
+## Next milestone — Prototype 0.3
+
+1. Graphical windowed verification on an X11/Wayland host with an OpenGL-enabled Godot 4.8 build; capture screenshots and verify HUD/minimap/production visuals.
+2. Original sprite and audio pass while preserving the procedural fallback and MIT-clean asset policy.
+3. Daily profession schedules, hauling to storehouses, storage capacity, and richer selection feedback.
+4. Expanded localization coverage, pluralization, and locale switching UI.
+5. More scalable pathfinding and workplace assignment benchmarks beyond 500 villagers.
+6. Wall connectivity visuals, repair/upgrade chains, and flexible-castle layout tools; combat remains deferred.
 
 ## Status labels
 
-- **Implemented:** phases 1–7 and the PCK/test portion of phase 8.
-- **Partially implemented:** self-contained executable export, minimap interaction, lifecycle depth, deferred data definitions.
-- **Planned:** Prototype 0.2 items above.
-- **Deferred:** full military combat, enemy AI, multiplayer, advanced diplomacy, complete tech tree, advanced castle construction, full lifecycle, complete food chains, campaign, procedural historical scenarios.
+- **Implemented:** phases 1–8 and the completed portions of phases 9–10.
+- **Partially implemented:** graphical export and visual verification, daily profession schedules, selection feedback richness, locale coverage.
+- **Deferred:** full military combat, enemy AI, multiplayer, advanced diplomacy, complete tech tree, full lifecycle, complete food chains, campaign, procedural historical scenarios, final sprite/audio production.

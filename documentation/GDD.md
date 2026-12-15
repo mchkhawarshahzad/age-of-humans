@@ -50,9 +50,13 @@ Generate a seeded world → explore with the rotatable camera → select village
 
 All visual assets are original or procedurally generated at runtime: terrain tiles, trees, stone, buildings, villagers, selection markers, and the classic-RTS HUD. No Stronghold or Age of Empires assets, names, UI artwork, or maps are used.
 
+## Prototype 0.2 scope
+
+Prototype 0.2 keeps all finalized 0.1 decisions unchanged and adds building-linked production chains, housing/morale, interactive minimap pan, notification history, wall repeat placement, localization scaffolding, a 500-villager benchmark, and an embedded-PCK Linux export preset verified headlessly. Starting stock now includes small deterministic amounts of flour and iron for the new chains; the 0.1 baseline of Wood 100 / Stone 50 / Food 100 is unchanged. Save schema remains version 1 with an optional, validated `workplaces` section. The milestone report is `PROTOTYPE_02.md`.
+
 ## Status
 
-- **Implemented:** core loop, finalized decisions above, five-pillar separation, original placeholder art, classic fixed HUD.
-- **Partially implemented:** population lifecycle foundation; data-only definitions for deferred professions/buildings.
-- **Planned:** richer profession schedules, housing effects, production chains, minimap interaction.
+- **Implemented:** 0.1 core loop and finalized decisions; 0.2 production chains, workplaces, housing effects, minimap interaction, notification history, wall segments, localization scaffolding, benchmark, headless embedded-PCK export validation.
+- **Partially implemented:** population lifecycle foundation, daily profession schedules, graphical export and verification, selection feedback richness, final art/audio.
+- **Planned:** richer schedules, storage/hauling, locale switching, original sprite/audio pass, scalable pathfinding work.
 - **Deferred:** military combat, enemy AI, multiplayer, diplomacy, complete tech tree, advanced castle construction, full lifecycle, complete food chains, campaign, procedural historical scenarios.
