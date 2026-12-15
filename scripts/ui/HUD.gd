@@ -15,8 +15,6 @@ var placement_manager: PlacementManager = null
 
 var root: Control = null
 var top_bar: PanelContainer = null
-var left_panel: PanelContainer = null
-var right_panel: PanelContainer = null
 var bottom_bar: PanelContainer = null
 var notification_box: VBoxContainer = null
 var objective_manager: ObjectiveManager = null
@@ -49,12 +47,19 @@ var banner_label: Label = null
 var top_labels: Dictionary = {}
 var top_icons: Dictionary = {}
 const ICON_KEYS: Array[String] = ["population", "wood", "stone", "food", "iron", "gold"]
+const ICON_KEYS_ORDER: Array[String] = ["food", "wood", "stone", "iron", "gold", "population"]
 var portrait: PortraitView = null
 var left_labels: Dictionary = {}
 var health_bar: ProgressBar = null
 var command_buttons: Dictionary = {}
-var command_panel: VBoxContainer = null
 var building_info_label: Label = null
+var building_card: PanelContainer = null
+var building_card_title: Label = null
+var building_hint_label: Label = null
+var demolish_button: Button = null
+var unassign_button: Button = null
+var placement_panel: PanelContainer = null
+var military_system: MilitarySystem = null
 var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
 var speed_buttons: Dictionary = {}
@@ -122,218 +127,78 @@ func _build_ui() -> void:
 	speed_box.name = "SpeedBox"
 	speed_box.add_theme_constant_override("separation", 3)
 	top_row.add_child(speed_box)
+	# speed, localization key, English fallback, button glyph
 	var speeds: Array = [
-		[0.0, "hud.speed.pause", "Pause"],
-		[1.0, "hud.speed.normal", "1x"],
-		[2.0, "hud.speed.fast", "2x"],
-		[4.0, "hud.speed.very_fast", "4x"],
+		[0.0, "hud.speed.pause", "Pause", "II"],
+		[1.0, "hud.speed.normal", "Normal speed", ">"],
+		[2.0, "hud.speed.fast", "Fast", ">>"],
+		[4.0, "hud.speed.very_fast", "Very fast", ">>>"],
 	]
 	for entry: Array in speeds:
 		var speed_value: float = float(entry[0])
-		var speed_button := _make_button("", theme, true)
-		_bind_localized(speed_button, String(entry[1]), String(entry[2]))
-		speed_button.custom_minimum_size = Vector2(40, 30)
+		var speed_button := _make_button(String(entry[3]), theme, true)
+		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
+		speed_button.custom_minimum_size = Vector2(38, 30)
 		speed_button.clip_text = true
-		speed_button.add_theme_font_size_override("font_size", 12)
+		speed_button.add_theme_font_size_override("font_size", 14)
 		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
 		speed_buttons[speed_value] = speed_button
 		speed_box.add_child(speed_button)
-	for key: String in ["calendar", "population", "wood", "stone", "food", "iron", "gold", "speed"]:
-		if key == "speed":
-			banner_label = Label.new()
-			banner_label.name = "TopBanner"
-			_bind_localized(banner_label, "hud.banner", "AGE OF HUMANS")
-			banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			banner_label.clip_text = true
-			banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			banner_label.add_theme_font_size_override("font_size", 16)
-			banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
-			banner_label.add_theme_font_override("font", ThemeFactory.serif_font())
-			top_row.add_child(banner_label)
+	# Resource cells: icon, then the name over its value, like the reference.
+	for key: String in ICON_KEYS_ORDER:
 		var label := Label.new()
 		label.name = "Top_" + key
 		label.text = localization.translate("hud.top." + key, key.capitalize())
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.add_theme_font_size_override("font_size", 14)
+		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_constant_override("line_spacing", -2)
 		label.add_theme_color_override("font_color", ThemeFactory.INK)
 		label.clip_text = true
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		top_labels[key] = label
-		if ICON_KEYS.has(key):
-			# Icon + text share one cell; clipping keeps narrow windows from
-			# widening the bar past the viewport.
-			var cell := HBoxContainer.new()
-			cell.name = "TopCell_" + key
-			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			cell.add_theme_constant_override("separation", 4)
-			var icon := ResourceIcon.new(key)
-			icon.name = "TopIcon_" + key
-			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			top_icons[key] = icon
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			cell.add_child(icon)
-			cell.add_child(label)
-			top_row.add_child(cell)
-		elif key == "speed":
-			label.size_flags_horizontal = Control.SIZE_SHRINK_END
-			label.custom_minimum_size = Vector2(96, 0)
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			top_row.add_child(label)
-		else:
-			top_row.add_child(label)
+		var cell := HBoxContainer.new()
+		cell.name = "TopCell_" + key
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 5)
+		var icon := ResourceIcon.new(key)
+		icon.name = "TopIcon_" + key
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top_icons[key] = icon
+		cell.add_child(icon)
+		cell.add_child(label)
+		top_row.add_child(cell)
+	# Centre: the game title over the calendar date.
+	var title_box := VBoxContainer.new()
+	title_box.name = "TitleBox"
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.custom_minimum_size = Vector2(150, 0)
+	title_box.add_theme_constant_override("separation", -2)
+	top_row.add_child(title_box)
+	banner_label = Label.new()
+	banner_label.name = "TopBanner"
+	_bind_localized(banner_label, "hud.banner", "AGE OF HUMANS")
+	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner_label.clip_text = true
+	banner_label.add_theme_font_size_override("font_size", 18)
+	banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	banner_label.add_theme_font_override("font", ThemeFactory.serif_font())
+	title_box.add_child(banner_label)
+	var calendar_label := Label.new()
+	calendar_label.name = "Top_calendar"
+	calendar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	calendar_label.clip_text = true
+	calendar_label.add_theme_font_size_override("font_size", 11)
+	calendar_label.add_theme_color_override("font_color", Color("#bda981"))
+	top_labels["calendar"] = calendar_label
+	title_box.add_child(calendar_label)
 	menu_button = _make_button("", theme, true)
 	_bind_localized(menu_button, "hud.menu", "Menu")
 	menu_button.name = "MenuButton"
 	menu_button.custom_minimum_size = Vector2(64, 30)
 	menu_button.toggled.connect(Callable(self, "_on_menu_toggled"))
 	top_row.add_child(menu_button)
-
-	# Commands only: selection details live in the bottom info panel, and the
-	# panel shrinks to its content so the map stays visible below it.
-	left_panel = _make_panel("SelectionPanel", Control.PRESET_TOP_LEFT, 0.0, TOP_H, LEFT_W, TOP_H)
-	command_panel = VBoxContainer.new()
-	command_panel.name = "CommandPanel"
-	command_panel.add_theme_constant_override("separation", 3)
-	left_panel.add_child(command_panel)
-	var command_title := Label.new()
-	_bind_localized(command_title, "hud.command.title", "— COMMANDS —")
-	command_title.add_theme_font_size_override("font_size", 13)
-	command_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
-	command_title.add_theme_font_override("font", ThemeFactory.serif_font())
-	command_panel.add_child(command_title)
-	var command_grid := GridContainer.new()
-	command_grid.name = "CommandGrid"
-	command_grid.columns = 2
-	command_grid.add_theme_constant_override("h_separation", 3)
-	command_grid.add_theme_constant_override("v_separation", 3)
-	command_panel.add_child(command_grid)
-	# id, localization key, English fallback, tool or -1, toggle
-	var commands: Array = [
-		["select", "hud.tool.select", "Select [1]", GameEnums.Tool.SELECT, true],
-		["cancel", "hud.tool.cancel", "Cancel [Esc]", -1, false],
-		["move", "hud.command.move", "Move", GameEnums.Tool.MOVE, true],
-		["gather", "hud.command.gather", "Gather", GameEnums.Tool.GATHER, true],
-		["build", "hud.command.build", "Build", GameEnums.Tool.BUILD, true],
-		["repair", "hud.command.repair", "Repair", -1, false],
-		["stop", "hud.command.stop", "Stop", -1, false],
-	]
-	for entry: Array in commands:
-		var command_button := _make_button("", theme, bool(entry[4]))
-		_bind_localized(command_button, String(entry[1]), String(entry[2]))
-		command_button.name = "Command_" + String(entry[0])
-		command_button.custom_minimum_size = Vector2(0, 26)
-		command_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if int(entry[3]) >= 0:
-			command_button.pressed.connect(Callable(self, "_on_tool_button").bind(int(entry[3])))
-			tool_buttons[int(entry[3])] = command_button
-		elif String(entry[0]) == "stop":
-			command_button.pressed.connect(Callable(self, "_on_stop_command"))
-		elif String(entry[0]) == "cancel":
-			command_button.pressed.connect(Callable(self, "_on_cancel"))
-		else:
-			# Repair has no simulation behind it yet; keep it visible but inert.
-			command_button.disabled = true
-			command_button.tooltip_text = localization.translate(
-				"hud.command.repair_soon", "Repair is not available yet."
-			)
-		command_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		command_button.clip_text = true
-		command_buttons[String(entry[0])] = command_button
-		command_grid.add_child(command_button)
-
-	right_panel = _make_panel(
-		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, TOP_H, 0.0, -BOTTOM_H
-	)
-	# Details panel: the bottom bar owns building choice, so this column holds
-	# the selected building, workplace, language and notification log, and scrolls.
-	var right_scroll := ScrollContainer.new()
-	right_scroll.name = "ConstructionScroll"
-	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_panel.add_child(right_scroll)
-	var right_column := VBoxContainer.new()
-	right_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_column.add_theme_constant_override("separation", 6)
-	right_scroll.add_child(right_column)
-	var build_title := Label.new()
-	_bind_localized(build_title, "hud.details.title", "— DETAILS —")
-	build_title.add_theme_font_size_override("font_size", 13)
-	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
-	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
-	right_column.add_child(build_title)
-	wall_toggle_button = _make_button(
-		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
-	)
-	_bind_localized(wall_toggle_button, "hud.wall.toggle", "Wall Segment (repeat)")
-	wall_toggle_button.custom_minimum_size = Vector2(0, 30)
-	wall_toggle_button.toggled.connect(Callable(self, "_on_wall_toggled"))
-	right_column.add_child(wall_toggle_button)
-	var info_title := Label.new()
-	_bind_localized(info_title, "hud.building.title", "— SELECTED BUILDING —")
-	info_title.add_theme_font_size_override("font_size", 13)
-	info_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
-	info_title.add_theme_font_override("font", ThemeFactory.serif_font())
-	right_column.add_child(info_title)
-	building_info_label = Label.new()
-	building_info_label.text = "None"
-	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	building_info_label.custom_minimum_size = Vector2(0, 70)
-	right_column.add_child(building_info_label)
-	# Assigning builders and workers is done by right-clicking a site or
-	# workplace with villagers selected (see SmartCommand).
-	var unassign_workers_button := Button.new()
-	_bind_localized(unassign_workers_button, "hud.building.unassign_workers", "Unassign Selected")
-	unassign_workers_button.theme = theme
-	unassign_workers_button.pressed.connect(Callable(self, "_on_unassign_workers"))
-	right_column.add_child(unassign_workers_button)
-	workplace_info_label = Label.new()
-	workplace_info_label.name = "WorkplaceInfo"
-	workplace_info_label.text = localization.translate("hud.workplace.none", "No linked workplace.")
-	workplace_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	workplace_info_label.custom_minimum_size = Vector2(0, 58)
-	workplace_info_label.add_theme_font_size_override("font_size", 12)
-	right_column.add_child(workplace_info_label)
-	placement_status_label = Label.new()
-	placement_status_label.text = ""
-	placement_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	placement_status_label.custom_minimum_size = Vector2(0, 46)
-	placement_status_label.add_theme_font_size_override("font_size", 12)
-	right_column.add_child(placement_status_label)
-
-	var language_row := HBoxContainer.new()
-	language_row.name = "LanguageRow"
-	right_column.add_child(language_row)
-	var language_label := Label.new()
-	_bind_localized(language_label, "hud.language", "Language:")
-	language_row.add_child(language_label)
-	locale_selector = OptionButton.new()
-	locale_selector.name = "LanguageSelector"
-	locale_selector.theme = theme
-	locale_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for locale_entry: Array in LOCALES:
-		locale_selector.add_item(String(locale_entry[1]))
-		locale_selector.set_item_metadata(locale_selector.item_count - 1, String(locale_entry[0]))
-	locale_selector.item_selected.connect(_on_locale_selected)
-	language_row.add_child(locale_selector)
-	_select_locale_option(localization.get_locale())
-
-	notification_toggle_button = _make_button(
-		localization.translate("hud.log.toggle", "Notification Log") + " ▾", theme, true
-	)
-	notification_toggle_button.custom_minimum_size = Vector2(0, 28)
-	notification_toggle_button.pressed.connect(Callable(self, "_on_toggle_notification_history"))
-	right_column.add_child(notification_toggle_button)
-	notification_history_label = RichTextLabel.new()
-	notification_history_label.name = "NotificationHistory"
-	notification_history_label.bbcode_enabled = true
-	notification_history_label.scroll_active = true
-	notification_history_label.scroll_following = true
-	notification_history_label.custom_minimum_size = Vector2(0, 104)
-	notification_history_label.visible = false
-	notification_history_label.add_theme_stylebox_override(
-		"normal", ThemeFactory.dark_panel_style()
-	)
-	right_column.add_child(notification_history_label)
 
 	bottom_bar = _make_panel(
 		"BottomToolbar", Control.PRESET_BOTTOM_WIDE, LEFT_W, -BOTTOM_H, 0.0, 0.0
@@ -392,6 +257,14 @@ func _build_ui() -> void:
 	health_bar.add_theme_stylebox_override("fill", fill)
 	health_bar.add_theme_stylebox_override("background", ThemeFactory.inset_style())
 	info_column.add_child(health_bar)
+	var stop_button := _make_button("", theme, false)
+	_bind_localized(stop_button, "hud.command.stop", "Stop")
+	stop_button.name = "Command_stop"
+	stop_button.custom_minimum_size = Vector2(0, 24)
+	stop_button.visible = false
+	stop_button.pressed.connect(Callable(self, "_on_stop_command"))
+	command_buttons["stop"] = stop_button
+	info_column.add_child(stop_button)
 
 	# Building choice: category tabs over a wrapping strip of icon tiles.
 	var build_area := VBoxContainer.new()
@@ -444,14 +317,13 @@ func _build_ui() -> void:
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
 	root.add_child(minimap)
 
-	# Objectives and toast notifications stack in one column just left of the
-	# construction panel, so neither floats over the middle of the map.
+	# Objectives and toast notifications stack in one column at the top right.
 	top_right_column = VBoxContainer.new()
 	top_right_column.name = "TopRightColumn"
 	top_right_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_right_column.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right_column.offset_left = -486.0
-	top_right_column.offset_right = -252.0
+	top_right_column.offset_left = -258.0
+	top_right_column.offset_right = -8.0
 	top_right_column.offset_top = TOP_H + 8.0
 	top_right_column.offset_bottom = TOP_H + 8.0
 	top_right_column.add_theme_constant_override("separation", 6)
@@ -470,12 +342,18 @@ func _build_ui() -> void:
 	top_right_column.add_child(notification_box)
 
 	menu_panel = _make_panel(
-		"SessionMenu", Control.PRESET_TOP_RIGHT, -236.0, TOP_H + 4.0, -8.0, TOP_H + 4.0
+		"SessionMenu", Control.PRESET_TOP_RIGHT, -268.0, TOP_H + 4.0, -8.0, TOP_H + 4.0
 	)
 	menu_panel.visible = false
 	var menu_column := VBoxContainer.new()
 	menu_column.add_theme_constant_override("separation", 4)
 	menu_panel.add_child(menu_column)
+	var speed_label := Label.new()
+	speed_label.name = "Top_speed"
+	speed_label.text = localization.translate("hud.top.speed", "Speed")
+	speed_label.add_theme_font_size_override("font_size", 12)
+	top_labels["speed"] = speed_label
+	menu_column.add_child(speed_label)
 	var new_button := _make_button(localization.translate("hud.session.new", "New"), theme, false)
 	_bind_localized(new_button, "hud.session.new", "New")
 	new_button.pressed.connect(Callable(self, "_on_new_game"))
@@ -496,10 +374,46 @@ func _build_ui() -> void:
 		localization.translate("hud.session.raiders", "Call Raiders"), theme, false
 	)
 	_bind_localized(raiders_button, "hud.session.raiders", "Call Raiders")
-	raiders_button.pressed.connect(
-		func() -> void: EventBus.command_spawn_raiders.emit()
-	)
+	raiders_button.pressed.connect(func() -> void: EventBus.command_spawn_raiders.emit())
 	menu_column.add_child(raiders_button)
+	wall_toggle_button = _make_button(
+		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
+	)
+	_bind_localized(wall_toggle_button, "hud.wall.toggle", "Wall Segment (repeat)")
+	wall_toggle_button.custom_minimum_size = Vector2(0, 30)
+	wall_toggle_button.toggled.connect(Callable(self, "_on_wall_toggled"))
+	menu_column.add_child(wall_toggle_button)
+	var language_row := HBoxContainer.new()
+	language_row.name = "LanguageRow"
+	menu_column.add_child(language_row)
+	var language_label := Label.new()
+	_bind_localized(language_label, "hud.language", "Language:")
+	language_row.add_child(language_label)
+	locale_selector = OptionButton.new()
+	locale_selector.name = "LanguageSelector"
+	locale_selector.theme = theme
+	locale_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for locale_entry: Array in LOCALES:
+		locale_selector.add_item(String(locale_entry[1]))
+		locale_selector.set_item_metadata(locale_selector.item_count - 1, String(locale_entry[0]))
+	locale_selector.item_selected.connect(_on_locale_selected)
+	language_row.add_child(locale_selector)
+	_select_locale_option(localization.get_locale())
+	notification_toggle_button = _make_button(
+		localization.translate("hud.log.toggle", "Notification Log") + " ▾", theme, true
+	)
+	notification_toggle_button.custom_minimum_size = Vector2(0, 28)
+	notification_toggle_button.pressed.connect(Callable(self, "_on_toggle_notification_history"))
+	menu_column.add_child(notification_toggle_button)
+	notification_history_label = RichTextLabel.new()
+	notification_history_label.name = "NotificationHistory"
+	notification_history_label.bbcode_enabled = true
+	notification_history_label.scroll_active = true
+	notification_history_label.scroll_following = true
+	notification_history_label.custom_minimum_size = Vector2(0, 90)
+	notification_history_label.visible = false
+	notification_history_label.add_theme_stylebox_override("normal", ThemeFactory.inset_style())
+	menu_column.add_child(notification_history_label)
 	var hint := Label.new()
 	_bind_localized(
 		hint,
@@ -507,10 +421,70 @@ func _build_ui() -> void:
 		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
 	)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(200, 0)
+	hint.custom_minimum_size = Vector2(220, 0)
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color("#bda981"))
 	menu_column.add_child(hint)
+
+	# Building card: appears beside the selected building with its details and
+	# the options that apply to it (like a tooltip that follows the building).
+	building_card = _make_panel("BuildingCard", Control.PRESET_TOP_LEFT, 0.0, 0.0, 0.0, 0.0)
+	building_card.visible = false
+	building_card.custom_minimum_size = Vector2(236, 0)
+	var card_column := VBoxContainer.new()
+	card_column.add_theme_constant_override("separation", 4)
+	building_card.add_child(card_column)
+	building_card_title = Label.new()
+	building_card_title.add_theme_font_size_override("font_size", 16)
+	building_card_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	building_card_title.add_theme_font_override("font", ThemeFactory.serif_font())
+	card_column.add_child(building_card_title)
+	building_info_label = Label.new()
+	building_info_label.text = "None"
+	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_info_label.add_theme_font_size_override("font_size", 13)
+	card_column.add_child(building_info_label)
+	workplace_info_label = Label.new()
+	workplace_info_label.name = "WorkplaceInfo"
+	workplace_info_label.text = localization.translate("hud.workplace.none", "No linked workplace.")
+	workplace_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	workplace_info_label.add_theme_font_size_override("font_size", 12)
+	card_column.add_child(workplace_info_label)
+	building_hint_label = Label.new()
+	building_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_hint_label.add_theme_font_size_override("font_size", 12)
+	building_hint_label.add_theme_color_override("font_color", Color("#bda981"))
+	card_column.add_child(building_hint_label)
+	var card_buttons := HBoxContainer.new()
+	card_buttons.add_theme_constant_override("separation", 4)
+	card_column.add_child(card_buttons)
+	unassign_button = Button.new()
+	_bind_localized(unassign_button, "hud.building.unassign_workers", "Unassign Selected")
+	unassign_button.theme = theme
+	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	unassign_button.pressed.connect(Callable(self, "_on_unassign_workers"))
+	card_buttons.add_child(unassign_button)
+	demolish_button = Button.new()
+	_bind_localized(demolish_button, "hud.building.demolish", "Demolish")
+	demolish_button.theme = theme
+	demolish_button.pressed.connect(Callable(self, "_on_demolish_pressed"))
+	card_buttons.add_child(demolish_button)
+
+	# Placement hint: shown above the build bar only while placing a building.
+	placement_panel = _make_panel(
+		"PlacementPanel",
+		Control.PRESET_BOTTOM_LEFT,
+		LEFT_W + 8.0,
+		-BOTTOM_H - 54.0,
+		LEFT_W + 8.0 + 380.0,
+		-BOTTOM_H - 6.0
+	)
+	placement_panel.visible = false
+	placement_status_label = Label.new()
+	placement_status_label.text = ""
+	placement_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	placement_status_label.add_theme_font_size_override("font_size", 12)
+	placement_panel.add_child(placement_status_label)
 
 	drag_overlay = DragSelectionOverlay.new()
 	drag_overlay.name = "DragSelectionOverlay"
@@ -556,7 +530,7 @@ func set_locale(code: String) -> bool:
 		var definition: BuildingDefinition = building_manager.get_definition(String(id))
 		var button: Button = build_buttons[id] as Button
 		if definition != null and button != null:
-			button.text = _building_button_text(definition)
+			button.tooltip_text = _building_tooltip(definition)
 	refresh()
 	return true
 
@@ -605,11 +579,10 @@ func _populate_build_menu() -> void:
 		child.queue_free()
 	var theme: Theme = ThemeFactory.button_theme()
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
-		var button := _make_button(_building_button_text(definition), theme, true)
-		button.custom_minimum_size = Vector2(96, 96)
+		var button := _make_button("", theme, true)
+		button.custom_minimum_size = Vector2(68, 68)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", 11)
-		button.tooltip_text = definition.description
+		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(
 			"res://assets/buildings/%s.png" % definition.id
 		)
@@ -619,8 +592,8 @@ func _populate_build_menu() -> void:
 			button.icon = art
 			button.expand_icon = true
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			button.add_theme_constant_override("icon_max_width", 44)
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+			button.add_theme_constant_override("icon_max_width", 52)
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
@@ -645,6 +618,13 @@ func set_build_tab(tab_id: String) -> void:
 	if build_empty_label != null:
 		build_empty_label.visible = visible_count == 0
 		(build_menu.get_parent() as Control).visible = visible_count > 0
+
+
+func _building_tooltip(definition: BuildingDefinition) -> String:
+	var text: String = _building_button_text(definition)
+	if not definition.description.is_empty():
+		text += "\n" + definition.description
+	return text
 
 
 func _building_button_text(definition: BuildingDefinition) -> String:
@@ -715,7 +695,7 @@ func _update_top_bar() -> void:
 		. replace("{day}", str(int(calendar.get("day", 1))))
 	)
 	top_labels["population"].text = (
-		"%s  %d / %d"
+		"%s\n%d / %d"
 		% [
 			localization.translate("hud.top.population", "Population"),
 			population_manager.get_population_count(),
@@ -729,7 +709,7 @@ func _update_top_bar() -> void:
 			resource_manager.get_ration_total() if key == "food" else int(inventory.get(key, 0))
 		)
 		top_labels[key].text = (
-			"%s  %d" % [localization.translate("hud.top." + key, key.capitalize()), shown]
+			"%s\n%d" % [localization.translate("hud.top." + key, key.capitalize()), shown]
 		)
 		var group: String = ResourceManager.storage_group_of(key)
 		var capacity: int = resource_manager.get_group_capacity(group)
@@ -798,6 +778,9 @@ func _localized_speed_label() -> String:
 
 func _update_selection_panel() -> void:
 	_update_selection_panel_content()
+	var stop_command: Button = command_buttons.get("stop", null) as Button
+	if stop_command != null:
+		stop_command.visible = not _selected_villagers.is_empty()
 	# Empty rows would otherwise leave a tall gap above the command panel.
 	for key: Variant in left_labels.keys():
 		var row: Label = left_labels[key] as Label
@@ -904,6 +887,11 @@ func _update_selection_panel_content() -> void:
 
 
 func _update_building_panel() -> void:
+	_update_building_panel_content()
+	_update_building_card()
+
+
+func _update_building_panel_content() -> void:
 	if building_manager == null or building_info_label == null:
 		return
 	if _selected_building_id < 0:
@@ -939,10 +927,100 @@ func _update_building_panel() -> void:
 	_update_workplace_panel()
 
 
+func set_military_system(system: MilitarySystem) -> void:
+	military_system = system
+
+
+func _process(_delta: float) -> void:
+	if building_card != null and building_card.visible:
+		_position_building_card()
+
+
+func _update_building_card() -> void:
+	if building_card == null or building_manager == null:
+		return
+	var instance: BuildingInstance = (
+		building_manager.get_instance(_selected_building_id) if _selected_building_id >= 0 else null
+	)
+	if instance == null:
+		building_card.visible = false
+		return
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	building_card_title.text = localization.translate(
+		"building." + instance.definition_id,
+		definition.display_name if definition != null else instance.definition_id
+	)
+	var is_workplace: bool = (
+		workplace_system != null
+		and instance.is_complete()
+		and not workplace_system.get_workplace_info(instance.id).is_empty()
+	)
+	workplace_info_label.visible = is_workplace
+	var under_construction: bool = instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION
+	var hint: String = ""
+	if under_construction:
+		hint = localization.translate(
+			"hud.card.hint.build", "Right-click the site with villagers to build it."
+		)
+	elif instance.definition_id == "barracks":
+		if military_system != null:
+			hint = (
+				localization
+				. translate("hud.card.soldiers", "Soldiers: {count} / {capacity}")
+				. replace("{count}", str(military_system.get_soldier_ids().size()))
+				. replace("{capacity}", str(military_system.get_soldier_capacity()))
+				+ "\n"
+			)
+		hint += localization.translate(
+			"hud.card.hint.train", "Right-click with villagers selected to train soldiers."
+		)
+	elif is_workplace:
+		hint = localization.translate(
+			"hud.card.hint.work", "Right-click with villagers selected to assign workers."
+		)
+	building_hint_label.text = hint
+	building_hint_label.visible = not hint.is_empty()
+	unassign_button.visible = is_workplace or under_construction
+	demolish_button.visible = instance.definition_id != "keep"
+	building_card.visible = true
+	_position_building_card()
+
+
+func _position_building_card() -> void:
+	if building_card == null or camera_controller == null or grid == null:
+		return
+	var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
+	if instance == null:
+		return
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	var footprint_px: Vector2 = Vector2(instance.get_footprint(definition)) * grid.cell_size
+	var center_world: Vector2 = grid.cell_to_world_top_left(instance.origin) + footprint_px * 0.5
+	var screen: Vector2 = camera_controller.world_to_screen(center_world)
+	var half_width: float = footprint_px.x * 0.5 * camera_controller.zoom.x
+	var card_size: Vector2 = building_card.get_combined_minimum_size()
+	var view_size: Vector2 = root.size
+	var spot := Vector2(screen.x + half_width + 12.0, screen.y - card_size.y * 0.5)
+	if spot.x + card_size.x > view_size.x - 8.0:
+		spot.x = screen.x - half_width - 12.0 - card_size.x
+	spot.x = clampf(spot.x, 8.0, maxf(8.0, view_size.x - card_size.x - 8.0))
+	spot.y = clampf(
+		spot.y, TOP_H + 8.0, maxf(TOP_H + 8.0, view_size.y - BOTTOM_H - card_size.y - 8.0)
+	)
+	building_card.position = spot
+	building_card.size = card_size
+
+
+func _on_demolish_pressed() -> void:
+	if _selected_building_id >= 0:
+		EventBus.command_demolish.emit(_selected_building_id)
+
+
 func _update_placement_status() -> void:
 	if placement_manager == null or placement_status_label == null:
 		return
 	var status: Dictionary = placement_manager.get_status()
+	if placement_panel != null:
+		placement_panel.visible = bool(status.get("active", false))
 	if not bool(status.get("active", false)):
 		placement_status_label.text = localization.translate(
 			"hud.placement.choose", "Choose a building, then left-click a valid grass tile."

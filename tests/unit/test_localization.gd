@@ -76,7 +76,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"HUD uses localized population label"
 	)
 	a.check(
-		session.hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
+		session.hud.command_buttons["stop"].text.begins_with("Stop"),
 		"HUD uses localized tool label"
 	)
 
@@ -163,7 +163,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(fresh_hud.localization.get_locale(), "es", "fresh HUD restores saved language")
 	a.equal(fresh_hud.locale_selector.selected, 1, "fresh HUD selector reflects saved language")
 	a.check(
-		fresh_hud.build_buttons["house"].text.contains("Casa pequeña"),
+		fresh_hud.build_buttons["house"].tooltip_text.contains("Casa pequeña"),
 		"fresh HUD starts translated"
 	)
 	fresh_hud.free()
@@ -184,16 +184,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"inactive placement instructions are localized"
 	)
 	a.check(
-		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Seleccionar"),
+		hud.command_buttons["stop"].text.begins_with("Detener"),
 		"tool button updates without rebuilding"
 	)
 	a.check(hud.top_labels["wood"].text.begins_with("Madera"), "live resource counter updates")
 	a.check(
-		hud.build_buttons["house"].text.contains("Casa pequeña"),
+		hud.build_buttons["house"].tooltip_text.contains("Casa pequeña"),
 		"build menu localizes building name"
 	)
 	a.check(
-		hud.build_buttons["house"].text.contains("Madera"), "build menu localizes resource costs"
+		hud.build_buttons["house"].tooltip_text.contains("Madera"), "build menu localizes resource costs"
 	)
 	a.check(hud.top_labels["calendar"].text.contains("Año"), "calendar date updates")
 	a.check(
@@ -206,11 +206,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"open notification toggle is localized"
 	)
 	a.check(hud.workplace_info_label.text.begins_with("Sin lugar"), "empty workplace panel updates")
-	var selected_node: Button = hud.tool_buttons[GameEnums.Tool.SELECT] as Button
+	var selected_node: Button = hud.command_buttons["stop"] as Button
 	a.check(not hud.set_locale("unsupported"), "unsupported locale is rejected")
 	a.equal(hud.localization.get_locale(), "es", "rejected switch leaves active locale intact")
 	a.check(
-		hud.tool_buttons[GameEnums.Tool.SELECT] == selected_node,
+		hud.command_buttons["stop"] == selected_node,
 		"switching retains the same controls"
 	)
 	a.equal(
@@ -250,7 +250,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	reloaded_preferences.setup(GameSettings.preferences.path)
 	a.equal(reloaded_preferences.get_locale("es"), "en", "switching back persists English")
 	a.check(
-		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
+		hud.command_buttons["stop"].text.begins_with("Stop"),
 		"static tool text switches back"
 	)
 	a.check(

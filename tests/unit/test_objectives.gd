@@ -37,10 +37,6 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		String(hud.objectives_panel.rows["build_keep"].text).begins_with("[x]"),
 		"completed objective is checked"
 	)
-	a.check(
-		not hud.objectives_panel.get_global_rect().intersects(hud.right_panel.get_global_rect()),
-		"objectives panel does not overlap the construction panel"
-	)
 
 
 func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
@@ -82,26 +78,25 @@ func run_health_bar(a: TestAssertions, session: GameSession) -> void:
 
 
 func run_command_panel(a: TestAssertions, session: GameSession) -> void:
-	a.section("Command panel")
+	a.section("Stop command")
 	var hud: HUD = session.hud
-	for command_id: String in ["move", "gather", "build", "repair", "stop"]:
-		a.check(hud.command_buttons.has(command_id), "command panel has %s" % command_id)
-	a.check(hud.command_buttons["repair"].disabled, "repair stays disabled until implemented")
-	for button: Button in hud.command_buttons.values():
-		a.check(
-			hud.left_panel.is_ancestor_of(button),
-			"command button %s lives inside the left panel" % button.name
-		)
-
-	hud._on_tool_changed(GameEnums.Tool.GATHER)
-	a.check(hud.command_buttons["gather"].button_pressed, "active tool highlights its command")
-	a.check(not hud.command_buttons["move"].button_pressed, "other commands are not highlighted")
-	hud._on_tool_changed(GameEnums.Tool.SELECT)
+	a.check(hud.command_buttons.has("stop"), "info panel has a Stop button")
+	a.check(not hud.command_buttons.has("repair"), "the unused Repair button is gone")
+	a.check(hud.tool_buttons.is_empty(), "the left command panel is gone")
+	a.check(
+		hud.info_panel.is_ancestor_of(hud.command_buttons["stop"]), "Stop lives in the info panel"
+	)
+	hud._selected_villagers = []
+	hud._update_selection_panel()
+	a.check(not hud.command_buttons["stop"].visible, "Stop hides with no selection")
 
 	var villager: Villager = session.population_manager.get_all_nodes()[0]
 	var villager_id: int = villager.data.id
 	session.population_manager.command_move([villager_id], villager.global_position + Vector2(300, 0))
 	session.selection_controller.selected_villagers.append(villager_id)
+	hud._selected_villagers = [villager_id]
+	hud._update_selection_panel()
+	a.check(hud.command_buttons["stop"].visible, "Stop shows for a selected villager")
 	a.check(
 		villager.data.current_task.type != GameEnums.TaskType.NONE, "villager has a move task"
 	)
@@ -112,6 +107,8 @@ func run_command_panel(a: TestAssertions, session: GameSession) -> void:
 	a.equal(villager.data.activity, GameEnums.Activity.IDLE, "Stop leaves the villager idle")
 	a.check(villager.has_reached_destination(), "Stop clears the movement path")
 	session.selection_controller.selected_villagers.clear()
+	hud._selected_villagers = []
+	hud._update_selection_panel()
 
 
 func run_icons_and_portrait(a: TestAssertions, session: GameSession) -> void:
@@ -199,16 +196,8 @@ func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
 		a.check(map_rect.position.y > viewport_size.y * 0.5, "%s: minimap is in the lower half" % viewport_size)
 		a.check(backdrop.encloses(map_rect), "%s: backdrop frames the minimap" % viewport_size)
 		a.check(
-			not hud.left_panel.get_global_rect().intersects(map_rect),
-			"%s: selection panel does not overlap the minimap" % viewport_size
-		)
-		a.check(
 			not hud.bottom_bar.get_global_rect().intersects(map_rect),
 			"%s: toolbar does not overlap the minimap" % viewport_size
-		)
-		a.check(
-			not hud.right_panel.get_global_rect().intersects(map_rect),
-			"%s: construction panel does not overlap the minimap" % viewport_size
 		)
 		a.check(hud.info_panel.size.y > 0, "%s: info panel stays visible" % viewport_size)
 		a.check(
@@ -216,8 +205,12 @@ func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
 			"%s: info panel sits inside the bottom bar" % viewport_size
 		)
 		a.check(
-			not hud.right_panel.get_global_rect().intersects(hud.bottom_bar.get_global_rect()),
-			"%s: details panel stops above the bottom bar" % viewport_size
+			not hud.top_bar.get_global_rect().intersects(hud.bottom_bar.get_global_rect()),
+			"%s: top and bottom bars do not overlap" % viewport_size
+		)
+		a.check(
+			hud.top_bar.get_global_rect().end.x <= viewport_size.x + 1.0,
+			"%s: top bar stays inside the window" % viewport_size
 		)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await session.get_tree().process_frame
@@ -243,12 +236,9 @@ func run_top_and_bottom(a: TestAssertions, session: GameSession) -> void:
 	a.check(hud.bottom_bar.is_ancestor_of(hud.build_menu), "build tiles live in the bottom bar")
 	a.check(hud.bottom_bar.is_ancestor_of(hud.portrait), "portrait lives in the bottom info panel")
 	a.check(hud.info_panel.is_ancestor_of(hud.left_labels["name"]), "selection rows are in the info panel")
-	for tool_id: int in [
-		GameEnums.Tool.SELECT, GameEnums.Tool.MOVE, GameEnums.Tool.GATHER, GameEnums.Tool.BUILD
-	]:
-		a.check(hud.tool_buttons.has(tool_id), "tool %d has a command button" % tool_id)
-		a.check(hud.left_panel.is_ancestor_of(hud.tool_buttons[tool_id]), "tool %d is in the command panel" % tool_id)
-	a.check(hud.command_buttons.has("cancel"), "command panel has Cancel")
 	var tile: Button = hud.build_buttons["house"] as Button
-	a.check(tile.custom_minimum_size.x >= 90.0, "build tiles are icon-sized")
+	a.check(tile.custom_minimum_size.x >= 64.0, "build tiles are icon-sized")
+	a.equal(tile.text, "", "build tiles show no text under the icon")
+	a.check(tile.tooltip_text.contains("Small House"), "building name and cost show on hover")
+	a.check(tile.tooltip_text.contains("Wood"), "build tooltip lists costs")
 	a.check(tile.icon != null, "house tile shows its artwork")

@@ -211,6 +211,7 @@ func _build_systems() -> void:
 	)
 	add_child(hud)
 	hud.set_workplace_system(workplace_system)
+	hud.set_military_system(military_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -523,10 +524,17 @@ func _on_villager_killed(villager_id: int) -> void:
 func _on_unassign_workers(building_id: int) -> void:
 	var ids: Array[int] = selection_controller.get_selected_villager_ids()
 	var removed: int = 0
+	var targets: Array[int] = []
 	for villager_id: int in ids:
 		if workplace_system.get_assignment(villager_id) == building_id:
-			if workplace_system.unassign(villager_id):
-				removed += 1
+			targets.append(villager_id)
+	if targets.is_empty():
+		# Nobody selected is working here: release every worker of the building.
+		for worker_id: Variant in workplace_system.get_workplace(building_id).get("workers", []):
+			targets.append(int(worker_id))
+	for villager_id: int in targets:
+		if workplace_system.unassign(villager_id):
+			removed += 1
 	EventBus.notify("%d worker(s) unassigned." % removed, GameEnums.NotificationKind.INFO)
 	hud.refresh()
 

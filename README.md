@@ -75,15 +75,15 @@ The generated `build/age-of-humans.x86_64` embeds its PCK and is Git-ignored. It
 | Gather wood | `3` then left-click a tree |
 | Build | `4` or the Build command, pick a tile in the bottom build bar (tabs: Economy, Military, Infrastructure), left-click a valid tile; scroll the bar for more buildings |
 | Rotate building preview | `R` |
-| Assign builders | Select villagers, then **Assign Builders** |
-| Assign workplace workers | Select villagers, Shift-click a completed workplace, then **Assign Workers** |
-| Place wall segments | Toggle **Wall Segment (repeat)**, then left-click adjacent valid tiles |
-| Toggle notification history | **Notification Log** button |
+| Assign builders / workers | Select villagers, then right-click a construction site or workplace |
+| Building options | Left-click a building: a card beside it shows details, hints, **Unassign** and **Demolish** (half the cost is refunded; the keep is protected) |
+| Place wall segments | Open **Menu**, toggle **Wall Segment (repeat)**, then left-click adjacent valid tiles |
+| Notification history and language | **Menu** (top right) |
 | Cancel / deselect | `Esc` |
 | Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F3` 4×, or the top-left speed buttons |
 | Save / load / new | `Ctrl+S` / `Ctrl+L` / `Ctrl+N`, or the top-left speed buttons |
 
-The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement. Scroll the right-hand details panel to reach building details, worker controls, language and the notification log; the bottom build bar has its own scrollbar.
+The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement. Building details appear in a card beside the selected building; language and the notification log live in the top-right Menu. Hover a build tile to see its name and cost; the bottom build bar has its own scrollbar.
 
 ## Tests and benchmark
 
