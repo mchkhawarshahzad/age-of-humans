@@ -20,7 +20,10 @@ static func panel_style() -> StyleBoxFlat:
 	style.bg_color = PANEL
 	style.border_color = BORDER
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
+	style.set_corner_radius_all(3)
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 2)
 	style.content_margin_left = 8.0
 	style.content_margin_right = 8.0
 	style.content_margin_top = 5.0
@@ -40,7 +43,8 @@ static func button_theme() -> Theme:
 	normal.bg_color = BUTTON
 	normal.border_color = BORDER
 	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(1)
+	normal.set_corner_radius_all(3)
+	normal.border_width_bottom = 2
 	normal.content_margin_left = 8.0
 	normal.content_margin_right = 8.0
 	normal.content_margin_top = 4.0

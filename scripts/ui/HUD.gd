@@ -21,6 +21,7 @@ var bottom_bar: PanelContainer = null
 var notification_box: VBoxContainer = null
 var objective_manager: ObjectiveManager = null
 var objectives_panel: ObjectivesPanel = null
+var top_right_column: VBoxContainer = null
 var drag_overlay: DragSelectionOverlay = null
 var minimap: Minimap = null
 var notification_log: NotificationLog = null
@@ -127,6 +128,7 @@ func _build_ui() -> void:
 			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			top_icons[key] = icon
 			label.clip_text = true
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			cell.add_child(icon)
 			cell.add_child(label)
 			top_row.add_child(cell)
@@ -230,17 +232,18 @@ func _build_ui() -> void:
 	build_menu.name = "BuildMenu"
 	build_menu.add_theme_constant_override("separation", 4)
 	build_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tab_row := HBoxContainer.new()
+	var tab_row := GridContainer.new()
 	tab_row.name = "BuildTabs"
-	tab_row.add_theme_constant_override("separation", 3)
+	tab_row.columns = 2
+	tab_row.add_theme_constant_override("h_separation", 3)
+	tab_row.add_theme_constant_override("v_separation", 3)
 	right_column.add_child(tab_row)
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
 		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_button.clip_text = true
 		tab_button.custom_minimum_size = Vector2(0, 26)
-		tab_button.add_theme_font_size_override("font_size", 11)
+		tab_button.add_theme_font_size_override("font_size", 12)
 		tab_button.pressed.connect(Callable(self, "set_build_tab").bind(String(tab[0])))
 		build_tab_buttons[String(tab[0])] = tab_button
 		tab_row.add_child(tab_button)
@@ -429,28 +432,30 @@ func _build_ui() -> void:
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
 	root.add_child(minimap)
 
-	notification_box = VBoxContainer.new()
-	notification_box.name = "Notifications"
-	notification_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notification_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	notification_box.offset_left = -190.0
-	notification_box.offset_right = 190.0
-	notification_box.offset_top = 52.0
-	notification_box.offset_bottom = 170.0
-	notification_box.add_theme_constant_override("separation", 3)
-	root.add_child(notification_box)
+	# Objectives and toast notifications stack in one column just left of the
+	# construction panel, so neither floats over the middle of the map.
+	top_right_column = VBoxContainer.new()
+	top_right_column.name = "TopRightColumn"
+	top_right_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_right_column.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top_right_column.offset_left = -486.0
+	top_right_column.offset_right = -252.0
+	top_right_column.offset_top = 52.0
+	top_right_column.offset_bottom = 52.0
+	top_right_column.add_theme_constant_override("separation", 6)
+	root.add_child(top_right_column)
 
 	objective_manager = ObjectiveManager.new()
 	objective_manager.setup(resource_manager, building_manager)
 	objectives_panel = ObjectivesPanel.new()
-	objectives_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	# Sits just left of the construction panel and below the notification stack
-	# so it never overlaps the minimap, right panel or toast area.
-	objectives_panel.offset_left = -486.0
-	objectives_panel.offset_right = -252.0
-	objectives_panel.offset_top = 176.0
 	objectives_panel.set_translator(Callable(self, "_translate_objective"))
-	root.add_child(objectives_panel)
+	top_right_column.add_child(objectives_panel)
+
+	notification_box = VBoxContainer.new()
+	notification_box.name = "Notifications"
+	notification_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notification_box.add_theme_constant_override("separation", 3)
+	top_right_column.add_child(notification_box)
 
 	drag_overlay = DragSelectionOverlay.new()
 	drag_overlay.name = "DragSelectionOverlay"
@@ -705,6 +710,14 @@ func _localized_speed_label() -> String:
 
 
 func _update_selection_panel() -> void:
+	_update_selection_panel_content()
+	# Empty rows would otherwise leave a tall gap above the command panel.
+	for key: Variant in left_labels.keys():
+		var row: Label = left_labels[key] as Label
+		row.visible = key == "name" or not row.text.is_empty()
+
+
+func _update_selection_panel_content() -> void:
 	if population_manager == null:
 		return
 	if _selected_villagers.is_empty():
@@ -896,7 +909,7 @@ func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO
 		oldest.queue_free()
 	var label := Label.new()
 	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", _notification_color(kind))

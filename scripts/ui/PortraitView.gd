@@ -56,6 +56,10 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#1c1813"))
 	draw_rect(Rect2(Vector2.ZERO, size), ThemeFactory.BORDER, false, 2.0)
 	if not has_subject:
+		# Dim silhouette so the frame never looks broken.
+		var dim: Color = ThemeFactory.BORDER.darkened(0.55)
+		draw_circle(Vector2(size.x * 0.5, size.y * 0.4), size.x * 0.2, dim)
+		draw_rect(Rect2(size.x * 0.22, size.y * 0.62, size.x * 0.56, size.y * 0.3), dim)
 		return
 	var w: float = size.x
 	var h: float = size.y

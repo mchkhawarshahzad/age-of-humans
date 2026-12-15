@@ -147,3 +147,37 @@ func run_icons_and_portrait(a: TestAssertions, session: GameSession) -> void:
 	hud._selected_villagers = []
 	hud._update_selection_panel()
 	a.check(not portrait.has_subject, "deselecting clears the portrait")
+
+
+func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
+	a.section("Layout polish")
+	var hud: HUD = session.hud
+	hud._selected_villagers = []
+	hud._update_selection_panel()
+	for key: String in ["profession", "health", "needs", "task", "movement"]:
+		a.check(not (hud.left_labels[key] as Label).visible, "empty %s row is hidden" % key)
+	a.check((hud.left_labels["name"] as Label).visible, "name row always shows")
+	var villager: Villager = session.population_manager.get_all_nodes()[0]
+	hud._selected_villagers = [villager.data.id]
+	hud._update_selection_panel()
+	a.check((hud.left_labels["profession"] as Label).visible, "rows return for a selection")
+	hud._selected_villagers = []
+	hud._update_selection_panel()
+
+	a.check(
+		hud.objectives_panel.get_parent() == hud.top_right_column,
+		"objectives live in the top-right column"
+	)
+	a.check(
+		hud.notification_box.get_parent() == hud.top_right_column,
+		"notifications stack under the objectives"
+	)
+	var tabs: GridContainer = hud.build_tab_buttons["all"].get_parent() as GridContainer
+	a.check(tabs != null and tabs.columns == 2, "build tabs use a two-column grid")
+	for tab: Array in BuildCategories.TABS:
+		var button: Button = hud.build_tab_buttons[String(tab[0])] as Button
+		a.check(not button.clip_text, "tab %s is not clipped" % String(tab[0]))
+	var full_names: PackedStringArray = PackedStringArray()
+	for tab: Array in BuildCategories.TABS:
+		full_names.append((hud.build_tab_buttons[String(tab[0])] as Button).text)
+	a.check(full_names.has("Infrastructure"), "Infrastructure tab shows its full name")

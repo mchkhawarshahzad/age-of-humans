@@ -141,7 +141,7 @@
     "hud.build.tab.all": "All",
     "hud.build.tab.economy": "Economy",
     "hud.build.tab.military": "Military",
-    "hud.build.tab.infrastructure": "Infra",
+    "hud.build.tab.infrastructure": "Infrastructure",
     "hud.build.tab.empty": "Nothing to build here yet.",
     "hud.command.title": "— COMMANDS —",
     "hud.command.move": "Move",
