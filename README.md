@@ -10,7 +10,7 @@ An original, single-player, 2D HD medieval RTS prototype for Linux, written in s
 
 **Prototype 0.2 additions:** quarry/iron/bakery/blacksmith/market production chains with building-linked workers; housing capacity and morale; click/drag minimap camera control; bounded notification history; wall-segment repeat placement; English localization catalog with fallback; 500-villager benchmark.
 
-**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The procedural visuals have not yet been verified in a graphical window.
+**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The HUD reserves separate space for the minimap, and the procedural world art has received an initial refinement; the latest layout and artwork still need a graphical playtest.
 
 **Partially implemented:** production is abstract and cycle-based; workplace shifts do not include personal routines or travel; graphical export and appearance have not been verified. The custom validation template has no OpenGL renderer and cannot launch a graphical game. Selection feedback remains minimal.
 
@@ -63,7 +63,7 @@ The generated `build/age-of-humans.x86_64` embeds its PCK and is Git-ignored. It
 | Select villagers | Left-click or left-drag; `Shift` adds to selection |
 | Move selected villagers | Right-click, or `2` then left-click |
 | Gather wood | `3` then left-click a tree |
-| Build | `4`, choose a building, left-click a valid tile |
+| Build | `4`, choose a building, left-click a valid tile; scroll the construction list for more buildings |
 | Rotate building preview | `R` |
 | Assign builders | Select villagers, then **Assign Builders** |
 | Assign workplace workers | Select villagers, Shift-click a completed workplace, then **Assign Workers** |
@@ -73,7 +73,7 @@ The generated `build/age-of-humans.x86_64` embeds its PCK and is Git-ignored. It
 | Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F3` 4×, or HUD buttons |
 | Save / load / new | `Ctrl+S` / `Ctrl+L` / `Ctrl+N`, or HUD buttons |
 
-The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement.
+The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement. Scroll the right-hand panel to reach building details, worker controls, and the notification log; the building list has its own scrollbar.
 
 ## Tests and benchmark
 
@@ -82,7 +82,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-The lightweight custom test framework currently runs **399 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, wall segments and their connectivity, and a scripted real-time playthrough.
+The lightweight custom test framework currently runs **481 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, wall segments and their connectivity, and a scripted real-time playthrough.
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
