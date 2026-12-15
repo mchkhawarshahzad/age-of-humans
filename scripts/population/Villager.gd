@@ -57,6 +57,8 @@ func set_camera_rotation(radians: float) -> void:
 
 
 func set_selected(value: bool) -> void:
+	if _selected == value:
+		return
 	_selected = value
 	queue_redraw()
 

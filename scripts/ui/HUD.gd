@@ -39,6 +39,8 @@ var speed_buttons: Dictionary = {}
 var build_buttons: Dictionary = {}
 var build_menu: VBoxContainer = null
 var _selected_villagers: Array = []
+var _selected_villager_ids: Dictionary = {}
+var _selection_refresh_pending: bool = false
 var _selected_building_id: int = -1
 var _last_minimap_refresh: int = 0
 
@@ -389,6 +391,7 @@ func refresh() -> void:
 	if top_bar == null:
 		return
 	_update_top_bar()
+	_selection_refresh_pending = false
 	_update_selection_panel()
 	_update_building_panel()
 	_update_placement_status()
@@ -773,14 +776,26 @@ func _on_speed_changed(_speed: float, _paused: bool) -> void:
 
 func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 	_selected_villagers = villager_ids.duplicate()
+	_selected_villager_ids.clear()
+	for id: Variant in villager_ids:
+		_selected_villager_ids[int(id)] = true
 	_selected_building_id = building_id
+	_selection_refresh_pending = false
 	_update_selection_panel()
 	_update_building_panel()
 
 
-func _on_villager_state_changed(_villager_id: int) -> void:
-	if _selected_villagers.has(_villager_id):
-		_update_selection_panel()
+func _on_villager_state_changed(villager_id: int) -> void:
+	if _selected_villager_ids.has(villager_id) and not _selection_refresh_pending:
+		_selection_refresh_pending = true
+		call_deferred("_flush_selection_refresh")
+
+
+func _flush_selection_refresh() -> void:
+	if not _selection_refresh_pending:
+		return
+	_selection_refresh_pending = false
+	_update_selection_panel()
 
 
 func _on_building_placed(_building_id: int, _definition_id: String) -> void:

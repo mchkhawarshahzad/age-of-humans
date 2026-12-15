@@ -1,6 +1,6 @@
 # Tests
 
-Dependency-free lightweight test framework for Godot 4.8. Latest source, isolated PCK and stale-cache results: **598 checks, 0 failures**.
+Dependency-free lightweight test framework for Godot 4.8. Latest source, isolated PCK and stale-cache results: **622 checks, 0 failures**.
 
 Run from the project root (use a Godot editor import first on a fresh checkout). Persistence checks use a separate temporary save path and do not overwrite the player's save:
 
@@ -27,18 +27,18 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Benchmark.tscn
 ```
 
-Last measured result: 500 villagers, 100 scheduled ticks + 10 day events, **48.974 ms total / 0.4897 ms per tick-equivalent (including day events), PASS**.
+Last measured result: 500 villagers, 100 scheduled ticks + 10 day events, **113.953 ms total / 1.1395 ms per tick-equivalent (including day events), PASS (unoptimized headless build)**.
 
-600-villager synthetic workplace-assignment and path-request burst:
+600-villager synthetic workplace-assignment, group selection, and path-request burst:
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/BenchmarkWorkplaces.tscn
 ```
 
-One headless run assigned 600 villagers to 300 synthetic bakeries in **5.492 ms**. The 600-command burst took **11.761 ms** and produced 120 initial nonempty paths; after five manually replenished retry windows, all 600 had nonempty paths, in **58.228 ms** total for the retry passes. Nonempty paths can be partial; these numbers do not establish reachability or arrival.
+One unoptimized headless build run assigned 600 villagers to 300 synthetic bakeries in **17.694 ms**, selected all 600 in **9.419 ms**, and performed one coalesced selection refresh in **8.187 ms**. The selected-group 600-command burst took **30.401 ms**, producing 120 initial nonempty paths; after five manually replenished retry windows, all 600 had nonempty paths in **132.744 ms** for the retry passes. Nonempty paths can be partial; these numbers do not establish reachability or arrival. The build and workload differ from prior results and are not directly comparable.
 
-The benchmark registers 300 synthetic bakeries (two workers each), checks 600 assignments, issues a simultaneous movement command, then simulates five replenished navigation request windows without moving units. It requires retry progress but does not prove all paths are reachable or that units arrive. The navigation cap is 120 requests per second; a missing path can also mean an unreachable destination. The scenario does not measure real-time retries, travel, production, placement, rendering, or frame rate, and its PASS is not a performance guarantee. Timings depend on hardware and load.
+The benchmark registers 300 synthetic bakeries (two workers each), checks 600 assignments, selects all 600, issues a simultaneous movement command and flushes one HUD update, then simulates five replenished navigation request windows without moving units. It requires retry progress but does not prove all paths are reachable or that units arrive. The navigation cap is 120 requests per second; a missing path can also mean an unreachable destination. The scenario does not measure real-time retries, travel, production, placement, rendering, or frame rate, and its PASS is not a performance guarantee. Timings depend on hardware and load.
 
 Build and test the PCK from an isolated working directory (without source-tree fallback):
 

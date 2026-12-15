@@ -48,7 +48,7 @@ See `PROTOTYPE_02.md` for the full milestone report and exact validation command
 2. Further sprite and audio work while preserving procedural fallbacks (an initial AI-generated keep, house, woodcutter camp, storehouse and oak sprite pass is in progress).
 3. Workplace production shifts (implemented for the five linked recipes), personal profession routines, hauling to storehouses, and storage capacity. Group selection now reports idle/active counts and average health and morale.
 4. Group-selection strings and simple one/other count forms are localized; broader coverage, full plural rules, and locale switching UI remain future work.
-5. Workplace lookups use a runtime index and rate-limited path retries rotate fairly across villagers. A synthetic 600-villager benchmark exercises assignment and retries; end-to-end scalability and full pathfinding improvements remain future work.
+5. Workplace lookups use a runtime index and rate-limited path retries rotate fairly across villagers. Partial paths retain their reachable endpoints and group-selection updates are coalesced. A synthetic 600-villager benchmark exercises assignment, selection and retries; end-to-end scalability and full pathfinding improvements remain future work.
 6. Wall connectivity visuals (implemented procedurally for completed cardinal neighbors; graphical verification pending), repair/upgrade chains, and flexible-castle layout tools; combat remains deferred.
 
 ## Status labels
