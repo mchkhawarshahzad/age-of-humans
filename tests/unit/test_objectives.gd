@@ -113,3 +113,37 @@ func run_command_panel(a: TestAssertions, session: GameSession) -> void:
 	a.equal(villager.data.activity, GameEnums.Activity.IDLE, "Stop leaves the villager idle")
 	a.check(villager.has_reached_destination(), "Stop clears the movement path")
 	session.selection_controller.selected_villagers.clear()
+
+
+func run_icons_and_portrait(a: TestAssertions, session: GameSession) -> void:
+	a.section("Resource icons and portrait")
+	var hud: HUD = session.hud
+	for key: String in ["population", "wood", "stone", "food", "iron", "gold"]:
+		a.check(hud.top_icons.has(key), "top bar has an icon for %s" % key)
+		var icon: ResourceIcon = hud.top_icons[key] as ResourceIcon
+		a.equal(icon.resource_id, key, "icon %s knows its resource" % key)
+		a.check(icon.get_parent() == hud.top_labels[key].get_parent(), "%s icon shares its label cell" % key)
+	a.check(not hud.top_icons.has("calendar"), "calendar and speed stay text only")
+	a.check(hud.top_labels["population"].text.contains("/"), "population label keeps its capacity")
+
+	var portrait: PortraitView = hud.portrait
+	a.check(portrait != null, "selection panel has a portrait")
+	portrait.show_villager("builder", 100.0)
+	a.check(portrait.has_subject and portrait.group_count == 0, "portrait shows a single villager")
+	portrait.show_group(4, 60.0)
+	a.equal(portrait.group_count, 4, "portrait shows a group marker")
+	portrait.clear_subject()
+	a.check(not portrait.has_subject, "portrait clears")
+	a.check(
+		PortraitView.coat_color("builder") != PortraitView.coat_color("soldier"),
+		"portrait tints by profession"
+	)
+
+	var villager: Villager = session.population_manager.get_all_nodes()[0]
+	hud._selected_villagers = [villager.data.id]
+	hud._update_selection_panel()
+	a.check(portrait.has_subject, "selecting a villager fills the portrait")
+	a.equal(portrait.profession_id, villager.data.profession_id, "portrait matches the profession")
+	hud._selected_villagers = []
+	hud._update_selection_panel()
+	a.check(not portrait.has_subject, "deselecting clears the portrait")

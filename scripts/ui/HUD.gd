@@ -36,6 +36,9 @@ var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
 var top_labels: Dictionary = {}
+var top_icons: Dictionary = {}
+const ICON_KEYS: Array[String] = ["population", "wood", "stone", "food", "iron", "gold"]
+var portrait: PortraitView = null
 var left_labels: Dictionary = {}
 var health_bar: ProgressBar = null
 var command_buttons: Dictionary = {}
@@ -112,7 +115,23 @@ func _build_ui() -> void:
 		label.add_theme_font_size_override("font_size", 15)
 		label.add_theme_color_override("font_color", ThemeFactory.INK)
 		top_labels[key] = label
-		top_row.add_child(label)
+		if ICON_KEYS.has(key):
+			# Icon + text share one cell; clipping keeps narrow windows from
+			# widening the bar past the viewport.
+			var cell := HBoxContainer.new()
+			cell.name = "TopCell_" + key
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.add_theme_constant_override("separation", 4)
+			var icon := ResourceIcon.new(key)
+			icon.name = "TopIcon_" + key
+			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			top_icons[key] = icon
+			label.clip_text = true
+			cell.add_child(icon)
+			cell.add_child(label)
+			top_row.add_child(cell)
+		else:
+			top_row.add_child(label)
 
 	left_panel = _make_panel("SelectionPanel", Control.PRESET_LEFT_WIDE, 0.0, 44.0, 224.0, -112.0)
 	var left_column := VBoxContainer.new()
@@ -122,7 +141,16 @@ func _build_ui() -> void:
 	_bind_localized(left_title, "hud.selection.title", "— SELECTED VILLAGER —")
 	left_title.add_theme_font_size_override("font_size", 13)
 	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
-	left_column.add_child(left_title)
+	var title_row := HBoxContainer.new()
+	title_row.name = "SelectionTitleRow"
+	title_row.add_theme_constant_override("separation", 6)
+	left_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left_title.custom_minimum_size = Vector2(120, 0)
+	title_row.add_child(left_title)
+	portrait = PortraitView.new()
+	title_row.add_child(portrait)
+	left_column.add_child(title_row)
 	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
 		var label := Label.new()
 		label.text = ""
@@ -686,6 +714,7 @@ func _update_selection_panel() -> void:
 		for key: String in ["profession", "health", "needs", "task", "movement"]:
 			left_labels[key].text = ""
 		_set_health_bar(0.0, false)
+		portrait.clear_subject()
 		return
 	if _selected_villagers.size() > 1:
 		left_labels["name"].text = localization.translate_count(
@@ -705,6 +734,7 @@ func _update_selection_panel() -> void:
 			if int(member["activity"]) == GameEnums.Activity.IDLE:
 				idle_count += 1
 		_set_health_bar(health_total / maxf(1.0, float(valid_count)), valid_count > 0)
+		portrait.show_group(valid_count, health_total / maxf(1.0, float(valid_count)))
 		left_labels["profession"].text = (
 			localization
 			. translate("hud.selection.activity", "{idle} idle / {active} active")
@@ -730,6 +760,7 @@ func _update_selection_panel() -> void:
 		return
 	left_labels["name"].text = String(info["name"])
 	_set_health_bar(float(info["health"]), true)
+	portrait.show_villager(String(info.get("profession_id", "")), float(info["health"]))
 	left_labels["profession"].text = (
 		localization
 		. translate("hud.selection.profession", "Profession: {value}")
