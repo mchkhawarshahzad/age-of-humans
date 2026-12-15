@@ -6,6 +6,7 @@ extends Node
 
 signal building_added(instance)
 signal building_completed(instance)
+signal building_removed(building_id)
 
 var definitions: Dictionary = {}
 var instances: Dictionary = {}
@@ -163,6 +164,26 @@ func complete_building(building_id: int) -> bool:
 	_refresh_view()
 	building_completed.emit(instance)
 	EventBus.building_completed.emit(building_id)
+	return true
+
+
+## Demolishes a building: frees its tiles, navigation block and collision body.
+func remove_building(building_id: int) -> bool:
+	var instance: BuildingInstance = get_instance(building_id)
+	if instance == null:
+		return false
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	if definition != null:
+		var footprint: Vector2i = instance.get_footprint(definition)
+		grid.clear_footprint(instance.origin, footprint, instance.id)
+		navigation.mark_footprint(instance.origin, footprint, false)
+	var body: StaticBody2D = _obstacles.get(building_id, null) as StaticBody2D
+	if body != null and is_instance_valid(body):
+		body.queue_free()
+	_obstacles.erase(building_id)
+	instances.erase(building_id)
+	_refresh_view()
+	building_removed.emit(building_id)
 	return true
 
 

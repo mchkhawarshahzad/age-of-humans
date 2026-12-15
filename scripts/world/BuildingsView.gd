@@ -25,6 +25,21 @@ const WALL_ID: String = "wall"
 # A presentation-only index, rebuilt from completed instances on each render.
 var _completed_walls: Dictionary = {}
 
+# --- Animation (presentation only) ---
+# Returns true while a workplace has workers on shift. Set by GameSession.
+var working_provider: Callable = Callable()
+var anim_time: float = 0.0
+var _redraw_accumulator: float = 0.0
+var _spin: float = 0.0
+var _prev_states: Dictionary = {}
+var _prev_rects: Dictionary = {}
+var _effects: Array = []
+
+const ANIMATED_WORKPLACES: Array[String] = [
+	"farm", "mill", "bakery", "smithy", "quarry", "iron_mine", "market"
+]
+const EFFECT_DURATION: Dictionary = {"pop": 0.7, "complete": 1.0, "collapse": 1.2}
+
 
 func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 	grid = grid_manager
@@ -42,11 +57,91 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 
 func render(instances: Array[BuildingInstance]) -> void:
 	buildings = instances
+	_track_changes(instances)
 	_completed_walls.clear()
 	for instance: BuildingInstance in buildings:
 		if instance != null and instance.definition_id == WALL_ID and instance.is_complete():
 			_completed_walls[instance.origin] = true
 	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	anim_time += delta
+	_redraw_accumulator += delta
+	if _redraw_accumulator < 0.05:
+		return
+	_redraw_accumulator = 0.0
+	_effects = _effects.filter(
+		func(effect: Dictionary) -> bool:
+			return anim_time - float(effect["start"]) < float(EFFECT_DURATION[effect["kind"]])
+	)
+	if _needs_animation():
+		queue_redraw()
+
+
+func _needs_animation() -> bool:
+	if not _effects.is_empty():
+		return true
+	for instance: BuildingInstance in buildings:
+		if instance == null:
+			continue
+		if instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION:
+			return true
+		if instance.is_complete() and ANIMATED_WORKPLACES.has(instance.definition_id):
+			return true
+	return false
+
+
+func _is_working(instance: BuildingInstance) -> bool:
+	return working_provider.is_valid() and bool(working_provider.call(instance.id))
+
+
+func _instance_rect(instance: BuildingInstance) -> Rect2:
+	var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+	if definition == null or grid == null:
+		return Rect2()
+	var footprint: Vector2i = instance.get_footprint(definition)
+	return Rect2(grid.cell_to_world_top_left(instance.origin), Vector2(footprint) * grid.cell_size)
+
+
+## Compares with the previous render to start place / complete / demolish effects.
+## A wholesale change (new game or load) shares no ids and starts no effects.
+func _track_changes(instances: Array[BuildingInstance]) -> void:
+	var shared: int = 0
+	for instance: BuildingInstance in instances:
+		if instance != null and _prev_states.has(instance.id):
+			shared += 1
+	var diffing: bool = shared > 0
+	var states: Dictionary = {}
+	var rects: Dictionary = {}
+	for instance: BuildingInstance in instances:
+		if instance == null:
+			continue
+		var rect: Rect2 = _instance_rect(instance)
+		if diffing:
+			if not _prev_states.has(instance.id):
+				_add_effect("pop", rect)
+			elif (
+				int(_prev_states[instance.id]) != GameEnums.BuildingState.COMPLETE
+				and instance.is_complete()
+			):
+				_add_effect("complete", rect)
+		states[instance.id] = instance.state
+		rects[instance.id] = rect
+	if diffing:
+		for id: Variant in _prev_rects.keys():
+			if not states.has(id):
+				_add_effect("collapse", _prev_rects[id] as Rect2)
+	_prev_states = states
+	_prev_rects = rects
+
+
+func _add_effect(kind: String, rect: Rect2) -> void:
+	_effects.append({"kind": kind, "rect": rect, "start": anim_time})
+
+
+func get_effect_count() -> int:
+	return _effects.size()
 
 
 func get_wall_connections(cell: Vector2i) -> int:
@@ -96,6 +191,8 @@ func _draw() -> void:
 			for i: int in range(3):
 				var post := rect.position + Vector2(6 + i * (rect.size.x - 12) / 2.0, 6)
 				draw_line(post, post + Vector2(0, rect.size.y - 12), Color("#4a3827"), 2.0)
+			if not instance.assigned_workers.is_empty():
+				_draw_construction_animation(rect, instance)
 		elif definition.id == WALL_ID and instance.is_complete():
 			_draw_wall(rect, get_wall_connections(instance.origin))
 		else:
@@ -111,13 +208,17 @@ func _draw() -> void:
 			elif definition.id == "farm":
 				_draw_farm(rect)
 			elif definition.id == "mill":
+				_spin = anim_time * 2.0 if _is_working(instance) else 0.0
 				_draw_mill(rect)
 			elif definition.id == "barracks":
 				_draw_barracks(rect)
 			else:
 				_draw_building(rect, base_color)
+		if instance.is_complete() and ANIMATED_WORKPLACES.has(definition.id) and _is_working(instance):
+			_draw_working_effect(rect, instance, definition.id)
 		if instance.id == selected_building_id:
 			draw_rect(rect.grow(3.0), Color("#f0d98a"), false, 2.0)
+	_draw_effects()
 
 
 static func get_artwork_size(rotated_size: Vector2, rotation: int) -> Vector2:
@@ -205,7 +306,7 @@ func _draw_mill(rect: Rect2) -> void:
 	draw_rect(Rect2(base.position + Vector2(-2, -4), Vector2(base.size.x + 4, 7)), Color("#8d5e45"))
 	var hub: Vector2 = center + Vector2(0, -unit * 0.12)
 	for i: int in range(4):
-		var angle: float = float(i) * PI * 0.5 + PI * 0.25
+		var angle: float = float(i) * PI * 0.5 + PI * 0.25 + _spin
 		var tip: Vector2 = hub + Vector2.from_angle(angle) * unit * 0.4
 		draw_line(hub, tip, Color("#6b4a2e"), 3.0)
 		draw_line(
@@ -215,6 +316,95 @@ func _draw_mill(rect: Rect2) -> void:
 			5.0
 		)
 	draw_circle(hub, 3.0, Color("#3a2c20"))
+
+
+func _draw_construction_animation(rect: Rect2, instance: BuildingInstance) -> void:
+	# A hammer swings over the site and dust puffs rise while builders work.
+	var center: Vector2 = rect.get_center()
+	var phase: float = anim_time * 6.0 + float(instance.id)
+	var swing: float = absf(sin(phase))
+	var pivot: Vector2 = center + Vector2(0.0, 6.0)
+	var head: Vector2 = pivot + Vector2.from_angle(-PI * 0.5 - 0.9 + swing * 1.3) * 15.0
+	draw_line(pivot, head, Color("#6b4a2e"), 3.0)
+	draw_circle(head, 3.5, Color("#b8bcc2"))
+	if swing > 0.9:
+		draw_circle(pivot + Vector2(10.0, 0.0), 2.5, Color("#ffe9a0"))
+	for i: int in range(3):
+		var t: float = fposmod(anim_time * 0.9 + float(i) / 3.0, 1.0)
+		var puff: Vector2 = center + Vector2(float(i - 1) * 11.0 + sin(phase + float(i)) * 3.0, 8.0 - t * 20.0)
+		draw_circle(puff, 2.0 + t * 3.5, Color(0.82, 0.76, 0.64, (1.0 - t) * 0.55))
+
+
+func _draw_working_effect(rect: Rect2, instance: BuildingInstance, definition_id: String) -> void:
+	var seed_offset: float = float(instance.id) * 1.7
+	match definition_id:
+		"farm":
+			# Light ripples sweep across the wheat.
+			var field: Rect2 = rect.grow(-6.0)
+			for i: int in range(3):
+				var x: float = field.position.x + fposmod(anim_time * 22.0 + float(i) * field.size.x / 3.0, field.size.x)
+				draw_line(Vector2(x, field.position.y), Vector2(x - 6.0, field.end.y), Color(1.0, 0.95, 0.6, 0.28), 4.0)
+		"bakery", "smithy":
+			_draw_smoke(rect, seed_offset)
+		"quarry", "iron_mine":
+			var center: Vector2 = rect.get_center()
+			for i: int in range(4):
+				var t: float = fposmod(anim_time * 1.4 + float(i) * 0.25 + seed_offset, 1.0)
+				var angle: float = float(i) * 1.7 + seed_offset
+				draw_circle(
+					center + Vector2.from_angle(angle) * (4.0 + t * 14.0) + Vector2(0.0, t * 6.0),
+					2.0 - t,
+					Color(0.85, 0.8, 0.7, 1.0 - t)
+				)
+		"market":
+			for i: int in range(3):
+				var twinkle: float = maxf(0.0, sin(anim_time * 4.0 + float(i) * 2.1 + seed_offset))
+				draw_circle(
+					rect.position + Vector2(rect.size.x * (0.25 + 0.25 * float(i)), rect.size.y * 0.2),
+					1.0 + twinkle * 2.0,
+					Color(1.0, 0.85, 0.3, twinkle)
+				)
+		_:
+			pass
+
+
+func _draw_smoke(rect: Rect2, seed_offset: float) -> void:
+	var chimney: Vector2 = Vector2(rect.end.x - rect.size.x * 0.22, rect.position.y + rect.size.y * 0.2)
+	for i: int in range(4):
+		var t: float = fposmod(anim_time * 0.55 + float(i) * 0.25 + seed_offset, 1.0)
+		var puff: Vector2 = chimney + Vector2(sin(t * 6.0 + seed_offset) * 4.0 + t * 6.0, -t * 26.0)
+		draw_circle(puff, 2.5 + t * 4.5, Color(0.78, 0.78, 0.8, (1.0 - t) * 0.5))
+
+
+func _draw_effects() -> void:
+	for effect: Dictionary in _effects:
+		var rect: Rect2 = effect["rect"] as Rect2
+		var duration: float = float(EFFECT_DURATION[effect["kind"]])
+		var t: float = clampf((anim_time - float(effect["start"])) / duration, 0.0, 1.0)
+		var center: Vector2 = rect.get_center()
+		var reach: float = maxf(rect.size.x, rect.size.y) * 0.5
+		match String(effect["kind"]):
+			"pop":
+				# A gold ring marks a freshly placed site.
+				draw_arc(center, reach * (0.4 + t * 0.7), 0.0, TAU, 32, Color(0.95, 0.82, 0.4, 1.0 - t), 3.0)
+			"complete":
+				draw_rect(rect, Color(1.0, 0.95, 0.7, (1.0 - t) * 0.45))
+				draw_arc(center, reach * (0.5 + t * 0.9), 0.0, TAU, 32, Color(1.0, 0.9, 0.5, 1.0 - t), 3.0)
+				for i: int in range(8):
+					var direction: Vector2 = Vector2.from_angle(float(i) * TAU / 8.0)
+					draw_circle(center + direction * reach * (0.4 + t * 1.2), 2.5 * (1.0 - t) + 0.5, Color(1.0, 0.92, 0.55, 1.0 - t))
+			"collapse":
+				# Dust clouds billow out and debris falls where the building stood.
+				for i: int in range(7):
+					var angle: float = float(i) * 0.9 + 0.4
+					var spot: Vector2 = center + Vector2.from_angle(angle) * reach * (0.2 + t * 0.9)
+					draw_circle(spot, reach * (0.18 + t * 0.35), Color(0.62, 0.56, 0.48, (1.0 - t) * 0.6))
+				for i: int in range(10):
+					var angle: float = float(i) * 0.63
+					var fall: float = t * t * 28.0
+					var piece: Vector2 = center + Vector2.from_angle(angle) * reach * t * 0.8 + Vector2(0.0, fall - 8.0 * sin(t * PI))
+					draw_rect(Rect2(piece, Vector2(4.0, 3.0)), Color(0.4, 0.3, 0.2, 1.0 - t * 0.8))
+				draw_rect(rect.grow(-4.0), Color(0.3, 0.26, 0.22, (1.0 - t) * 0.5))
 
 
 func _draw_barracks(rect: Rect2) -> void:

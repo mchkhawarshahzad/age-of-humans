@@ -61,6 +61,12 @@ func deselect_villager(villager_id: int) -> void:
 		_publish_selection()
 
 
+func deselect_building() -> void:
+	if selected_building_id >= 0:
+		selected_building_id = -1
+		_publish_selection()
+
+
 func clear_selection() -> void:
 	selected_villagers = _empty_ids()
 	selected_building_id = -1

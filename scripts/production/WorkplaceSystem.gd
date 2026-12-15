@@ -246,6 +246,33 @@ func assign(building_id: int, villager_id: int) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
+## True while at least one worker is assigned and the shift is running.
+func is_working(building_id: int) -> bool:
+	var workplace: Dictionary = get_workplace(building_id)
+	if workplace.is_empty() or (workplace.get("workers", []) as Array).is_empty():
+		return false
+	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+	if definition == null:
+		return false
+	if calendar_manager == null or calendar_manager.clock == null:
+		return true
+	return definition.is_on_shift(calendar_manager.clock.get_day_progress())
+
+
+## Releases every worker and forgets the workplace (used when demolished).
+func remove_building(building_id: int) -> void:
+	var workplace: Dictionary = get_workplace(building_id)
+	if workplace.is_empty():
+		return
+	for worker_id: Variant in (workplace.get("workers", []) as Array).duplicate():
+		unassign(int(worker_id))
+	_workplaces.erase(workplace)
+	_workplaces_by_id.erase(building_id)
+	_progress.erase(str(building_id))
+	_cycle_counts.erase(str(building_id))
+	_produced.erase(str(building_id))
+
+
 func unassign(villager_id: int) -> bool:
 	var key: String = str(villager_id)
 	if not assignments.has(key):

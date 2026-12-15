@@ -211,6 +211,7 @@ func _build_systems() -> void:
 	)
 	add_child(hud)
 	hud.set_workplace_system(workplace_system)
+	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
 	input_router.name = "InputRouter"
@@ -251,6 +252,7 @@ func _connect_signals() -> void:
 	EventBus.command_stop.connect(_on_stop)
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
+	EventBus.command_demolish.connect(_on_demolish)
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -471,6 +473,30 @@ func _train_soldiers(barracks_id: int, ids: Array[int]) -> int:
 	elif not last_reason.is_empty():
 		EventBus.notify(last_reason, GameEnums.NotificationKind.WARNING)
 	return trained
+
+
+func _on_demolish(building_id: int) -> bool:
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance == null:
+		return false
+	if instance.definition_id == "keep":
+		EventBus.notify("The keep cannot be demolished.", GameEnums.NotificationKind.WARNING)
+		return false
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	population_manager.cancel_tasks(population_manager.get_assigned_builder_ids(building_id))
+	workplace_system.remove_building(building_id)
+	# Half of the build cost comes back (resources that do not fit are lost).
+	if definition != null and (instance.is_complete() or instance.costs_deducted):
+		for resource_id: Variant in definition.costs.keys():
+			var refund: int = int(definition.costs[resource_id]) / 2
+			if refund > 0:
+				resource_manager.credit(String(resource_id), refund, "demolish:%d" % building_id)
+	building_manager.remove_building(building_id)
+	selection_controller.deselect_building()
+	construction_manager.reconcile_assignments()
+	EventBus.notify("Building demolished.", GameEnums.NotificationKind.INFO)
+	hud.refresh()
+	return true
 
 
 func _on_spawn_raiders() -> void:
