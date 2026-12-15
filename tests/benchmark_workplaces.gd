@@ -76,8 +76,20 @@ func _run() -> void:
 	for id: Variant in ids:
 		if not population.get_villager_node(int(id)).path.is_empty():
 			paths += 1
+	# Simulate five replenished request windows without moving the villagers.
+	# This checks retry scheduling progress, not real-time travel or reachability.
+	start = Time.get_ticks_usec()
+	for _window: int in range(5):
+		navigation._window_start_msec = Time.get_ticks_msec()
+		navigation._requests_in_window = 0
+		population.on_simulation_tick(0.1)
+	var retry_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
+	var after_retries: int = 0
+	for id: Variant in ids:
+		if not population.get_villager_node(int(id)).path.is_empty():
+			after_retries += 1
 	var passed: bool = spawned and ids.size() == VILLAGERS and assigned == VILLAGERS and consistent
-	passed = passed and commanded == VILLAGERS and paths > 0
+	passed = passed and commanded == VILLAGERS and paths > 0 and after_retries > paths
 	print("=== 600-VILLAGER WORKPLACE / PATH REQUEST BURST ===")
 	print("workplaces: ", workplace_count, " capacity_each: ", definition.max_workers)
 	print(
@@ -98,7 +110,11 @@ func _run() -> void:
 		snappedf(command_ms, 0.001)
 	)
 	print(
-		"No initial path includes rate-limited and unreachable requests; retries are not measured."
+		"simulated_retry_windows: 5 paths_after_retries: ",
+		after_retries,
+		" retry_ms: ",
+		snappedf(retry_ms, 0.001)
 	)
+	print("Empty paths include rate-limited and unreachable requests; movement is not measured.")
 	print("result: ", "PASS" if passed else "FAIL")
 	get_tree().quit(0 if passed else 1)

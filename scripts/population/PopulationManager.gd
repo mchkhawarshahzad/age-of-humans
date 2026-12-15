@@ -20,6 +20,7 @@ var nodes: Dictionary = {}
 var _needs_cursor: int = 0
 var _needs_batch: int = 8
 var _path_retry_countdown: Dictionary = {}
+var _path_retry_cursor: int = 0
 var _adult_age: int = 16
 var _old_age: int = 60
 
@@ -100,6 +101,7 @@ func clear() -> void:
 	nodes.clear()
 	_needs_cursor = 0
 	_path_retry_countdown.clear()
+	_path_retry_cursor = 0
 
 
 func has_villager(villager_id: int) -> bool:
@@ -157,6 +159,7 @@ func command_move(villager_ids: Array, destination: Vector2) -> int:
 			* 0.8
 		)
 		var target: Vector2 = navigation.get_nearest_walkable_world(destination + offset)
+		_path_retry_countdown.erase(villager_id)
 		data.current_task = VillagerTask.move(villager_id, target)
 		data.activity = GameEnums.Activity.MOVING
 		node.set_path(navigation.find_path(node.global_position, target))
@@ -183,6 +186,7 @@ func command_gather(villager_ids: Array, cell: Vector2i) -> int:
 		var work_position: Vector2 = navigation.get_nearest_walkable_world(
 			world_manager.grid.cell_to_world(work_cell)
 		)
+		_path_retry_countdown.erase(villager_id)
 		data.current_task = VillagerTask.gather(villager_id, cell, work_position)
 		_assign_profession(villager_id, "woodcutter")
 		data.activity = GameEnums.Activity.MOVING
@@ -265,6 +269,7 @@ func _assign_build_task(
 	var work_position: Vector2 = navigation.get_nearest_walkable_world(
 		world_manager.grid.cell_to_world(work_cell)
 	)
+	_path_retry_countdown.erase(villager_id)
 	data.current_task = VillagerTask.build(villager_id, building_id, origin, work_position)
 	_assign_profession(villager_id, "builder")
 	data.activity = GameEnums.Activity.MOVING
@@ -371,6 +376,7 @@ func cancel_tasks(villager_ids: Array) -> void:
 		var node: Villager = get_villager_node(villager_id)
 		if data == null or node == null:
 			continue
+		_path_retry_countdown.erase(villager_id)
 		data.current_task = VillagerTask.idle(villager_id)
 		data.activity = GameEnums.Activity.IDLE
 		node.set_path(PackedVector2Array())
@@ -396,7 +402,9 @@ func set_camera_rotation(radians: float) -> void:
 
 
 func on_simulation_tick(_step: float) -> void:
-	for id: Variant in nodes.keys():
+	var ids: Array = nodes.keys()
+	var retry_ready: Dictionary = {}
+	for id: Variant in ids:
 		var node: Villager = nodes[id] as Villager
 		var data: VillagerData = villagers[id] as VillagerData
 		if node == null or data == null or data.current_task == null:
@@ -408,14 +416,13 @@ func on_simulation_tick(_step: float) -> void:
 				data.current_task.destination
 			)
 			if distance_to_task > node.arrival_distance * 2.0:
-				# A path request was rate-limited or denied. Retry on a cooldown
-				# instead of spamming AStar every simulation tick.
+				# Empty paths can be throttled or unreachable. Cool down attempted
+				# retries, but do not penalize requests still waiting for a slot.
 				var countdown: int = int(_path_retry_countdown.get(data.id, 0))
 				if countdown > 0:
 					_path_retry_countdown[data.id] = countdown - 1
 				else:
-					reissue_task_path(data.id)
-					_path_retry_countdown[data.id] = 5
+					retry_ready[data.id] = true
 				continue
 		match data.current_task.type:
 			GameEnums.TaskType.MOVE:
@@ -425,6 +432,24 @@ func on_simulation_tick(_step: float) -> void:
 				set_activity(data.id, GameEnums.Activity.GATHERING)
 			GameEnums.TaskType.BUILD:
 				set_activity(data.id, GameEnums.Activity.BUILDING)
+	_retry_paths_round_robin(ids, retry_ready)
+
+
+func _retry_paths_round_robin(ids: Array, retry_ready: Dictionary) -> void:
+	if ids.is_empty() or retry_ready.is_empty() or navigation == null:
+		return
+	var start: int = _path_retry_cursor % ids.size()
+	for offset: int in range(ids.size()):
+		var index: int = (start + offset) % ids.size()
+		var villager_id: int = int(ids[index])
+		if not retry_ready.has(villager_id):
+			continue
+		if not navigation.can_request_path():
+			_path_retry_cursor = index
+			return
+		reissue_task_path(villager_id)
+		_path_retry_countdown[villager_id] = 5
+		_path_retry_cursor = (index + 1) % ids.size()
 
 
 func on_day_passed(_day: int, _season_id: String, _year: int) -> void:

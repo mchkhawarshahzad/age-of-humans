@@ -28,6 +28,12 @@ func is_walkable_world(_world_position: Vector2) -> bool:
 	return is_walkable_cell(world_to_cell(_world_position))
 
 
+# A hint for retry scheduling; find_path remains the authority and consumes a slot.
+# Unrestricted navigation implementations can use this default.
+func can_request_path() -> bool:
+	return true
+
+
 func find_path(_from_world: Vector2, _to_world: Vector2) -> PackedVector2Array:
 	push_error("NavigationService.find_path() is abstract; use a concrete implementation.")
 	return PackedVector2Array()

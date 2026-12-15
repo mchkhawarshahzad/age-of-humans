@@ -18,12 +18,37 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"missing.key",
 		"unknown key without fallback returns key"
 	)
+	a.equal(
+		repository.translate_count("hud.selection.group", 0),
+		"0 villagers selected",
+		"zero uses other form"
+	)
+	a.equal(
+		repository.translate_count("hud.selection.group", 1),
+		"1 villager selected",
+		"one uses singular form"
+	)
+	a.equal(
+		repository.translate_count("hud.selection.group", 2),
+		"2 villagers selected",
+		"plural form interpolates count"
+	)
+	a.equal(
+		repository.translate_count("missing.count", 3, "{count} things"),
+		"3 things",
+		"plural explicit fallback interpolates count"
+	)
 	a.check(repository.has_key("hud.tool.select"), "tool strings are present")
 	a.check(not repository.has_key("missing.key"), "missing keys are reported as absent")
 
 	var missing_locale := LocalizationRepository.new()
 	a.check(missing_locale.setup("zz", "en"), "unknown locale falls back to English")
 	a.equal(missing_locale.translate("hud.top.wood"), "Wood", "fallback catalog supplies strings")
+	a.equal(
+		missing_locale.translate_count("hud.selection.group", 1),
+		"1 villager selected",
+		"plural form uses fallback locale"
+	)
 
 	a.check(session.hud.localization != null, "HUD owns a localization repository")
 	a.equal(
@@ -40,3 +65,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		session.hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
 		"HUD uses localized tool label"
 	)
+
+	var original_strings: Dictionary = session.hud.localization.strings.duplicate(true)
+	session.hud.localization.strings["hud.selection.group.other"] = "Group={count}"
+	session.hud.localization.strings["hud.selection.activity"] = "Idle={idle}; busy={active}"
+	session.hud.localization.strings["hud.selection.group_health"] = "H={health}; M={morale}"
+	var ids: Array = session.population_manager.villagers.keys()
+	if ids.size() >= 2:
+		session.hud._on_selection_changed([ids[0], ids[1]], -1)
+		a.equal(session.hud.left_labels["name"].text, "Group=2", "group count uses active catalog")
+		a.check(
+			session.hud.left_labels["profession"].text.begins_with("Idle="),
+			"activity uses catalog placeholders"
+		)
+		a.check(
+			session.hud.left_labels["health"].text.begins_with("H="),
+			"group health uses catalog placeholders"
+		)
+	session.hud.localization.strings = original_strings
+	session.hud._on_selection_changed([], -1)
