@@ -385,7 +385,7 @@ func _build_ui() -> void:
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = ThemeFactory.SUCCESS
 	health_bar.add_theme_stylebox_override("fill", fill)
-	health_bar.add_theme_stylebox_override("background", ThemeFactory.dark_panel_style())
+	health_bar.add_theme_stylebox_override("background", ThemeFactory.inset_style())
 	info_column.add_child(health_bar)
 
 	# Building choice: category tabs over a wrapping strip of icon tiles.
