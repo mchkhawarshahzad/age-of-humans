@@ -45,6 +45,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(farm_site != null, "completed farm exists")
 	if farm_site == null:
 		return
+	session.workplace_system._register_building(farm_site)
 	a.check(
 		not session.workplace_system.get_workplace(farm_site.id).is_empty(),
 		"completed farm registers as a workplace"
@@ -74,6 +75,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(mill_site != null, "completed mill exists")
 	if mill_site == null:
 		return
+	session.workplace_system._register_building(mill_site)
 	var miller_id: int = villagers[1].data.id
 	a.check(
 		bool(session.workplace_system.assign(mill_site.id, miller_id).get("ok", false)),

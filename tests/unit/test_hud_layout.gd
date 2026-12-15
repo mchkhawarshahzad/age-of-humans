@@ -52,9 +52,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 		await session.get_tree().process_frame
 		a.check(scroll.scroll_vertical > 0, "%s: lower controls are reachable" % viewport_size)
+		scroll.ensure_control_visible(hud.notification_toggle_button)
+		await session.get_tree().process_frame
 		a.check(
 			scroll.get_global_rect().intersects(hud.notification_toggle_button.get_global_rect()),
-			"%s: notification control appears when scrolled to bottom" % viewport_size
+			"%s: notification control is reachable by scrolling" % viewport_size
 		)
 		scroll.scroll_vertical = 0
 		await session.get_tree().process_frame

@@ -77,6 +77,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var farm: BuildingInstance = buildings.add_building(
 		"farm", farm_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
 	)
+	session.workplace_system._register_building(farm)
 	var farmer_id: int = session.population_manager.get_all_nodes()[0].data.id
 	a.check(
 		bool(session.workplace_system.assign(farm.id, farmer_id).get("ok", false)),

@@ -90,6 +90,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(minimap != null, "HUD exposes a minimap")
 	if minimap == null:
 		return
+	var saved_offsets: Array[float] = [
+		minimap.offset_left, minimap.offset_top, minimap.offset_right, minimap.offset_bottom
+	]
 	minimap.size = Vector2(200, 144)
 	var original_camera: Dictionary = session.camera_controller.serialize()
 	session.camera_controller.set_orientation(0)
@@ -163,4 +166,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	bus.disconnect("command_center_world", recorder.on_center_world)
 	session.camera_controller.restore(original_camera)
+	minimap.offset_left = saved_offsets[0]
+	minimap.offset_top = saved_offsets[1]
+	minimap.offset_right = saved_offsets[2]
+	minimap.offset_bottom = saved_offsets[3]
 	await session.get_tree().process_frame

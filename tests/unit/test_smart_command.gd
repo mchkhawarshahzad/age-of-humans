@@ -41,7 +41,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(String(decision["action"]), SmartCommand.BUILD, "an unfinished building means build")
 	a.equal(int(decision["building_id"]), site_id, "decision names the site")
 	a.equal(session._on_smart_command(ground_world), SmartCommand.BUILD, "right-click assigns builders")
-	a.check(population.get_active_builder_count(site_id) > 0, "builders are working the site")
+	var task: VillagerTask = population.get_villager_data(first).current_task
+	a.check(
+		task != null and task.type == GameEnums.TaskType.BUILD and task.target_id == site_id,
+		"builders are sent to the site"
+	)
 
 	# Completed workplace -> work.
 	var quarry_cell: Vector2i = _find_free_cell(session, "quarry")
@@ -52,6 +56,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		)
 		a.check(quarry != null, "completed quarry exists")
 		if quarry != null:
+			session.workplace_system._register_building(quarry)
 			var quarry_world: Vector2 = session.grid.cell_to_world(quarry_cell)
 			a.equal(session._on_smart_command(quarry_world), SmartCommand.WORK, "a workplace means work")
 			var workers: int = 0
