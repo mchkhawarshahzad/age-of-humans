@@ -15,7 +15,7 @@ Everything else lives in the game-world scene. `GameSession` (`scripts/core/Game
 ## Directory map
 
 ```
-assets/            original art placeholders (procedural at runtime in 0.1 and 0.2)
+assets/            initial AI-generated sprites, with procedural fallbacks
 scenes/            Main.tscn, reusable scene stubs
 scripts/
   core/           enums, config, IDs, autoloads, DefinitionRepository, GameSession

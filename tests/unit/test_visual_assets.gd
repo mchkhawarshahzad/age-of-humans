@@ -1,0 +1,79 @@
+class_name TestVisualAssets
+extends RefCounted
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Optional settlement artwork")
+	var building_view: BuildingsView = session.world_view.buildings_view
+	var resource_view: ResourceNodeView = session.world_view.resource_node_view
+	for id: String in ["keep", "house"]:
+		var texture: Texture2D = building_view.get_building_texture(id)
+		a.check(texture != null, "%s artwork loads" % id)
+		if texture != null:
+			a.equal(texture.get_width(), 256, "%s artwork width" % id)
+			a.equal(texture.get_height(), 256, "%s artwork height" % id)
+	a.check(
+		building_view.get_building_texture("unknown") == null, "other buildings retain fallback"
+	)
+	a.check(resource_view.oak_texture != null, "oak artwork loads")
+	if resource_view.oak_texture != null:
+		a.equal(resource_view.oak_texture.get_width(), 256, "oak artwork width")
+		a.equal(resource_view.oak_texture.get_height(), 256, "oak artwork height")
+	a.check(
+		AssetTextures.load_optional("res://assets/does-not-exist.png") == null,
+		"missing artwork has a safe fallback"
+	)
+	var original_season: Color = session.season_manager.get_tint()
+	var test_tint := Color(0.8, 0.6, 0.4)
+	session.world_view.set_season_tint(test_tint)
+	a.check(
+		resource_view.season_tint.is_equal_approx(test_tint.lerp(Color.WHITE, 0.72)),
+		"tree art follows seasonal tint"
+	)
+	session.world_view.set_season_tint(original_season)
+	for path: String in [
+		"res://assets/buildings/keep.png",
+		"res://assets/buildings/house.png",
+		"res://assets/terrain/oak.png"
+	]:
+		# The hand-packed PCK contains source PNGs. Editor exports may use
+		# imported textures instead, in which case there is no source file.
+		if FileAccess.file_exists(path):
+			var image := Image.new()
+			a.equal(image.load(path), OK, "%s decodes" % path)
+			if not image.is_empty():
+				a.approx(image.get_pixel(0, 0).a, 0.0, 0.001, "%s background is transparent" % path)
+
+	# Drive textured and missing-art draw branches without changing game state.
+	var view := BuildingsView.new()
+	view.setup(session.grid, session.building_manager.definitions)
+	session.add_child(view)
+	var buildings: Array[BuildingInstance] = []
+	for rotation: int in range(4):
+		var house := BuildingInstance.new()
+		house.definition_id = "house"
+		house.origin = Vector2i(10 + rotation * 3, 10)
+		house.rotation = rotation
+		house.state = GameEnums.BuildingState.COMPLETE
+		buildings.append(house)
+	var keep := BuildingInstance.new()
+	keep.definition_id = "keep"
+	keep.origin = Vector2i(10, 15)
+	keep.state = GameEnums.BuildingState.COMPLETE
+	buildings.append(keep)
+	view.render(buildings)
+	await session.get_tree().process_frame
+	view.keep_texture = null
+	view.house_texture = null
+	view.queue_redraw()
+	await session.get_tree().process_frame
+	a.check(view.is_inside_tree(), "procedural building fallback remains available")
+	view.queue_free()
+
+	var original_tree: Texture2D = resource_view.oak_texture
+	resource_view.oak_texture = null
+	resource_view.queue_redraw()
+	await session.get_tree().process_frame
+	a.check(resource_view.is_inside_tree(), "procedural tree fallback remains available")
+	resource_view.oak_texture = original_tree
+	resource_view.queue_redraw()

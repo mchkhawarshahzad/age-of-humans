@@ -4,6 +4,7 @@ extends Node
 ## Run with: godot --headless --rendering-method dummy --path . res://tests/Tests.tscn
 
 const TestDefinitionsScript = preload("res://tests/unit/test_definitions.gd")
+const TestVisualAssetsScript = preload("res://tests/unit/test_visual_assets.gd")
 const TestWorldScript = preload("res://tests/unit/test_world.gd")
 const TestCameraScript = preload("res://tests/unit/test_camera.gd")
 const TestHudLayoutScript = preload("res://tests/unit/test_hud_layout.gd")
@@ -44,6 +45,7 @@ func _run() -> void:
 
 	await TestDefinitionsScript.new().run(assertions, config)
 	await TestWorldScript.new().run(assertions, session)
+	await TestVisualAssetsScript.new().run(assertions, session)
 	await TestCameraScript.new().run(assertions, session)
 	await TestHudLayoutScript.new().run(assertions, session)
 	await TestMinimapScript.new().run(assertions, session)
