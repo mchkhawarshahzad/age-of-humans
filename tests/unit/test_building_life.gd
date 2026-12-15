@@ -65,6 +65,21 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.equal(
 			session.workplace_system.is_working(farm.id), on_shift, "a staffed farm works during its shift"
 		)
+		# Placing a new site must not pull the farmer off the farm.
+		var site_cell: Vector2i = _find_free_cell(session, "house")
+		session.selection_controller.clear_selection()
+		session.selection_controller.selected_villagers.append(farmer_id)
+		var placed: Dictionary = session.construction_manager.place_building("house", site_cell, 0, [farmer_id])
+		a.check(bool(placed.get("ok", false)), "a house site is placed")
+		a.equal(session.workplace_system.get_assignment(farmer_id), farm.id, "the farmer keeps the farm")
+		a.equal(session.population_manager.get_villager_data(farmer_id).profession_id, "farmer", "the farmer stays a farmer")
+		var farmer_task: VillagerTask = session.population_manager.get_villager_data(farmer_id).current_task
+		a.check(farmer_task == null or farmer_task.type != GameEnums.TaskType.BUILD, "the farmer is not sent to build")
+		# A deliberate right-click on the site does reassign them.
+		var site_world: Vector2 = session.grid.cell_to_world(site_cell)
+		a.equal(session._on_smart_command(site_world), SmartCommand.BUILD, "right-clicking the site orders building")
+		a.equal(session.workplace_system.get_assignment(farmer_id), -1, "an explicit order releases the workplace")
+		session.workplace_system.assign(farm.id, farmer_id)
 		a.check(session._on_demolish(farm.id), "the farm can be demolished")
 		a.equal(session.workplace_system.get_assignment(farmer_id), -1, "the farmer is released")
 		a.check(session.workplace_system.get_workplace(farm.id).is_empty(), "the workplace is forgotten")

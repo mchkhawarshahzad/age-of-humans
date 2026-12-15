@@ -247,6 +247,9 @@ func _find_nearest_idle_villagers(origin: Vector2i, footprint: Vector2i, limit: 
 		var node: Villager = get_villager_node(villager_id)
 		if data == null or node == null:
 			continue
+		# Automatic helpers never come from a workplace or the army.
+		if data.workplace_id >= 0 or data.profession_id == "soldier":
+			continue
 		var distance: float = node.global_position.distance_to(center)
 		if distance > radius:
 			continue

@@ -442,7 +442,14 @@ func _on_smart_command(world_position: Vector2) -> String:
 	var building_id: int = int(decision["building_id"])
 	match action:
 		SmartCommand.BUILD:
-			var builders: int = construction_manager.assign_builders_to_building(building_id, ids)
+			# An explicit order releases villagers from their workplace (soldiers stay soldiers).
+			var recruits: Array[int] = []
+			for villager_id: int in ids:
+				if military_system.is_soldier(villager_id):
+					continue
+				workplace_system.unassign(villager_id)
+				recruits.append(villager_id)
+			var builders: int = construction_manager.assign_builders_to_building(building_id, recruits)
 			if builders > 0:
 				EventBus.notify(
 					"%d builder(s) assigned." % builders, GameEnums.NotificationKind.SUCCESS

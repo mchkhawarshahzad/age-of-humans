@@ -64,7 +64,15 @@ func place_building(
 	if instance == null:
 		_refund(definition.costs, order_id)
 		return _invalid("Placement failed after resource deduction; resources were refunded.")
-	assign_builders_to_building(instance.id, preferred_worker_ids)
+	# Placing a site never pulls working villagers off their jobs: only free
+	# villagers (no workplace, not soldiers) from the selection start building.
+	# A deliberate right-click on the site still reassigns anyone.
+	var free_workers: Array = []
+	for value: Variant in preferred_worker_ids:
+		var candidate: VillagerData = population_manager.get_villager_data(int(value))
+		if candidate != null and candidate.workplace_id < 0 and candidate.profession_id != "soldier":
+			free_workers.append(int(value))
+	assign_builders_to_building(instance.id, free_workers)
 	EventBus.notify("%s site placed." % definition.display_name, GameEnums.NotificationKind.INFO)
 	return {"ok": true, "instance_id": instance.id, "error": ""}
 
