@@ -25,11 +25,11 @@ Because template builds do not scan the editor filesystem, `tools/prepare_headle
 - **Buildings / construction:** `BuildingDefinition.gd`, `BuildingInstance.gd`, `BuildingManager.gd`, `PlacementManager.gd`, `PlacementPreview.gd`, `ConstructionManager.gd`.
 - **Camera / input / UI:** `CameraCoordinates.gd`, `CameraController.gd`, `SelectionController.gd`, `InputRouter.gd`, `HUD.gd`, `Minimap.gd`, `NotificationLog.gd`, `ThemeFactory.gd`, `DragSelectionOverlay.gd`.
 - **Scenes:** `scenes/main/Main.tscn`, `scenes/units/Villager.tscn`, `scenes/world/WorldView.tscn`, `scenes/interface/HUD.tscn`.
-- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 16 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
+- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 17 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
 - **Tools / build:** `tools/prepare_headless_cache.py`, `tools/pack_pck.gd`, `build/run-linux.sh`, `build/README.md`.
 - **Documentation:** this directory's 12-document set, including `PROTOTYPE_02.md`.
 
-All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **81 files unchanged**.
+All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **83 files unchanged**.
 
 ## Prototype 0.2 implementation notes
 
@@ -43,9 +43,13 @@ All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gd
 - Save schema remains **version 1**. `SaveValidator` validates an optional `workplaces` section; older valid saves without it still load.
 - `export_presets.cfg` sets `binary_format/embed_pck=true` and `include_filter="*.json"` so the self-contained executable embeds the PCK and all versioned JSON data.
 
+## Prototype 0.3 initial settlement sprites
+
+The keep, house and oak use AI-generated transparent PNG sprites created for this project. They load as imported textures in editor builds and as raw PNGs in the hand-packed PCK; missing assets fall back to procedural drawing. House sprites rotate with building orientation, tree appearance follows the calendar tint, and neither sprite selection nor shading changes game or save state. Most art remains procedural, and this sprite pass needs a graphical playtest and editor-export verification. Source and isolated PCK suites both passed **501 checks, 0 failures**; the global class cache has 75 classes. The PCK packer now explicitly includes the hidden global class cache and fails if it is missing. Earlier packed tests ran from the checkout and could accidentally use its cache; `tests/test_packed.sh` now runs the packaged suite from an empty working directory.
+
 ## Prototype 0.3 HUD and procedural-art refinement
 
-The right panel and minimap occupy separate vertical regions; the panel and construction list scroll independently and building buttons wrap long labels. Terrain uses deterministic visual variants without the old tile-edge stripes, and the keep, buildings, trees and villagers have more detailed procedural placeholders. These are presentation changes only, not new art assets or gameplay systems. A source-built Godot 4.8 headless template ran the source and packed-PCK suites with **481 checks, 0 failures** each, including panel geometry and scrolling checks at 1280×720, 1366×768 and 1024×600; source and packed launcher smoke tests also passed. The global class cache contains 73 classes. The latest changes still require a graphical playtest at actual window sizes, including mouse-wheel interaction.
+The right panel and minimap occupy separate vertical regions; the panel and construction list scroll independently and building buttons wrap long labels. Terrain uses deterministic visual variants without the old tile-edge stripes, and the keep, buildings, trees and villagers have more detailed procedural placeholders. Those refinements were presentation-only, not gameplay systems. A source-built Godot 4.8 headless template ran the source and packed-PCK suites with **481 checks, 0 failures** each, including panel geometry and scrolling checks at 1280×720, 1366×768 and 1024×600; source and packed launcher smoke tests also passed. The global class cache contains 73 classes. The latest changes still require a graphical playtest at actual window sizes, including mouse-wheel interaction.
 
 ## Prototype 0.3 wall connectivity and workplace shift validation
 
@@ -113,11 +117,11 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 - Production is abstract and cycle-based, with daily workplace shifts; assigned idle villagers do not travel to workplaces, and there is no hauling, storage capacity, repair, or upgrade simulation. Seasonal rates use the season after the tick’s calendar update, even when a tick crosses a season boundary.
 - Selection feedback remains the existing drag overlay plus the new minimap interaction; richer feedback is future work.
 - Localization currently has one English catalog and key/fallback mechanics; locale switching UI, pluralization, and full coverage are future work.
-- Final original sprite and audio assets remain deferred; all visuals are procedural placeholders.
+- A complete sprite and audio pass remains deferred; the first keep, house and oak sprites are AI-generated, while most visuals remain procedural placeholders.
 - Deferred definitions and systems remain listed in `GDD.md` and `ROADMAP.md`.
 
 ## Status
 
-- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 481-check current source/PCK suite, 500-villager benchmark, save/load compatibility.
+- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 501-check current source/isolated-PCK suite, 500-villager benchmark, save/load compatibility.
 - **Partially implemented:** graphical export and verification, personal profession schedules, selection feedback richness, localization coverage.
 - **Deferred:** out-of-scope systems listed in `GDD.md` and `ROADMAP.md`.

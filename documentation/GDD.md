@@ -48,7 +48,7 @@ Generate a seeded world → explore with the rotatable camera → select village
 
 ## Art and licensing
 
-All visual assets are original or procedurally generated at runtime: terrain tiles, trees, stone, buildings, villagers, selection markers, and the classic-RTS HUD. No Stronghold or Age of Empires assets, names, UI artwork, or maps are used.
+Most visuals are generated procedurally at runtime; the initial keep, house and oak sprites are AI-generated for this project, with procedural fallbacks. No Stronghold or Age of Empires assets, names, UI artwork, or maps are used.
 
 ## Prototype 0.2 scope
 

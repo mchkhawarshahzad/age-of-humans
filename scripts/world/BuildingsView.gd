@@ -7,6 +7,8 @@ var grid: GridManager = null
 var definitions: Dictionary = {}
 var buildings: Array[BuildingInstance] = []
 var selected_building_id: int = -1
+var keep_texture: Texture2D = null
+var house_texture: Texture2D = null
 
 # Cardinal bits are in world coordinates; camera rotation does not affect them.
 const WALL_NORTH: int = 1
@@ -22,6 +24,9 @@ var _completed_walls: Dictionary = {}
 func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 	grid = grid_manager
 	definitions = building_definitions
+	keep_texture = AssetTextures.load_optional("res://assets/buildings/keep.png")
+	house_texture = AssetTextures.load_optional("res://assets/buildings/house.png")
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func render(instances: Array[BuildingInstance]) -> void:
@@ -82,12 +87,29 @@ func _draw() -> void:
 				draw_line(post, post + Vector2(0, rect.size.y - 12), Color("#4a3827"), 2.0)
 		elif definition.id == WALL_ID and instance.is_complete():
 			_draw_wall(rect, get_wall_connections(instance.origin))
-		elif definition.id == "keep":
-			_draw_keep(rect)
 		else:
-			_draw_building(rect, base_color)
+			var artwork: Texture2D = get_building_texture(definition.id)
+			if artwork != null:
+				# Rotate sprite with the building, then restore transform before selection.
+				draw_set_transform(rect.get_center(), float(instance.rotation) * PI * 0.5)
+				draw_texture_rect(artwork, Rect2(-rect.size * 0.5, rect.size), false)
+				draw_set_transform(Vector2.ZERO)
+			elif definition.id == "keep":
+				_draw_keep(rect)
+			else:
+				_draw_building(rect, base_color)
 		if instance.id == selected_building_id:
 			draw_rect(rect.grow(3.0), Color("#f0d98a"), false, 2.0)
+
+
+func get_building_texture(definition_id: String) -> Texture2D:
+	match definition_id:
+		"keep":
+			return keep_texture
+		"house":
+			return house_texture
+		_:
+			return null
 
 
 func _draw_keep(rect: Rect2) -> void:

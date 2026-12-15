@@ -60,6 +60,8 @@ func setup(
 func set_season_tint(tint: Color) -> void:
 	if terrain_manager != null:
 		terrain_manager.set_season_tint(tint)
+	if resource_node_view != null:
+		resource_node_view.set_season_tint(tint)
 
 
 func render_resources(trees: Dictionary, stones: Dictionary) -> void:

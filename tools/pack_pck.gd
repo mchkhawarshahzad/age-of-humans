@@ -28,6 +28,11 @@ func _initialize() -> void:
 
 
 func _pack() -> void:
+	for included: String in INCLUDED_DOT_GODOT:
+		if not FileAccess.file_exists(project_root + "/" + included.substr(6)):
+			printerr("Missing global script cache. Run: python3 tools/prepare_headless_cache.py")
+			quit(1)
+			return
 	DirAccess.make_dir_recursive_absolute(project_root + "/build")
 	var packer := PCKPacker.new()
 	var result: Error = packer.pck_start(output, 32)
@@ -59,6 +64,10 @@ func _collect_files(directory_path: String) -> PackedStringArray:
 	var directory: DirAccess = DirAccess.open(directory_path)
 	if directory == null:
 		return result
+	# Hidden entries are skipped by default, including the required .godot
+	# cache. Only inspect hidden entries at the root and whitelist that cache.
+	if directory_path == project_root:
+		directory.include_hidden = true
 	directory.list_dir_begin()
 	var entry: String = directory.get_next()
 	while entry != "":
