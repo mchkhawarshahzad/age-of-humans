@@ -82,21 +82,67 @@ func _draw() -> void:
 				draw_line(post, post + Vector2(0, rect.size.y - 12), Color("#4a3827"), 2.0)
 		elif definition.id == WALL_ID and instance.is_complete():
 			_draw_wall(rect, get_wall_connections(instance.origin))
+		elif definition.id == "keep":
+			_draw_keep(rect)
 		else:
-			draw_rect(rect.grow(-2.0), Color("#241d16"), true)
-			draw_rect(rect.grow(-4.0), base_color, true)
-			draw_rect(rect.grow(-4.0), base_color.lightened(0.18), false, 2.0)
-			var roof := Rect2(rect.position + Vector2(5, 5), Vector2(rect.size.x - 10, 8))
-			draw_rect(roof, Color("#7b4b35"), true)
-			if definition.id == "keep":
-				draw_rect(
-					Rect2(rect.position + rect.size * 0.35, rect.size * 0.3),
-					Color("#c9b27a"),
-					false,
-					2.0
-				)
+			_draw_building(rect, base_color)
 		if instance.id == selected_building_id:
 			draw_rect(rect.grow(3.0), Color("#f0d98a"), false, 2.0)
+
+
+func _draw_keep(rect: Rect2) -> void:
+	# A simple original top-down keep with corner towers and a courtyard.
+	var body: Rect2 = rect.grow(-5.0)
+	var unit: float = minf(rect.size.x, rect.size.y)
+	var tower: float = unit * 0.14
+	draw_rect(body, Color("#4b473c"))
+	draw_rect(body.grow(-4.0), Color("#a69e88"))
+	draw_rect(body.grow(-10.0), Color("#6d6d59"))
+	draw_rect(body.grow(-15.0), Color("#b0a78d"))
+	var center: Vector2 = body.get_center()
+	var hall := Rect2(center - Vector2(unit * 0.19, unit * 0.21), Vector2(unit * 0.38, unit * 0.42))
+	draw_rect(hall, Color("#57473a"))
+	draw_rect(hall.grow(-3.0), Color("#865842"))
+	draw_line(
+		Vector2(center.x, hall.position.y + 3.0),
+		Vector2(center.x, hall.end.y - 3.0),
+		Color("#c38b65"),
+		1.5
+	)
+	for corner: Vector2 in [
+		rect.position + Vector2(tower, tower),
+		Vector2(rect.end.x - tower, rect.position.y + tower),
+		rect.end - Vector2(tower, tower),
+		Vector2(rect.position.x + tower, rect.end.y - tower)
+	]:
+		draw_circle(corner, tower, Color("#514d41"))
+		draw_circle(corner, tower - 3.0, Color("#b3aa91"))
+		draw_circle(corner, tower - 6.0, Color("#827c6b"))
+	draw_rect(
+		Rect2(Vector2(center.x - unit * 0.09, body.end.y - 8.0), Vector2(unit * 0.18, 10.0)),
+		Color("#584334")
+	)
+
+
+func _draw_building(rect: Rect2, base_color: Color) -> void:
+	var unit: float = minf(rect.size.x, rect.size.y)
+	var base: Rect2 = rect.grow(-4.0)
+	draw_rect(base, Color("#352d24"))
+	draw_rect(base.grow(-2.0), base_color)
+	var roof := Rect2(base.position + Vector2(4, 4), base.size - Vector2(8, unit * 0.23))
+	draw_rect(roof, Color("#5a392d"))
+	draw_rect(roof.grow(-2.0), Color("#8d5e45"))
+	draw_line(
+		Vector2(roof.position.x + 3.0, roof.get_center().y),
+		Vector2(roof.end.x - 3.0, roof.get_center().y),
+		Color("#c28b64"),
+		2.0
+	)
+	var door := Rect2(
+		Vector2(base.get_center().x - 4.0, base.end.y - unit * 0.23),
+		Vector2(8.0, unit * 0.23 - 2.0)
+	)
+	draw_rect(door, Color("#543b29"))
 
 
 func _draw_wall(rect: Rect2, connections: int) -> void:

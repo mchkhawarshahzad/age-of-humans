@@ -118,11 +118,18 @@ func _build_ui() -> void:
 		left_column.add_child(label)
 
 	right_panel = _make_panel(
-		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -160.0
+		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -264.0
 	)
+	# Keep the minimap in its own fixed area below this panel. The complete
+	# construction/selection content scrolls rather than spilling over it.
+	var right_scroll := ScrollContainer.new()
+	right_scroll.name = "ConstructionScroll"
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(right_scroll)
 	var right_column := VBoxContainer.new()
+	right_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_column.add_theme_constant_override("separation", 6)
-	right_panel.add_child(right_column)
+	right_scroll.add_child(right_column)
 	var build_title := Label.new()
 	build_title.text = localization.translate("hud.construction.title", "— CONSTRUCTION —")
 	build_title.add_theme_font_size_override("font_size", 13)
@@ -131,16 +138,17 @@ func _build_ui() -> void:
 	build_menu = VBoxContainer.new()
 	build_menu.name = "BuildMenu"
 	build_menu.add_theme_constant_override("separation", 4)
+	build_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var build_scroll := ScrollContainer.new()
 	build_scroll.name = "BuildMenuScroll"
-	build_scroll.custom_minimum_size = Vector2(212, 176)
-	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	build_scroll.custom_minimum_size = Vector2(0, 130)
 	build_scroll.add_child(build_menu)
 	right_column.add_child(build_scroll)
 	wall_toggle_button = _make_button(
 		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
 	)
-	wall_toggle_button.custom_minimum_size = Vector2(212, 30)
+	wall_toggle_button.custom_minimum_size = Vector2(0, 30)
 	wall_toggle_button.toggled.connect(Callable(self, "_on_wall_toggled"))
 	right_column.add_child(wall_toggle_button)
 	var info_title := Label.new()
@@ -151,7 +159,7 @@ func _build_ui() -> void:
 	building_info_label = Label.new()
 	building_info_label.text = "None"
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	building_info_label.custom_minimum_size = Vector2(210, 70)
+	building_info_label.custom_minimum_size = Vector2(0, 70)
 	right_column.add_child(building_info_label)
 	var assign_button := Button.new()
 	assign_button.text = localization.translate("hud.building.assign", "Assign Builders")
@@ -176,20 +184,20 @@ func _build_ui() -> void:
 	workplace_info_label.name = "WorkplaceInfo"
 	workplace_info_label.text = localization.translate("hud.workplace.none", "No linked workplace.")
 	workplace_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	workplace_info_label.custom_minimum_size = Vector2(210, 58)
+	workplace_info_label.custom_minimum_size = Vector2(0, 58)
 	workplace_info_label.add_theme_font_size_override("font_size", 12)
 	right_column.add_child(workplace_info_label)
 	placement_status_label = Label.new()
 	placement_status_label.text = ""
 	placement_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	placement_status_label.custom_minimum_size = Vector2(210, 46)
+	placement_status_label.custom_minimum_size = Vector2(0, 46)
 	placement_status_label.add_theme_font_size_override("font_size", 12)
 	right_column.add_child(placement_status_label)
 
 	notification_toggle_button = _make_button(
 		localization.translate("hud.log.toggle", "Notification Log") + " ▾", theme, true
 	)
-	notification_toggle_button.custom_minimum_size = Vector2(212, 28)
+	notification_toggle_button.custom_minimum_size = Vector2(0, 28)
 	notification_toggle_button.pressed.connect(Callable(self, "_on_toggle_notification_history"))
 	right_column.add_child(notification_toggle_button)
 	notification_history_label = RichTextLabel.new()
@@ -197,7 +205,7 @@ func _build_ui() -> void:
 	notification_history_label.bbcode_enabled = true
 	notification_history_label.scroll_active = true
 	notification_history_label.scroll_following = true
-	notification_history_label.custom_minimum_size = Vector2(210, 104)
+	notification_history_label.custom_minimum_size = Vector2(0, 104)
 	notification_history_label.visible = false
 	notification_history_label.add_theme_stylebox_override(
 		"normal", ThemeFactory.dark_panel_style()
@@ -273,6 +281,8 @@ func _build_ui() -> void:
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	session_row.add_child(hint)
 
+	# Give the minimap a dedicated backdrop instead of drawing it over controls.
+	_make_panel("MinimapPanel", Control.PRESET_BOTTOM_RIGHT, -244.0, -264.0, 0.0, -112.0)
 	minimap = Minimap.new()
 	minimap.name = "Minimap"
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -333,7 +343,8 @@ func _populate_build_menu() -> void:
 	var theme: Theme = ThemeFactory.button_theme()
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button(_building_button_text(definition), theme, true)
-		button.custom_minimum_size = Vector2(212, 32)
+		button.custom_minimum_size = Vector2(0, 32)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)

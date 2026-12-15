@@ -25,11 +25,11 @@ Because template builds do not scan the editor filesystem, `tools/prepare_headle
 - **Buildings / construction:** `BuildingDefinition.gd`, `BuildingInstance.gd`, `BuildingManager.gd`, `PlacementManager.gd`, `PlacementPreview.gd`, `ConstructionManager.gd`.
 - **Camera / input / UI:** `CameraCoordinates.gd`, `CameraController.gd`, `SelectionController.gd`, `InputRouter.gd`, `HUD.gd`, `Minimap.gd`, `NotificationLog.gd`, `ThemeFactory.gd`, `DragSelectionOverlay.gd`.
 - **Scenes:** `scenes/main/Main.tscn`, `scenes/units/Villager.tscn`, `scenes/world/WorldView.tscn`, `scenes/interface/HUD.tscn`.
-- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 15 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
+- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 16 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
 - **Tools / build:** `tools/prepare_headless_cache.py`, `tools/pack_pck.gd`, `build/run-linux.sh`, `build/README.md`.
 - **Documentation:** this directory's 12-document set, including `PROTOTYPE_02.md`.
 
-All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **80 files unchanged**.
+All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **81 files unchanged**.
 
 ## Prototype 0.2 implementation notes
 
@@ -42,6 +42,10 @@ All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gd
 - `PlacementManager.repeat_mode` keeps wall-segment placement active after each successful placement; `SelectionController` only exits build mode when placement is no longer active.
 - Save schema remains **version 1**. `SaveValidator` validates an optional `workplaces` section; older valid saves without it still load.
 - `export_presets.cfg` sets `binary_format/embed_pck=true` and `include_filter="*.json"` so the self-contained executable embeds the PCK and all versioned JSON data.
+
+## Prototype 0.3 HUD and procedural-art refinement
+
+The right panel and minimap occupy separate vertical regions; the panel and construction list scroll independently and building buttons wrap long labels. Terrain uses deterministic visual variants without the old tile-edge stripes, and the keep, buildings, trees and villagers have more detailed procedural placeholders. These are presentation changes only, not new art assets or gameplay systems. A source-built Godot 4.8 headless template ran the source and packed-PCK suites with **481 checks, 0 failures** each, including panel geometry and scrolling checks at 1280×720, 1366×768 and 1024×600; source and packed launcher smoke tests also passed. The global class cache contains 73 classes. The latest changes still require a graphical playtest at actual window sizes, including mouse-wheel interaction.
 
 ## Prototype 0.3 wall connectivity and workplace shift validation
 
@@ -114,6 +118,6 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 
 ## Status
 
-- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 399-check 0.3 source/PCK suite, 500-villager benchmark, save/load compatibility.
+- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 481-check current source/PCK suite, 500-villager benchmark, save/load compatibility.
 - **Partially implemented:** graphical export and verification, personal profession schedules, selection feedback richness, localization coverage.
 - **Deferred:** out-of-scope systems listed in `GDD.md` and `ROADMAP.md`.

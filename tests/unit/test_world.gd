@@ -13,6 +13,28 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(int(snapshot["walkable_cells"]) > 0, "walkable terrain exists")
 	var used_cells: Array = session.world_view.terrain_manager.tile_map.get_used_cells()
 	a.equal(used_cells.size(), 128 * 128, "TileMapLayer has one visible cell per logical cell")
+	var terrain_view: TerrainManager = session.world_view.terrain_manager
+	var visual_variants: Dictionary = {}
+	var variants_valid: bool = true
+	for y: int in range(8):
+		for x: int in range(8):
+			var cell := Vector2i(x, y)
+			var variant: int = terrain_view._variant_for_cell(cell, 42)
+			variants_valid = (
+				variants_valid and variant >= 0 and variant < TerrainManager.VARIANTS_PER_TERRAIN
+			)
+			visual_variants[variant] = true
+	a.check(variants_valid, "terrain variants stay in the atlas")
+	a.equal(
+		visual_variants.size(),
+		TerrainManager.VARIANTS_PER_TERRAIN,
+		"terrain uses all visual variants"
+	)
+	a.equal(
+		terrain_view._variant_for_cell(Vector2i(4, 5), 42),
+		terrain_view._variant_for_cell(Vector2i(4, 5), 42),
+		"terrain variation is deterministic"
+	)
 
 	var generator_a := MapGenerator.new()
 	generator_a.setup(session.grid.size, session.config)

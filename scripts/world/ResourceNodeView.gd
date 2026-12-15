@@ -30,25 +30,20 @@ func _draw() -> void:
 		if node.is_depleted():
 			draw_circle(center, 4.0, Color("#5b4530"))
 			continue
-		var size: float = 9.0 + 3.0 * float(node.amount) / maxf(1.0, float(node.initial_amount))
-		draw_circle(center + Vector2(2, 3), size * 0.55, Color(0.10, 0.16, 0.10, 0.45))
-		var crown: PackedVector2Array = PackedVector2Array(
-			[
-				center + Vector2(0, -size),
-				center + Vector2(size * 0.75, size * 0.45),
-				center + Vector2(-size * 0.75, size * 0.45),
-			]
+		var size: float = 10.0 + 3.0 * float(node.amount) / maxf(1.0, float(node.initial_amount))
+		var variant: int = (node.cell.x * 13 + node.cell.y * 7) & 1
+		var foliage := Color("#315b35") if variant == 0 else Color("#426b3a")
+		draw_circle(center + Vector2(2, 5), size * 0.72, Color(0.07, 0.12, 0.06, 0.35))
+		draw_rect(Rect2(center + Vector2(-2, 1), Vector2(4, 9)), Color("#63452c"))
+		draw_circle(center + Vector2(0, -2), size * 0.78, foliage.darkened(0.18))
+		draw_circle(center + Vector2(-size * 0.4, -size * 0.16), size * 0.51, foliage)
+		draw_circle(center + Vector2(size * 0.4, -size * 0.2), size * 0.50, foliage)
+		draw_circle(
+			center + Vector2(-size * 0.12, -size * 0.48), size * 0.53, foliage.lightened(0.14)
 		)
-		draw_colored_polygon(crown, Color("#2f5a32"))
-		var crown_light: PackedVector2Array = PackedVector2Array(
-			[
-				center + Vector2(-1, -size * 0.75),
-				center + Vector2(size * 0.45, size * 0.25),
-				center + Vector2(-size * 0.6, size * 0.25),
-			]
+		draw_circle(
+			center + Vector2(-size * 0.33, -size * 0.55), size * 0.18, foliage.lightened(0.23)
 		)
-		draw_colored_polygon(crown_light, Color("#47733d"))
-		draw_rect(Rect2(center + Vector2(-2, size * 0.35), Vector2(4, 5)), Color("#5c4128"))
 	for key: Variant in stones.keys():
 		var node: ResourceNode = stones[key] as ResourceNode
 		if node == null or node.is_depleted():

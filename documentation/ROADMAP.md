@@ -45,7 +45,7 @@ See `PROTOTYPE_02.md` for the full milestone report and exact validation command
 ## Next milestone — Prototype 0.3
 
 1. Graphical windowed verification on an X11/Wayland host with an OpenGL-enabled Godot 4.8 build; capture screenshots and verify HUD/minimap/production visuals.
-2. Original sprite and audio pass while preserving the procedural fallback and MIT-clean asset policy.
+2. Original sprite and audio pass while preserving the procedural fallback and MIT-clean asset policy (an initial procedural refinement is in progress).
 3. Workplace production shifts (implemented for the five linked recipes), personal profession routines, hauling to storehouses, storage capacity, and richer selection feedback.
 4. Expanded localization coverage, pluralization, and locale switching UI.
 5. More scalable pathfinding and workplace assignment benchmarks beyond 500 villagers.
