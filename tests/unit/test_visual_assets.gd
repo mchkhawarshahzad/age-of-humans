@@ -1,6 +1,8 @@
 class_name TestVisualAssets
 extends RefCounted
 
+const AssetTextureLoader = preload("res://scripts/presentation/AssetTextures.gd")
+
 
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Optional settlement artwork")
@@ -20,7 +22,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.equal(resource_view.oak_texture.get_width(), 256, "oak artwork width")
 		a.equal(resource_view.oak_texture.get_height(), 256, "oak artwork height")
 	a.check(
-		AssetTextures.load_optional("res://assets/does-not-exist.png") == null,
+		AssetTextureLoader.load_optional("res://assets/does-not-exist.png") == null,
 		"missing artwork has a safe fallback"
 	)
 	var original_season: Color = session.season_manager.get_tint()
