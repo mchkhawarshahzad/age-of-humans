@@ -3,6 +3,8 @@ extends Node
 
 ## Player-facing building placement mode: preview, validation, rotation, commit.
 
+signal status_changed
+
 var building_manager: BuildingManager = null
 var resource_manager: ResourceManager = null
 var construction_manager: ConstructionManager = null
@@ -14,8 +16,15 @@ var rotation: int = 0
 var hover_cell: Vector2i = Vector2i.ZERO
 var valid: bool = false
 var reason: String = ""
+var reason_code: String = ""
+var reason_params: Dictionary = {}
+var _has_hover: bool = false
 var footprint: Vector2i = Vector2i.ONE
 var repeat_mode: bool = false
+
+
+func _ready() -> void:
+	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
 
 
 func setup(
@@ -41,9 +50,13 @@ func begin(definition_id: String) -> bool:
 	repeat_mode = false
 	rotation = 0
 	valid = false
-	reason = ""
+	reason = "Move the cursor to choose a location."
+	reason_code = "choose_location"
+	reason_params = {}
+	_has_hover = false
 	footprint = definition.get_rotated_footprint(rotation)
 	_update_preview()
+	status_changed.emit()
 	return true
 
 
@@ -56,8 +69,12 @@ func cancel() -> void:
 	repeat_mode = false
 	valid = false
 	reason = ""
+	reason_code = ""
+	reason_params = {}
+	_has_hover = false
 	if preview != null:
 		preview.set_preview(false, Vector2i.ZERO, Vector2i.ONE, false)
+	status_changed.emit()
 
 
 func is_active() -> bool:
@@ -70,16 +87,20 @@ func rotate() -> void:
 	rotation = (rotation + 1) % 4
 	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
 	footprint = definition.get_rotated_footprint(rotation) if definition != null else Vector2i.ONE
-	_validate()
+	if _has_hover:
+		_validate()
 	_update_preview()
+	status_changed.emit()
 
 
 func set_hover_world(world_position: Vector2) -> void:
 	if not is_active():
 		return
 	hover_cell = grid.clamp_cell(grid.world_to_cell(world_position))
+	_has_hover = true
 	_validate()
 	_update_preview()
+	status_changed.emit()
 
 
 func _validate() -> void:
@@ -87,13 +108,26 @@ func _validate() -> void:
 		active_definition_id, hover_cell, rotation
 	)
 	valid = bool(result.get("ok", false))
-	footprint = result.get("footprint", Vector2i.ONE)
+	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+	var expected_footprint: Vector2i = (
+		definition.get_rotated_footprint(rotation) if definition != null else Vector2i.ONE
+	)
+	footprint = result.get("footprint", expected_footprint)
 	reason = String(result.get("reason", ""))
+	reason_code = String(result.get("reason_code", ""))
+	reason_params = (result.get("reason_params", {}) as Dictionary).duplicate(true)
 	if valid:
-		var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
 		if definition != null and not resource_manager.can_afford(definition.costs):
 			valid = false
 			reason = "Not enough resources."
+			reason_code = "insufficient_resources"
+
+
+func _on_inventory_changed(_snapshot: Variant) -> void:
+	if is_active() and _has_hover:
+		_validate()
+		_update_preview()
+		status_changed.emit()
 
 
 func _update_preview() -> void:
@@ -109,7 +143,10 @@ func _update_preview() -> void:
 func try_place(preferred_worker_ids: Array) -> Dictionary:
 	if not is_active():
 		return {"ok": false, "error": "No building selected.", "instance_id": -1}
+	_has_hover = true
 	_validate()
+	_update_preview()
+	status_changed.emit()
 	if not valid:
 		EventBus.placement_invalid.emit(reason)
 		EventBus.notify(reason, GameEnums.NotificationKind.WARNING)
@@ -121,6 +158,7 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 		if repeat_mode and active_definition_id == "wall":
 			_validate()
 			_update_preview()
+			status_changed.emit()
 		else:
 			cancel()
 	return result
@@ -135,6 +173,8 @@ func get_status() -> Dictionary:
 		"rotation": rotation,
 		"valid": valid,
 		"reason": reason,
+		"reason_code": reason_code,
+		"reason_params": reason_params.duplicate(true),
 		"cell": [hover_cell.x, hover_cell.y],
 		"costs": definition.costs.duplicate(true) if definition != null else {},
 	}

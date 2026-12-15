@@ -55,22 +55,41 @@ func validate_placement(
 ) -> Dictionary:
 	var definition: BuildingDefinition = get_definition(definition_id)
 	if definition == null:
-		return {"ok": false, "reason": "Unknown building definition."}
+		return {
+			"ok": false, "reason": "Unknown building definition.", "reason_code": "unknown_building"
+		}
 	if not definition.buildable and not allow_unbuildable:
-		return {"ok": false, "reason": "This building is not available for construction."}
+		return {
+			"ok": false,
+			"reason": "This building is not available for construction.",
+			"reason_code": "unbuildable"
+		}
 	var footprint: Vector2i = definition.get_rotated_footprint(rotation)
 	if not grid.is_inside(origin) or not grid.is_inside(origin + footprint - Vector2i.ONE):
-		return {"ok": false, "reason": "Outside map boundaries."}
+		return {"ok": false, "reason": "Outside map boundaries.", "reason_code": "outside_map"}
 	for y: int in range(footprint.y):
 		for x: int in range(footprint.x):
 			var cell := Vector2i(origin.x + x, origin.y + y)
 			if grid.is_occupied(cell):
-				return {"ok": false, "reason": "A building already occupies this cell."}
+				return {
+					"ok": false,
+					"reason": "A building already occupies this cell.",
+					"reason_code": "occupied"
+				}
 			var terrain_id: String = world_manager.get_terrain_id(cell)
 			if not definition.terrain_allows(terrain_id):
-				return {"ok": false, "reason": "Terrain is not suitable: " + terrain_id + "."}
+				return {
+					"ok": false,
+					"reason": "Terrain is not suitable: " + terrain_id + ".",
+					"reason_code": "terrain",
+					"reason_params": {"terrain": terrain_id}
+				}
 			if world_manager.has_resource_node(cell):
-				return {"ok": false, "reason": "Clear trees or stone before building here."}
+				return {
+					"ok": false,
+					"reason": "Clear trees or stone before building here.",
+					"reason_code": "resource_node"
+				}
 	return {"ok": true, "reason": "", "footprint": footprint}
 
 

@@ -174,7 +174,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"placement localizes building name"
 	)
 	a.check(
-		hud.placement_status_label.text.contains("No válido"), "placement localizes invalid status"
+		hud.placement_status_label.text.contains("Mueve el cursor"),
+		"placement localizes pending status"
 	)
 	session.placement_manager.cancel()
 	hud._update_placement_status()
