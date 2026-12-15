@@ -235,7 +235,7 @@ func serialize() -> Dictionary:
 func restore(state: Dictionary) -> bool:
 	if typeof(state) != TYPE_DICTIONARY:
 		return false
-	var saved_seed: int = int(state.get("seed", config.get_default_seed()))
+	var saved_seed: int = int(state.get("seed", GameSettings.get_default_seed()))
 	if not generate(saved_seed):
 		return false
 	var nodes: Variant = state.get("resource_nodes", [])
