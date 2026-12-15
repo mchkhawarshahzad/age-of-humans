@@ -66,8 +66,8 @@
     "id": "soldier",
     "display_name": "Soldier",
     "work_rate": 1.0,
-    "prototype_enabled": false,
-    "description": "Planned military system."
+    "prototype_enabled": true,
+    "description": "Trained at a barracks to fight raiders."
   },
   {
     "id": "miller",

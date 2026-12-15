@@ -8,6 +8,8 @@ const MOVE: String = "move"
 const BUILD: String = "build"
 const WORK: String = "work"
 const GATHER: String = "gather"
+const TRAIN: String = "train"
+const ATTACK: String = "attack"
 
 
 ## Returns {"action": String, "building_id": int}. Pure lookup: it never
@@ -22,6 +24,8 @@ static func classify(
 	if instance != null:
 		if instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION:
 			return {"action": BUILD, "building_id": instance.id}
+		if instance.is_complete() and instance.definition_id == "barracks":
+			return {"action": TRAIN, "building_id": instance.id}
 		if (
 			instance.is_complete()
 			and workplace_system != null

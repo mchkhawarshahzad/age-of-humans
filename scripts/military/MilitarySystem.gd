@@ -1,0 +1,416 @@
+class_name MilitarySystem
+extends Node
+
+## Soldiers, raiders and simple melee combat.
+## Soldiers are ordinary villagers with the "soldier" profession, trained at a
+## Barracks. Raiders are lightweight hostile units owned by this system. All
+## combat runs on the shared simulation tick, so pause and speed controls apply.
+
+signal soldier_trained(villager_id)
+signal enemy_killed(enemy_id)
+signal villager_killed(villager_id)
+
+const SOLDIER_PROFESSION: String = "soldier"
+const CIVILIAN_PROFESSION: String = "woodcutter"
+const SOLDIERS_PER_BARRACKS: int = 5
+const TRAIN_COST: Dictionary = {"wood": 10}
+
+const SOLDIER_DAMAGE: float = 12.0
+const SOLDIER_RANGE: float = 28.0
+const SOLDIER_COOLDOWN: float = 1.0
+const SOLDIER_ENGAGE_RANGE: float = 110.0
+const CHASE_REPATH_DISTANCE: float = 24.0
+
+const RAIDER_HEALTH: float = 60.0
+const RAIDER_DAMAGE: float = 6.0
+const RAIDER_RANGE: float = 24.0
+const RAIDER_COOLDOWN: float = 1.5
+const RAIDER_SPEED: float = 55.0
+const RAIDER_AGGRO_RANGE: float = 160.0
+const RAID_DISTANCE: float = 520.0
+
+var population_manager: PopulationManager = null
+var building_manager: BuildingManager = null
+var resource_manager: ResourceManager = null
+var workplace_system: WorkplaceSystem = null
+var id_generator: IdGenerator = null
+var units_layer: Node2D = null
+var grid: GridManager = null
+
+var enemies: Dictionary = {}
+var orders: Dictionary = {}
+var _soldier_cooldowns: Dictionary = {}
+var _enemy_cooldowns: Dictionary = {}
+var _chase_destinations: Dictionary = {}
+var _camera_rotation: float = 0.0
+
+
+func setup(
+	population: PopulationManager,
+	buildings: BuildingManager,
+	resources: ResourceManager,
+	workplaces: WorkplaceSystem,
+	ids: IdGenerator,
+	layer: Node2D,
+	world_grid: GridManager
+) -> void:
+	population_manager = population
+	building_manager = buildings
+	resource_manager = resources
+	workplace_system = workplaces
+	id_generator = ids
+	units_layer = layer
+	grid = world_grid
+
+
+# --- Soldiers --------------------------------------------------------------
+
+
+func is_soldier(villager_id: int) -> bool:
+	var data: VillagerData = population_manager.get_villager_data(villager_id)
+	return data != null and data.profession_id == SOLDIER_PROFESSION
+
+
+func get_soldier_ids() -> Array[int]:
+	var result: Array[int] = []
+	for id: Variant in population_manager.villagers.keys():
+		var data: VillagerData = population_manager.villagers[id] as VillagerData
+		if data != null and data.profession_id == SOLDIER_PROFESSION:
+			result.append(int(id))
+	return result
+
+
+func get_barracks_count() -> int:
+	var count: int = 0
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "barracks" and instance.is_complete():
+			count += 1
+	return count
+
+
+func get_soldier_capacity() -> int:
+	return get_barracks_count() * SOLDIERS_PER_BARRACKS
+
+
+## Turns a free villager into a soldier. Returns {"ok": bool, "reason": String}.
+func train(barracks_id: int, villager_id: int) -> Dictionary:
+	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
+	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
+		return {"ok": false, "reason": "A finished barracks is needed to train soldiers."}
+	var data: VillagerData = population_manager.get_villager_data(villager_id)
+	if data == null:
+		return {"ok": false, "reason": "Villager not found."}
+	if data.profession_id == SOLDIER_PROFESSION:
+		return {"ok": false, "reason": "Already a soldier."}
+	if workplace_system != null and workplace_system.get_assignment(villager_id) >= 0:
+		return {"ok": false, "reason": "Villager has a workplace. Unassign first."}
+	if get_soldier_ids().size() >= get_soldier_capacity():
+		return {"ok": false, "reason": "Barracks are full. Build another barracks."}
+	if not resource_manager.debit("wood", int(TRAIN_COST["wood"]), "train:%d" % villager_id):
+		return {"ok": false, "reason": "Training costs %d wood." % int(TRAIN_COST["wood"])}
+	population_manager.cancel_tasks([villager_id])
+	population_manager.assign_workplace(villager_id, -1, SOLDIER_PROFESSION)
+	_refresh_node(villager_id)
+	soldier_trained.emit(villager_id)
+	return {"ok": true, "reason": ""}
+
+
+## Soldiers return to civilian life as woodcutters.
+func release(villager_id: int) -> bool:
+	if not is_soldier(villager_id):
+		return false
+	orders.erase(villager_id)
+	var released: bool = population_manager.assign_workplace(villager_id, -1, CIVILIAN_PROFESSION)
+	_refresh_node(villager_id)
+	return released
+
+
+func _refresh_node(villager_id: int) -> void:
+	var node: Villager = population_manager.get_villager_node(villager_id)
+	if node != null:
+		node.queue_redraw()
+
+
+func order_attack(villager_ids: Array, enemy_id: int) -> int:
+	if not enemies.has(enemy_id):
+		return 0
+	var ordered: int = 0
+	for value: Variant in villager_ids:
+		var villager_id: int = int(value)
+		if not is_soldier(villager_id):
+			continue
+		orders[villager_id] = enemy_id
+		_chase_destinations.erase(villager_id)
+		ordered += 1
+	return ordered
+
+
+func clear_orders(villager_ids: Array) -> void:
+	for value: Variant in villager_ids:
+		orders.erase(int(value))
+		_chase_destinations.erase(int(value))
+
+
+# --- Enemies ---------------------------------------------------------------
+
+
+func get_enemy_count() -> int:
+	return enemies.size()
+
+
+func get_enemy(enemy_id: int) -> Raider:
+	return enemies.get(enemy_id, null) as Raider
+
+
+func get_enemy_at(world_position: Vector2, radius: float = 18.0) -> int:
+	var best_id: int = -1
+	var best_distance: float = radius
+	for id: Variant in enemies.keys():
+		var raider: Raider = enemies[id] as Raider
+		if raider == null:
+			continue
+		var distance: float = raider.position.distance_to(world_position)
+		if distance <= best_distance:
+			best_distance = distance
+			best_id = int(id)
+	return best_id
+
+
+func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = -1.0) -> int:
+	if units_layer == null:
+		return -1
+	var raider := Raider.new()
+	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
+	id_generator.observe(raider.id)
+	raider.max_health = RAIDER_HEALTH
+	raider.health = RAIDER_HEALTH if health <= 0.0 else minf(health, RAIDER_HEALTH)
+	raider.name = "Raider_%d" % raider.id
+	units_layer.add_child(raider)
+	raider.position = _clamp_to_world(world_position)
+	raider.set_camera_rotation(_camera_rotation)
+	enemies[raider.id] = raider
+	return raider.id
+
+
+## Spawns a small band on a ring around the keep. Returns the ids created.
+func spawn_raid(count: int) -> Array[int]:
+	var spawned: Array[int] = []
+	var center: Vector2 = _get_keep_position()
+	var base_angle: float = float(id_generator.get_next_id() % 8) * TAU / 8.0
+	for i: int in range(maxi(0, count)):
+		var angle: float = base_angle + float(i) * 0.35
+		var spawn_id: int = spawn_raider(center + Vector2.from_angle(angle) * RAID_DISTANCE)
+		if spawn_id > 0:
+			spawned.append(spawn_id)
+	return spawned
+
+
+func set_camera_rotation(radians: float) -> void:
+	_camera_rotation = radians
+	for id: Variant in enemies.keys():
+		var raider: Raider = enemies[id] as Raider
+		if raider != null:
+			raider.set_camera_rotation(radians)
+
+
+func clear() -> void:
+	for id: Variant in enemies.keys():
+		var raider: Raider = enemies[id] as Raider
+		if raider != null and is_instance_valid(raider):
+			raider.queue_free()
+	enemies.clear()
+	orders.clear()
+	_soldier_cooldowns.clear()
+	_enemy_cooldowns.clear()
+	_chase_destinations.clear()
+
+
+# --- Combat ----------------------------------------------------------------
+
+
+func on_simulation_tick(step: float) -> void:
+	if population_manager == null or step <= 0.0:
+		return
+	_tick_soldiers(step)
+	_tick_enemies(step)
+
+
+func damage_enemy(enemy_id: int, amount: float) -> void:
+	var raider: Raider = get_enemy(enemy_id)
+	if raider == null:
+		return
+	raider.take_damage(amount)
+	if raider.is_dead():
+		kill_enemy(enemy_id)
+
+
+func kill_enemy(enemy_id: int) -> void:
+	var raider: Raider = get_enemy(enemy_id)
+	if raider == null:
+		return
+	enemies.erase(enemy_id)
+	_enemy_cooldowns.erase(enemy_id)
+	for villager_id: Variant in orders.keys():
+		if int(orders[villager_id]) == enemy_id:
+			orders.erase(villager_id)
+	if is_instance_valid(raider):
+		raider.queue_free()
+	enemy_killed.emit(enemy_id)
+
+
+func damage_villager(villager_id: int, amount: float) -> void:
+	var data: VillagerData = population_manager.get_villager_data(villager_id)
+	if data == null:
+		return
+	data.health = clampf(data.health - maxf(0.0, amount), 0.0, 100.0)
+	EventBus.villager_state_changed.emit(villager_id)
+	if data.health <= 0.0:
+		kill_villager(villager_id)
+
+
+func kill_villager(villager_id: int) -> void:
+	if not population_manager.has_villager(villager_id):
+		return
+	orders.erase(villager_id)
+	_soldier_cooldowns.erase(villager_id)
+	_chase_destinations.erase(villager_id)
+	if workplace_system != null:
+		workplace_system.unassign(villager_id)
+	population_manager.remove_villager(villager_id)
+	villager_killed.emit(villager_id)
+
+
+func _tick_soldiers(step: float) -> void:
+	for villager_id: int in get_soldier_ids():
+		var data: VillagerData = population_manager.get_villager_data(villager_id)
+		var node: Villager = population_manager.get_villager_node(villager_id)
+		if data == null or node == null:
+			continue
+		var cooldown: float = maxf(0.0, float(_soldier_cooldowns.get(villager_id, 0.0)) - step)
+		_soldier_cooldowns[villager_id] = cooldown
+		var target_id: int = int(orders.get(villager_id, -1))
+		if target_id >= 0 and not enemies.has(target_id):
+			orders.erase(villager_id)
+			target_id = -1
+		if target_id < 0:
+			# Idle soldiers defend themselves against anything close by.
+			if data.activity != GameEnums.Activity.IDLE:
+				continue
+			target_id = _nearest_enemy(node.global_position, SOLDIER_ENGAGE_RANGE)
+			if target_id < 0:
+				continue
+		var raider: Raider = get_enemy(target_id)
+		if raider == null:
+			continue
+		var distance: float = node.global_position.distance_to(raider.position)
+		if distance > SOLDIER_RANGE:
+			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
+			if (
+				data.activity != GameEnums.Activity.MOVING
+				or not is_finite(last.x)
+				or last.distance_to(raider.position) > CHASE_REPATH_DISTANCE
+			):
+				_chase_destinations[villager_id] = raider.position
+				population_manager.command_move([villager_id], raider.position)
+			continue
+		if data.activity == GameEnums.Activity.MOVING:
+			population_manager.cancel_tasks([villager_id])
+		_chase_destinations.erase(villager_id)
+		if cooldown <= 0.0:
+			_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
+			damage_enemy(target_id, SOLDIER_DAMAGE)
+
+
+func _tick_enemies(step: float) -> void:
+	if enemies.is_empty():
+		return
+	var keep_position: Vector2 = _get_keep_position()
+	for enemy_id: int in enemies.keys():
+		var raider: Raider = get_enemy(enemy_id)
+		if raider == null:
+			continue
+		var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
+		_enemy_cooldowns[enemy_id] = cooldown
+		var victim_id: int = _nearest_villager(raider.position, RAIDER_AGGRO_RANGE)
+		var goal: Vector2 = keep_position
+		if victim_id >= 0:
+			goal = population_manager.get_villager_node(victim_id).global_position
+		var to_goal: Vector2 = goal - raider.position
+		if victim_id >= 0 and to_goal.length() <= RAIDER_RANGE:
+			if cooldown <= 0.0:
+				_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+				damage_villager(victim_id, RAIDER_DAMAGE)
+			continue
+		if to_goal.length() > RAIDER_RANGE:
+			raider.position = _clamp_to_world(
+				raider.position + to_goal.normalized() * RAIDER_SPEED * step
+			)
+
+
+func _nearest_enemy(origin: Vector2, radius: float) -> int:
+	return get_enemy_at(origin, radius)
+
+
+func _nearest_villager(origin: Vector2, radius: float) -> int:
+	var best_id: int = -1
+	var best_distance: float = radius
+	for id: Variant in population_manager.nodes.keys():
+		var node: Villager = population_manager.nodes[id] as Villager
+		if node == null:
+			continue
+		var distance: float = node.global_position.distance_to(origin)
+		if distance < best_distance:
+			best_distance = distance
+			best_id = int(id)
+	return best_id
+
+
+func _get_keep_position() -> Vector2:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "keep":
+			return grid.cell_to_world(instance.origin)
+	return grid.world_bounds().get_center()
+
+
+func _clamp_to_world(point: Vector2) -> Vector2:
+	var bounds: Rect2 = grid.world_bounds()
+	return Vector2(
+		clampf(point.x, bounds.position.x, bounds.end.x),
+		clampf(point.y, bounds.position.y, bounds.end.y)
+	)
+
+
+# --- Persistence -----------------------------------------------------------
+
+
+func serialize() -> Dictionary:
+	var saved: Array = []
+	for id: Variant in enemies.keys():
+		var raider: Raider = enemies[id] as Raider
+		if raider != null:
+			saved.append(
+				{
+					"id": raider.id,
+					"x": raider.position.x,
+					"y": raider.position.y,
+					"health": raider.health,
+				}
+			)
+	return {"enemies": saved}
+
+
+func restore(state: Dictionary) -> bool:
+	clear()
+	var raw: Variant = state.get("enemies", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return true
+	var entries: Array = raw
+	for entry_value: Variant in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var position := Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0)))
+		if not is_finite(position.x) or not is_finite(position.y):
+			continue
+		spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)))
+	return true

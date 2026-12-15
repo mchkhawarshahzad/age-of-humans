@@ -141,6 +141,11 @@ func _draw() -> void:
 	draw_circle(Vector2(0.0, -6.0), 4.5, Color("#d9b08a"))
 	draw_rect(Rect2(-4.5, -10.0, 9.0, 3.0), Color("#5b4630"))
 	draw_line(Vector2(-3.0, -9.0), Vector2(3.0, -9.0), Color("#9b7b52"), 1.0)
+	if profession == "soldier":
+		# Iron cap and a spear so soldiers stand out from civilians.
+		draw_rect(Rect2(-4.5, -10.5, 9.0, 4.0), Color("#6c7076"))
+		draw_line(Vector2(7.0, -12.0), Vector2(7.0, 9.0), Color("#6b4a2e"), 2.0)
+		draw_rect(Rect2(6.0, -15.0, 2.0, 4.0), Color("#c9ccd1"))
 	if data != null and data.health < 35.0:
 		draw_circle(Vector2(7, -8), 2.0, Color("#d9534f"))
 

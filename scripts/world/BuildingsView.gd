@@ -112,6 +112,8 @@ func _draw() -> void:
 				_draw_farm(rect)
 			elif definition.id == "mill":
 				_draw_mill(rect)
+			elif definition.id == "barracks":
+				_draw_barracks(rect)
 			else:
 				_draw_building(rect, base_color)
 		if instance.id == selected_building_id:
@@ -213,6 +215,22 @@ func _draw_mill(rect: Rect2) -> void:
 			5.0
 		)
 	draw_circle(hub, 3.0, Color("#3a2c20"))
+
+
+func _draw_barracks(rect: Rect2) -> void:
+	# Stone hall with a red-roofed ridge and crossed training spears.
+	var base: Rect2 = rect.grow(-4.0)
+	draw_rect(base, Color("#2f2a26"))
+	draw_rect(base.grow(-2.0), Color("#8f8a7c"))
+	var roof := Rect2(base.position + Vector2(5, 5), base.size - Vector2(10, base.size.y * 0.35))
+	draw_rect(roof, Color("#5b2a26"))
+	draw_rect(roof.grow(-2.0), Color("#9c4a42"))
+	draw_line(roof.position + Vector2(4, roof.size.y * 0.5), roof.end - Vector2(4, roof.size.y * 0.5), Color("#c97a6e"), 2.0)
+	var door := Rect2(rect.get_center() + Vector2(-6, base.size.y * 0.1), Vector2(12, base.size.y * 0.3))
+	draw_rect(door, Color("#3a2c20"))
+	var rack: Vector2 = Vector2(base.end.x - 12.0, base.end.y - 6.0)
+	draw_line(rack, rack + Vector2(-8, -16), Color("#6b4a2e"), 2.0)
+	draw_line(rack + Vector2(-8, 0), rack + Vector2(0, -16), Color("#6b4a2e"), 2.0)
 
 
 func _draw_building(rect: Rect2, base_color: Color) -> void:

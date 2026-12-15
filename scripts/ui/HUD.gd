@@ -487,6 +487,14 @@ func _build_ui() -> void:
 	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	menu_column.add_child(load_button)
+	var raiders_button := _make_button(
+		localization.translate("hud.session.raiders", "Call Raiders"), theme, false
+	)
+	_bind_localized(raiders_button, "hud.session.raiders", "Call Raiders")
+	raiders_button.pressed.connect(
+		func() -> void: EventBus.command_spawn_raiders.emit()
+	)
+	menu_column.add_child(raiders_button)
 	var hint := Label.new()
 	_bind_localized(
 		hint,

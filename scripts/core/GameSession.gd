@@ -20,6 +20,7 @@ var placement_manager: PlacementManager = null
 var woodcutting_system: WoodcuttingSystem = null
 var workplace_system: WorkplaceSystem = null
 var subsistence_system: SubsistenceSystem = null
+var military_system: MilitarySystem = null
 var housing_system: HousingSystem = null
 var camera_controller: CameraController = null
 var selection_controller: SelectionController = null
@@ -162,6 +163,22 @@ func _build_systems() -> void:
 		calendar_manager
 	)
 
+	military_system = MilitarySystem.new()
+	military_system.name = "MilitarySystem"
+	add_child(military_system)
+	military_system.setup(
+		population_manager,
+		building_manager,
+		resource_manager,
+		workplace_system,
+		id_generator,
+		world_view.units_layer,
+		grid
+	)
+	military_system.soldier_trained.connect(_on_soldier_trained)
+	military_system.enemy_killed.connect(_on_enemy_killed)
+	military_system.villager_killed.connect(_on_villager_killed)
+
 	camera_controller = CameraController.new()
 	camera_controller.name = "CameraController"
 	add_child(camera_controller)
@@ -233,6 +250,7 @@ func _connect_signals() -> void:
 	EventBus.command_cancel.connect(_on_cancel)
 	EventBus.command_stop.connect(_on_stop)
 	EventBus.command_smart.connect(_on_smart_command)
+	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -241,6 +259,7 @@ func start_new_game(seed_value: int) -> bool:
 	placement_manager.cancel()
 	selection_controller.clear_selection()
 	population_manager.clear()
+	military_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(1)
@@ -287,6 +306,7 @@ func _on_simulation_tick(step: float) -> void:
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
+	military_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
 	hud.refresh()
 
@@ -298,6 +318,7 @@ func _on_season_modifiers_changed(_season_id: String, _year: int, _day: int) -> 
 
 func _on_camera_orientation_changed(_orientation: int, radians: float) -> void:
 	population_manager.set_camera_rotation(radians)
+	military_system.set_camera_rotation(radians)
 
 
 func _on_tool_selected(tool_id: int) -> void:
@@ -324,7 +345,9 @@ func _on_cancel() -> void:
 
 func _on_stop() -> void:
 	# Halts the selected villagers where they stand without changing the tool.
-	population_manager.cancel_tasks(selection_controller.get_selected_villager_ids())
+	var ids: Array[int] = selection_controller.get_selected_villager_ids()
+	military_system.clear_orders(ids)
+	population_manager.cancel_tasks(ids)
 
 
 func _on_assign_builders() -> void:
@@ -400,6 +423,14 @@ func _on_smart_command(world_position: Vector2) -> String:
 	var ids: Array[int] = selection_controller.get_selected_villager_ids()
 	if ids.is_empty():
 		return ""
+	var enemy_id: int = military_system.get_enemy_at(world_position)
+	if enemy_id >= 0:
+		var attackers: int = military_system.order_attack(ids, enemy_id)
+		if attackers > 0:
+			EventBus.notify("%d soldier(s) attack." % attackers, GameEnums.NotificationKind.INFO)
+			return SmartCommand.ATTACK
+		EventBus.notify("Only soldiers can attack.", GameEnums.NotificationKind.WARNING)
+		return ""
 	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
 	var decision: Dictionary = SmartCommand.classify(
 		cell, building_manager, world_manager, workplace_system
@@ -417,11 +448,50 @@ func _on_smart_command(world_position: Vector2) -> String:
 				EventBus.notify("No builders could be assigned.", GameEnums.NotificationKind.WARNING)
 		SmartCommand.WORK:
 			_assign_workers_to(building_id, ids)
+		SmartCommand.TRAIN:
+			_train_soldiers(building_id, ids)
 		SmartCommand.GATHER:
 			population_manager.command_gather(ids, cell)
 		_:
 			population_manager.command_move(ids, world_position)
 	return action
+
+
+func _train_soldiers(barracks_id: int, ids: Array[int]) -> int:
+	var trained: int = 0
+	var last_reason: String = ""
+	for villager_id: int in ids:
+		var result: Dictionary = military_system.train(barracks_id, villager_id)
+		if bool(result.get("ok", false)):
+			trained += 1
+		else:
+			last_reason = String(result.get("reason", ""))
+	if trained > 0:
+		EventBus.notify("%d soldier(s) trained." % trained, GameEnums.NotificationKind.SUCCESS)
+	elif not last_reason.is_empty():
+		EventBus.notify(last_reason, GameEnums.NotificationKind.WARNING)
+	return trained
+
+
+func _on_spawn_raiders() -> void:
+	var spawned: Array[int] = military_system.spawn_raid(3)
+	if not spawned.is_empty():
+		EventBus.notify("Raiders approach the settlement!", GameEnums.NotificationKind.WARNING)
+
+
+func _on_soldier_trained(_villager_id: int) -> void:
+	hud.refresh()
+
+
+func _on_enemy_killed(_enemy_id: int) -> void:
+	EventBus.notify("A raider has been defeated.", GameEnums.NotificationKind.SUCCESS)
+
+
+func _on_villager_killed(villager_id: int) -> void:
+	selection_controller.deselect_villager(villager_id)
+	construction_manager.reconcile_assignments()
+	EventBus.notify("A villager has fallen.", GameEnums.NotificationKind.ERROR)
+	hud.refresh()
 
 
 func _on_unassign_workers(building_id: int) -> void:
@@ -467,6 +537,7 @@ func serialize() -> Dictionary:
 		"buildings": building_manager.serialize(),
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
+		"military": military_system.serialize(),
 		"settings":
 		{
 			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
@@ -487,6 +558,7 @@ func restore_state(state: Dictionary) -> bool:
 	placement_manager.cancel()
 	selection_controller.clear_selection()
 	population_manager.clear()
+	military_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(maxi(1, int(state.get("next_id", 1))))
@@ -512,9 +584,13 @@ func restore_state(state: Dictionary) -> bool:
 		workplace_system.restore(workplace_state)
 	else:
 		workplace_system.reset_state()
+	var military_state: Variant = state.get("military", {})
+	if typeof(military_state) == TYPE_DICTIONARY:
+		military_system.restore(military_state)
 	if not camera_controller.restore(state["camera"]):
 		return false
 	population_manager.set_camera_rotation(camera_controller.rotation)
+	military_system.set_camera_rotation(camera_controller.rotation)
 	world_view.set_season_tint(season_manager.get_tint())
 	hud.minimap.set_season_tint(season_manager.get_tint())
 	var settings: Dictionary = state["settings"]

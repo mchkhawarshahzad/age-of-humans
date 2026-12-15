@@ -104,6 +104,20 @@ func clear() -> void:
 	_path_retry_cursor = 0
 
 
+## Removes a villager who died. Callers clear workplace or order state first.
+func remove_villager(villager_id: int) -> bool:
+	if not villagers.has(villager_id):
+		return false
+	var node: Villager = nodes.get(villager_id, null) as Villager
+	if node != null and is_instance_valid(node):
+		node.queue_free()
+	villagers.erase(villager_id)
+	nodes.erase(villager_id)
+	_path_retry_countdown.erase(villager_id)
+	population_changed.emit(get_population_count())
+	return true
+
+
 func has_villager(villager_id: int) -> bool:
 	return villagers.has(villager_id)
 

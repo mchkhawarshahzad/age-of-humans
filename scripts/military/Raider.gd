@@ -1,0 +1,44 @@
+class_name Raider
+extends Node2D
+
+## Presentation of one hostile raider. MilitarySystem owns all state changes;
+## the node only draws itself. It counter-rotates with the camera like villagers.
+
+var id: int = -1
+var health: float = 60.0
+var max_health: float = 60.0
+
+
+func set_camera_rotation(radians: float) -> void:
+	rotation = radians
+	queue_redraw()
+
+
+func take_damage(amount: float) -> void:
+	health = clampf(health - maxf(0.0, amount), 0.0, max_health)
+	queue_redraw()
+
+
+func is_dead() -> bool:
+	return health <= 0.0
+
+
+func _draw() -> void:
+	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.05, 0.05, 0.35))
+	# Dark red tunic, iron cap and an axe, readable against grass at default zoom.
+	draw_rect(Rect2(-5.5, -1.5, 11.0, 9.0), Color("#3a1d1b"))
+	draw_rect(Rect2(-4.5, -1.5, 9.0, 7.5), Color("#7a2b25"))
+	draw_rect(Rect2(-5.0, 3.5, 10.0, 1.5), Color("#2b2320"))
+	draw_rect(Rect2(-4.5, 6.0, 3.5, 3.0), Color("#2b2320"))
+	draw_rect(Rect2(1.0, 6.0, 3.5, 3.0), Color("#2b2320"))
+	draw_circle(Vector2(0.0, -6.0), 4.5, Color("#c79a78"))
+	draw_rect(Rect2(-4.5, -10.5, 9.0, 4.0), Color("#4a4d52"))
+	draw_line(Vector2(7.0, -8.0), Vector2(7.0, 8.0), Color("#6b4a2e"), 2.0)
+	draw_rect(Rect2(7.0, -9.0, 5.0, 5.0), Color("#b8bcc2"))
+	if health < max_health:
+		var width: float = 16.0
+		draw_rect(Rect2(-width * 0.5, -17.0, width, 3.0), Color("#2a1210"))
+		draw_rect(
+			Rect2(-width * 0.5, -17.0, width * (health / maxf(1.0, max_health)), 3.0),
+			Color("#d9534f")
+		)

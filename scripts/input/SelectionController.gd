@@ -55,6 +55,12 @@ func get_selected_building_id() -> int:
 	return selected_building_id
 
 
+func deselect_villager(villager_id: int) -> void:
+	if selected_villagers.has(villager_id):
+		selected_villagers.erase(villager_id)
+		_publish_selection()
+
+
 func clear_selection() -> void:
 	selected_villagers = _empty_ids()
 	selected_building_id = -1

@@ -12,7 +12,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	var workplaces: Array[WorkplaceDefinition] = DefinitionRepository.load_workplaces()
 	a.equal(resources.size(), 14, "14 resource definitions loaded")
 	a.equal(professions.size(), 11, "11 profession definitions loaded")
-	a.equal(buildings.size(), 13, "13 building definitions loaded")
+	a.equal(buildings.size(), 14, "14 building definitions loaded")
 	a.equal(seasons.size(), 4, "4 season definitions loaded")
 	a.equal(terrains.size(), 4, "4 terrain definitions loaded")
 	a.equal(config.get_int("world.width", 0), 128, "configured map width is 128")
@@ -28,7 +28,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	for profession: ProfessionDefinition in professions:
 		if profession.prototype_enabled:
 			enabled += 1
-	a.equal(enabled, 9, "nine professions are prototype-enabled")
+	a.equal(enabled, 10, "ten professions are prototype-enabled")
 	var house: BuildingDefinition = null
 	var keep: BuildingDefinition = null
 	for definition: BuildingDefinition in buildings:
