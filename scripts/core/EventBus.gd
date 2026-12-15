@@ -40,6 +40,7 @@ signal command_rotate_building
 signal command_rotate_camera(direction)
 signal command_cancel
 signal command_stop
+signal command_smart(world_position)
 
 
 func notify(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:

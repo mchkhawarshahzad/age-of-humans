@@ -129,8 +129,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			placement_manager.cancel()
 			set_tool(GameEnums.Tool.SELECT)
 		elif not selected_villagers.is_empty():
-			var world_position: Vector2 = camera_controller.screen_to_world(event.position)
-			population_manager.command_move(selected_villagers.duplicate(), world_position)
+			# GameSession resolves the target: build, work, gather or move.
+			EventBus.command_smart.emit(camera_controller.screen_to_world(event.position))
 		get_viewport().set_input_as_handled()
 
 

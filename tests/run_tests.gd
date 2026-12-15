@@ -20,6 +20,7 @@ const TestPlacementFeedbackScript = preload("res://tests/unit/test_placement_fee
 const TestConstructionScript = preload("res://tests/unit/test_construction.gd")
 const TestHousingScript = preload("res://tests/unit/test_housing.gd")
 const TestObjectivesScript = preload("res://tests/unit/test_objectives.gd")
+const TestSmartCommandScript = preload("res://tests/unit/test_smart_command.gd")
 const TestProductionScript = preload("res://tests/unit/test_production.gd")
 const TestWorkSchedulesScript = preload("res://tests/unit/test_work_schedules.gd")
 const TestWallsScript = preload("res://tests/unit/test_walls.gd")
@@ -97,6 +98,7 @@ func _run() -> void:
 	await TestCalendarScript.new().run(assertions, session)
 	await TestPersistenceScript.new().run(assertions, session)
 	await TestPlaythroughScript.new().run(assertions, session)
+	TestSmartCommandScript.new().run(assertions, session)
 
 	var result: Dictionary = assertions.summary()
 	print("\n=== TEST SUMMARY ===")

@@ -230,6 +230,7 @@ func _connect_signals() -> void:
 	EventBus.command_rotate_camera.connect(_on_rotate_camera)
 	EventBus.command_cancel.connect(_on_cancel)
 	EventBus.command_stop.connect(_on_stop)
+	EventBus.command_smart.connect(_on_smart_command)
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -375,6 +376,10 @@ func _on_assign_workers(building_id: int) -> void:
 	if ids.is_empty():
 		EventBus.notify("Select villagers to assign.", GameEnums.NotificationKind.WARNING)
 		return
+	_assign_workers_to(building_id, ids)
+
+
+func _assign_workers_to(building_id: int, ids: Array[int]) -> int:
 	var assigned: int = 0
 	for villager_id: int in ids:
 		if bool(workplace_system.assign(building_id, villager_id).get("ok", false)):
@@ -384,6 +389,37 @@ func _on_assign_workers(building_id: int) -> void:
 	else:
 		EventBus.notify("No villagers could be assigned.", GameEnums.NotificationKind.WARNING)
 	hud.refresh()
+	return assigned
+
+
+## Right-click with villagers selected: build, work, gather or move, depending
+## on what is under the cursor. Returns the chosen action for tests and HUD.
+func _on_smart_command(world_position: Vector2) -> String:
+	var ids: Array[int] = selection_controller.get_selected_villager_ids()
+	if ids.is_empty():
+		return ""
+	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
+	var decision: Dictionary = SmartCommand.classify(
+		cell, building_manager, world_manager, workplace_system
+	)
+	var action: String = String(decision["action"])
+	var building_id: int = int(decision["building_id"])
+	match action:
+		SmartCommand.BUILD:
+			var builders: int = construction_manager.assign_builders_to_building(building_id, ids)
+			if builders > 0:
+				EventBus.notify(
+					"%d builder(s) assigned." % builders, GameEnums.NotificationKind.SUCCESS
+				)
+			else:
+				EventBus.notify("No builders could be assigned.", GameEnums.NotificationKind.WARNING)
+		SmartCommand.WORK:
+			_assign_workers_to(building_id, ids)
+		SmartCommand.GATHER:
+			population_manager.command_gather(ids, cell)
+		_:
+			population_manager.command_move(ids, world_position)
+	return action
 
 
 func _on_unassign_workers(building_id: int) -> void:
