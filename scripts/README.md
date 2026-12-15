@@ -9,4 +9,4 @@ Statically typed GDScript organized by subsystem. See `documentation/ARCHITECTUR
 - `population/HousingSystem.gd` — derived housing capacity and day-boundary morale.
 - `military/`, `ai/`, `kingdom/`, `technology/` — reserved extension directories for deferred systems.
 
-All 78 GDScript files under `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0.
+All 79 GDScript files under `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0.

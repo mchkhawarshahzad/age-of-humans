@@ -49,7 +49,7 @@ See `PROTOTYPE_02.md` for the full milestone report and exact validation command
 3. Daily profession schedules, hauling to storehouses, storage capacity, and richer selection feedback.
 4. Expanded localization coverage, pluralization, and locale switching UI.
 5. More scalable pathfinding and workplace assignment benchmarks beyond 500 villagers.
-6. Wall connectivity visuals, repair/upgrade chains, and flexible-castle layout tools; combat remains deferred.
+6. Wall connectivity visuals (implemented procedurally for completed cardinal neighbors; graphical verification pending), repair/upgrade chains, and flexible-castle layout tools; combat remains deferred.
 
 ## Status labels
 

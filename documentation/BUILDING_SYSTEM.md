@@ -25,9 +25,13 @@ Prototype 0.2 adds six buildable definitions: Stone Quarry, Iron Mine, Bakery, B
 
 `data/buildings/buildings.json` now defines 11 buildings. Five new completed buildings register workplaces through `WorkplaceSystem`: Stone Quarry, Iron Mine, Bakery, Blacksmith, and Market Stall. Their recipes live in `data/production/workplaces.json`; worker assignment updates villager profession and `workplace_id`. A 1×1 **Wall Segment** definition and `PlacementManager.repeat_mode` allow continuous placement: after a successful wall placement, build mode stays active until the toggle is released or placement is cancelled. `HousingSystem` sums `housing_capacity` from completed buildings. `BuildingManager.get_total_housing_capacity()` exposes the derived value to the HUD and tests.
 
+## Prototype 0.3: wall connectivity
+
+Completed wall segments are rendered as stone piers joined to completed cardinal neighbors. `BuildingsView` derives a four-direction mask from the current building snapshot, rebuilding its presentation-only index when buildings are refreshed, completed, cleared, or restored. Diagonals, other building types, and unfinished segments do not connect. This changes presentation only: placement, occupancy, costs, saves, and collision behavior are unchanged. There are no gates, combat mechanics, or connected-wall editing tools yet. The drawing is procedural and has not been visually inspected in a graphical window.
+
 ## Status
 
-- **Implemented:** typed definitions, instances, grid snapping, rotation, occupancy, terrain/cost validation, preview, one-time deduction, builder contribution, one-time completion, collision bodies, navigation blocking, save/restore, building-linked workplaces, housing capacity effects, wall repeat placement.
-- **Partially implemented:** Woodcutter Camp / Storehouse remain placeable prototype shells; wall connectivity visuals and repair/upgrade chains are absent.
+- **Implemented:** typed definitions, instances, grid snapping, rotation, occupancy, terrain/cost validation, preview, one-time deduction, builder contribution, one-time completion, collision bodies, navigation blocking, save/restore, building-linked workplaces, housing capacity effects, wall repeat placement and cardinal connectivity visuals.
+- **Partially implemented:** Woodcutter Camp / Storehouse remain placeable prototype shells; wall visuals require graphical verification and repair/upgrade chains are absent.
 - **Planned:** daily workplace schedules, storage capacity, repair/upgrade UI, flexible-castle layout tools.
 - **Deferred:** advanced flexible-castle construction, full castle simulation.

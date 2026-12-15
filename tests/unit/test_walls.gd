@@ -46,11 +46,45 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		before + 2,
 		"repeat placement creates two wall segments"
 	)
+	var first_id: int = int(first.get("instance_id", -1))
+	var second_id: int = int(second.get("instance_id", -1))
+	var view: BuildingsView = session.world_view.buildings_view
+	a.equal(view.get_wall_connections(cells[0]), 0, "unfinished walls are not connected")
+	a.check(_complete_wall(session, first_id), "first wall completes")
+	a.equal(
+		view.get_wall_connections(cells[0]),
+		0,
+		"completed wall does not connect to unfinished neighbor"
+	)
+	a.check(_complete_wall(session, second_id), "second wall completes")
+	a.equal(
+		view.get_wall_connections(cells[0]),
+		BuildingsView.WALL_EAST,
+		"completion refreshes first wall connection"
+	)
+	a.equal(
+		view.get_wall_connections(cells[1]),
+		BuildingsView.WALL_WEST,
+		"completion refreshes second wall connection"
+	)
 
 	session.hud._on_wall_toggled(false)
 	a.check(not session.placement_manager.is_active(), "wall toggle off cancels placement")
 	a.check(not session.placement_manager.repeat_mode, "wall toggle off clears repeat mode")
 	a.equal(session.selection_controller.tool, GameEnums.Tool.SELECT, "tool returns to selection")
+
+
+func _complete_wall(session: GameSession, building_id: int) -> bool:
+	var instance: BuildingInstance = session.building_manager.get_instance(building_id)
+	if instance == null:
+		return false
+	var workers: Array = instance.assigned_workers.duplicate()
+	if not session.building_manager.complete_building(building_id):
+		return false
+	session.population_manager.cancel_tasks(workers)
+	var empty: Array[int] = []
+	session.building_manager.assign_workers(building_id, empty)
+	return true
 
 
 func _find_free_cells(session: GameSession, count: int) -> Array[Vector2i]:
@@ -60,10 +94,21 @@ func _find_free_cells(session: GameSession, count: int) -> Array[Vector2i]:
 		for y: int in range(center.y - radius, center.y + radius + 1):
 			for x: int in range(center.x - radius, center.x + radius + 1):
 				var cell := Vector2i(x, y)
-				if bool(
-					session.building_manager.validate_placement("wall", cell, 0).get("ok", false)
+				var east: Vector2i = cell + Vector2i.RIGHT
+				if (
+					bool(
+						session.building_manager.validate_placement("wall", cell, 0).get(
+							"ok", false
+						)
+					)
+					and bool(
+						session.building_manager.validate_placement("wall", east, 0).get(
+							"ok", false
+						)
+					)
 				):
 					result.append(cell)
-					if result.size() == count:
-						return result
+					if count > 1:
+						result.append(east)
+					return result
 	return result
