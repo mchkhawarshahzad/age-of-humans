@@ -24,6 +24,9 @@ var assignments: Dictionary = {}
 var _progress: Dictionary = {}
 var _cycle_counts: Dictionary = {}
 var _produced: Dictionary = {}
+# Goods made but not yet carried to storage, per building id (String).
+var _pending: Dictionary = {}
+var hauling: HaulingSystem = null
 
 
 func setup(
@@ -63,6 +66,7 @@ func reset_state() -> void:
 	_progress.clear()
 	_cycle_counts.clear()
 	_produced.clear()
+	_pending.clear()
 	_workplaces.clear()
 	_workplaces_by_id.clear()
 	if building_manager == null:
@@ -91,6 +95,7 @@ func serialize() -> Dictionary:
 		"progress": _progress.duplicate(true),
 		"cycle_counts": _cycle_counts.duplicate(true),
 		"produced": _produced.duplicate(true),
+		"pending": _pending.duplicate(true),
 	}
 
 
@@ -137,6 +142,10 @@ func restore(state: Dictionary) -> void:
 	if typeof(raw_produced) == TYPE_DICTIONARY:
 		for key: Variant in raw_produced:
 			_produced[String(key)] = int(raw_produced[key])
+	var raw_pending: Variant = state.get("pending", {})
+	if typeof(raw_pending) == TYPE_DICTIONARY:
+		for key: Variant in raw_pending:
+			_pending[String(key)] = maxi(0, int(raw_pending[key]))
 	reconcile_assignments()
 
 
@@ -243,7 +252,19 @@ func assign(building_id: int, villager_id: int) -> Dictionary:
 	workplace["workers"] = workers
 	assignments[str(villager_id)] = building_id
 	_progress[str(building_id)] = get_progress(building_id)
+	if hauling != null:
+		hauling.send_to_workplace(villager_id, building_id)
 	return {"ok": true, "reason": ""}
+
+
+## Goods that are waiting at a workplace for someone to carry them away.
+func get_pending(building_id: int) -> int:
+	return int(_pending.get(str(building_id), 0))
+
+
+func stash(building_id: int, amount: int) -> void:
+	if amount > 0:
+		_pending[str(building_id)] = get_pending(building_id) + amount
 
 
 ## True while at least one worker is assigned and the shift is running.
@@ -266,6 +287,16 @@ func remove_building(building_id: int) -> void:
 		return
 	for worker_id: Variant in (workplace.get("workers", []) as Array).duplicate():
 		unassign(int(worker_id))
+	var leftover: int = get_pending(building_id)
+	if leftover > 0:
+		var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+		if definition != null and resource_manager != null:
+			resource_manager.credit(
+				definition.output_id,
+				mini(leftover, resource_manager.get_space(definition.output_id)),
+				"workplace_closed:%d:%d" % [building_id, Time.get_ticks_usec()]
+			)
+	_pending.erase(str(building_id))
 	_workplaces.erase(workplace)
 	_workplaces_by_id.erase(building_id)
 	_progress.erase(str(building_id))
@@ -284,6 +315,8 @@ func unassign(villager_id: int) -> bool:
 		workers.erase(villager_id)
 		workplace["workers"] = workers
 	assignments.erase(key)
+	if hauling != null:
+		hauling.flush(villager_id)
 	if population_manager != null:
 		population_manager.clear_workplace(villager_id)
 	return true
@@ -339,7 +372,42 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 			if amount > 0:
 				_produced[str(building_id)] = int(_produced.get(str(building_id), 0)) + amount
 		_progress[str(building_id)] = current
+		_dispatch_pending(building_id, definition, workers)
 		workplace_progress.emit(building_id, clampf(current / cycle, 0.0, 1.0))
+
+
+## One idle worker carries the finished goods to storage, then walks back inside.
+func _dispatch_pending(
+	building_id: int, definition: WorkplaceDefinition, workers: Array
+) -> void:
+	if hauling == null or hauling.instant:
+		return
+	var pending: int = get_pending(building_id)
+	if pending < _batch_size(definition):
+		return
+	if resource_manager.get_space(definition.output_id) <= 0:
+		return
+	for worker_id: Variant in workers:
+		var data: VillagerData = population_manager.get_villager_data(int(worker_id))
+		if (
+			data == null
+			or data.workplace_id != building_id
+			or data.activity != GameEnums.Activity.IDLE
+			or hauling.is_hauling(int(worker_id))
+		):
+			continue
+		hauling.pick_up(int(worker_id), definition.output_id, pending)
+		var info: Dictionary = {"kind": "workplace", "building_id": building_id}
+		if hauling.dispatch(int(worker_id), info):
+			_pending[str(building_id)] = 0
+		else:
+			hauling.flush(int(worker_id))
+		return
+
+
+## Small yields wait until a worthwhile load has built up.
+func _batch_size(definition: WorkplaceDefinition) -> int:
+	return definition.yield_amount if definition.yield_amount >= 4 else 6
 
 
 func _register_building(instance: BuildingInstance) -> void:
@@ -371,6 +439,10 @@ func _on_building_completed(instance: BuildingInstance) -> void:
 		workplace["state"] = instance.state
 
 
+func _is_hauled() -> bool:
+	return hauling != null and not hauling.instant
+
+
 func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
 	if definition.source_kind == "stone":
 		return _produce_from_stone(definition, building_id, cycle_count)
@@ -385,6 +457,14 @@ func _produce_from_inventory(
 	for resource_id: Variant in definition.inputs.keys():
 		if not transaction.add_debit(String(resource_id), int(definition.inputs[resource_id])):
 			return 0
+	if _is_hauled():
+		# Finished goods wait at the workplace until a worker carries them away.
+		if not definition.inputs.is_empty():
+			var spent: Dictionary = resource_manager.try_apply(transaction)
+			if not bool(spent.get("ok", false)):
+				return 0
+		stash(building_id, definition.yield_amount)
+		return definition.yield_amount
 	if not transaction.add_credit(definition.output_id, definition.yield_amount):
 		return 0
 	var result: Dictionary = resource_manager.try_apply(transaction)
@@ -414,6 +494,9 @@ func _produce_from_stone(
 		var harvested: int = world_manager.harvest_stone(node.cell, 1)
 		if harvested <= 0:
 			continue
+		if _is_hauled():
+			stash(building_id, definition.yield_amount)
+			return definition.yield_amount
 		var transaction := ResourceTransaction.create(source_id, definition.display_name)
 		if not transaction.add_credit(definition.output_id, definition.yield_amount):
 			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)

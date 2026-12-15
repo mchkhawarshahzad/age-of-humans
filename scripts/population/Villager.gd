@@ -83,6 +83,19 @@ func get_movement_status() -> String:
 			return "Idle"
 
 
+func _process(_delta: float) -> void:
+	# Workers stay out of sight while they work inside their building.
+	var inside: bool = (
+		data != null
+		and data.workplace_id >= 0
+		and data.activity == GameEnums.Activity.IDLE
+		and path.is_empty()
+		and not _selected
+	)
+	if visible == inside:
+		visible = not inside
+
+
 func _physics_process(delta: float) -> void:
 	if path.is_empty():
 		if velocity != Vector2.ZERO:

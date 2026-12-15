@@ -24,6 +24,7 @@ const TestFoodChainScript = preload("res://tests/unit/test_food_chain.gd")
 const TestStorageScript = preload("res://tests/unit/test_storage.gd")
 const TestThemeScript = preload("res://tests/unit/test_theme.gd")
 const TestBuildingLifeScript = preload("res://tests/unit/test_building_life.gd")
+const TestHaulingScript = preload("res://tests/unit/test_hauling.gd")
 const TestGrowthScript = preload("res://tests/unit/test_growth.gd")
 const TestLivestockScript = preload("res://tests/unit/test_livestock.gd")
 const TestMilitaryScript = preload("res://tests/unit/test_military.gd")
@@ -74,6 +75,8 @@ func _run() -> void:
 	await get_tree().process_frame
 	var simulation: Node = get_tree().root.get_node("SimulationManager")
 	simulation.call("set_paused", true)
+	# Older tests expect goods to appear instantly; hauling has its own test.
+	session.hauling_system.instant = true
 	await TestDefinitionsScript.new().run(assertions, config)
 	await TestWorldScript.new().run(assertions, session)
 	await TestVisualAssetsScript.new().run(assertions, session)
@@ -110,6 +113,7 @@ func _run() -> void:
 	TestStorageScript.new().run(assertions, session)
 	TestMilitaryScript.new().run(assertions, session)
 	TestGrowthScript.new().run(assertions, session)
+	TestHaulingScript.new().run(assertions, session)
 	TestLivestockScript.new().run(assertions, session)
 	TestBuildingLifeScript.new().run(assertions, session)
 	TestThemeScript.new().run(assertions)

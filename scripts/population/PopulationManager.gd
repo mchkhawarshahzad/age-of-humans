@@ -5,6 +5,7 @@ extends Node
 ## Villager nodes handle only movement and presentation.
 
 signal population_changed(count)
+signal delivery_arrived(villager_id)
 
 var config: ConfigRepository = null
 var profession_definitions: Dictionary = {}
@@ -370,6 +371,20 @@ func reissue_task_path(villager_id: int) -> void:
 	node.set_path(navigation.find_path(node.global_position, data.current_task.destination))
 
 
+## Starts a walking task (move or deliver) for one villager.
+func start_walking_task(villager_id: int, task: VillagerTask) -> bool:
+	var node: Villager = get_villager_node(villager_id)
+	var data: VillagerData = get_villager_data(villager_id)
+	if node == null or data == null or task == null:
+		return false
+	_path_retry_countdown.erase(villager_id)
+	data.current_task = task
+	data.activity = GameEnums.Activity.MOVING
+	node.set_path(navigation.find_path(node.global_position, task.destination))
+	EventBus.villager_state_changed.emit(villager_id)
+	return true
+
+
 func set_activity(villager_id: int, activity: int) -> void:
 	var data: VillagerData = get_villager_data(villager_id)
 	if data == null or data.activity == activity:
@@ -492,6 +507,9 @@ func on_simulation_tick(_step: float) -> void:
 				set_activity(data.id, GameEnums.Activity.GATHERING)
 			GameEnums.TaskType.BUILD:
 				set_activity(data.id, GameEnums.Activity.BUILDING)
+			GameEnums.TaskType.DELIVER:
+				# The hauling system deposits the load and always gives a new order.
+				delivery_arrived.emit(data.id)
 	_retry_paths_round_robin(ids, retry_ready)
 
 

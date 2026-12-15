@@ -1,0 +1,241 @@
+class_name HaulingSystem
+extends Node
+
+## Physical goods transport. Workers pick up what they produce, walk it to the
+## nearest storage building, deposit it (the only moment the inventory grows)
+## and walk back to work. While `instant` is true, goods are credited
+## immediately and workers do not walk, which keeps unit tests deterministic.
+
+const CARRY_CAPACITY: int = 10
+
+var instant: bool = false
+var population_manager: PopulationManager = null
+var building_manager: BuildingManager = null
+var resource_manager: ResourceManager = null
+var world_manager: WorldManager = null
+var navigation: Variant = null
+var woodcutting_system: WoodcuttingSystem = null
+var workplace_system: Node = null
+# villager id (String) -> {"resource": String, "amount": int}
+var _loads: Dictionary = {}
+# villager id (String) -> {"kind": "workplace"|"tree"|"none", "building_id": int, "cell": [x, y]}
+var _trips: Dictionary = {}
+var _deposit_counter: int = 0
+
+
+func setup(
+	population: PopulationManager,
+	buildings: BuildingManager,
+	resources: ResourceManager,
+	world: WorldManager,
+	navigation_service: Variant
+) -> void:
+	population_manager = population
+	building_manager = buildings
+	resource_manager = resources
+	world_manager = world
+	navigation = navigation_service
+	if not population_manager.delivery_arrived.is_connected(_on_delivery_arrived):
+		population_manager.delivery_arrived.connect(_on_delivery_arrived)
+
+
+func clear() -> void:
+	_loads.clear()
+	_trips.clear()
+
+
+func serialize() -> Dictionary:
+	return {"loads": _loads.duplicate(true), "trips": _trips.duplicate(true)}
+
+
+func restore(state: Dictionary) -> void:
+	clear()
+	var loads: Variant = state.get("loads", {})
+	if typeof(loads) == TYPE_DICTIONARY:
+		for key: Variant in loads:
+			var entry: Variant = loads[key]
+			if typeof(entry) == TYPE_DICTIONARY:
+				_loads[String(key)] = {
+					"resource": String(entry.get("resource", "")),
+					"amount": int(entry.get("amount", 0)),
+				}
+	var trips: Variant = state.get("trips", {})
+	if typeof(trips) == TYPE_DICTIONARY:
+		for key: Variant in trips:
+			if typeof(trips[key]) == TYPE_DICTIONARY:
+				_trips[String(key)] = (trips[key] as Dictionary).duplicate(true)
+
+
+func get_load_amount(villager_id: int) -> int:
+	return int((_loads.get(str(villager_id), {}) as Dictionary).get("amount", 0))
+
+
+func is_hauling(villager_id: int) -> bool:
+	return _trips.has(str(villager_id))
+
+
+## Adds goods to what a villager is holding. In instant mode they go straight to stock.
+func pick_up(villager_id: int, resource_id: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	if instant:
+		_credit(villager_id, resource_id, amount)
+		return
+	var key: String = str(villager_id)
+	var held: Dictionary = _loads.get(key, {"resource": resource_id, "amount": 0})
+	if String(held.get("resource", "")) != resource_id:
+		# A villager holds one kind of good; flush the old one first.
+		_credit(villager_id, String(held.get("resource", "")), int(held.get("amount", 0)))
+		held = {"resource": resource_id, "amount": 0}
+	held["amount"] = int(held.get("amount", 0)) + amount
+	_loads[key] = held
+
+
+## Sends a villager to the nearest storage with what they hold.
+## `return_info` says where to go afterwards. False means nothing could be sent.
+func dispatch(villager_id: int, return_info: Dictionary) -> bool:
+	var key: String = str(villager_id)
+	var held: Dictionary = _loads.get(key, {})
+	if held.is_empty() or int(held.get("amount", 0)) <= 0:
+		return false
+	var node: Villager = population_manager.get_villager_node(villager_id)
+	if node == null:
+		return false
+	var storage: BuildingInstance = find_storage(String(held["resource"]), node.global_position)
+	if storage == null:
+		return false
+	var task: VillagerTask = VillagerTask.deliver(villager_id, storage.id, door_position(storage))
+	if not population_manager.start_walking_task(villager_id, task):
+		return false
+	_trips[key] = return_info.duplicate(true)
+	return true
+
+
+## Walks a worker to the door of their workplace; they go inside on arrival.
+func send_to_workplace(villager_id: int, building_id: int) -> void:
+	if instant:
+		return
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance == null:
+		return
+	population_manager.start_walking_task(
+		villager_id, VillagerTask.move(villager_id, door_position(instance))
+	)
+
+
+func find_storage(resource_id: String, from_position: Vector2) -> BuildingInstance:
+	var group: String = ResourceManager.storage_group_of(resource_id)
+	var best: BuildingInstance = null
+	var best_distance: float = INF
+	for instance: BuildingInstance in building_manager.get_all():
+		if not instance.is_complete():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		if definition == null or int(definition.storage_capacity.get(group, 0)) <= 0:
+			continue
+		var center: Vector2 = _center_of(instance, definition)
+		var distance: float = center.distance_to(from_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = instance
+	return best
+
+
+func door_position(instance: BuildingInstance) -> Vector2:
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	var footprint: Vector2i = instance.get_footprint(definition)
+	var door_cell := Vector2i(instance.origin.x + footprint.x / 2, instance.origin.y + footprint.y)
+	var grid: GridManager = world_manager.grid
+	return navigation.get_nearest_walkable_world(grid.cell_to_world(grid.clamp_cell(door_cell)))
+
+
+## Anyone holding goods without a delivery in progress drops them in stock.
+func on_simulation_tick(_step: float) -> void:
+	if instant:
+		return
+	# A trip whose delivery order was replaced (player command) is abandoned.
+	for key: Variant in _trips.keys():
+		var data_for_trip: VillagerData = population_manager.get_villager_data(int(key))
+		if (
+			data_for_trip == null
+			or data_for_trip.current_task == null
+			or data_for_trip.current_task.type != GameEnums.TaskType.DELIVER
+		):
+			_trips.erase(key)
+	for key: Variant in _loads.keys():
+		if _trips.has(String(key)):
+			continue
+		var villager_id: int = int(key)
+		var data: VillagerData = population_manager.get_villager_data(villager_id)
+		var keeps_working: bool = (
+			data != null
+			and data.current_task != null
+			and data.current_task.type == GameEnums.TaskType.GATHER
+		)
+		if keeps_working:
+			continue
+		var held: Dictionary = _loads[key]
+		_loads.erase(key)
+		_credit(villager_id, String(held.get("resource", "")), int(held.get("amount", 0)))
+
+
+## Drops a villager's load into stock right now (unassigned, demolished, died).
+func flush(villager_id: int) -> void:
+	var key: String = str(villager_id)
+	_trips.erase(key)
+	if _loads.has(key):
+		var held: Dictionary = _loads[key]
+		_loads.erase(key)
+		_credit(villager_id, String(held.get("resource", "")), int(held.get("amount", 0)))
+
+
+func _on_delivery_arrived(villager_id: int) -> void:
+	var key: String = str(villager_id)
+	var held: Dictionary = _loads.get(key, {})
+	var trip: Dictionary = _trips.get(key, {})
+	_loads.erase(key)
+	_trips.erase(key)
+	var leftover: int = _credit(villager_id, String(held.get("resource", "")), int(held.get("amount", 0)))
+	var kind: String = String(trip.get("kind", "none"))
+	if kind == "workplace":
+		var building_id: int = int(trip.get("building_id", -1))
+		if leftover > 0 and workplace_system != null:
+			workplace_system.call("stash", building_id, leftover)
+		var instance: BuildingInstance = building_manager.get_instance(building_id)
+		var data: VillagerData = population_manager.get_villager_data(villager_id)
+		if instance != null and data != null and data.workplace_id == building_id:
+			send_to_workplace(villager_id, building_id)
+			return
+	elif kind == "tree" and woodcutting_system != null:
+		var raw: Array = trip.get("cell", [-1, -1])
+		var cell := Vector2i(int(raw[0]), int(raw[1]))
+		if not world_manager.has_tree(cell) or world_manager.get_tree_remaining(cell) <= 0:
+			cell = woodcutting_system.find_nearest_tree(cell, WoodcuttingSystem.SEARCH_RADIUS)
+		if cell.x >= 0 and population_manager.command_gather([villager_id], cell) > 0:
+			return
+	population_manager.complete_task(villager_id)
+
+
+## Credits goods to stock; returns what did not fit.
+func _credit(villager_id: int, resource_id: String, amount: int) -> int:
+	if amount <= 0 or resource_id.is_empty():
+		return 0
+	var fit: int = mini(amount, resource_manager.get_space(resource_id))
+	if fit > 0:
+		_deposit_counter += 1
+		var source_id: String = (
+			"haul:%d:%d:%d" % [villager_id, Time.get_ticks_usec(), _deposit_counter]
+		)
+		if resource_manager.credit(resource_id, fit, source_id, "Delivery"):
+			EventBus.resource_gained.emit(resource_id, fit, "Delivery")
+		else:
+			fit = 0
+	if amount - fit > 0:
+		EventBus.storage_full.emit(ResourceManager.storage_group_of(resource_id))
+	return amount - fit
+
+
+func _center_of(instance: BuildingInstance, definition: BuildingDefinition) -> Vector2:
+	var footprint: Vector2i = instance.get_footprint(definition)
+	var grid: GridManager = world_manager.grid
+	return grid.cell_to_world(instance.origin) + Vector2(footprint) * grid.cell_size * 0.5

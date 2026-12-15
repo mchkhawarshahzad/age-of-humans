@@ -29,6 +29,7 @@ enum TaskType {
 	MOVE = 1,
 	GATHER = 2,
 	BUILD = 3,
+	DELIVER = 4,
 }
 
 enum BuildingState {

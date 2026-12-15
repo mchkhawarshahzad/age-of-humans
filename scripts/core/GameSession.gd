@@ -18,6 +18,7 @@ var population_manager: PopulationManager = null
 var construction_manager: ConstructionManager = null
 var placement_manager: PlacementManager = null
 var woodcutting_system: WoodcuttingSystem = null
+var hauling_system: HaulingSystem = null
 var workplace_system: WorkplaceSystem = null
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
@@ -41,7 +42,20 @@ func _ready() -> void:
 	_build_systems()
 	_connect_signals()
 	GameManager.register_session(self)
-	start_new_game(GameSettings.get_default_seed())
+	if start_new_game(GameSettings.get_default_seed()):
+		_offer_granary()
+
+
+## A fresh settlement asks for a granary first, so workers have somewhere to
+## carry the food they make. Skipped when running headless (tests).
+func _offer_granary() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	EventBus.notify(
+		"Place a Granary near the keep. Workers carry food, wood and stone to storage.",
+		GameEnums.NotificationKind.INFO
+	)
+	_on_build_selected("granary")
 
 
 func _build_systems() -> void:
@@ -142,6 +156,15 @@ func _build_systems() -> void:
 		_get_profession("woodcutter")
 	)
 
+	hauling_system = HaulingSystem.new()
+	hauling_system.name = "HaulingSystem"
+	add_child(hauling_system)
+	hauling_system.setup(
+		population_manager, building_manager, resource_manager, world_manager, navigation
+	)
+	hauling_system.woodcutting_system = woodcutting_system
+	woodcutting_system.hauling = hauling_system
+
 	subsistence_system = SubsistenceSystem.new()
 	subsistence_system.name = "SubsistenceSystem"
 	add_child(subsistence_system)
@@ -164,6 +187,9 @@ func _build_systems() -> void:
 		season_manager,
 		calendar_manager
 	)
+
+	workplace_system.hauling = hauling_system
+	hauling_system.workplace_system = workplace_system
 
 	growth_system = GrowthSystem.new()
 	growth_system.setup(config, population_manager, building_manager, resource_manager, grid)
@@ -272,6 +298,7 @@ func start_new_game(seed_value: int) -> bool:
 	selection_controller.clear_selection()
 	population_manager.clear()
 	military_system.clear()
+	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(1)
@@ -318,6 +345,7 @@ func _on_simulation_tick(step: float) -> void:
 	calendar_manager.on_simulation_tick(step)
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
+	hauling_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	military_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
@@ -388,6 +416,7 @@ func _on_speed_selected(speed: float) -> void:
 
 func _on_new_game() -> void:
 	GameManager.start_new_game(int(Time.get_unix_time_from_system()))
+	_offer_granary()
 
 
 func _on_save_game() -> void:
@@ -613,6 +642,7 @@ func serialize() -> Dictionary:
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
 		"military": military_system.serialize(),
+		"hauling": hauling_system.serialize(),
 		"settings":
 		{
 			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
@@ -634,6 +664,7 @@ func restore_state(state: Dictionary) -> bool:
 	selection_controller.clear_selection()
 	population_manager.clear()
 	military_system.clear()
+	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(maxi(1, int(state.get("next_id", 1))))
@@ -662,6 +693,9 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var hauling_state: Variant = state.get("hauling", {})
+	if typeof(hauling_state) == TYPE_DICTIONARY:
+		hauling_system.restore(hauling_state)
 	if not camera_controller.restore(state["camera"]):
 		return false
 	population_manager.set_camera_rotation(camera_controller.rotation)

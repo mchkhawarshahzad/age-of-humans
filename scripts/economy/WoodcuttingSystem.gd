@@ -11,6 +11,7 @@ var season_manager: SeasonManager = null
 var config: ConfigRepository = null
 var gather_interval: float = 2.5
 var work_rate: float = 1.0
+var hauling: HaulingSystem = null
 const SEARCH_RADIUS: int = 24
 
 
@@ -79,6 +80,18 @@ func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 	var harvested: int = world_manager.harvest_tree(cell, amount)
 	if harvested <= 0:
 		return false
+	if hauling != null and not hauling.instant:
+		# The load is carried to storage; stock only grows on delivery.
+		hauling.pick_up(task.villager_id, "wood", harvested)
+		var sent: bool = false
+		if hauling.get_load_amount(task.villager_id) >= HaulingSystem.CARRY_CAPACITY:
+			sent = hauling.dispatch(
+				task.villager_id, {"kind": "tree", "cell": [cell.x, cell.y]}
+			)
+		if not sent and world_manager.get_tree_remaining(cell) <= 0:
+			_continue_or_finish(task, cell)
+			return false
+		return not sent
 	if not resource_manager.credit("wood", harvested, source_id, "Woodcutting"):
 		world_manager.refund_tree(cell, harvested, previous_harvest_count)
 		EventBus.notify(
@@ -98,6 +111,14 @@ func _continue_or_finish(task: VillagerTask, from_cell: Vector2i) -> void:
 	var villager_id: int = task.villager_id
 	var next_cell: Vector2i = find_nearest_tree(from_cell, SEARCH_RADIUS)
 	if next_cell.x < 0 or population_manager.command_gather([villager_id], next_cell) <= 0:
+		# No tree left in range: hand over whatever is being carried, then rest.
+		if (
+			hauling != null
+			and not hauling.instant
+			and hauling.get_load_amount(villager_id) > 0
+			and hauling.dispatch(villager_id, {"kind": "none"})
+		):
+			return
 		population_manager.complete_task(villager_id)
 
 
