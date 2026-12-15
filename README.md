@@ -10,6 +10,8 @@ An original, single-player, 2D HD medieval RTS prototype for Linux, written in s
 
 **Prototype 0.2 additions:** quarry/iron/bakery/blacksmith/market production chains with building-linked workers; housing capacity and morale; click/drag minimap camera control; bounded notification history; wall-segment repeat placement; English localization catalog with fallback; 500-villager benchmark.
 
+**Prototype 0.3 in progress:** completed wall segments now join visually to completed cardinal neighbors. These procedural visuals have not yet been verified in a graphical window.
+
 **Partially implemented:** production is abstract and cycle-based, with no travel or schedules; graphical export and appearance have not been verified. The custom validation template has no OpenGL renderer and cannot launch a graphical game. Selection feedback remains minimal.
 
 **Deferred:** military combat, enemies, multiplayer, advanced castle construction, full lifecycle, complete food chains, technology tree, campaign, and final sprite/audio art. See `documentation/ROADMAP.md`.
@@ -80,7 +82,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-The lightweight custom test framework currently runs **318 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, wall segments, and a scripted real-time playthrough.
+The lightweight custom test framework currently runs **356 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, wall segments and their connectivity, and a scripted real-time playthrough.
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \

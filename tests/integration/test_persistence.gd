@@ -9,6 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.selection_controller.clear_selection()
 	var before: Dictionary = session.serialize()
 	var before_snapshot: Dictionary = session.get_debug_snapshot()
+	var before_wall_connections: Dictionary = _wall_connections(session)
 	a.equal(
 		int(before["schema_version"]) if before.has("schema_version") else 1,
 		1,
@@ -98,6 +99,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		JSON.stringify(before["workplaces"]),
 		"workplace state restored from disk"
 	)
+	a.check(not before_wall_connections.is_empty(), "wall connectivity exercised before save")
+	a.equal(
+		_wall_connections(session), before_wall_connections, "wall connectivity rebuilt after load"
+	)
 	a.equal(
 		after_snapshot["inventory"],
 		before_snapshot["inventory"],
@@ -113,6 +118,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		true,
 		"reloaded save passes schema validation"
 	)
+
+
+func _wall_connections(session: GameSession) -> Dictionary:
+	var result: Dictionary = {}
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "wall" and instance.is_complete():
+			result[instance.origin] = session.world_view.buildings_view.get_wall_connections(
+				instance.origin
+			)
+	return result
 
 
 func _villager_signature(villagers: Variant) -> String:
