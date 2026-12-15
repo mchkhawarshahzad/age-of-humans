@@ -8,7 +8,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Optional settlement artwork")
 	var building_view: BuildingsView = session.world_view.buildings_view
 	var resource_view: ResourceNodeView = session.world_view.resource_node_view
-	for id: String in ["keep", "house"]:
+	for id: String in ["keep", "house", "woodcutter", "storage"]:
 		var texture: Texture2D = building_view.get_building_texture(id)
 		a.check(texture != null, "%s artwork loads" % id)
 		if texture != null:
@@ -36,6 +36,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for path: String in [
 		"res://assets/buildings/keep.png",
 		"res://assets/buildings/house.png",
+		"res://assets/buildings/woodcutter.png",
+		"res://assets/buildings/storage.png",
 		"res://assets/terrain/oak.png"
 	]:
 		# The hand-packed PCK contains source PNGs. Editor exports may use
@@ -58,15 +60,34 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		house.rotation = rotation
 		house.state = GameEnums.BuildingState.COMPLETE
 		buildings.append(house)
+	for id: String in ["woodcutter", "storage"]:
+		for rotation: int in range(4):
+			var workplace := BuildingInstance.new()
+			workplace.definition_id = id
+			workplace.origin = Vector2i(10 + rotation * 3, 20 if id == "woodcutter" else 24)
+			workplace.rotation = rotation
+			workplace.state = GameEnums.BuildingState.COMPLETE
+			buildings.append(workplace)
 	var keep := BuildingInstance.new()
 	keep.definition_id = "keep"
 	keep.origin = Vector2i(10, 15)
 	keep.state = GameEnums.BuildingState.COMPLETE
 	buildings.append(keep)
+	var before_render: Array = []
+	for instance: BuildingInstance in buildings:
+		before_render.append(instance.serialize())
 	view.render(buildings)
 	await session.get_tree().process_frame
+	var after_render: Array = []
+	for instance: BuildingInstance in buildings:
+		after_render.append(instance.serialize())
+	a.equal(after_render, before_render, "artwork rendering does not alter building state")
 	view.keep_texture = null
 	view.house_texture = null
+	view.woodcutter_texture = null
+	view.storage_texture = null
+	a.check(view.get_building_texture("woodcutter") == null, "woodcutter has a procedural fallback")
+	a.check(view.get_building_texture("storage") == null, "storehouse has a procedural fallback")
 	view.queue_redraw()
 	await session.get_tree().process_frame
 	a.check(view.is_inside_tree(), "procedural building fallback remains available")

@@ -58,8 +58,7 @@ func _create_tile_set() -> TileSet:
 	rng.seed = 991
 	for i: int in range(definitions.size()):
 		var definition: TerrainDefinition = definitions[i]
-		# Stone is an object on grass, not a square of solid rock under it.
-		var ground: Color = definitions[0].color if definition.id == "stone" else definition.color
+		var ground: Color = _ground_color(definition)
 		for variant: int in range(VARIANTS_PER_TERRAIN):
 			var origin := Vector2i((i * VARIANTS_PER_TERRAIN + variant) * tile_size, 0)
 			image.fill_rect(Rect2i(origin, Vector2i(tile_size, tile_size)), ground)
@@ -80,3 +79,13 @@ func _create_tile_set() -> TileSet:
 	result.tile_size = Vector2i(tile_size, tile_size)
 	result.add_source(atlas, 0)
 	return result
+
+
+func _ground_color(definition: TerrainDefinition) -> Color:
+	# Forests and deposits are visible as objects on natural ground. Keeping
+	# their logical terrain IDs intact avoids changing navigation or saves.
+	if definition.id in ["forest", "stone"]:
+		for terrain: TerrainDefinition in definitions:
+			if terrain.id == "grass":
+				return terrain.color
+	return definition.color

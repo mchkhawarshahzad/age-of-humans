@@ -51,6 +51,10 @@ The tree and building views explicitly preload the optional artwork loader rathe
 
 The discrete camera command is `rotate_camera(int)`, avoiding a name conflict with `Node2D.rotate(float)`. Camera input and the scripted playthrough call the new method; building placement continues to use its separate `rotate()` method. The source and isolated PCK suites each passed **509 checks, 0 failures**, including both camera command directions, wrapping and the building rotation command. Validation was headless.
 
+## Prototype 0.3 workplace sprites and terrain refinement
+
+The woodcutter camp and storehouse use separate AI-generated sprites with the same rotation and procedural fallback behavior as the house. Forest cells draw grass-colored ground beneath trees rather than dark square patches; their logical terrain IDs, walkability and serialized world remain unchanged. Other workplaces still use procedural art. The headless source, isolated PCK and stale-class-cache suites each passed **531 checks, 0 failures**, covering artwork loading and fallbacks, rotation branches, logical terrain and walkability. This incremental art pass needs a graphical playtest and editor-export verification.
+
 ## Prototype 0.3 initial settlement sprites
 
 The keep, house and oak use AI-generated transparent PNG sprites created for this project. They load as imported textures in editor builds and as raw PNGs in the hand-packed PCK; missing assets fall back to procedural drawing. House sprites rotate with building orientation, tree appearance follows the calendar tint, and neither sprite selection nor shading changes game or save state. Most art remains procedural, and this sprite pass needs a graphical playtest and editor-export verification. Source and isolated PCK suites both passed **501 checks, 0 failures**; the global class cache has 75 classes. The PCK packer now explicitly includes the hidden global class cache and fails if it is missing. Earlier packed tests ran from the checkout and could accidentally use its cache; `tests/test_packed.sh` now runs the packaged suite from an empty working directory.
@@ -121,15 +125,15 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 
 ## Known issues and limits
 
-- **No graphical visual playtest:** no X server / Xvfb is available, and the validation template was built with `opengl3=no`, so that particular exported executable cannot run a graphical game. Headless boot, packed boot, coordinate/HUD geometry tests, and the full suite pass; windowed appearance and input feel have not been visually inspected.
+- **Limited graphical verification:** no X server / Xvfb is available in the validation environment, and its template was built with `opengl3=no`. A user shared screenshots of an earlier build, but this incremental art pass and graphical export have not been visually inspected. Headless boot, packed boot, coordinate/HUD geometry tests, and the full suite pass.
 - Production is abstract and cycle-based, with daily workplace shifts; assigned idle villagers do not travel to workplaces, and there is no hauling, storage capacity, repair, or upgrade simulation. Seasonal rates use the season after the tick’s calendar update, even when a tick crosses a season boundary.
 - Selection feedback remains the existing drag overlay plus the new minimap interaction; richer feedback is future work.
 - Localization currently has one English catalog and key/fallback mechanics; locale switching UI, pluralization, and full coverage are future work.
-- A complete sprite and audio pass remains deferred; the first keep, house and oak sprites are AI-generated, while most visuals remain procedural placeholders.
+- A complete sprite and audio pass remains deferred; the keep, house, woodcutter camp, storehouse and oak sprites are AI-generated, while most visuals remain procedural placeholders.
 - Deferred definitions and systems remain listed in `GDD.md` and `ROADMAP.md`.
 
 ## Status
 
-- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 510-check current source/isolated-PCK suite, 500-villager benchmark, save/load compatibility.
+- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 531-check current source/isolated-PCK suite, 500-villager benchmark, save/load compatibility.
 - **Partially implemented:** graphical export and verification, personal profession schedules, selection feedback richness, localization coverage.
 - **Deferred:** out-of-scope systems listed in `GDD.md` and `ROADMAP.md`.

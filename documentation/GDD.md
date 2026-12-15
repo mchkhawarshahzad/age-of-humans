@@ -48,7 +48,7 @@ Generate a seeded world → explore with the rotatable camera → select village
 
 ## Art and licensing
 
-Most visuals are generated procedurally at runtime; the initial keep, house and oak sprites are AI-generated for this project, with procedural fallbacks. No Stronghold or Age of Empires assets, names, UI artwork, or maps are used.
+Most visuals are generated procedurally at runtime; the initial keep, house, woodcutter camp, storehouse and oak sprites are AI-generated for this project, with procedural fallbacks. No Stronghold or Age of Empires assets, names, UI artwork, or maps are used.
 
 ## Prototype 0.2 scope
 
