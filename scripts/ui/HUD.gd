@@ -37,6 +37,13 @@ var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
+const TOP_H: float = 52.0
+const BOTTOM_H: float = 150.0
+const LEFT_W: float = 224.0
+var info_panel: PanelContainer = null
+var menu_panel: PanelContainer = null
+var menu_button: Button = null
+var banner_label: Label = null
 var top_labels: Dictionary = {}
 var top_icons: Dictionary = {}
 const ICON_KEYS: Array[String] = ["population", "wood", "stone", "food", "iron", "gold"]
@@ -50,7 +57,7 @@ var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
 var speed_buttons: Dictionary = {}
 var build_buttons: Dictionary = {}
-var build_menu: VBoxContainer = null
+var build_menu: Container = null
 var build_tab_buttons: Dictionary = {}
 var build_empty_label: Label = null
 var active_build_tab: String = BuildCategories.ALL
@@ -104,18 +111,50 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
-	top_bar = _make_panel("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, 44.0)
+	top_bar = _make_panel("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, TOP_H)
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
+	top_row.add_theme_constant_override("separation", 8)
 	top_bar.add_child(top_row)
+	# Speed controls sit at the top-left, as in the reference layout.
+	var speed_box := HBoxContainer.new()
+	speed_box.name = "SpeedBox"
+	speed_box.add_theme_constant_override("separation", 3)
+	top_row.add_child(speed_box)
+	var speeds: Array = [
+		[0.0, "hud.speed.pause", "Pause"],
+		[1.0, "hud.speed.normal", "1x"],
+		[2.0, "hud.speed.fast", "2x"],
+		[4.0, "hud.speed.very_fast", "4x"],
+	]
+	for entry: Array in speeds:
+		var speed_value: float = float(entry[0])
+		var speed_button := _make_button("", theme, true)
+		_bind_localized(speed_button, String(entry[1]), String(entry[2]))
+		speed_button.custom_minimum_size = Vector2(40, 30)
+		speed_button.clip_text = true
+		speed_button.add_theme_font_size_override("font_size", 12)
+		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
+		speed_buttons[speed_value] = speed_button
+		speed_box.add_child(speed_button)
 	for key: String in ["calendar", "population", "wood", "stone", "food", "iron", "gold", "speed"]:
+		if key == "speed":
+			banner_label = Label.new()
+			banner_label.name = "TopBanner"
+			_bind_localized(banner_label, "hud.banner", "AGE OF HUMANS")
+			banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			banner_label.clip_text = true
+			banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			banner_label.add_theme_font_size_override("font_size", 18)
+			banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
+			top_row.add_child(banner_label)
 		var label := Label.new()
 		label.name = "Top_" + key
 		label.text = localization.translate("hud.top." + key, key.capitalize())
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_font_size_override("font_size", 14)
 		label.add_theme_color_override("font_color", ThemeFactory.INK)
+		label.clip_text = true
 		top_labels[key] = label
 		if ICON_KEYS.has(key):
 			# Icon + text share one cell; clipping keeps narrow windows from
@@ -128,64 +167,31 @@ func _build_ui() -> void:
 			icon.name = "TopIcon_" + key
 			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			top_icons[key] = icon
-			label.clip_text = true
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			cell.add_child(icon)
 			cell.add_child(label)
 			top_row.add_child(cell)
+		elif key == "speed":
+			label.size_flags_horizontal = Control.SIZE_SHRINK_END
+			label.custom_minimum_size = Vector2(96, 0)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			top_row.add_child(label)
 		else:
 			top_row.add_child(label)
+	menu_button = _make_button("", theme, true)
+	_bind_localized(menu_button, "hud.menu", "Menu")
+	menu_button.name = "MenuButton"
+	menu_button.custom_minimum_size = Vector2(64, 30)
+	menu_button.toggled.connect(Callable(self, "_on_menu_toggled"))
+	top_row.add_child(menu_button)
 
-	# The minimap now owns the bottom-left corner, so this panel stops above it
-	# and scrolls instead of growing into the minimap on short windows.
-	left_panel = _make_panel("SelectionPanel", Control.PRESET_LEFT_WIDE, 0.0, 44.0, 224.0, -264.0)
-	var left_scroll := ScrollContainer.new()
-	left_scroll.name = "SelectionScroll"
-	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left_panel.add_child(left_scroll)
-	var left_column := VBoxContainer.new()
-	left_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_column.add_theme_constant_override("separation", 5)
-	left_scroll.add_child(left_column)
-	var left_title := Label.new()
-	_bind_localized(left_title, "hud.selection.title", "— SELECTED VILLAGER —")
-	left_title.add_theme_font_size_override("font_size", 13)
-	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
-	var title_row := HBoxContainer.new()
-	title_row.name = "SelectionTitleRow"
-	title_row.add_theme_constant_override("separation", 6)
-	left_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left_title.custom_minimum_size = Vector2(120, 0)
-	title_row.add_child(left_title)
-	portrait = PortraitView.new()
-	title_row.add_child(portrait)
-	left_column.add_child(title_row)
-	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
-		var label := Label.new()
-		label.text = ""
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(196, 0)
-		label.add_theme_font_size_override("font_size", 14)
-		left_labels[key] = label
-		left_column.add_child(label)
-	health_bar = ProgressBar.new()
-	health_bar.name = "SelectionHealthBar"
-	health_bar.min_value = 0.0
-	health_bar.max_value = 100.0
-	health_bar.show_percentage = false
-	health_bar.custom_minimum_size = Vector2(196, 10)
-	health_bar.visible = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = ThemeFactory.SUCCESS
-	health_bar.add_theme_stylebox_override("fill", fill)
-	health_bar.add_theme_stylebox_override("background", ThemeFactory.dark_panel_style())
-	left_column.add_child(health_bar)
-
+	# Commands only: selection details live in the bottom info panel, and the
+	# panel shrinks to its content so the map stays visible below it.
+	left_panel = _make_panel("SelectionPanel", Control.PRESET_TOP_LEFT, 0.0, TOP_H, LEFT_W, TOP_H)
 	command_panel = VBoxContainer.new()
 	command_panel.name = "CommandPanel"
 	command_panel.add_theme_constant_override("separation", 3)
-	left_column.add_child(command_panel)
+	left_panel.add_child(command_panel)
 	var command_title := Label.new()
 	_bind_localized(command_title, "hud.command.title", "— COMMANDS —")
 	command_title.add_theme_font_size_override("font_size", 13)
@@ -199,6 +205,8 @@ func _build_ui() -> void:
 	command_panel.add_child(command_grid)
 	# id, localization key, English fallback, tool or -1, toggle
 	var commands: Array = [
+		["select", "hud.tool.select", "Select [1]", GameEnums.Tool.SELECT, true],
+		["cancel", "hud.tool.cancel", "Cancel [Esc]", -1, false],
 		["move", "hud.command.move", "Move", GameEnums.Tool.MOVE, true],
 		["gather", "hud.command.gather", "Gather", GameEnums.Tool.GATHER, true],
 		["build", "hud.command.build", "Build", GameEnums.Tool.BUILD, true],
@@ -213,8 +221,11 @@ func _build_ui() -> void:
 		command_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if int(entry[3]) >= 0:
 			command_button.pressed.connect(Callable(self, "_on_tool_button").bind(int(entry[3])))
+			tool_buttons[int(entry[3])] = command_button
 		elif String(entry[0]) == "stop":
 			command_button.pressed.connect(Callable(self, "_on_stop_command"))
+		elif String(entry[0]) == "cancel":
+			command_button.pressed.connect(Callable(self, "_on_cancel"))
 		else:
 			# Repair has no simulation behind it yet; keep it visible but inert.
 			command_button.disabled = true
@@ -227,10 +238,10 @@ func _build_ui() -> void:
 		command_grid.add_child(command_button)
 
 	right_panel = _make_panel(
-		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, 44.0, 0.0, -264.0
+		"ConstructionPanel", Control.PRESET_RIGHT_WIDE, -244.0, TOP_H, 0.0, -BOTTOM_H
 	)
-	# Keep the minimap in its own fixed area below this panel. The complete
-	# construction/selection content scrolls rather than spilling over it.
+	# Details panel: the bottom bar owns building choice, so this column holds
+	# the selected building, workplace, language and notification log, and scrolls.
 	var right_scroll := ScrollContainer.new()
 	right_scroll.name = "ConstructionScroll"
 	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -240,41 +251,10 @@ func _build_ui() -> void:
 	right_column.add_theme_constant_override("separation", 6)
 	right_scroll.add_child(right_column)
 	var build_title := Label.new()
-	_bind_localized(build_title, "hud.construction.title", "— CONSTRUCTION —")
+	_bind_localized(build_title, "hud.details.title", "— DETAILS —")
 	build_title.add_theme_font_size_override("font_size", 13)
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	right_column.add_child(build_title)
-	build_menu = VBoxContainer.new()
-	build_menu.name = "BuildMenu"
-	build_menu.add_theme_constant_override("separation", 4)
-	build_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tab_row := GridContainer.new()
-	tab_row.name = "BuildTabs"
-	tab_row.columns = 2
-	tab_row.add_theme_constant_override("h_separation", 3)
-	tab_row.add_theme_constant_override("v_separation", 3)
-	right_column.add_child(tab_row)
-	for tab: Array in BuildCategories.TABS:
-		var tab_button := _make_button("", theme, true)
-		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_button.custom_minimum_size = Vector2(0, 26)
-		tab_button.add_theme_font_size_override("font_size", 12)
-		tab_button.pressed.connect(Callable(self, "set_build_tab").bind(String(tab[0])))
-		build_tab_buttons[String(tab[0])] = tab_button
-		tab_row.add_child(tab_button)
-	build_empty_label = Label.new()
-	build_empty_label.name = "BuildTabEmpty"
-	build_empty_label.visible = false
-	build_empty_label.add_theme_font_size_override("font_size", 12)
-	_bind_localized(build_empty_label, "hud.build.tab.empty", "Nothing to build here yet.")
-	right_column.add_child(build_empty_label)
-	var build_scroll := ScrollContainer.new()
-	build_scroll.name = "BuildMenuScroll"
-	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	build_scroll.custom_minimum_size = Vector2(0, 130)
-	build_scroll.add_child(build_menu)
-	right_column.add_child(build_scroll)
 	wall_toggle_button = _make_button(
 		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
 	)
@@ -356,96 +336,111 @@ func _build_ui() -> void:
 	)
 	right_column.add_child(notification_history_label)
 
-	bottom_bar = _make_panel("BottomToolbar", Control.PRESET_BOTTOM_WIDE, 0.0, -112.0, 0.0, 0.0)
-	var bottom_column := VBoxContainer.new()
-	bottom_column.add_theme_constant_override("separation", 6)
-	bottom_bar.add_child(bottom_column)
-	var tool_row := HBoxContainer.new()
-	tool_row.add_theme_constant_override("separation", 6)
-	bottom_column.add_child(tool_row)
-	var tools: Array = [
-		[GameEnums.Tool.SELECT, "hud.tool.select", "Select [1]"],
-		[GameEnums.Tool.MOVE, "hud.tool.move", "Move [2]"],
-		[GameEnums.Tool.GATHER, "hud.tool.gather", "Gather [3]"],
-		[GameEnums.Tool.BUILD, "hud.tool.build", "Build [4]"],
-	]
-	for entry: Array in tools:
-		var tool_id: int = int(entry[0])
-		var button := _make_button("", theme, true)
-		_bind_localized(button, String(entry[1]), String(entry[2]))
-		button.pressed.connect(Callable(self, "_on_tool_button").bind(tool_id))
-		tool_buttons[tool_id] = button
-		tool_row.add_child(button)
-	var cancel_button := _make_button(
-		localization.translate("hud.tool.cancel", "Cancel [Esc]"), theme, false
+	bottom_bar = _make_panel(
+		"BottomToolbar", Control.PRESET_BOTTOM_WIDE, LEFT_W, -BOTTOM_H, 0.0, 0.0
 	)
-	_bind_localized(cancel_button, "hud.tool.cancel", "Cancel [Esc]")
-	cancel_button.pressed.connect(Callable(self, "_on_cancel"))
-	tool_row.add_child(cancel_button)
-	var speed_row := HBoxContainer.new()
-	speed_row.add_theme_constant_override("separation", 6)
-	bottom_column.add_child(speed_row)
-	var speed_label := Label.new()
-	_bind_localized(speed_label, "hud.speed.caption", "Speed:")
-	speed_label.add_theme_font_size_override("font_size", 13)
-	speed_row.add_child(speed_label)
-	var speeds: Array = [
-		[0.0, "hud.speed.pause", "Pause"],
-		[1.0, "hud.speed.normal", "1x"],
-		[2.0, "hud.speed.fast", "2x"],
-		[4.0, "hud.speed.very_fast", "4x"],
-	]
-	for entry: Array in speeds:
-		var speed_value: float = float(entry[0])
-		var button := _make_button("", theme, true)
-		_bind_localized(button, String(entry[1]), String(entry[2]))
-		button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
-		speed_buttons[speed_value] = button
-		speed_row.add_child(button)
-	var session_row := HBoxContainer.new()
-	session_row.add_theme_constant_override("separation", 6)
-	bottom_column.add_child(session_row)
-	var new_button := _make_button(localization.translate("hud.session.new", "New"), theme, false)
-	_bind_localized(new_button, "hud.session.new", "New")
-	new_button.pressed.connect(Callable(self, "_on_new_game"))
-	session_row.add_child(new_button)
-	var save_button := _make_button(
-		localization.translate("hud.session.save", "Save [Ctrl+S]"), theme, false
-	)
-	_bind_localized(save_button, "hud.session.save", "Save [Ctrl+S]")
-	save_button.pressed.connect(Callable(self, "_on_save_game"))
-	session_row.add_child(save_button)
-	var load_button := _make_button(
-		localization.translate("hud.session.load", "Load [Ctrl+L]"), theme, false
-	)
-	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
-	load_button.pressed.connect(Callable(self, "_on_load_game"))
-	session_row.add_child(load_button)
-	var hint := Label.new()
-	hint.text = localization.translate(
-		"hud.hint.controls",
-		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
-	)
-	_bind_localized(
-		hint,
-		"hud.hint.controls",
-		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
-	)
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color("#bda981"))
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	session_row.add_child(hint)
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 8)
+	bottom_bar.add_child(bottom_row)
 
-	# Bottom-left corner, directly above the toolbar and under the selection
-	# panel, like the reference layout. It keeps its own backdrop.
-	minimap_panel = _make_panel("MinimapPanel", Control.PRESET_BOTTOM_LEFT, 0.0, -264.0, 224.0, -112.0)
+	# Selected-unit info: big portrait plus the detail rows (they scroll rather
+	# than growing the bar on short windows).
+	info_panel = PanelContainer.new()
+	info_panel.name = "InfoPanel"
+	info_panel.custom_minimum_size = Vector2(320, 0)
+	info_panel.add_theme_stylebox_override("panel", ThemeFactory.dark_panel_style())
+	bottom_row.add_child(info_panel)
+	var info_row := HBoxContainer.new()
+	info_row.add_theme_constant_override("separation", 8)
+	info_panel.add_child(info_row)
+	portrait = PortraitView.new()
+	portrait.custom_minimum_size = Vector2(84, 84)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	info_row.add_child(portrait)
+	var info_scroll := ScrollContainer.new()
+	info_scroll.name = "SelectionScroll"
+	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	info_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_row.add_child(info_scroll)
+	var info_column := VBoxContainer.new()
+	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_column.add_theme_constant_override("separation", 2)
+	info_scroll.add_child(info_column)
+	var left_title := Label.new()
+	_bind_localized(left_title, "hud.selection.title", "— SELECTED VILLAGER —")
+	left_title.add_theme_font_size_override("font_size", 12)
+	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	left_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_column.add_child(left_title)
+	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
+		var label := Label.new()
+		label.text = ""
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(0, 0)
+		label.add_theme_font_size_override("font_size", 13)
+		left_labels[key] = label
+		info_column.add_child(label)
+	health_bar = ProgressBar.new()
+	health_bar.name = "SelectionHealthBar"
+	health_bar.min_value = 0.0
+	health_bar.max_value = 100.0
+	health_bar.show_percentage = false
+	health_bar.custom_minimum_size = Vector2(0, 10)
+	health_bar.visible = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = ThemeFactory.SUCCESS
+	health_bar.add_theme_stylebox_override("fill", fill)
+	health_bar.add_theme_stylebox_override("background", ThemeFactory.dark_panel_style())
+	info_column.add_child(health_bar)
+
+	# Building choice: category tabs over a wrapping strip of icon tiles.
+	var build_area := VBoxContainer.new()
+	build_area.name = "BuildArea"
+	build_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_area.add_theme_constant_override("separation", 4)
+	bottom_row.add_child(build_area)
+	var tab_row := HBoxContainer.new()
+	tab_row.name = "BuildTabs"
+	tab_row.add_theme_constant_override("separation", 3)
+	build_area.add_child(tab_row)
+	for tab: Array in BuildCategories.TABS:
+		var tab_button := _make_button("", theme, true)
+		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
+		tab_button.custom_minimum_size = Vector2(96, 26)
+		tab_button.add_theme_font_size_override("font_size", 12)
+		tab_button.pressed.connect(Callable(self, "set_build_tab").bind(String(tab[0])))
+		build_tab_buttons[String(tab[0])] = tab_button
+		tab_row.add_child(tab_button)
+	build_empty_label = Label.new()
+	build_empty_label.name = "BuildTabEmpty"
+	build_empty_label.visible = false
+	build_empty_label.add_theme_font_size_override("font_size", 12)
+	_bind_localized(build_empty_label, "hud.build.tab.empty", "Nothing to build here yet.")
+	build_area.add_child(build_empty_label)
+	build_menu = HFlowContainer.new()
+	build_menu.name = "BuildMenu"
+	build_menu.add_theme_constant_override("h_separation", 4)
+	build_menu.add_theme_constant_override("v_separation", 4)
+	build_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var build_scroll := ScrollContainer.new()
+	build_scroll.name = "BuildMenuScroll"
+	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	build_scroll.custom_minimum_size = Vector2(0, 96)
+	build_scroll.add_child(build_menu)
+	build_area.add_child(build_scroll)
+
+	# Bottom-left corner, level with the bottom bar, like the reference layout.
+	minimap_panel = _make_panel(
+		"MinimapPanel", Control.PRESET_BOTTOM_LEFT, 0.0, -BOTTOM_H, LEFT_W, 0.0
+	)
 	minimap = Minimap.new()
 	minimap.name = "Minimap"
 	minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	minimap.offset_left = 12.0
-	minimap.offset_top = -258.0
-	minimap.offset_right = 212.0
-	minimap.offset_bottom = -118.0
+	minimap.offset_top = -BOTTOM_H + 8.0
+	minimap.offset_right = LEFT_W - 12.0
+	minimap.offset_bottom = -8.0
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
 	root.add_child(minimap)
 
@@ -457,8 +452,8 @@ func _build_ui() -> void:
 	top_right_column.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top_right_column.offset_left = -486.0
 	top_right_column.offset_right = -252.0
-	top_right_column.offset_top = 52.0
-	top_right_column.offset_bottom = 52.0
+	top_right_column.offset_top = TOP_H + 8.0
+	top_right_column.offset_bottom = TOP_H + 8.0
 	top_right_column.add_theme_constant_override("separation", 6)
 	root.add_child(top_right_column)
 
@@ -473,6 +468,41 @@ func _build_ui() -> void:
 	notification_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notification_box.add_theme_constant_override("separation", 3)
 	top_right_column.add_child(notification_box)
+
+	menu_panel = _make_panel(
+		"SessionMenu", Control.PRESET_TOP_RIGHT, -236.0, TOP_H + 4.0, -8.0, TOP_H + 4.0
+	)
+	menu_panel.visible = false
+	var menu_column := VBoxContainer.new()
+	menu_column.add_theme_constant_override("separation", 4)
+	menu_panel.add_child(menu_column)
+	var new_button := _make_button(localization.translate("hud.session.new", "New"), theme, false)
+	_bind_localized(new_button, "hud.session.new", "New")
+	new_button.pressed.connect(Callable(self, "_on_new_game"))
+	menu_column.add_child(new_button)
+	var save_button := _make_button(
+		localization.translate("hud.session.save", "Save [Ctrl+S]"), theme, false
+	)
+	_bind_localized(save_button, "hud.session.save", "Save [Ctrl+S]")
+	save_button.pressed.connect(Callable(self, "_on_save_game"))
+	menu_column.add_child(save_button)
+	var load_button := _make_button(
+		localization.translate("hud.session.load", "Load [Ctrl+L]"), theme, false
+	)
+	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
+	load_button.pressed.connect(Callable(self, "_on_load_game"))
+	menu_column.add_child(load_button)
+	var hint := Label.new()
+	_bind_localized(
+		hint,
+		"hud.hint.controls",
+		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
+	)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(200, 0)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color("#bda981"))
+	menu_column.add_child(hint)
 
 	drag_overlay = DragSelectionOverlay.new()
 	drag_overlay.name = "DragSelectionOverlay"
@@ -568,8 +598,19 @@ func _populate_build_menu() -> void:
 	var theme: Theme = ThemeFactory.button_theme()
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button(_building_button_text(definition), theme, true)
-		button.custom_minimum_size = Vector2(0, 32)
+		button.custom_minimum_size = Vector2(96, 96)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size", 11)
+		button.tooltip_text = definition.description
+		var art: Texture2D = AssetTextures.load_optional(
+			"res://assets/buildings/%s.png" % definition.id
+		)
+		if art != null:
+			button.icon = art
+			button.expand_icon = true
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			button.add_theme_constant_override("icon_max_width", 44)
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
@@ -1196,6 +1237,11 @@ func _on_building_placed(_building_id: int, _definition_id: String) -> void:
 func _on_building_completed(_building_id: int) -> void:
 	_update_building_panel()
 	minimap.refresh()
+
+
+func _on_menu_toggled(open: bool) -> void:
+	if menu_panel != null:
+		menu_panel.visible = open
 
 
 func _on_stop_command() -> void:

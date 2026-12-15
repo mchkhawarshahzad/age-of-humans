@@ -171,8 +171,10 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 		hud.notification_box.get_parent() == hud.top_right_column,
 		"notifications stack under the objectives"
 	)
-	var tabs: GridContainer = hud.build_tab_buttons["all"].get_parent() as GridContainer
-	a.check(tabs != null and tabs.columns == 2, "build tabs use a two-column grid")
+	a.check(
+		hud.bottom_bar.is_ancestor_of(hud.build_tab_buttons["all"]),
+		"build tabs live in the bottom bar"
+	)
 	for tab: Array in BuildCategories.TABS:
 		var button: Button = hud.build_tab_buttons[String(tab[0])] as Button
 		a.check(not button.clip_text, "tab %s is not clipped" % String(tab[0]))
@@ -208,7 +210,45 @@ func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
 			not hud.right_panel.get_global_rect().intersects(map_rect),
 			"%s: construction panel does not overlap the minimap" % viewport_size
 		)
-		var scroll: ScrollContainer = hud.left_panel.get_node("SelectionScroll") as ScrollContainer
-		a.check(scroll != null and scroll.size.y > 0, "%s: selection area stays visible" % viewport_size)
+		a.check(hud.info_panel.size.y > 0, "%s: info panel stays visible" % viewport_size)
+		a.check(
+			hud.bottom_bar.get_global_rect().encloses(hud.info_panel.get_global_rect()),
+			"%s: info panel sits inside the bottom bar" % viewport_size
+		)
+		a.check(
+			not hud.right_panel.get_global_rect().intersects(hud.bottom_bar.get_global_rect()),
+			"%s: details panel stops above the bottom bar" % viewport_size
+		)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await session.get_tree().process_frame
+
+
+func run_top_and_bottom(a: TestAssertions, session: GameSession) -> void:
+	a.section("Top bar and bottom bar rework")
+	var hud: HUD = session.hud
+	for speed: float in [0.0, 1.0, 2.0, 4.0]:
+		a.check(hud.speed_buttons.has(speed), "speed %s button exists" % speed)
+		a.check(
+			hud.top_bar.is_ancestor_of(hud.speed_buttons[speed]),
+			"speed %s button is in the top bar" % speed
+		)
+	a.check(hud.top_bar.is_ancestor_of(hud.banner_label), "top bar shows the banner")
+	a.check(hud.menu_panel != null and not hud.menu_panel.visible, "session menu starts closed")
+	hud.menu_button.button_pressed = true
+	hud.menu_button.toggled.emit(true)
+	a.check(hud.menu_panel.visible, "menu button opens the session menu")
+	hud.menu_button.button_pressed = false
+	hud.menu_button.toggled.emit(false)
+	a.check(not hud.menu_panel.visible, "menu button closes the session menu")
+	a.check(hud.bottom_bar.is_ancestor_of(hud.build_menu), "build tiles live in the bottom bar")
+	a.check(hud.bottom_bar.is_ancestor_of(hud.portrait), "portrait lives in the bottom info panel")
+	a.check(hud.info_panel.is_ancestor_of(hud.left_labels["name"]), "selection rows are in the info panel")
+	for tool_id: int in [
+		GameEnums.Tool.SELECT, GameEnums.Tool.MOVE, GameEnums.Tool.GATHER, GameEnums.Tool.BUILD
+	]:
+		a.check(hud.tool_buttons.has(tool_id), "tool %d has a command button" % tool_id)
+		a.check(hud.left_panel.is_ancestor_of(hud.tool_buttons[tool_id]), "tool %d is in the command panel" % tool_id)
+	a.check(hud.command_buttons.has("cancel"), "command panel has Cancel")
+	var tile: Button = hud.build_buttons["house"] as Button
+	a.check(tile.custom_minimum_size.x >= 90.0, "build tiles are icon-sized")
+	a.check(tile.icon != null, "house tile shows its artwork")

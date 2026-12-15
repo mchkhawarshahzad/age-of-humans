@@ -16,6 +16,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var original_log_visibility: bool = hud.notification_history_label.visible
 	hud.workplace_info_label.text = "Workplace: Bakery\nProfession: baker · Output: bread\nWorkers: 2/2 · Progress: 99%\nProduced: 100\nShift 06:00–18:00 · On shift\nTime 10:00"
 	hud.notification_history_label.visible = true
+	# The details column no longer holds the build list, so make the log tall
+	# enough to guarantee overflow at every tested window size.
+	var original_log_height: float = hud.notification_history_label.custom_minimum_size.y
+	hud.notification_history_label.custom_minimum_size = Vector2(0, 420)
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	for viewport_size: Vector2 in [Vector2(1280, 720), Vector2(1366, 768), Vector2(1024, 600)]:
 		root.size = viewport_size
@@ -84,14 +88,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		not hud.right_panel.get_global_rect().intersects(hud.minimap.get_global_rect()),
 		"Spanish construction panel does not overlap minimap"
 	)
-	var toolbar_rect: Rect2 = hud.bottom_bar.get_global_rect()
+	var toolbar_rect: Rect2 = hud.left_panel.get_global_rect()
 	for button: Button in hud.tool_buttons.values():
 		a.check(
 			toolbar_rect.encloses(button.get_global_rect()),
-			"Spanish tool button remains inside toolbar at 1024x600"
+			"Spanish tool button remains inside the command panel at 1024x600"
 		)
 	hud.set_locale("en")
 	hud.workplace_info_label.text = original_workplace_text
 	hud.notification_history_label.visible = original_log_visibility
+	hud.notification_history_label.custom_minimum_size = Vector2(0, original_log_height)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await session.get_tree().process_frame

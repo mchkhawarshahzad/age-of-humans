@@ -149,6 +149,9 @@
     "hud.command.build": "Construir",
     "hud.command.repair": "Reparar",
     "hud.command.stop": "Detener",
-    "hud.command.repair_soon": "Reparar aún no está disponible."
+    "hud.command.repair_soon": "Reparar aún no está disponible.",
+    "hud.menu": "Menú",
+    "hud.details.title": "— DETALLES —",
+    "hud.banner": "AGE OF HUMANS"
   }
 }

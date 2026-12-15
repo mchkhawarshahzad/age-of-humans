@@ -63,20 +63,22 @@ func _draw() -> void:
 		return
 	var w: float = size.x
 	var h: float = size.y
+	var k: float = size.x / 44.0
 	var coat: Color = coat_color(profession_id)
 	if group_count > 1:
 		coat = Color("#6b7892")
-		for offset: float in [-9.0, 9.0]:
+		for offset: float in [-9.0 * k, 9.0 * k]:
 			_draw_bust(Vector2(w * 0.5 + offset, h * 0.62), 0.7, coat.darkened(0.25))
 		_draw_bust(Vector2(w * 0.5, h * 0.7), 0.85, coat)
 	else:
 		_draw_bust(Vector2(w * 0.5, h * 0.72), 1.0, coat)
 	if health < 35.0:
-		draw_circle(Vector2(w - 7.0, 7.0), 3.0, ThemeFactory.DANGER)
+		draw_circle(Vector2(w - 7.0 * k, 7.0 * k), 3.0 * k, ThemeFactory.DANGER)
 
 
 func _draw_bust(base: Vector2, scale_factor: float, coat: Color) -> void:
-	var s: float = scale_factor
+	# Shapes are authored for a 44 px frame; scale them to the actual size.
+	var s: float = scale_factor * size.x / 44.0
 	draw_rect(Rect2(base + Vector2(-13, -2) * s, Vector2(26, 16) * s), coat.darkened(0.3))
 	draw_rect(Rect2(base + Vector2(-11, -2) * s, Vector2(22, 14) * s), coat)
 	draw_circle(base + Vector2(0, -12) * s, 9.0 * s, Color("#d9b08a"))
