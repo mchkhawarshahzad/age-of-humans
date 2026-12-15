@@ -146,8 +146,9 @@ func _build_ui() -> void:
 			banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			banner_label.clip_text = true
 			banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			banner_label.add_theme_font_size_override("font_size", 18)
+			banner_label.add_theme_font_size_override("font_size", 16)
 			banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
+			banner_label.add_theme_font_override("font", ThemeFactory.serif_font())
 			top_row.add_child(banner_label)
 		var label := Label.new()
 		label.name = "Top_" + key
@@ -199,6 +200,7 @@ func _build_ui() -> void:
 	_bind_localized(command_title, "hud.command.title", "— COMMANDS —")
 	command_title.add_theme_font_size_override("font_size", 13)
 	command_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	command_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	command_panel.add_child(command_title)
 	var command_grid := GridContainer.new()
 	command_grid.name = "CommandGrid"
@@ -257,6 +259,7 @@ func _build_ui() -> void:
 	_bind_localized(build_title, "hud.details.title", "— DETAILS —")
 	build_title.add_theme_font_size_override("font_size", 13)
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	right_column.add_child(build_title)
 	wall_toggle_button = _make_button(
 		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
@@ -269,6 +272,7 @@ func _build_ui() -> void:
 	_bind_localized(info_title, "hud.building.title", "— SELECTED BUILDING —")
 	info_title.add_theme_font_size_override("font_size", 13)
 	info_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	info_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	right_column.add_child(info_title)
 	building_info_label = Label.new()
 	building_info_label.text = "None"
@@ -365,6 +369,7 @@ func _build_ui() -> void:
 	_bind_localized(left_title, "hud.selection.title", "— SELECTED VILLAGER —")
 	left_title.add_theme_font_size_override("font_size", 12)
 	left_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	left_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	left_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_column.add_child(left_title)
 	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
@@ -608,6 +613,8 @@ func _populate_build_menu() -> void:
 		var art: Texture2D = AssetTextures.load_optional(
 			"res://assets/buildings/%s.png" % definition.id
 		)
+		if art == null:
+			art = BuildingIcons.make(definition.id)
 		if art != null:
 			button.icon = art
 			button.expand_icon = true

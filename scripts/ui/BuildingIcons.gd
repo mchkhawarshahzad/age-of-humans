@@ -1,0 +1,98 @@
+class_name BuildingIcons
+extends RefCounted
+
+## Small code-drawn build-menu icons for buildings that ship no PNG art.
+
+const SIZE: int = 48
+
+static var _cache: Dictionary = {}
+
+
+static func has_icon(definition_id: String) -> bool:
+	return ["farm", "wall", "mill", "granary", "barracks"].has(definition_id)
+
+
+static func make(definition_id: String) -> Texture2D:
+	if not has_icon(definition_id):
+		return null
+	if _cache.has(definition_id):
+		return _cache[definition_id] as Texture2D
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	match definition_id:
+		"farm":
+			_farm(image)
+		"wall":
+			_wall(image)
+		"mill":
+			_mill(image)
+		"granary":
+			_granary(image)
+		"barracks":
+			_barracks(image)
+	var texture := ImageTexture.create_from_image(image)
+	_cache[definition_id] = texture
+	return texture
+
+
+static func _rect(image: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
+	image.fill_rect(Rect2i(x, y, w, h), color)
+
+
+static func _line(image: Image, from: Vector2i, to: Vector2i, color: Color) -> void:
+	var steps: int = maxi(absi(to.x - from.x), absi(to.y - from.y))
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(maxi(1, steps))
+		var p := Vector2i(roundi(lerpf(from.x, to.x, t)), roundi(lerpf(from.y, to.y, t)))
+		if p.x >= 0 and p.y >= 0 and p.x < SIZE and p.y < SIZE:
+			image.set_pixelv(p, color)
+
+
+static func _farm(image: Image) -> void:
+	_rect(image, 4, 10, 40, 32, Color("#5c4126"))
+	for row: int in range(5):
+		var color: Color = Color("#d9b84e") if row % 2 == 0 else Color("#8fb04a")
+		_rect(image, 6, 12 + row * 6, 36, 4, color)
+	_rect(image, 4, 10, 40, 1, Color("#7a5a38"))
+	_rect(image, 4, 41, 40, 1, Color("#3a2a18"))
+
+
+static func _wall(image: Image) -> void:
+	_rect(image, 4, 18, 40, 20, Color("#4b473c"))
+	_rect(image, 5, 19, 38, 18, Color("#a29b88"))
+	for x: int in range(4, 44, 10):
+		_rect(image, x, 12, 6, 7, Color("#a29b88"))
+		_rect(image, x, 12, 6, 1, Color("#4b473c"))
+	for x: int in range(10, 44, 10):
+		_rect(image, x, 19, 1, 18, Color("#6f6a5c"))
+
+
+static func _mill(image: Image) -> void:
+	_rect(image, 17, 20, 14, 24, Color("#4b473c"))
+	_rect(image, 18, 21, 12, 22, Color("#b3aa91"))
+	_rect(image, 15, 16, 18, 6, Color("#8d5e45"))
+	var hub := Vector2i(24, 18)
+	for tip: Vector2i in [Vector2i(6, 2), Vector2i(42, 2), Vector2i(6, 34), Vector2i(42, 34)]:
+		_line(image, hub, tip, Color("#6b4a2e"))
+		_line(image, hub + Vector2i(1, 0), tip + Vector2i(1, 0), Color("#e3d7b3"))
+	_rect(image, 23, 17, 3, 3, Color("#3a2c20"))
+
+
+static func _granary(image: Image) -> void:
+	_rect(image, 6, 22, 36, 20, Color("#3a2c20"))
+	_rect(image, 7, 23, 34, 18, Color("#a07a4a"))
+	for x: int in range(10, 40, 6):
+		_rect(image, x, 23, 1, 18, Color("#7a5a38"))
+	for i: int in range(12):
+		_rect(image, 4 + i, 10 + i, 40 - i * 2, 1, Color("#8d5e45") if i % 2 == 0 else Color("#6e4631"))
+	_rect(image, 20, 30, 8, 12, Color("#3a2c20"))
+
+
+static func _barracks(image: Image) -> void:
+	_rect(image, 5, 22, 38, 20, Color("#2f2a26"))
+	_rect(image, 6, 23, 36, 18, Color("#8f8a7c"))
+	for i: int in range(11):
+		_rect(image, 4 + i, 10 + i, 40 - i * 2, 1, Color("#9c4a42") if i % 2 == 0 else Color("#7a3730"))
+	_rect(image, 20, 30, 8, 12, Color("#3a2c20"))
+	_line(image, Vector2i(36, 40), Vector2i(31, 28), Color("#6b4a2e"))
+	_line(image, Vector2i(31, 40), Vector2i(36, 28), Color("#6b4a2e"))

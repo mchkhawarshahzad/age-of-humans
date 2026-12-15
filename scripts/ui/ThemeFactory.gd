@@ -98,6 +98,16 @@ static func _frame_texture(dark: bool) -> ImageTexture:
 	return texture
 
 
+## Heading font (banner and panel titles); body text keeps the default font
+## because a serif face is too wide for the dense top bar.
+static func serif_font() -> SystemFont:
+	var serif := SystemFont.new()
+	serif.font_names = PackedStringArray(
+		["Liberation Serif", "Times New Roman", "Georgia", "Palatino", "DejaVu Serif", "serif"]
+	)
+	return serif
+
+
 static func button_theme() -> Theme:
 	var theme := Theme.new()
 	var normal := StyleBoxFlat.new()
@@ -124,11 +134,6 @@ static func button_theme() -> Theme:
 	theme.set_color("font_color", "Button", INK)
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
 	theme.set_color("font_pressed_color", "Button", Color.WHITE)
-	var serif := SystemFont.new()
-	serif.font_names = PackedStringArray(
-		["Liberation Serif", "Times New Roman", "Georgia", "Palatino", "DejaVu Serif", "serif"]
-	)
-	theme.default_font = serif
 	theme.set_font_size("font_size", "Button", 14)
 	theme.set_font_size("font_size", "Label", 14)
 	theme.set_color("font_color", "Label", INK)

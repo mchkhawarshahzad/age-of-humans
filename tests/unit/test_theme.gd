@@ -16,4 +16,8 @@ func run(a: TestAssertions) -> void:
 	var image: Image = texture.get_image()
 	a.check(image.get_pixel(2, 20).is_equal_approx(Color("#d8b45c")), "frame has a gold trim line")
 	a.check(ThemeFactory.inset_style() is StyleBoxFlat, "inset bars stay flat")
-	a.check(ThemeFactory.button_theme().default_font != null, "theme sets a serif font")
+	a.check(ThemeFactory.serif_font() != null, "headings have a serif font")
+	for id: String in ["farm", "wall", "mill", "granary", "barracks"]:
+		var icon: Texture2D = BuildingIcons.make(id)
+		a.check(icon != null and icon.get_width() == BuildingIcons.SIZE, "generated icon for %s" % id)
+	a.check(BuildingIcons.make("house") == null, "buildings with art get no generated icon")
