@@ -438,8 +438,26 @@ func _update_selection_panel() -> void:
 		return
 	if _selected_villagers.size() > 1:
 		left_labels["name"].text = "%d villagers selected" % _selected_villagers.size()
-		left_labels["profession"].text = "Group command ready."
-		left_labels["health"].text = ""
+		var health_total: float = 0.0
+		var morale_total: float = 0.0
+		var idle_count: int = 0
+		var valid_count: int = 0
+		for id: Variant in _selected_villagers:
+			var member: Dictionary = population_manager.get_villager_info(int(id))
+			if member.is_empty():
+				continue
+			valid_count += 1
+			health_total += float(member["health"])
+			morale_total += float(member["morale"])
+			if int(member["activity"]) == GameEnums.Activity.IDLE:
+				idle_count += 1
+		left_labels["profession"].text = (
+			"%d idle / %d active" % [idle_count, valid_count - idle_count]
+		)
+		left_labels["health"].text = (
+			"Average health: %d%%    Morale: %d%%"
+			% [int(health_total / maxi(1, valid_count)), int(morale_total / maxi(1, valid_count))]
+		)
 		left_labels["needs"].text = ""
 		left_labels["task"].text = "Left-drag to select; right-click to move."
 		left_labels["movement"].text = ""

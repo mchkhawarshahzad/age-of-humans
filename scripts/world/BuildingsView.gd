@@ -13,6 +13,7 @@ var keep_texture: Texture2D = null
 var house_texture: Texture2D = null
 var woodcutter_texture: Texture2D = null
 var storage_texture: Texture2D = null
+var workplace_textures: Dictionary = {}
 
 # Cardinal bits are in world coordinates; camera rotation does not affect them.
 const WALL_NORTH: int = 1
@@ -32,6 +33,10 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 	house_texture = AssetTextureLoader.load_optional("res://assets/buildings/house.png")
 	woodcutter_texture = AssetTextureLoader.load_optional("res://assets/buildings/woodcutter.png")
 	storage_texture = AssetTextureLoader.load_optional("res://assets/buildings/storage.png")
+	for id: String in ["bakery", "smithy", "quarry", "iron_mine", "market"]:
+		workplace_textures[id] = AssetTextureLoader.load_optional(
+			"res://assets/buildings/%s.png" % id
+		)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
@@ -98,7 +103,8 @@ func _draw() -> void:
 			if artwork != null:
 				# Rotate sprite with the building, then restore transform before selection.
 				draw_set_transform(rect.get_center(), float(instance.rotation) * PI * 0.5)
-				draw_texture_rect(artwork, Rect2(-rect.size * 0.5, rect.size), false)
+				var artwork_size: Vector2 = get_artwork_size(rect.size, instance.rotation)
+				draw_texture_rect(artwork, Rect2(-artwork_size * 0.5, artwork_size), false)
 				draw_set_transform(Vector2.ZERO)
 			elif definition.id == "keep":
 				_draw_keep(rect)
@@ -106,6 +112,12 @@ func _draw() -> void:
 				_draw_building(rect, base_color)
 		if instance.id == selected_building_id:
 			draw_rect(rect.grow(3.0), Color("#f0d98a"), false, 2.0)
+
+
+static func get_artwork_size(rotated_size: Vector2, rotation: int) -> Vector2:
+	if rotation % 2 != 0:
+		return Vector2(rotated_size.y, rotated_size.x)
+	return rotated_size
 
 
 func get_building_texture(definition_id: String) -> Texture2D:
@@ -119,7 +131,7 @@ func get_building_texture(definition_id: String) -> Texture2D:
 		"storage":
 			return storage_texture
 		_:
-			return null
+			return workplace_textures.get(definition_id, null) as Texture2D
 
 
 func _draw_keep(rect: Rect2) -> void:

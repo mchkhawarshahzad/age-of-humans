@@ -12,6 +12,35 @@ class CenterRecorder:
 
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Interactive minimap pan")
+	var ids: Array = session.population_manager.villagers.keys()
+	if ids.size() >= 2:
+		var first: VillagerData = session.population_manager.get_villager_data(int(ids[0]))
+		var second: VillagerData = session.population_manager.get_villager_data(int(ids[1]))
+		var old_first: float = first.health
+		var old_second: float = second.health
+		first.health = 40.0
+		second.health = 80.0
+		session.hud._on_selection_changed([ids[0], ids[1]], -1)
+		a.check(
+			session.hud.left_labels["health"].text.contains("60%"),
+			"group selection shows average health"
+		)
+		a.check(
+			session.hud.left_labels["profession"].text.contains("idle"),
+			"group selection shows activity counts"
+		)
+		first.health = 20.0
+		session.hud._on_villager_state_changed(int(ids[0]))
+		a.check(
+			session.hud.left_labels["health"].text.contains("50%"),
+			"group feedback refreshes on state change"
+		)
+		first.health = old_first
+		second.health = old_second
+		session.hud._on_selection_changed([], -1)
+		a.equal(
+			session.hud.left_labels["health"].text, "", "clearing selection clears group feedback"
+		)
 	var minimap: Minimap = session.hud.minimap
 	a.check(minimap != null, "HUD exposes a minimap")
 	if minimap == null:

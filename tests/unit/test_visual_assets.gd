@@ -8,15 +8,32 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Optional settlement artwork")
 	var building_view: BuildingsView = session.world_view.buildings_view
 	var resource_view: ResourceNodeView = session.world_view.resource_node_view
-	for id: String in ["keep", "house", "woodcutter", "storage"]:
+	for id: String in [
+		"keep",
+		"house",
+		"woodcutter",
+		"storage",
+		"bakery",
+		"smithy",
+		"quarry",
+		"iron_mine",
+		"market"
+	]:
 		var texture: Texture2D = building_view.get_building_texture(id)
 		a.check(texture != null, "%s artwork loads" % id)
 		if texture != null:
-			a.equal(texture.get_width(), 256, "%s artwork width" % id)
+			a.equal(texture.get_width(), 384 if id == "market" else 256, "%s artwork width" % id)
 			a.equal(texture.get_height(), 256, "%s artwork height" % id)
 	a.check(
 		building_view.get_building_texture("unknown") == null, "other buildings retain fallback"
 	)
+	for rotation: int in range(4):
+		var footprint: Vector2 = Vector2(96, 64) if rotation % 2 == 0 else Vector2(64, 96)
+		a.equal(
+			BuildingsView.get_artwork_size(footprint, rotation),
+			Vector2(96, 64),
+			"rectangular artwork fits its rotated footprint at orientation %d" % rotation
+		)
 	a.check(resource_view.oak_texture != null, "oak artwork loads")
 	if resource_view.oak_texture != null:
 		a.equal(resource_view.oak_texture.get_width(), 256, "oak artwork width")
@@ -38,6 +55,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"res://assets/buildings/house.png",
 		"res://assets/buildings/woodcutter.png",
 		"res://assets/buildings/storage.png",
+		"res://assets/buildings/bakery.png",
+		"res://assets/buildings/smithy.png",
+		"res://assets/buildings/quarry.png",
+		"res://assets/buildings/iron_mine.png",
+		"res://assets/buildings/market.png",
 		"res://assets/terrain/oak.png"
 	]:
 		# The hand-packed PCK contains source PNGs. Editor exports may use
@@ -60,7 +82,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		house.rotation = rotation
 		house.state = GameEnums.BuildingState.COMPLETE
 		buildings.append(house)
-	for id: String in ["woodcutter", "storage"]:
+	for id: String in [
+		"woodcutter", "storage", "bakery", "smithy", "quarry", "iron_mine", "market"
+	]:
 		for rotation: int in range(4):
 			var workplace := BuildingInstance.new()
 			workplace.definition_id = id
@@ -86,6 +110,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view.house_texture = null
 	view.woodcutter_texture = null
 	view.storage_texture = null
+	view.workplace_textures.clear()
+	for id: String in ["bakery", "smithy", "quarry", "iron_mine", "market"]:
+		a.check(view.get_building_texture(id) == null, "%s has a procedural fallback" % id)
 	a.check(view.get_building_texture("woodcutter") == null, "woodcutter has a procedural fallback")
 	a.check(view.get_building_texture("storage") == null, "storehouse has a procedural fallback")
 	view.queue_redraw()
