@@ -30,7 +30,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			0.001,
 			"orientation %d leaves villager world X unchanged" % orientation
 		)
-		session.camera_controller.rotate(1)
+		session.camera_controller.rotate_camera(1)
 	await session.get_tree().process_frame
 	session.camera_controller.set_orientation(0)
 

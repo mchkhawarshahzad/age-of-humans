@@ -1,6 +1,6 @@
 # Tests
 
-Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **501 checks, 0 failures**.
+Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **509 checks, 0 failures**.
 
 Run from the project root:
 

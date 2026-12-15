@@ -406,7 +406,7 @@ func _on_rotate_building() -> void:
 
 
 func _on_rotate_camera(direction: int) -> void:
-	camera_controller.rotate(direction)
+	camera_controller.rotate_camera(direction)
 
 
 func serialize() -> Dictionary:
