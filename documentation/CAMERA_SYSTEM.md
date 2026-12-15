@@ -2,7 +2,7 @@
 
 ## Four orientations
 
-`CameraController` extends `Camera2D` and uses discrete 0° / 90° / 180° / 270° rotations. Godot 4.8 defaults `Camera2D.ignore_rotation` to `true`; the controller explicitly sets it to `false` after inspecting the engine source. `Q` / `E` rotate through the four states and emit `camera_orientation_changed`.
+`CameraController` extends `Camera2D` and uses discrete 0° / 90° / 180° / 270° rotations. Godot 4.8 defaults `Camera2D.ignore_rotation` to `true`; the controller explicitly sets it to `false` after inspecting the engine source. `Q` / `E` rotate through the four states and emit `camera_orientation_changed`. The discrete method is named `rotate_camera` to avoid conflicting with the inherited `Node2D.rotate` method; building placement retains its separate `rotate` command.
 
 ## Coordinate conversion
 

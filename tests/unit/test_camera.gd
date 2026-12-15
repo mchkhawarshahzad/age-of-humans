@@ -10,6 +10,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var hud_rect: Rect2 = hud.top_bar.get_global_rect()
 	a.check(hud is CanvasLayer, "HUD is a fixed-screen CanvasLayer")
 
+	# Camera2D inherits Node2D.rotate(float), so the discrete RTS command has
+	# its own name and must remain wired through the EventBus in both directions.
+	camera.set_orientation(0)
+	camera.rotate_camera(1)
+	a.equal(camera.orientation, 1, "camera rotation command turns one quarter clockwise")
+	camera.rotate_camera(-1)
+	a.equal(camera.orientation, 0, "camera rotation command turns one quarter counterclockwise")
+	camera.rotate_camera(-1)
+	a.equal(camera.orientation, 3, "counterclockwise rotation wraps around")
+	camera.rotate_camera(0)
+	a.equal(camera.orientation, 3, "zero direction keeps the current orientation")
+	var event_bus: Node = TestAssertions.autoload("EventBus")
+	event_bus.emit_signal("command_rotate_camera", 1)
+	a.equal(camera.orientation, 0, "camera command signal wraps clockwise through GameSession")
+	event_bus.emit_signal("command_rotate_camera", -1)
+	a.equal(
+		camera.orientation, 3, "camera command signal rotates counterclockwise through GameSession"
+	)
+	camera.set_orientation(0)
+
 	for orientation: int in range(4):
 		camera.set_orientation(orientation)
 		await session.get_tree().process_frame
@@ -75,6 +95,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(free_cell.x >= 0, "found a free grass cell for placement test")
 	if free_cell.x >= 0:
 		session.placement_manager.begin("house")
+		var before_rotation: int = camera.orientation
+		event_bus.emit_signal("command_rotate_building")
+		a.equal(
+			session.placement_manager.rotation,
+			1,
+			"building rotation command still rotates placement"
+		)
+		a.equal(camera.orientation, before_rotation, "building rotation does not rotate the camera")
 		for orientation: int in range(4):
 			camera.set_orientation(orientation)
 			await session.get_tree().process_frame

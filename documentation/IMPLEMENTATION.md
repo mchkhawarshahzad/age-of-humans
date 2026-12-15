@@ -43,6 +43,10 @@ All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gd
 - Save schema remains **version 1**. `SaveValidator` validates an optional `workplaces` section; older valid saves without it still load.
 - `export_presets.cfg` sets `binary_format/embed_pck=true` and `include_filter="*.json"` so the self-contained executable embeds the PCK and all versioned JSON data.
 
+## Camera rotation method compatibility
+
+The discrete camera command is `rotate_camera(int)`, avoiding a name conflict with `Node2D.rotate(float)`. Camera input and the scripted playthrough call the new method; building placement continues to use its separate `rotate()` method. The source and isolated PCK suites each passed **509 checks, 0 failures**, including both camera command directions, wrapping and the building rotation command. Validation was headless.
+
 ## Prototype 0.3 initial settlement sprites
 
 The keep, house and oak use AI-generated transparent PNG sprites created for this project. They load as imported textures in editor builds and as raw PNGs in the hand-packed PCK; missing assets fall back to procedural drawing. House sprites rotate with building orientation, tree appearance follows the calendar tint, and neither sprite selection nor shading changes game or save state. Most art remains procedural, and this sprite pass needs a graphical playtest and editor-export verification. Source and isolated PCK suites both passed **501 checks, 0 failures**; the global class cache has 75 classes. The PCK packer now explicitly includes the hidden global class cache and fails if it is missing. Earlier packed tests ran from the checkout and could accidentally use its cache; `tests/test_packed.sh` now runs the packaged suite from an empty working directory.
@@ -122,6 +126,6 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 
 ## Status
 
-- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 501-check current source/isolated-PCK suite, 500-villager benchmark, save/load compatibility.
+- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 509-check current source/isolated-PCK suite, 500-villager benchmark, save/load compatibility.
 - **Partially implemented:** graphical export and verification, personal profession schedules, selection feedback richness, localization coverage.
 - **Deferred:** out-of-scope systems listed in `GDD.md` and `ROADMAP.md`.

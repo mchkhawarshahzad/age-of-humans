@@ -111,7 +111,7 @@ func set_orientation(new_orientation: int, emit_event: bool = true) -> void:
 		EventBus.camera_orientation_changed.emit(orientation, rotation)
 
 
-func rotate(direction: int) -> void:
+func rotate_camera(direction: int) -> void:
 	set_orientation(orientation + signi(direction))
 
 
