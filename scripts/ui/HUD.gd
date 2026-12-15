@@ -423,12 +423,32 @@ func _update_top_bar() -> void:
 	)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
-		top_labels[key].text = "%s  %d" % [key.capitalize(), int(inventory.get(key, 0))]
+		top_labels[key].text = (
+			"%s  %d"
+			% [
+				localization.translate("hud.top." + key, key.capitalize()),
+				int(inventory.get(key, 0))
+			]
+		)
 	top_labels["speed"].text = (
-		"%s  %s"
-		% [localization.translate("hud.top.speed", "Speed"), SimulationManager.get_speed_label()]
+		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]
 	)
 	_update_speed_buttons()
+
+
+func _localized_speed_label() -> String:
+	if SimulationManager.paused:
+		return localization.translate("hud.speed.label_paused", "Paused")
+	var speed: float = SimulationManager.speed
+	if is_equal_approx(speed, 1.0):
+		return localization.translate("hud.speed.label_normal", "Normal")
+	if is_equal_approx(speed, 2.0):
+		return localization.translate("hud.speed.label_fast", "Fast")
+	if is_equal_approx(speed, 4.0):
+		return localization.translate("hud.speed.label_very_fast", "Very fast")
+	return localization.translate("hud.speed.label_custom", "{speed}x").replace(
+		"{speed}", "%0.1f" % speed
+	)
 
 
 func _update_selection_panel() -> void:

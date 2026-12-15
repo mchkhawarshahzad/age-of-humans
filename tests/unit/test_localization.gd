@@ -67,6 +67,31 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 
 	var original_strings: Dictionary = session.hud.localization.strings.duplicate(true)
+	var original_simulation: Dictionary = SimulationManager.serialize()
+	for key: String in ["wood", "stone", "food", "iron", "gold"]:
+		session.hud.localization.strings["hud.top." + key] = "Localized " + key
+	session.hud.localization.strings["hud.speed.label_paused"] = "Stopped"
+	session.hud.localization.strings["hud.speed.label_normal"] = "One"
+	session.hud.localization.strings["hud.speed.label_fast"] = "Two"
+	session.hud.localization.strings["hud.speed.label_very_fast"] = "Four"
+	session.hud.localization.strings["hud.speed.label_custom"] = "rate {speed}"
+	session.hud._update_top_bar()
+	for key: String in ["wood", "stone", "food", "iron", "gold"]:
+		a.check(
+			session.hud.top_labels[key].text.begins_with("Localized " + key),
+			"%s counter uses active catalog on refresh" % key
+		)
+	SimulationManager.set_paused(true)
+	a.check(
+		session.hud.top_labels["speed"].text.ends_with("Stopped"), "paused speed label is localized"
+	)
+	for item: Array in [[1.0, "One"], [2.0, "Two"], [4.0, "Four"], [1.5, "rate 1.5"]]:
+		SimulationManager.set_speed(float(item[0]))
+		a.check(
+			session.hud.top_labels["speed"].text.ends_with(String(item[1])),
+			"speed label uses catalog for %s" % str(item[0])
+		)
+	SimulationManager.restore(original_simulation)
 	session.hud.localization.strings["hud.selection.group.other"] = "Group={count}"
 	session.hud.localization.strings["hud.selection.activity"] = "Idle={idle}; busy={active}"
 	session.hud.localization.strings["hud.selection.group_health"] = "H={health}; M={morale}"
@@ -83,4 +108,5 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"group health uses catalog placeholders"
 		)
 	session.hud.localization.strings = original_strings
+	session.hud._update_top_bar()
 	session.hud._on_selection_changed([], -1)
