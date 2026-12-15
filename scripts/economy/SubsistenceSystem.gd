@@ -9,7 +9,8 @@ var population_manager: Node = null
 var season_manager: SeasonManager = null
 var calendar_manager: CalendarManager = null
 var config: ConfigRepository = null
-var _food_per_villager: int = 1
+var _food_per_villager: float = 1.0
+var _hunger_carry: float = 0.0
 var _shortage_health_loss: float = 2.0
 
 
@@ -25,8 +26,15 @@ func setup(
 	season_manager = seasons
 	calendar_manager = calendar
 	config = game_config
-	_food_per_villager = maxi(0, config.get_int("economy.food_per_villager_per_day", 1))
+	_food_per_villager = maxf(0.0, config.get_float("economy.food_per_villager_per_day", 1.0))
 	_shortage_health_loss = maxf(0.0, config.get_float("economy.food_shortage_health_loss", 2.0))
+
+
+func set_food_rate(rations_per_villager_per_day: float) -> float:
+	var previous: float = _food_per_villager
+	_food_per_villager = maxf(0.0, rations_per_villager_per_day)
+	_hunger_carry = 0.0
+	return previous
 
 
 func on_day_passed(day: int, season_id: String, year: int) -> void:
@@ -34,7 +42,10 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 		return
 	var population_count: int = int(population_manager.call("get_population_count"))
 	var modifier: float = season_manager.get_modifier("food_consumption", 1.0)
-	var needed: int = int(ceil(float(population_count * _food_per_villager) * modifier))
+	# Fractional appetite accumulates until a whole ration is due.
+	_hunger_carry += float(population_count) * _food_per_villager * modifier
+	var needed: int = int(floor(_hunger_carry + 0.0001))
+	_hunger_carry -= float(needed)
 	if needed <= 0:
 		return
 	var total_days: int = calendar_manager.clock.total_days if calendar_manager != null else 0

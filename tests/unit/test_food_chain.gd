@@ -93,12 +93,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	resources.debit("food", resources.get_quantity("food"), "test:clear_food")
 	resources.credit("bread", 3, "test:add_bread")
 	a.equal(resources.get_ration_total(), resources.get_quantity("bread") * 3, "only bread remains")
+	var previous_rate: float = session.subsistence_system.set_food_rate(1.0)
 	var bread_start: int = resources.get_quantity("bread")
 	session.subsistence_system.on_day_passed(1, "spring", 1)
 	a.equal(resources.get_quantity("bread"), bread_start - 2, "five rations eat two loaves")
 	var bread_after: int = resources.get_quantity("bread")
 	session.subsistence_system.on_day_passed(1, "spring", 1)
 	a.equal(resources.get_quantity("bread"), bread_after, "a day is only eaten once")
+	session.subsistence_system.set_food_rate(previous_rate)
 
 	# Objectives.
 	var objectives: ObjectiveManager = session.hud.objective_manager
