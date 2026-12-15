@@ -6,6 +6,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Versioned save, restore and invalid-file handling")
 	session.camera_controller.set_orientation(2)
 	session.calendar_manager.advance_days(30)
+	# Save outside the default 06:00–18:00 shift to exercise the time boundary.
+	session.calendar_manager.clock.restore(session.calendar_manager.clock.total_days, 0.8)
 	session.selection_controller.clear_selection()
 	var before: Dictionary = session.serialize()
 	var before_snapshot: Dictionary = session.get_debug_snapshot()
@@ -64,6 +66,23 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		int(before["calendar"]["total_days"]),
 		"calendar day counter restored"
 	)
+	a.approx(
+		float(after["calendar"]["day_progress"]),
+		0.8,
+		0.0001,
+		"off-shift time of day survives save/load"
+	)
+	var bakery_id: int = -1
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "bakery" and instance.is_complete():
+			bakery_id = instance.id
+			break
+	a.check(bakery_id >= 0, "bakery fixture restored")
+	if bakery_id >= 0:
+		a.check(
+			not bool(session.workplace_system.get_workplace_info(bakery_id).get("on_shift", true)),
+			"workplace remains off shift after save/load"
+		)
 	a.equal(
 		String(after["calendar"]["season"]), String(before["calendar"]["season"]), "season restored"
 	)

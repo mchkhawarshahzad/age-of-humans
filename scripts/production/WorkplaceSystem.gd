@@ -16,6 +16,7 @@ var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
 var resource_manager: ResourceManager = null
 var season_manager: SeasonManager = null
+var calendar_manager: CalendarManager = null
 var _workplaces: Array[Dictionary] = []
 var assignments: Dictionary = {}
 var _progress: Dictionary = {}
@@ -29,7 +30,8 @@ func setup(
 	population: PopulationManager,
 	buildings: BuildingManager,
 	resources: ResourceManager,
-	seasons: SeasonManager
+	seasons: SeasonManager,
+	calendar: CalendarManager
 ) -> void:
 	definitions.clear()
 	for definition: WorkplaceDefinition in workplace_definitions:
@@ -40,6 +42,7 @@ func setup(
 	building_manager = buildings
 	resource_manager = resources
 	season_manager = seasons
+	calendar_manager = calendar
 	if (
 		building_manager != null
 		and not building_manager.is_connected(
@@ -199,6 +202,14 @@ func get_workplace_info(building_id: int) -> Dictionary:
 		"progress": get_progress(building_id),
 		"cycle_seconds": definition.cycle_seconds,
 		"produced": int(_produced.get(str(building_id), 0)),
+		"shift_start_hour": definition.shift_start_hour,
+		"shift_end_hour": definition.shift_end_hour,
+		"on_shift":
+		(
+			definition.is_on_shift(calendar_manager.clock.get_day_progress())
+			if calendar_manager != null and calendar_manager.clock != null
+			else false
+		),
 	}
 
 
@@ -250,8 +261,8 @@ func unassign(villager_id: int) -> bool:
 	return true
 
 
-func on_simulation_tick(delta: float) -> void:
-	if resource_manager == null or definitions.is_empty():
+func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day: float) -> void:
+	if resource_manager == null or population_manager == null or definitions.is_empty():
 		return
 	var seasonal_rate: float = (
 		season_manager.get_modifier("production_speed", 1.0) if season_manager != null else 1.0
@@ -278,13 +289,15 @@ func on_simulation_tick(delta: float) -> void:
 				active_workers += 1
 		if active_workers == 0:
 			continue
+		var active_seconds: float = definition.work_seconds(
+			start_day_progress, delta, seconds_per_day
+		)
+		if active_seconds <= 0.0:
+			continue
 		var cycle: float = definition.cycle_seconds
 		var current: float = get_progress(building_id)
 		current += (
-			maxf(0.0, delta)
-			* definition.work_rate
-			* maxf(0.0, seasonal_rate)
-			* float(active_workers)
+			active_seconds * definition.work_rate * maxf(0.0, seasonal_rate) * float(active_workers)
 		)
 		var cycles: int = 0
 		while current >= cycle and cycles < 4:

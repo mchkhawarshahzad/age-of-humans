@@ -46,7 +46,7 @@ See `PROTOTYPE_02.md` for the full milestone report and exact validation command
 
 1. Graphical windowed verification on an X11/Wayland host with an OpenGL-enabled Godot 4.8 build; capture screenshots and verify HUD/minimap/production visuals.
 2. Original sprite and audio pass while preserving the procedural fallback and MIT-clean asset policy.
-3. Daily profession schedules, hauling to storehouses, storage capacity, and richer selection feedback.
+3. Workplace production shifts (implemented for the five linked recipes), personal profession routines, hauling to storehouses, storage capacity, and richer selection feedback.
 4. Expanded localization coverage, pluralization, and locale switching UI.
 5. More scalable pathfinding and workplace assignment benchmarks beyond 500 villagers.
 6. Wall connectivity visuals (implemented procedurally for completed cardinal neighbors; graphical verification pending), repair/upgrade chains, and flexible-castle layout tools; combat remains deferred.
@@ -54,5 +54,5 @@ See `PROTOTYPE_02.md` for the full milestone report and exact validation command
 ## Status labels
 
 - **Implemented:** phases 1–8 and the completed portions of phases 9–10.
-- **Partially implemented:** graphical export and visual verification, daily profession schedules, selection feedback richness, locale coverage.
+- **Partially implemented:** graphical export and visual verification, personal profession schedules, selection feedback richness, locale coverage.
 - **Deferred:** full military combat, enemy AI, multiplayer, advanced diplomacy, complete tech tree, full lifecycle, complete food chains, campaign, procedural historical scenarios, final sprite/audio production.

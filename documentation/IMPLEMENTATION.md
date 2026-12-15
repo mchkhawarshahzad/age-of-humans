@@ -25,11 +25,11 @@ Because template builds do not scan the editor filesystem, `tools/prepare_headle
 - **Buildings / construction:** `BuildingDefinition.gd`, `BuildingInstance.gd`, `BuildingManager.gd`, `PlacementManager.gd`, `PlacementPreview.gd`, `ConstructionManager.gd`.
 - **Camera / input / UI:** `CameraCoordinates.gd`, `CameraController.gd`, `SelectionController.gd`, `InputRouter.gd`, `HUD.gd`, `Minimap.gd`, `NotificationLog.gd`, `ThemeFactory.gd`, `DragSelectionOverlay.gd`.
 - **Scenes:** `scenes/main/Main.tscn`, `scenes/units/Villager.tscn`, `scenes/world/WorldView.tscn`, `scenes/interface/HUD.tscn`.
-- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 14 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
+- **Tests:** `tests/TestAssertions.gd`, `tests/Tests.tscn`, `tests/run_tests.gd`, 15 unit suites, 2 integration suites, `tests/Benchmark.tscn` / `benchmark_population.gd`.
 - **Tools / build:** `tools/prepare_headless_cache.py`, `tools/pack_pck.gd`, `build/run-linux.sh`, `build/README.md`.
 - **Documentation:** this directory's 12-document set, including `PROTOTYPE_02.md`.
 
-All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **79 files unchanged**.
+All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gdformat` 4.8.0; `gdformat --check` reports **80 files unchanged**.
 
 ## Prototype 0.2 implementation notes
 
@@ -43,9 +43,9 @@ All GDScript files in `scripts/`, `tests/`, and `tools/` are normalized with `gd
 - Save schema remains **version 1**. `SaveValidator` validates an optional `workplaces` section; older valid saves without it still load.
 - `export_presets.cfg` sets `binary_format/embed_pck=true` and `include_filter="*.json"` so the self-contained executable embeds the PCK and all versioned JSON data.
 
-## Prototype 0.3 wall connectivity validation
+## Prototype 0.3 wall connectivity and workplace shift validation
 
-The headless 4.8 source-built template ran the source suite and freshly packed PCK suite with **356 checks, 0 failures** each; a source boot and PCK launcher smoke test also passed. The cache contains 71 global classes and `gdformat --check` reports 79 files unchanged. Coverage includes every cardinal wall-neighbor mask, construction completion, and reconstruction after save/load. The template uses the dummy renderer, so it does not verify the visual appearance. No new graphical executable or visual playtest was produced.
+The headless 4.8 source-built template ran the source suite and freshly packed PCK suite with **399 checks, 0 failures** each; a source boot and PCK launcher smoke test also passed. The cache contains 72 global classes and `gdformat --check` reports 80 files unchanged. Coverage includes every cardinal wall-neighbor mask, construction completion, reconstruction after save/load, workplace shift boundaries, overnight shifts, pause/speeds, and persistence of time and production progress. The template uses the dummy renderer, so it does not verify the visual appearance. No new graphical executable or visual playtest was produced.
 
 ## Prototype 0.2 runtime validation performed
 
@@ -106,7 +106,7 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 ## Known issues and limits
 
 - **No graphical visual playtest:** no X server / Xvfb is available, and the validation template was built with `opengl3=no`, so that particular exported executable cannot run a graphical game. Headless boot, packed boot, coordinate/HUD geometry tests, and the full suite pass; windowed appearance and input feel have not been visually inspected.
-- Production is abstract and cycle-based, not schedule-based; assigned idle villagers do not travel to workplaces, and there is no hauling, storage capacity, repair, or upgrade simulation.
+- Production is abstract and cycle-based, with daily workplace shifts; assigned idle villagers do not travel to workplaces, and there is no hauling, storage capacity, repair, or upgrade simulation. Seasonal rates use the season after the tick’s calendar update, even when a tick crosses a season boundary.
 - Selection feedback remains the existing drag overlay plus the new minimap interaction; richer feedback is future work.
 - Localization currently has one English catalog and key/fallback mechanics; locale switching UI, pluralization, and full coverage are future work.
 - Final original sprite and audio assets remain deferred; all visuals are procedural placeholders.
@@ -114,6 +114,6 @@ In this sandbox the runtime was `/tmp/bin/godot` and the editor was `/tmp/bin/go
 
 ## Status
 
-- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 356-check 0.3 source/PCK suite, 500-villager benchmark, save/load compatibility.
-- **Partially implemented:** graphical export and verification, daily profession schedules, selection feedback richness, localization coverage.
+- **Implemented:** Prototype 0.1 acceptance scope, Prototype 0.2 additions, PCK build, headless embedded-PCK export validation, 318-check 0.2 source/PCK/executable suite, 399-check 0.3 source/PCK suite, 500-villager benchmark, save/load compatibility.
+- **Partially implemented:** graphical export and verification, personal profession schedules, selection feedback richness, localization coverage.
 - **Deferred:** out-of-scope systems listed in `GDD.md` and `ROADMAP.md`.

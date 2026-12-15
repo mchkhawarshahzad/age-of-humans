@@ -156,7 +156,8 @@ func _build_systems() -> void:
 		population_manager,
 		building_manager,
 		resource_manager,
-		season_manager
+		season_manager,
+		calendar_manager
 	)
 
 	camera_controller = CameraController.new()
@@ -274,10 +275,14 @@ func start_new_game(seed_value: int) -> bool:
 
 
 func _on_simulation_tick(step: float) -> void:
+	# Capture the interval start before advancing the shared calendar. Shifts
+	# count only the portion of this tick that overlaps working hours.
+	var start_progress: float = calendar_manager.clock.get_day_progress()
+	var seconds_per_day: float = calendar_manager.clock.seconds_per_day
 	calendar_manager.on_simulation_tick(step)
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
-	workplace_system.on_simulation_tick(step)
+	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	construction_manager.on_simulation_tick(step)
 	hud.refresh()
 

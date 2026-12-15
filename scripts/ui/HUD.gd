@@ -578,6 +578,33 @@ func _update_workplace_panel() -> void:
 			]
 		)
 	)
+	var shift_status: String = (
+		localization.translate("hud.workplace.on_shift", "On shift")
+		if bool(info.get("on_shift", false))
+		else localization.translate("hud.workplace.off_shift", "Off shift")
+	)
+	var current_hour: float = (
+		calendar_manager.clock.get_day_progress() * 24.0
+		if calendar_manager != null and calendar_manager.clock != null
+		else 0.0
+	)
+	workplace_info_label.text += (
+		"\n"
+		+ (
+			localization.translate("hud.workplace.shift", "Shift %s–%s · %s\nTime %s")
+			% [
+				_format_hour(float(info.get("shift_start_hour", 0.0))),
+				_format_hour(float(info.get("shift_end_hour", 24.0))),
+				shift_status,
+				_format_hour(current_hour)
+			]
+		)
+	)
+
+
+func _format_hour(hour: float) -> String:
+	var minutes: int = int(floor(clampf(hour, 0.0, 24.0) * 60.0))
+	return "%02d:%02d" % [int(minutes / 60), minutes % 60]
 
 
 func set_workplace_system(system: WorkplaceSystem) -> void:
