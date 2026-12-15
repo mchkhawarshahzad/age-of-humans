@@ -390,7 +390,10 @@ func _on_locale_selected(index: int) -> void:
 		var code: String = String(locale_selector.get_item_metadata(index))
 		if set_locale(code) and not GameSettings.preferences.set_locale(code):
 			EventBus.notify(
-				"Language preference could not be saved.", GameEnums.NotificationKind.WARNING
+				localization.translate(
+					"hud.language.save_failed", "Language preference could not be saved."
+				),
+				GameEnums.NotificationKind.WARNING
 			)
 
 
@@ -463,7 +466,8 @@ func _connect_signals() -> void:
 	EventBus.building_completed.connect(_on_building_completed)
 	EventBus.notification.connect(show_notification)
 	EventBus.tool_changed.connect(_on_tool_changed)
-	EventBus.placement_invalid.connect(_on_placement_invalid)
+	if placement_manager != null:
+		placement_manager.status_changed.connect(_update_placement_status)
 	EventBus.command_build_selected.connect(_on_build_selected_command)
 
 
@@ -674,14 +678,14 @@ func _update_placement_status() -> void:
 			"hud.placement.choose", "Choose a building, then left-click a valid grass tile."
 		)
 		return
-	var reason: String = String(status.get("reason", ""))
-	var validity: String = (
-		localization.translate("hud.placement.valid", "Valid")
-		if bool(status.get("valid", false))
-		else localization.translate("hud.placement.invalid", "Invalid: {reason}").replace(
+	var reason: String = _localized_placement_reason(status)
+	var validity: String = reason
+	if bool(status.get("valid", false)):
+		validity = localization.translate("hud.placement.valid", "Valid")
+	elif String(status.get("reason_code", "")) != "choose_location":
+		validity = localization.translate("hud.placement.invalid", "Invalid: {reason}").replace(
 			"{reason}", reason
 		)
-	)
 	placement_status_label.text = (
 		localization
 		. translate("hud.placement.details", "{name} · Rotation {rotation}°\n{validity}")
@@ -739,6 +743,21 @@ func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO
 	await fade.finished
 	if is_instance_valid(label):
 		label.queue_free()
+
+
+func _localized_placement_reason(status: Dictionary) -> String:
+	var fallback: String = String(status.get("reason", ""))
+	var code: String = String(status.get("reason_code", ""))
+	if code.is_empty():
+		return fallback
+	var result: String = localization.translate("placement.reason." + code, fallback)
+	var params: Dictionary = status.get("reason_params", {})
+	if code == "terrain" and params.has("terrain"):
+		var terrain_id: String = String(params["terrain"])
+		result = result.replace(
+			"{terrain}", localization.translate("terrain." + terrain_id, terrain_id)
+		)
+	return result
 
 
 func _update_workplace_panel() -> void:
@@ -924,7 +943,15 @@ func _on_season_changed(season_id: String, year: int) -> void:
 	if minimap != null and calendar_manager != null and calendar_manager.season_manager != null:
 		minimap.set_season_tint(calendar_manager.season_manager.get_tint())
 	show_notification(
-		"%s begins in year %d." % [season_id.capitalize(), year], GameEnums.NotificationKind.INFO
+		(
+			localization
+			. translate("hud.season.begins", "{season} begins in year {year}.")
+			. replace(
+				"{season}", localization.translate("season." + season_id, season_id.capitalize())
+			)
+			. replace("{year}", str(year))
+		),
+		GameEnums.NotificationKind.INFO
 	)
 	_update_top_bar()
 
@@ -976,10 +1003,6 @@ func _on_tool_changed(tool_id: int) -> void:
 		var button: Button = tool_buttons[value] as Button
 		if button != null:
 			button.set_pressed_no_signal(int(value) == tool_id)
-
-
-func _on_placement_invalid(reason: String) -> void:
-	show_notification(reason, GameEnums.NotificationKind.WARNING)
 
 
 func _on_build_selected_command(definition_id: String) -> void:

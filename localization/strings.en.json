@@ -118,6 +118,20 @@
     "hud.placement.choose": "Choose a building, then left-click a valid grass tile.",
     "hud.placement.valid": "Valid",
     "hud.placement.invalid": "Invalid: {reason}",
-    "hud.placement.details": "{name} · Rotation {rotation}°\n{validity}"
+    "hud.placement.details": "{name} · Rotation {rotation}°\n{validity}",
+    "placement.reason.unknown_building": "Unknown building definition.",
+    "placement.reason.unbuildable": "This building is not available for construction.",
+    "placement.reason.outside_map": "Outside map boundaries.",
+    "placement.reason.occupied": "A building already occupies this cell.",
+    "placement.reason.terrain": "Terrain is not suitable: {terrain}.",
+    "placement.reason.resource_node": "Clear trees or stone before building here.",
+    "placement.reason.insufficient_resources": "Not enough resources.",
+    "placement.reason.choose_location": "Move the cursor to choose a location.",
+    "terrain.grass": "grass",
+    "terrain.forest": "forest",
+    "terrain.stone": "stone",
+    "terrain.water": "water",
+    "hud.language.save_failed": "Language preference could not be saved.",
+    "hud.season.begins": "{season} begins in year {year}."
   }
 }

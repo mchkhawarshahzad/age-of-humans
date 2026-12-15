@@ -35,6 +35,15 @@ class CatalogTests(unittest.TestCase):
                         if locale == "en":
                             self.assertEqual(entries[key], item["display_name"])
 
+    def test_placement_reason_and_terrain_coverage(self):
+        terrains = json.loads((ROOT.parent / "data/world/terrains.json").read_text(encoding="utf-8"))
+        reasons = ("unknown_building", "unbuildable", "outside_map", "occupied", "terrain", "resource_node", "insufficient_resources", "choose_location")
+        for locale in ("en", "es"):
+            entries = json.loads((ROOT / f"strings.{locale}.json").read_text(encoding="utf-8"))["strings"]
+            for key in [*(f"terrain.{item['id']}" for item in terrains), *(f"placement.reason.{reason}" for reason in reasons)]:
+                with self.subTest(locale=locale, key=key):
+                    self.assertTrue(entries.get(key), f"missing {key}")
+
     def test_spanish_keys_and_placeholders_match_english(self):
         english = json.loads((ROOT / "strings.en.json").read_text(encoding="utf-8"))
         spanish = json.loads((ROOT / "strings.es.json").read_text(encoding="utf-8"))

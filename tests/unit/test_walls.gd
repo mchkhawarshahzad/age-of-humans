@@ -30,6 +30,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(bool(first.get("ok", false)), true, "first wall segment is placed")
 	a.check(session.placement_manager.is_active(), "placement stays active after first segment")
 	a.equal(
+		session.placement_manager.reason_code,
+		"occupied",
+		"repeat placement revalidates occupied cell"
+	)
+	a.check(
+		session.hud.placement_status_label.text.contains("already occupies"),
+		"repeat placement updates HUD immediately"
+	)
+	a.equal(
 		session.building_manager.get_count(),
 		before + 1,
 		"first wall segment increases building count"

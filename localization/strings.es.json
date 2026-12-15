@@ -118,6 +118,20 @@
     "hud.placement.choose": "Elige un edificio y haz clic izquierdo en un terreno válido.",
     "hud.placement.valid": "Válido",
     "hud.placement.invalid": "No válido: {reason}",
-    "hud.placement.details": "{name} · Rotación {rotation}°\n{validity}"
+    "hud.placement.details": "{name} · Rotación {rotation}°\n{validity}",
+    "placement.reason.unknown_building": "Definición de edificio desconocida.",
+    "placement.reason.unbuildable": "Este edificio no está disponible para construir.",
+    "placement.reason.outside_map": "Fuera de los límites del mapa.",
+    "placement.reason.occupied": "Ya hay un edificio en esta casilla.",
+    "placement.reason.terrain": "El terreno no es adecuado: {terrain}.",
+    "placement.reason.resource_node": "Retira los árboles o las piedras antes de construir aquí.",
+    "placement.reason.insufficient_resources": "No hay suficientes recursos.",
+    "placement.reason.choose_location": "Mueve el cursor para elegir un lugar.",
+    "terrain.grass": "pradera",
+    "terrain.forest": "bosque",
+    "terrain.stone": "piedra",
+    "terrain.water": "agua",
+    "hud.language.save_failed": "No se pudo guardar la preferencia de idioma.",
+    "hud.season.begins": "Cambio de estación: {season}, año {year}."
   }
 }
