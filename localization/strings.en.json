@@ -45,6 +45,11 @@
     "hud.selection.group.other": "{count} villagers selected",
     "hud.selection.activity": "{idle} idle / {active} active",
     "hud.selection.group_health": "Average health: {health}%    Morale: {morale}%",
-    "hud.selection.group_hint": "Left-drag to select; right-click to move."
+    "hud.selection.group_hint": "Left-drag to select; right-click to move.",
+    "hud.speed.label_paused": "Paused",
+    "hud.speed.label_normal": "Normal",
+    "hud.speed.label_fast": "Fast",
+    "hud.speed.label_very_fast": "Very fast",
+    "hud.speed.label_custom": "{speed}x"
   }
 }

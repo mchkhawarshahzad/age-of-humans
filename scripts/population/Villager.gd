@@ -88,6 +88,12 @@ func _physics_process(delta: float) -> void:
 		if velocity != Vector2.ZERO:
 			velocity = Vector2.ZERO
 		return
+	# Movement follows the same pause/speed controls as scheduled simulation.
+	# Keep the path intact while paused so a queued order resumes correctly.
+	var simulation_speed: float = SimulationManager.get_effective_speed()
+	if simulation_speed <= 0.0 or delta <= 0.0:
+		velocity = Vector2.ZERO
+		return
 	while (
 		_path_index < path.size()
 		and global_position.distance_to(path[_path_index]) <= arrival_distance
@@ -98,7 +104,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var target: Vector2 = path[_path_index]
 	var direction: Vector2 = target - global_position
-	velocity = direction.normalized() * move_speed
+	# Bound displacement to this waypoint to avoid oscillation at high speeds.
+	velocity = (
+		direction.normalized() * minf(move_speed * simulation_speed, direction.length() / delta)
+	)
 	move_and_slide()
 	global_position = Vector2(
 		clampf(global_position.x, world_bounds.position.x, world_bounds.end.x),
@@ -106,8 +115,6 @@ func _physics_process(delta: float) -> void:
 	)
 	if data != null:
 		data.position = global_position
-	if delta <= 0.0:
-		_finish_path()
 
 
 func _finish_path() -> void:

@@ -51,6 +51,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"clearing selection removes visual state"
 	)
 
+	var original_simulation: Dictionary = SimulationManager.serialize()
+	SimulationManager.set_speed(1.0)
 	Engine.time_scale = 4.0
 	var moving_ids: Array[int] = []
 	var destinations: Dictionary = {}
@@ -81,6 +83,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			break
 		await session.get_tree().physics_frame
 	Engine.time_scale = 1.0
+	SimulationManager.restore(original_simulation)
 	var reached: int = 0
 	var inside_bounds: bool = true
 	var bounds: Rect2 = session.grid.world_bounds()
