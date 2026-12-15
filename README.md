@@ -27,11 +27,19 @@ The sandbox used for development had no system Godot and no reachable official p
 
 ## Launch
 
-From source:
+From source, first import the project with a Godot 4.8 **editor** binary after a fresh clone or when script classes or assets change:
+
+```bash
+godot4 --headless --editor --path . --import
+```
+
+Then launch normally (the import step is not needed on every launch):
 
 ```bash
 godot4 --path .
 ```
+
+If a launch reports an undeclared project class after an update, close the game and rerun the import command. A runtime-only export template cannot perform the editor import.
 
 Generate and launch a PCK with an external Godot 4.8 runtime:
 
@@ -82,7 +90,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-The lightweight custom test framework currently runs **509 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
+The lightweight custom test framework currently runs **510 checks, 0 failures**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \

@@ -34,15 +34,28 @@ func _ready() -> void:
 func _run() -> void:
 	await get_tree().process_frame
 	assertions = TestAssertions.new()
+	# Persistence tests intentionally write malformed data. Never point them at
+	# a player's real save, even when the suite is launched from the editor.
+	var settings: Node = get_tree().root.get_node("GameSettings")
+	var config: ConfigRepository = settings.get("config") as ConfigRepository
+	var original_save_path: String = config.get_string("save.path", "")
+	var test_save_path: String = (
+		"user://test_saves/session-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+	)
+	var test_config: Dictionary = config.to_dictionary()
+	var save_config: Dictionary = test_config.get("save", {})
+	save_config["path"] = test_save_path
+	test_config["save"] = save_config
+	config.load_from_dictionary(test_config)
+	assertions.check(
+		test_save_path != original_save_path, "test saves are isolated from the player's save"
+	)
 	var scene: PackedScene = load("res://scenes/main/Main.tscn")
 	session = scene.instantiate() as GameSession
 	get_tree().root.add_child(session)
 	await get_tree().process_frame
 	var simulation: Node = get_tree().root.get_node("SimulationManager")
 	simulation.call("set_paused", true)
-	var settings: Node = get_tree().root.get_node("GameSettings")
-	var config: ConfigRepository = settings.get("config") as ConfigRepository
-
 	await TestDefinitionsScript.new().run(assertions, config)
 	await TestWorldScript.new().run(assertions, session)
 	await TestVisualAssetsScript.new().run(assertions, session)
@@ -69,4 +82,8 @@ func _run() -> void:
 	print("failures: ", (result["failures"] as Array).size())
 	for failure: String in result["failures"]:
 		print("  FAILED: ", failure)
+	for suffix: String in ["", ".tmp", ".bak"]:
+		var test_file: String = test_save_path + suffix
+		if FileAccess.file_exists(test_file):
+			DirAccess.remove_absolute(test_file)
 	get_tree().quit(0 if bool(result["passed"]) else 1)

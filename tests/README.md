@@ -1,8 +1,8 @@
 # Tests
 
-Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **509 checks, 0 failures**.
+Dependency-free lightweight test framework for Godot 4.8. Latest source and packed-PCK result: **510 checks, 0 failures**.
 
-Run from the project root:
+Run from the project root (use a Godot editor import first on a fresh checkout). Persistence checks use a separate temporary save path and do not overwrite the player's save:
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
@@ -13,6 +13,12 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
 - `run_tests.gd` / `Tests.tscn` — composition root; instantiates `Main.tscn`.
 - `unit/` — definitions, world, camera, HUD geometry and scrolling, sprite loading and fallbacks, minimap, notifications, localization, population, economy, construction, housing, production and daily workplace shifts, wall placement and connectivity, calendar.
 - `integration/` — persistence and a scripted real-time playthrough.
+
+To reproduce an older global class cache missing `AssetTextures` and run the suite against it in a temporary project:
+
+```bash
+GODOT_BIN=/path/to/godot4 python3 tests/test_stale_class_cache.py
+```
 
 Standalone 500-villager scheduled-update benchmark:
 

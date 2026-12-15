@@ -1,6 +1,8 @@
 class_name BuildingsView
 extends Node2D
 
+const AssetTextureLoader = preload("res://scripts/presentation/AssetTextures.gd")
+
 ## Batched presentation of building instances. Does not own gameplay state.
 
 var grid: GridManager = null
@@ -24,8 +26,8 @@ var _completed_walls: Dictionary = {}
 func setup(grid_manager: GridManager, building_definitions: Dictionary) -> void:
 	grid = grid_manager
 	definitions = building_definitions
-	keep_texture = AssetTextures.load_optional("res://assets/buildings/keep.png")
-	house_texture = AssetTextures.load_optional("res://assets/buildings/house.png")
+	keep_texture = AssetTextureLoader.load_optional("res://assets/buildings/keep.png")
+	house_texture = AssetTextureLoader.load_optional("res://assets/buildings/house.png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 

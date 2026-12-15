@@ -1,6 +1,8 @@
 class_name ResourceNodeView
 extends Node2D
 
+const AssetTextureLoader = preload("res://scripts/presentation/AssetTextures.gd")
+
 ## Batched tree and stone presentation. Trees use optional sprite artwork
 ## with a procedural fallback; stone deposits are drawn procedurally.
 
@@ -13,7 +15,7 @@ var season_tint: Color = Color.WHITE
 
 func setup(grid_manager: GridManager) -> void:
 	grid = grid_manager
-	oak_texture = AssetTextures.load_optional("res://assets/terrain/oak.png")
+	oak_texture = AssetTextureLoader.load_optional("res://assets/terrain/oak.png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
