@@ -17,6 +17,7 @@ var building_manager: BuildingManager = null
 var workplace_system: WorkplaceSystem = null
 var garrison_system: GarrisonSystem = null
 var military_system: MilitarySystem = null
+var population_manager: PopulationManager = null
 var localization: LocalizationRepository = null
 var _timer: float = 0.0
 var _warnings: Array[Dictionary] = []  # {id, text}
@@ -46,6 +47,8 @@ func reason_text(reason: Dictionary) -> String:
 			return _tr("badge.no_worker", "No villager assigned: select the building and assign a worker.")
 		"storage":
 			return _tr("badge.storage", "Storage is full: nowhere to put the output.")
+		"no_builder":
+			return _tr("badge.no_builder", "No builder is working here: send a villager to build it.")
 		"season":
 			return _tr("badge.season", "Idle this season.")
 		"missing":
@@ -62,6 +65,13 @@ func _tr(key: String, fallback: String) -> String:
 
 func _collect_warnings() -> void:
 	_warnings.clear()
+	if population_manager != null:
+		for site: BuildingInstance in building_manager.get_all():
+			if (
+				site.state == GameEnums.BuildingState.UNDER_CONSTRUCTION
+				and population_manager.get_active_builder_count(site.id) <= 0
+			):
+				_warnings.append({"id": site.id, "text": reason_text({"kind": "no_builder"})})
 	if workplace_system == null:
 		return
 	for instance: BuildingInstance in building_manager.get_all():

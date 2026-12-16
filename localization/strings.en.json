@@ -35,6 +35,7 @@
     "hud.building.assign_workers": "Assign Workers",
     "hud.building.unassign_workers": "Unassign Selected",
     "hud.wall.toggle": "Wall Segment (repeat)",
+    "badge.no_builder": "No builder is working here: send a villager to build it.",
     "badge.no_worker": "No villager assigned: select the building and assign a worker.",
     "badge.storage": "Storage is full: nowhere to put the output.",
     "badge.season": "Idle this season.",

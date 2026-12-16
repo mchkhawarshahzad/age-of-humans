@@ -35,6 +35,7 @@
     "hud.building.assign_workers": "Asignar trabajadores",
     "hud.building.unassign_workers": "Desasignar selección",
     "hud.wall.toggle": "Tramo de muralla (repetir)",
+    "badge.no_builder": "Nadie está construyendo aquí: envía un aldeano a construirlo.",
     "badge.no_worker": "Sin aldeano asignado: selecciona el edificio y asigna a un trabajador.",
     "badge.storage": "Almacén lleno: no hay dónde guardar la producción.",
     "badge.season": "Inactivo en esta estación.",
