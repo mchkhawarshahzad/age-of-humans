@@ -301,6 +301,9 @@
     "placement.reason.deposit": "Must be built beside a {deposit} deposit.",
     "deposit.stone": "stone",
     "deposit.iron": "iron ore",
-    "deposit.gold": "gold"
+    "deposit.gold": "gold",
+    "msg.A stone deposit has been worked out.": "A stone deposit has been worked out.",
+    "msg.A iron deposit has been worked out.": "A iron deposit has been worked out.",
+    "msg.A gold deposit has been worked out.": "A gold deposit has been worked out."
   }
 }

@@ -301,6 +301,9 @@
     "placement.reason.deposit": "Debe construirse junto a un yacimiento de {deposit}.",
     "deposit.stone": "piedra",
     "deposit.iron": "hierro",
-    "deposit.gold": "oro"
+    "deposit.gold": "oro",
+    "msg.A stone deposit has been worked out.": "Un yacimiento de piedra se ha agotado.",
+    "msg.A iron deposit has been worked out.": "Un yacimiento de hierro se ha agotado.",
+    "msg.A gold deposit has been worked out.": "Un yacimiento de oro se ha agotado."
   }
 }
