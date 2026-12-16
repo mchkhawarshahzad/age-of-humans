@@ -313,6 +313,7 @@
     "msg.Raiders approach from the west!": "Raiders approach from the west!",
     "msg.Raiders approach from the north-west!": "Raiders approach from the north-west!",
     "msg.Raiders approach from the north!": "Raiders approach from the north!",
-    "msg.Raiders approach from the north-east!": "Raiders approach from the north-east!"
+    "msg.Raiders approach from the north-east!": "Raiders approach from the north-east!",
+    "advisor.farms": "No one is producing food yet. Build a Farm, Hunting Lodge or Fishing Hut, then a Mill and Bakery."
   }
 }

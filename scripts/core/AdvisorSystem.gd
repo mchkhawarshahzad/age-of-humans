@@ -62,6 +62,13 @@ func _prefix() -> String:
 	return _loc.translate("advisor.prefix", "Advisor") + ": "
 
 
+func _food_buildings() -> int:
+	var total: int = 0
+	for id: String in ["farm", "hunting_lodge", "fishing_hut", "orchard", "sheep_pen", "cattle_pasture"]:
+		total += _count(id)
+	return total
+
+
 func _count(definition_id: String) -> int:
 	var total: int = 0
 	for instance: BuildingInstance in building_manager.get_all():
@@ -76,6 +83,8 @@ func _rules(day: int) -> Array:
 	return [
 		["storage", day >= 2 and _count("granary") + _count("storage") == 0,
 			_say("storage", "Build a Granary or Storage near the keep so workers have somewhere to carry goods.")],
+		["farms", day >= 3 and _food_buildings() == 0,
+			_say("farms", "No one is producing food yet. Build a Farm, Hunting Lodge or Fishing Hut, then a Mill and Bakery.")],
 		["full", day >= 8 and (resource_manager.get_space("wood") == 0 or resource_manager.get_space("stone") == 0),
 			_say("full", "Your stores are full. Build another Storage or Granary, or workers will have nowhere to put goods.")],
 		["homes", day >= 4 and people >= 6 and _count("house") < 2,

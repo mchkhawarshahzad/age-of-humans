@@ -313,6 +313,7 @@
     "msg.Raiders approach from the west!": "¡Los asaltantes se acercan desde el oeste!",
     "msg.Raiders approach from the north-west!": "¡Los asaltantes se acercan desde el noroeste!",
     "msg.Raiders approach from the north!": "¡Los asaltantes se acercan desde el norte!",
-    "msg.Raiders approach from the north-east!": "¡Los asaltantes se acercan desde el noreste!"
+    "msg.Raiders approach from the north-east!": "¡Los asaltantes se acercan desde el noreste!",
+    "advisor.farms": "Nadie produce comida todavía. Construya una Granja, Cabaña de Caza o de Pesca, y luego un Molino y una Panadería."
   }
 }
