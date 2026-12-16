@@ -139,7 +139,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Caravan and seasons")
 	var caravan_events := RandomEventSystem.new()
 	caravan_events.setup(session.resource_manager, session.population_manager, session.building_manager)
-	session.resource_manager.credit("wood", 400, "test:caravan")
+	session.resource_manager.credit("stone", mini(400, session.resource_manager.get_space("stone")), "test:caravan")
+	session.resource_manager.credit("wood", mini(400, session.resource_manager.get_space("wood")), "test:caravan2")
 	var wood_pre: int = session.resource_manager.get_quantity("wood")
 	var gold_pre: int = session.resource_manager.get_quantity("gold")
 	a.check(caravan_events.trigger("caravan", 9).begins_with("A caravan"), "a caravan buys surplus goods")
@@ -147,3 +148,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.resource_manager.get_quantity("gold") > gold_pre, "the caravan pays gold")
 	session._on_season_notice("autumn", 1, 1)
 	a.check(session.popularity_system.popularity >= 5.0, "autumn lifts popularity")
+
+	a.section("Veterancy")
+	var mil: MilitarySystem = session.military_system
+	mil.soldier_kills.clear()
+	a.equal(mil.rank_of(777), 0, "new soldiers are recruits")
+	for i: int in range(MilitarySystem.VETERAN_KILLS):
+		mil._credit_kill(777)
+	a.equal(mil.rank_of(777), 1, "three kills make a veteran")
+	a.approx(mil.damage_multiplier_of(777), 1.25, 0.001, "veterans hit 25% harder")
+	for i: int in range(MilitarySystem.ELITE_KILLS - MilitarySystem.VETERAN_KILLS):
+		mil._credit_kill(777)
+	a.approx(mil.damage_multiplier_of(777), 1.5, 0.001, "elites hit 50% harder")
+	var saved_state: Dictionary = mil.serialize()
+	mil.soldier_kills.clear()
+	mil.restore(saved_state)
+	a.equal(mil.rank_of(777), 2, "ranks survive save and load")
+	mil.soldier_kills.clear()

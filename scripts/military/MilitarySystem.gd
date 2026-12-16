@@ -80,6 +80,10 @@ var research: ResearchSystem = null
 ## Barracks recruit archers instead of spearmen while this is on.
 var recruit_archers: bool = false
 var archers: Dictionary = {}
+## Melee kills per soldier id; veterans hit harder.
+var soldier_kills: Dictionary = {}
+const VETERAN_KILLS: int = 3
+const ELITE_KILLS: int = 8
 ## Where new recruits and villagers gather, per building id (world position).
 var rally_points: Dictionary = {}
 var enemies: Dictionary = {}
@@ -329,6 +333,7 @@ func clear() -> void:
 	enemies.clear()
 	orders.clear()
 	archers.clear()
+	soldier_kills.clear()
 	rally_points.clear()
 	_soldier_cooldowns.clear()
 	_enemy_cooldowns.clear()
@@ -362,13 +367,37 @@ func _check_close_alert() -> void:
 			return
 
 
-func damage_enemy(enemy_id: int, amount: float) -> void:
+func damage_enemy(enemy_id: int, amount: float, attacker_id: int = -1) -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	if raider == null:
 		return
 	raider.take_damage(amount)
 	if raider.is_dead():
+		if attacker_id >= 0:
+			_credit_kill(attacker_id)
 		kill_enemy(enemy_id)
+
+
+## 0 = recruit, 1 = veteran, 2 = elite.
+func rank_of(soldier_id: int) -> int:
+	var kills: int = int(soldier_kills.get(soldier_id, 0))
+	if kills >= ELITE_KILLS:
+		return 2
+	return 1 if kills >= VETERAN_KILLS else 0
+
+
+func damage_multiplier_of(soldier_id: int) -> float:
+	return [1.0, 1.25, 1.5][rank_of(soldier_id)]
+
+
+func _credit_kill(soldier_id: int) -> void:
+	var before: int = rank_of(soldier_id)
+	soldier_kills[soldier_id] = int(soldier_kills.get(soldier_id, 0)) + 1
+	var after: int = rank_of(soldier_id)
+	if after > before:
+		var data: VillagerData = population_manager.get_villager_data(soldier_id)
+		var who: String = data.villager_name if data != null else "A soldier"
+		EventBus.notify("%s is promoted to %s!" % [who, "elite" if after == 2 else "veteran"], GameEnums.NotificationKind.SUCCESS)
 
 
 func kill_enemy(enemy_id: int) -> void:
@@ -461,7 +490,7 @@ func _tick_soldiers(step: float) -> void:
 					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage"))
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
-				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage"))
+				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id), villager_id)
 
 
 ## Damage multiplier from technologies (1.0 without research).
@@ -658,7 +687,10 @@ func serialize() -> Dictionary:
 	for building_id: Variant in rally_points.keys():
 		var point: Vector2 = rally_points[building_id]
 		rally[str(building_id)] = [point.x, point.y]
-	return {"enemies": saved, "archers": archer_ids, "rally": rally}
+	var kills: Dictionary = {}
+	for soldier_id: Variant in soldier_kills.keys():
+		kills[str(soldier_id)] = int(soldier_kills[soldier_id])
+	return {"enemies": saved, "archers": archer_ids, "rally": rally, "kills": kills}
 
 
 func restore(state: Dictionary) -> bool:
@@ -669,6 +701,10 @@ func restore(state: Dictionary) -> bool:
 			var pair: Variant = (saved_rally as Dictionary)[key]
 			if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
 				rally_points[int(key)] = Vector2(float(pair[0]), float(pair[1]))
+	var saved_kills: Variant = state.get("kills", {})
+	if typeof(saved_kills) == TYPE_DICTIONARY:
+		for key: Variant in (saved_kills as Dictionary).keys():
+			soldier_kills[int(key)] = int((saved_kills as Dictionary)[key])
 	var saved_archers: Variant = state.get("archers", [])
 	if typeof(saved_archers) == TYPE_ARRAY:
 		for archer_id: Variant in saved_archers:
