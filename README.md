@@ -21,7 +21,7 @@ The latest layout and artwork still need a graphical playtest.
 ## Requirements
 
 - Linux x86_64 (Ubuntu 24.04+ target)
-- Godot **4.8** with the **GL Compatibility** renderer
+- Godot **4.8** with the **Forward+** renderer (needs Vulkan; falls back to OpenGL/Compatibility without it, losing ambient occlusion)
 - Godot 4.8 export templates installed for self-contained executable export
 - No third-party runtime dependencies for the exported binary
 

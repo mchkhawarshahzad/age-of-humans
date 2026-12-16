@@ -254,6 +254,13 @@ func _build_environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_hdr_threshold = 1.1
+	# Screen-space ambient occlusion (Forward+ / Mobile renderers; ignored on Compatibility).
+	env.ssao_enabled = true
+	env.ssao_radius = 1.6
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssil_enabled = false
 	env.fog_enabled = true
 	env.fog_light_color = Color("#b9cfdc")
 	env.fog_density = 0.0025
