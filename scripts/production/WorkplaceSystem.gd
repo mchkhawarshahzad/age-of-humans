@@ -233,6 +233,27 @@ func get_workplace_info(building_id: int) -> Dictionary:
 	}
 
 
+## Why a finished workplace is not producing: {"kind": "", "items": []} when it
+## is fine. Kinds: "no_worker", "missing", "storage", "season".
+func get_stop_reason(building_id: int) -> Dictionary:
+	var workplace: Dictionary = get_workplace(building_id)
+	if workplace.is_empty():
+		return {"kind": "", "items": []}
+	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+	if definition == null:
+		return {"kind": "", "items": []}
+	if (workplace.get("workers", []) as Array).is_empty():
+		return {"kind": "no_worker", "items": []}
+	var missing: Array = _missing_inputs(definition)
+	if not missing.is_empty():
+		if missing.has("storage"):
+			return {"kind": "storage", "items": []}
+		return {"kind": "missing", "items": missing}
+	if season_manager != null and season_manager.get_modifier(definition.season_modifier, 1.0) <= 0.0:
+		return {"kind": "season", "items": []}
+	return {"kind": "", "items": []}
+
+
 ## Ingredient ids the workplace lacks right now, or "storage" when the finished
 ## goods would have nowhere to go.
 func _missing_inputs(definition: WorkplaceDefinition) -> Array:

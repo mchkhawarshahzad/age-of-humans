@@ -176,6 +176,18 @@ func _create_obstacle(instance: BuildingInstance, footprint: Vector2i) -> void:
 	body.position = grid.cell_to_world_top_left(instance.origin)
 	world_view.obstacles_layer.add_child(body)
 	_obstacles[instance.id] = body
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	if definition != null and definition.passable:
+		# Gates let friends through; DefenseSystem turns the body on when sealed.
+		set_obstacle_enabled(instance.id, false)
+
+
+## Switches a building's physical collision on or off (gates when they open).
+func set_obstacle_enabled(building_id: int, enabled: bool) -> void:
+	var body: StaticBody2D = _obstacles.get(building_id, null) as StaticBody2D
+	if body == null:
+		return
+	body.collision_layer = 2 if enabled else 0
 
 
 func complete_building(building_id: int) -> bool:

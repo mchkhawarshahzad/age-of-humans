@@ -21,6 +21,7 @@ var objective_manager: ObjectiveManager = null
 var objectives_panel: ObjectivesPanel = null
 var top_right_column: VBoxContainer = null
 var drag_overlay: DragSelectionOverlay = null
+var building_badges: BuildingBadges = null
 var minimap: Minimap = null
 var minimap_panel: PanelContainer = null
 var notification_log: NotificationLog = null
@@ -763,6 +764,15 @@ func _build_ui() -> void:
 	drag_overlay = DragSelectionOverlay.new()
 	drag_overlay.name = "DragSelectionOverlay"
 	root.add_child(drag_overlay)
+	building_badges = BuildingBadges.new()
+	building_badges.name = "BuildingBadges"
+	building_badges.camera_controller = camera_controller
+	building_badges.grid = grid
+	building_badges.building_manager = building_manager
+	building_badges.workplace_system = workplace_system
+	building_badges.garrison_system = garrison_system
+	building_badges.localization = localization
+	root.add_child(building_badges)
 	_on_tool_changed(GameEnums.Tool.SELECT)
 
 
@@ -1711,6 +1721,8 @@ func set_subsistence_system(system: SubsistenceSystem) -> void:
 
 
 func set_garrison_system(system: GarrisonSystem) -> void:
+	if building_badges != null:
+		building_badges.garrison_system = system
 	garrison_system = system
 	if bell_button != null:
 		bell_button.set_pressed_no_signal(system.bell_active)
@@ -2078,6 +2090,8 @@ func _format_hour(hour: float) -> String:
 
 
 func set_workplace_system(system: WorkplaceSystem) -> void:
+	if building_badges != null:
+		building_badges.workplace_system = system
 	workplace_system = system
 	_update_workplace_panel()
 

@@ -222,6 +222,7 @@ func update_gates(step: float) -> void:
 		if bool(_gate_solid.get(instance.id, false)) != solid:
 			_gate_solid[instance.id] = solid
 			building_manager.navigation.mark_footprint(instance.origin, footprint, solid)
+			building_manager.set_obstacle_enabled(instance.id, solid)
 
 
 func _friend_near(gate: BuildingInstance, footprint: Vector2i, villagers: Array[Villager]) -> bool:

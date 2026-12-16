@@ -130,6 +130,14 @@ func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
 	defense.set_gate_mode(gate_a.id, DefenseSystem.GATE_AUTO)
 	defense.update_gates(0.1)
 	a.check(not session.navigation.astar.is_point_solid(start + Vector2i(2, 0)), "an automatic gate is walkable once raiders are gone")
+	var gate_body: StaticBody2D = buildings._obstacles.get(gate_a.id, null) as StaticBody2D
+	if gate_body != null:
+		a.equal(gate_body.collision_layer, 0, "an unsealed gate has no physical body in the way")
+		defense.set_gate_mode(gate_a.id, DefenseSystem.GATE_CLOSED)
+		defense.update_gates(0.1)
+		a.equal(gate_body.collision_layer, 2, "a closed gate is a physical barrier")
+		defense.set_gate_mode(gate_a.id, DefenseSystem.GATE_AUTO)
+		defense.update_gates(0.1)
 	var gate_state: Dictionary = gate_a.serialize()
 	a.equal(int(gate_state["gate_mode"]), DefenseSystem.GATE_AUTO, "gate mode is saved")
 

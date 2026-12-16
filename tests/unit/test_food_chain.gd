@@ -108,6 +108,17 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				"a bakery without flour reports it is waiting for flour"
 			)
 			a.equal(resources.get_quantity("bread"), bread_before, "no bread is made without flour")
+			a.equal(
+				String(session.workplace_system.get_stop_reason(bakery.id).get("kind", "")),
+				"missing",
+				"the stop reason names missing ingredients"
+			)
+			session.workplace_system.unassign(miller_id)
+			a.equal(
+				String(session.workplace_system.get_stop_reason(bakery.id).get("kind", "")),
+				"no_worker",
+				"an unstaffed workplace reports no worker"
+			)
 
 	# Eating: bread first, then food.
 	resources.debit("food", resources.get_quantity("food"), "test:clear_food")
