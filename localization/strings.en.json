@@ -3,6 +3,7 @@
   "locale": "en",
   "strings": {
     "hud.top.calendar": "Calendar",
+    "hud.top.idle": "Idle villagers: {count} (click to select one)",
     "hud.top.population": "Population",
     "hud.top.wood": "Wood",
     "hud.top.stone": "Stone",

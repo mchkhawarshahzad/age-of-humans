@@ -225,6 +225,14 @@ func _build_ui() -> void:
 		cell.name = "TopCell_" + key
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		cell.add_theme_constant_override("separation", 6)
+		if key == "population":
+			# Click the population to jump to the next idle villager.
+			var jump_idle: Callable = func(event: InputEvent) -> void:
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					EventBus.command_select_idle.emit()
+			cell.gui_input.connect(jump_idle)
+			label.gui_input.connect(jump_idle)
+			cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var icon := ResourceIcon.new(key)
 		icon.name = "TopIcon_" + key
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1276,7 +1284,10 @@ func _update_top_bar() -> void:
 		population_manager.get_population_count(), building_manager.get_total_housing_capacity()
 	]
 	top_labels["population"].text = capacity_text
-	_set_resource_tooltip("population", localization.translate("hud.top.population", "Population") + ": " + capacity_text)
+	var idle_count: int = population_manager.get_idle_ids().size()
+	var population_tip: String = localization.translate("hud.top.population", "Population") + ": " + capacity_text
+	population_tip += "\n" + localization.translate("hud.top.idle", "Idle villagers: {count} (click to select one)").replace("{count}", str(idle_count))
+	_set_resource_tooltip("population", population_tip)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
 		# Food shows total daily rations (raw food plus bread at its ration value).

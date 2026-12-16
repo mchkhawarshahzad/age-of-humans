@@ -3,6 +3,7 @@
   "locale": "es",
   "strings": {
     "hud.top.calendar": "Calendario",
+    "hud.top.idle": "Aldeanos inactivos: {count} (clic para seleccionar uno)",
     "hud.top.population": "Población",
     "hud.top.wood": "Madera",
     "hud.top.stone": "Piedra",
