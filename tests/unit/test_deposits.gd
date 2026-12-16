@@ -475,3 +475,23 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var target_save: Dictionary = session.serialize()
 	a.equal(int(target_save["events"]["toggles"]["soldier_target"]), 5, "the target is saved")
 	session.soldier_target = 0
+
+	a.section("Auto-recruit with a barracks")
+	session.start_new_game(7172)
+	var spawn: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var barracks_cell := Vector2i(-1, -1)
+	for radius: int in range(2, 28):
+		for y: int in range(spawn.y - radius, spawn.y + radius + 1):
+			for x: int in range(spawn.x - radius, spawn.x + radius + 1):
+				var candidate := Vector2i(x, y)
+				if barracks_cell.x < 0 and bool(session.building_manager.validate_placement("barracks", candidate, 0).get("ok", false)):
+					barracks_cell = candidate
+	a.check(barracks_cell.x >= 0, "found land for the auto-recruit barracks")
+	if barracks_cell.x >= 0:
+		session.building_manager.add_building("barracks", barracks_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		session.soldier_target = 2
+		a.equal(session.auto_recruit(), 2, "two soldiers are trained to reach the target")
+		a.equal(session.military_system.get_soldier_ids().size(), 2, "the army now has two soldiers")
+		a.equal(session.auto_recruit(), 0, "no more training once the target is met")
+	session.soldier_target = 0
+	session.start_new_game(1)
