@@ -96,6 +96,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(resources.get_quantity("bread"), bread_before, "stopped bread is not eaten")
 	pop.set_food_enabled("bread", true)
 	pop.reset()
+	_amenity_checks(a, session)
 
 
 func _find_free_cell(session: GameSession) -> Vector2i:
@@ -108,5 +109,34 @@ func _find_free_cell(session: GameSession) -> Vector2i:
 					session.building_manager.validate_placement("house", cell, 0).get("ok", false)
 				)
 				if ok and not session.world_manager.has_tree(cell):
+					return cell
+	return Vector2i(-1, -1)
+
+
+func _amenity_checks(a: TestAssertions, session: GameSession) -> void:
+	a.section("Taverns and chapels")
+	var pop: PopularitySystem = session.popularity_system
+	var buildings: BuildingManager = session.building_manager
+	a.check(buildings.get_definition("tavern") != null and buildings.get_definition("chapel") != null, "tavern and chapel exist")
+	var before: float = float(pop.compute_breakdown().get("amenities", 0.0))
+	var placed: Array[String] = []
+	var cell := Vector2i(-1, -1)
+	for id: String in ["tavern", "chapel"]:
+		cell = _free(session, id)
+		if cell.x >= 0:
+			var built: BuildingInstance = buildings.add_building(id, cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+			if built != null:
+				placed.append(id)
+	a.equal(placed.size(), 2, "both amenities can be placed")
+	a.approx(float(pop.compute_breakdown().get("amenities", 0.0)), before + 7.0, 0.001, "tavern +3 and chapel +4")
+
+
+func _free(session: GameSession, id: String) -> Vector2i:
+	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(3, 30):
+		for y: int in range(center.y - radius, center.y + radius + 1):
+			for x: int in range(center.x - radius, center.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if bool(session.building_manager.validate_placement(id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)

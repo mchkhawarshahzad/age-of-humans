@@ -507,5 +507,49 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "Hunters bring back game from the woods, in every season."
+  },
+  {
+    "id": "tavern",
+    "display_name": "Tavern",
+    "category": "civic",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 10
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Villagers gather here after work. Raises popularity by 3 (up to 12 from taverns and chapels together)."
+  },
+  {
+    "id": "chapel",
+    "display_name": "Chapel",
+    "category": "civic",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 60
+    },
+    "construction_time": 20.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A place of quiet and prayer. Raises popularity by 4 (up to 12 from taverns and chapels together)."
   }
 ]

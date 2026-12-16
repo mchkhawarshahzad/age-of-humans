@@ -199,6 +199,8 @@
     "placement.reason.shore": "La cabaña de pesca debe estar en la orilla, junto al agua.",
     "building.pasture": "Pastizal de ganado",
     "workplace.cattle_meat": "Pastizal de ganado",
+    "building.tavern": "Taberna",
+    "building.chapel": "Capilla",
     "building.hunting_lodge": "Cabaña de caza",
     "workplace.hunt_game": "Cabaña de caza",
     "hud.session.slot": "Ranura",

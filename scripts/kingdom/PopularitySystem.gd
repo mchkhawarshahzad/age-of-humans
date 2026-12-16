@@ -109,9 +109,25 @@ func compute_breakdown(season_id: String = "") -> Dictionary:
 	result["housing"] = 2.0 if free_beds >= 0 else maxf(-10.0, float(free_beds) * 2.0)
 	var hungry: bool = subsistence_system != null and subsistence_system.shortage_today
 	result["hunger"] = -10.0 if hungry else 0.0
+	result["amenities"] = _amenity_bonus()
 	result["season"] = float(SEASON_EFFECTS.get(season_id, 0.0))
 	result["weather"] = weather_system.get_mood() if weather_system != null else 0.0
 	return result
+
+
+## Taverns (+3) and chapels (+4) cheer people up, up to +12 in all.
+func _amenity_bonus() -> float:
+	if building_manager == null:
+		return 0.0
+	var total: float = 0.0
+	for instance: BuildingInstance in building_manager.get_all():
+		if not instance.is_complete():
+			continue
+		if instance.definition_id == "tavern":
+			total += 3.0
+		elif instance.definition_id == "chapel":
+			total += 4.0
+	return minf(total, 12.0)
 
 
 func get_tax_gold_per_day() -> float:

@@ -199,6 +199,8 @@
     "placement.reason.shore": "A fishing hut must stand on the shore, touching water.",
     "building.pasture": "Cattle Pasture",
     "workplace.cattle_meat": "Cattle Pasture",
+    "building.tavern": "Tavern",
+    "building.chapel": "Chapel",
     "building.hunting_lodge": "Hunting Lodge",
     "workplace.hunt_game": "Hunting Lodge",
     "hud.session.slot": "Slot",

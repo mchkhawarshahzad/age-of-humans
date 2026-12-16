@@ -7,12 +7,13 @@ extends Node3D
 
 const CELL: float = 2.0
 const HERDS: Array[Dictionary] = [
-	{"terrain": [4], "species": ["Cow"], "size": 4, "count": 5, "length": 2.2, "speed": 0.7, "radius": 4.5},
-	{"terrain": [4, 0], "species": ["Horse", "Horse_White", "Donkey"], "size": 3, "count": 3, "length": 2.5, "speed": 1.0, "radius": 6.0},
+	{"terrain": [4], "species": ["Cow", "Cow", "Bull"], "size": 4, "count": 5, "length": 2.2, "speed": 0.7, "radius": 4.5},
+	{"terrain": [4, 0], "species": ["Horse", "Horse_White", "Donkey", "Alpaca"], "size": 3, "count": 3, "length": 2.5, "speed": 1.0, "radius": 6.0},
 	{"terrain": [1], "species": ["Deer", "Stag"], "size": 3, "count": 3, "length": 2.2, "speed": 1.1, "radius": 6.0},
 	{"terrain": [3], "species": ["BoatWSail", "Viking_boat"], "size": 1, "count": 3, "length": 3.6, "speed": 0.5, "radius": 5.0, "water": true},
 	{"terrain": [3], "species": ["Fish1", "Fish2", "Fish3"], "size": 4, "count": 5, "length": 0.9, "speed": 0.9, "radius": 3.5, "water": true},
 	{"terrain": [3], "species": ["Dolphin"], "size": 1, "count": 1, "length": 2.2, "speed": 1.3, "radius": 5.0, "water": true},
+	{"terrain": [4, 0], "species": ["Husky", "ShibaInu"], "size": 1, "count": 2, "length": 1.1, "speed": 1.5, "radius": 8.0},
 	{"terrain": [1], "species": ["Fox"], "size": 1, "count": 2, "length": 1.2, "speed": 1.4, "radius": 7.0},
 ]
 const KEEP_CLEAR_CELLS: float = 16.0

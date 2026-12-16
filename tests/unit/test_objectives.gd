@@ -63,7 +63,8 @@ func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
 			economy_ok = false
 	a.check(economy_ok, "Economy tab shows only economy buildings")
 	hud.set_build_tab(BuildCategories.INFRASTRUCTURE)
-	a.check(hud.build_empty_label.visible, "empty tab shows a placeholder message")
+	a.check(not hud.build_empty_label.visible, "Infrastructure tab lists the tavern and chapel")
+	a.check((hud.build_buttons["tavern"] as Button).visible and (hud.build_buttons["chapel"] as Button).visible, "tavern and chapel sit under Infrastructure")
 	hud.set_build_tab(BuildCategories.ALL)
 	a.check(not hud.build_empty_label.visible, "placeholder hides when buildings return")
 	a.equal(BuildCategories.tab_for("defense"), "military", "defense maps to Military")

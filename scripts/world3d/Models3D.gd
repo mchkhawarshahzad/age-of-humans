@@ -1015,6 +1015,8 @@ const KIT_STYLES: Dictionary = {
 	"woodcutter": {"style": "plaster", "roof": "#6b5a3a", "plaster": "#b59a74"},
 	"storage": {"style": "plaster", "roof": "#7a4a38", "plaster": "#c9b48e"},
 	"granary": {"style": "plaster", "roof": "#b08a48", "plaster": "#e0cf9f"},
+	"tavern": {"style": "plaster", "roof": "#8a4a30", "plaster": "#d9c39a"},
+	"chapel": {"style": "brick", "roof": "#5d6470", "plaster": "#d8d4c8"},
 	"barracks": {"style": "brick", "roof": "#5a4a44", "plaster": "#c8c0b0"},
 }
 const KIT_PIECES: Dictionary = {
