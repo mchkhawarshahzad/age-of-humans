@@ -18,6 +18,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 
 var camera: Camera3D = null
 var sun: DirectionalLight3D = null
+var _tint_colour: Color = Color(1, 1, 1)
 var world_environment: WorldEnvironment = null
 var grid: GridManager = null
 var definitions: Dictionary = {}
@@ -167,8 +168,7 @@ func set_selected_building(building_id: int) -> void:
 
 func set_tint(tint: Color) -> void:
 	LowPoly.shared_material().albedo_color = tint.lerp(Color.WHITE, 0.7)
-	if sun != null:
-		sun.light_color = Color(1.0, 0.95, 0.84).lerp(tint, 0.3)
+	_tint_colour = tint
 
 
 # --- camera -----------------------------------------------------------------
@@ -770,6 +770,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	_update_sun()
 	if _dirty_masks and not _dirty_terrain and _resource_cooldown <= 0.0:
 		_rebuild_masks()
 	if _dirty_terrain:
@@ -787,6 +788,24 @@ func _process(delta: float) -> void:
 	_sync_arrows(delta)
 	_update_corpses(delta)
 	_update_ghost()
+
+
+## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the
+## sky, low sun gives long warm shadows, high sun is bright and neutral.
+const DAY_CYCLE: float = 300.0
+
+
+func _update_sun() -> void:
+	if sun == null:
+		return
+	var phase: float = fposmod(_time / DAY_CYCLE, 1.0)
+	var height: float = sin(phase * TAU) * 0.5 + 0.5  # 0 low .. 1 high
+	var pitch: float = lerpf(-30.0, -62.0, height)
+	sun.rotation_degrees = Vector3(pitch, -38.0 + cos(phase * TAU) * 55.0, 0.0)
+	sun.light_energy = lerpf(0.85, 1.15, height)
+	var warm := Color(1.0, 0.78, 0.58)
+	var noon := Color(1.0, 0.95, 0.84)
+	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
 
 
 func _animate_buildings() -> void:
