@@ -25,6 +25,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var loaded: Dictionary = saves.call("load_state", "slot2")
 	a.check(bool(loaded.get("ok", false)), "slot 2 loads back")
 	a.check(not String(saves.call("slot_stamp", "slot2")).is_empty(), "a used slot reports a save time")
+	a.check(String(saves.call("slot_summary", "slot2")).contains("villagers"), "a used slot summarises day and population")
 	DirAccess.remove_absolute(path_two)
 	DirAccess.remove_absolute(path_two + ".bak")
 	saves.set("current_slot", original_slot)

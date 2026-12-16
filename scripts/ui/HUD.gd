@@ -2155,7 +2155,8 @@ func _refresh_slot_button() -> void:
 		return
 	var stamp: String = SaveManager.slot_stamp()
 	slot_button.text = "%s: %s" % [localization.translate("hud.session.slot", "Slot"), SaveManager.slot_label()]
-	slot_button.tooltip_text = stamp if not stamp.is_empty() else localization.translate("hud.session.slot_empty", "Empty")
+	var summary: String = SaveManager.slot_summary()
+	slot_button.tooltip_text = (stamp + "\n" + summary) if not stamp.is_empty() else localization.translate("hud.session.slot_empty", "Empty")
 
 
 func _on_slot_pressed() -> void:

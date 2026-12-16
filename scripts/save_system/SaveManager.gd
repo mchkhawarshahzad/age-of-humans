@@ -45,6 +45,24 @@ func slot_stamp(slot: String = "") -> String:
 	return "%04d-%02d-%02d %02d:%02d" % [stamp["year"], stamp["month"], stamp["day"], stamp["hour"], stamp["minute"]]
 
 
+## "Year 1 · Day 12 · 9 villagers" for a slot, or "" when it is empty or unreadable.
+func slot_summary(slot: String = "") -> String:
+	var path: String = path_for(slot)
+	if not FileAccess.file_exists(path):
+		return ""
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return ""
+	var data: Dictionary = parsed
+	var calendar: Dictionary = data.get("calendar", {}) if typeof(data.get("calendar", {})) == TYPE_DICTIONARY else {}
+	var villagers: Variant = data.get("villagers", [])
+	var count: int = (villagers as Array).size() if typeof(villagers) == TYPE_ARRAY else 0
+	return "Year %d · Day %d · %d villagers" % [int(calendar.get("year", 1)), int(calendar.get("day", 1)), count]
+
+
 func save_state(session_state: Dictionary, slot: String = "") -> Dictionary:
 	var packed: Dictionary = SaveSerializer.pack(session_state)
 	var validation: Dictionary = SaveValidator.validate(packed)
