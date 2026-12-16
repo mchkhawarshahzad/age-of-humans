@@ -13,6 +13,8 @@ var train_food_cost: int = 50
 var immigration_interval_days: int = 3
 var rations_per_villager: int = 5
 var _days_since_arrival: int = 0
+var popularity: PopularitySystem = null
+var min_popularity: float = 40.0
 
 
 func setup(
@@ -30,6 +32,7 @@ func setup(
 	train_food_cost = maxi(0, config.get_int("growth.train_food_cost", 50))
 	immigration_interval_days = maxi(1, config.get_int("growth.immigration_interval_days", 3))
 	rations_per_villager = maxi(0, config.get_int("growth.immigration_rations_per_villager", 5))
+	min_popularity = config.get_float("growth.min_popularity", 40.0)
 
 
 func reset() -> void:
@@ -64,7 +67,13 @@ func train_villager() -> Dictionary:
 ## Settlers arrive every few days while there is a free bed and plenty of food.
 func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 	_days_since_arrival += 1
-	if _days_since_arrival < immigration_interval_days:
+	var interval: int = immigration_interval_days
+	if popularity != null:
+		if popularity.popularity < min_popularity:
+			return
+		if popularity.popularity >= 75.0:
+			interval = maxi(1, int(ceil(float(interval) / 2.0)))
+	if _days_since_arrival < interval:
 		return
 	var population: int = population_manager.get_population_count()
 	if get_free_housing() <= 0:

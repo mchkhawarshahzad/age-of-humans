@@ -73,7 +73,8 @@
   "growth": {
     "train_food_cost": 50,
     "immigration_interval_days": 3,
-    "immigration_rations_per_villager": 5
+    "immigration_rations_per_villager": 5,
+    "min_popularity": 40.0
   },
   "construction": {
     "labour_multiplier": 1.0,

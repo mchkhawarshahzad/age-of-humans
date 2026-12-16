@@ -23,6 +23,7 @@ var workplace_system: WorkplaceSystem = null
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
+var popularity_system: PopularitySystem = null
 var _idle_cursor: int = 0
 var housing_system: HousingSystem = null
 var camera_controller: CameraController = null
@@ -194,6 +195,10 @@ func _build_systems() -> void:
 	growth_system = GrowthSystem.new()
 	growth_system.setup(config, population_manager, building_manager, resource_manager, grid)
 
+	popularity_system = PopularitySystem.new()
+	popularity_system.setup(population_manager, building_manager, resource_manager, subsistence_system)
+	growth_system.popularity = popularity_system
+
 	military_system = MilitarySystem.new()
 	military_system.name = "MilitarySystem"
 	add_child(military_system)
@@ -244,6 +249,7 @@ func _build_systems() -> void:
 	hud.set_workplace_system(workplace_system)
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
+	hud.set_popularity_system(popularity_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -289,6 +295,7 @@ func _connect_signals() -> void:
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
+	EventBus.day_passed.connect(popularity_system.on_day_passed)
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -324,6 +331,7 @@ func start_new_game(seed_value: int) -> bool:
 		return false
 	workplace_system.reset_state()
 	growth_system.reset()
+	popularity_system.reset()
 	var initial_camera: Dictionary = {
 		"position": [grid.cell_to_world(spawn_origin).x, grid.cell_to_world(spawn_origin).y],
 		"orientation": 0,
@@ -643,6 +651,7 @@ func serialize() -> Dictionary:
 		"workplaces": workplace_system.serialize(),
 		"military": military_system.serialize(),
 		"hauling": hauling_system.serialize(),
+		"popularity": popularity_system.serialize(),
 		"settings":
 		{
 			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
@@ -693,6 +702,9 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var popularity_state: Variant = state.get("popularity", {})
+	if typeof(popularity_state) == TYPE_DICTIONARY:
+		popularity_system.restore(popularity_state)
 	var hauling_state: Variant = state.get("hauling", {})
 	if typeof(hauling_state) == TYPE_DICTIONARY:
 		hauling_system.restore(hauling_state)

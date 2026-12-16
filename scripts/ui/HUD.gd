@@ -62,6 +62,12 @@ var placement_panel: PanelContainer = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var train_button: Button = null
+var popularity_system: PopularitySystem = null
+var popularity_button: Button = null
+var kingdom_panel: PanelContainer = null
+var kingdom_label: Label = null
+var ration_label: Label = null
+var tax_label: Label = null
 var idle_button: Button = null
 var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
@@ -195,6 +201,12 @@ func _build_ui() -> void:
 	calendar_label.add_theme_color_override("font_color", Color("#bda981"))
 	top_labels["calendar"] = calendar_label
 	title_box.add_child(calendar_label)
+	popularity_button = _make_button("", theme, true)
+	popularity_button.name = "PopularityButton"
+	popularity_button.custom_minimum_size = Vector2(112, 30)
+	popularity_button.text = "Popularity: 50"
+	popularity_button.toggled.connect(Callable(self, "_on_popularity_toggled"))
+	top_row.add_child(popularity_button)
 	idle_button = _make_button("", theme, false)
 	idle_button.name = "IdleButton"
 	idle_button.custom_minimum_size = Vector2(84, 30)
@@ -353,6 +365,7 @@ func _build_ui() -> void:
 		"SessionMenu", Control.PRESET_TOP_RIGHT, -268.0, TOP_H + 4.0, -8.0, TOP_H + 4.0
 	)
 	menu_panel.visible = false
+	_build_kingdom_panel(theme)
 	var menu_column := VBoxContainer.new()
 	menu_column.add_theme_constant_override("separation", 4)
 	menu_panel.add_child(menu_column)
@@ -692,6 +705,7 @@ func refresh() -> void:
 
 
 func _update_top_bar() -> void:
+	_update_kingdom_panel()
 	if calendar_manager == null or resource_manager == null or population_manager == null:
 		return
 	_update_idle_button()
@@ -940,6 +954,87 @@ func _update_building_panel_content() -> void:
 		. replace("{workers}", str((info["workers"] as Array).size()))
 	)
 	_update_workplace_panel()
+
+
+func set_popularity_system(system: PopularitySystem) -> void:
+	popularity_system = system
+	if popularity_system != null and not popularity_system.changed.is_connected(_update_kingdom_panel):
+		popularity_system.changed.connect(_update_kingdom_panel)
+	_update_kingdom_panel()
+
+
+func _build_kingdom_panel(theme: Theme) -> void:
+	kingdom_panel = _make_panel(
+		"KingdomPanel", Control.PRESET_TOP_RIGHT, -548.0, TOP_H + 4.0, -276.0, TOP_H + 4.0
+	)
+	kingdom_panel.visible = false
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	kingdom_panel.add_child(column)
+	kingdom_label = Label.new()
+	kingdom_label.add_theme_font_size_override("font_size", 12)
+	column.add_child(kingdom_label)
+	ration_label = Label.new()
+	tax_label = Label.new()
+	for entry: Array in [["ration", ration_label], ["tax", tax_label]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		column.add_child(row)
+		var less := _make_button("◀", theme, false)
+		less.name = "%sLess" % String(entry[0]).capitalize()
+		less.custom_minimum_size = Vector2(32, 28)
+		var more := _make_button("▶", theme, false)
+		more.name = "%sMore" % String(entry[0]).capitalize()
+		more.custom_minimum_size = Vector2(32, 28)
+		var label: Label = entry[1]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 12)
+		less.pressed.connect(Callable(self, "_on_kingdom_step").bind(String(entry[0]), -1))
+		more.pressed.connect(Callable(self, "_on_kingdom_step").bind(String(entry[0]), 1))
+		row.add_child(less)
+		row.add_child(label)
+		row.add_child(more)
+
+
+func _on_popularity_toggled(open: bool) -> void:
+	if kingdom_panel != null:
+		kingdom_panel.visible = open
+	_update_kingdom_panel()
+
+
+func _on_kingdom_step(kind: String, direction: int) -> void:
+	if popularity_system == null:
+		return
+	if kind == "ration":
+		popularity_system.set_ration_level(popularity_system.ration_level + direction)
+	else:
+		popularity_system.set_tax_level(popularity_system.tax_level + direction)
+
+
+func _update_kingdom_panel() -> void:
+	if popularity_system == null or popularity_button == null:
+		return
+	var value: int = roundi(popularity_system.popularity)
+	popularity_button.text = "Popularity: %d" % value
+	var tint: Color = Color("#e08a7a") if value < 30 else (Color("#e8d27a") if value < 60 else Color("#9ed07a"))
+	popularity_button.add_theme_color_override("font_color", tint)
+	if kingdom_panel == null or not kingdom_panel.visible:
+		return
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append(
+		"Mood: %s (%d)  →  target %d"
+		% [popularity_system.get_mood_text(), value, roundi(popularity_system.get_target())]
+	)
+	var parts: Dictionary = popularity_system.compute_breakdown()
+	for key: Variant in parts.keys():
+		var amount: float = float(parts[key])
+		if not is_zero_approx(amount):
+			lines.append("%s %+d" % [String(key).capitalize(), roundi(amount)])
+	lines.append("Tax income: %.1f gold/day" % popularity_system.get_tax_gold_per_day())
+	kingdom_label.text = "\n".join(lines)
+	ration_label.text = "Rations: %s" % PopularitySystem.RATION_NAMES[popularity_system.ration_level]
+	tax_label.text = "Taxes: %s" % PopularitySystem.TAX_NAMES[popularity_system.tax_level]
 
 
 func set_growth_system(system: GrowthSystem) -> void:

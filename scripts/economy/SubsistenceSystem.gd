@@ -11,6 +11,8 @@ var calendar_manager: CalendarManager = null
 var config: ConfigRepository = null
 var _food_per_villager: float = 1.0
 var _hunger_carry: float = 0.0
+var ration_factor: float = 1.0
+var shortage_today: bool = false
 var _shortage_health_loss: float = 2.0
 
 
@@ -43,9 +45,10 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 	var population_count: int = int(population_manager.call("get_population_count"))
 	var modifier: float = season_manager.get_modifier("food_consumption", 1.0)
 	# Fractional appetite accumulates until a whole ration is due.
-	_hunger_carry += float(population_count) * _food_per_villager * modifier
+	_hunger_carry += float(population_count) * _food_per_villager * modifier * ration_factor
 	var needed: int = int(floor(_hunger_carry + 0.0001))
 	_hunger_carry -= float(needed)
+	shortage_today = false
 	if needed <= 0:
 		return
 	var total_days: int = calendar_manager.clock.total_days if calendar_manager != null else 0
@@ -72,6 +75,7 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 		if resource_manager.debit(resource_id, units, unit_source, "Daily food consumption"):
 			remaining -= units * value
 	var shortage: int = maxi(0, remaining)
+	shortage_today = shortage > 0
 	if shortage > 0:
 		population_manager.call("apply_food_shortage", shortage, _shortage_health_loss)
 		EventBus.notify(
