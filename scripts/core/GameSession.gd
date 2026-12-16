@@ -26,6 +26,7 @@ var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
+var achievements: AchievementSystem = null
 ## When on, damaged buildings are repaired each dawn while 20 stone stays in reserve (toggle: U).
 var auto_repair: bool = false
 const AUTO_REPAIR_RESERVE: int = 20
@@ -278,6 +279,8 @@ func _build_systems() -> void:
 	defense_system = DefenseSystem.new()
 	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
+	achievements = AchievementSystem.new()
+	achievements.setup(resource_manager)
 	festival_system = FestivalSystem.new()
 	random_events = RandomEventSystem.new()
 	random_events.setup(resource_manager, population_manager, building_manager)
@@ -625,6 +628,22 @@ func _on_new_game() -> void:
 	_offer_granary()
 
 
+## Numbers the milestone checks look at.
+func milestone_snapshot() -> Dictionary:
+	var finished: int = 0
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.is_complete():
+			finished += 1
+	return {
+		"population": population_manager.get_population_count(),
+		"soldiers": military_system.get_soldier_ids().size(),
+		"buildings": finished,
+		"wave": raid_system.wave,
+		"gold": resource_manager.get_quantity("gold"),
+		"days": calendar_manager.clock.total_days,
+	}
+
+
 ## One-line status at dawn: population, idle villagers and key stocks.
 func daily_report_text() -> String:
 	var rations: int = resource_manager.get_ration_total()
@@ -638,6 +657,9 @@ func daily_report_text() -> String:
 
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	if achievements != null:
+		for line: String in achievements.evaluate(milestone_snapshot()):
+			EventBus.notify(line, GameEnums.NotificationKind.SUCCESS)
 	if auto_repair and defense_system != null:
 		var fixed: Dictionary = defense_system.repair_all(AUTO_REPAIR_RESERVE)
 		if int(fixed["repaired"]) > 0:
@@ -1009,7 +1031,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1093,6 +1115,7 @@ func restore_state(state: Dictionary) -> bool:
 	if typeof(events_state) == TYPE_DICTIONARY:
 		random_events.restore(events_state.get("random", {}))
 		festival_system.restore(events_state.get("festival", {}))
+		achievements.restore(events_state.get("achievements", {}))
 	var hauling_state: Variant = state.get("hauling", {})
 	if typeof(hauling_state) == TYPE_DICTIONARY:
 		hauling_system.restore(hauling_state)

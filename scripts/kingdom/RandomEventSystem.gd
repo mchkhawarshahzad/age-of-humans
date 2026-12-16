@@ -22,7 +22,7 @@ func setup(resources: ResourceManager, population: PopulationManager, buildings:
 
 
 func event_ids() -> Array[String]:
-	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest"]
+	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest", "fever"]
 
 
 ## Daily hook. Returns the announcement text, or "" when nothing happened.
@@ -57,6 +57,10 @@ func trigger(event_id: String, day: int = 0) -> String:
 			var stolen: int = mini(gold_now, maxi(0, gold_now / 10))
 			if stolen > 0 and resource_manager.debit("gold", stolen, source):
 				text = "Thieves slipped into the village and stole %d gold." % stolen
+		"fever":
+			var sick: int = _fever()
+			if sick > 0:
+				text = "A fever spreads: %d villager(s) fall ill." % sick
 		"storm":
 			var hit: int = _storm_damage()
 			if hit > 0:
@@ -75,6 +79,23 @@ func trigger(event_id: String, day: int = 0) -> String:
 		_last_event_day = day
 		last_event_id = event_id
 	return text
+
+
+## Lowers the health of up to three random villagers by 25.
+func _fever() -> int:
+	var ids: Array[int] = []
+	for node: Villager in population_manager.get_all_nodes():
+		if node.data != null:
+			ids.append(node.data.id)
+	var sick: int = 0
+	while sick < 3 and not ids.is_empty():
+		var index: int = rng.randi() % ids.size()
+		var data: VillagerData = population_manager.get_villager_data(ids[index])
+		ids.remove_at(index)
+		if data != null:
+			data.health = maxf(10.0, data.health - 25.0)
+			sick += 1
+	return sick
 
 
 ## Knocks a quarter off up to three random finished buildings (not the keep).
