@@ -141,12 +141,18 @@ func launch_wave() -> Array[int]:
 	return spawned
 
 
+## Gold for repelling a wave; every fifth wave pays double.
+func bounty_for_wave(wave_number: int) -> int:
+	var base: float = float(bounty_per_wave * wave_number) * BOUNTY_FACTOR[difficulty]
+	return int(round(base * (2.0 if wave_number % 5 == 0 else 1.0)))
+
+
 func _on_enemy_killed(enemy_id: int) -> void:
 	if not _active_ids.has(enemy_id):
 		return
 	_active_ids.erase(enemy_id)
 	if _active_ids.is_empty() and wave > 0:
-		var bounty: int = int(round(float(bounty_per_wave * wave) * BOUNTY_FACTOR[difficulty]))
+		var bounty: int = bounty_for_wave(wave)
 		resource_manager.credit("gold", bounty, "raid_bounty:%d:%d" % [wave, Time.get_ticks_usec()])
 		EventBus.notify(
 			"Wave %d repelled! The crown pays a bounty of %d gold." % [wave, bounty],

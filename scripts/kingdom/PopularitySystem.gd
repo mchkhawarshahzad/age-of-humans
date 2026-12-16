@@ -130,8 +130,12 @@ func _amenity_bonus() -> float:
 	return minf(total, 12.0)
 
 
+## Set by the session from the settlement rank (+10% per rank above Hamlet).
+var tax_multiplier: float = 1.0
+
+
 func get_tax_gold_per_day() -> float:
-	return TAX_GOLD[tax_level] * float(
+	return tax_multiplier * TAX_GOLD[tax_level] * float(
 		population_manager.get_population_count() if population_manager != null else 0
 	)
 

@@ -265,3 +265,12 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var rank2 := SettlementRank.new()
 	rank2.restore(rank.serialize())
 	a.equal(rank2.best_rank, 1, "rank survives save and load")
+
+	a.section("Rank taxes and big bounties")
+	var pop_sys: PopularitySystem = session.popularity_system
+	pop_sys.tax_multiplier = 1.0
+	var base_tax: float = pop_sys.get_tax_gold_per_day()
+	pop_sys.tax_multiplier = 1.3
+	a.approx(pop_sys.get_tax_gold_per_day(), base_tax * 1.3, 0.001, "rank multiplier scales tax income")
+	pop_sys.tax_multiplier = 1.0
+	a.equal(session.raid_system.bounty_for_wave(5), session.raid_system.bounty_for_wave(1) * 10, "wave 5 pays double the per-wave rate")

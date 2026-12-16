@@ -749,9 +749,11 @@ func daily_report_text() -> String:
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
 	_record_and_warn()
+	popularity_system.tax_multiplier = 1.0 + 0.1 * float(settlement_rank.best_rank)
 	var promoted: Dictionary = settlement_rank.update(population_manager.get_population_count())
 	if not promoted.is_empty():
 		resource_manager.credit("gold", int(promoted["gold"]), "rank:%s" % promoted["title"], "Settlement rank")
+		popularity_system.tax_multiplier = 1.0 + 0.1 * float(settlement_rank.best_rank)
 		EventBus.notify("Your settlement is now a %s! The crown grants %d gold." % [String(promoted["title"]).to_lower(), int(promoted["gold"])], GameEnums.NotificationKind.SUCCESS)
 	if not _stock_yesterday.is_empty():
 		var delta_text: String = "Since yesterday: wood %+d, stone %+d, gold %+d." % [
