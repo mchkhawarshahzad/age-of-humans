@@ -305,6 +305,14 @@
     "msg.A stone deposit has been worked out.": "A stone deposit has been worked out.",
     "msg.A iron deposit has been worked out.": "A iron deposit has been worked out.",
     "msg.A gold deposit has been worked out.": "A gold deposit has been worked out.",
-    "advisor.full": "Your stores are full. Build another Storage or Granary, or workers will have nowhere to put goods."
+    "advisor.full": "Your stores are full. Build another Storage or Granary, or workers will have nowhere to put goods.",
+    "msg.Raiders approach from the east!": "Raiders approach from the east!",
+    "msg.Raiders approach from the south-east!": "Raiders approach from the south-east!",
+    "msg.Raiders approach from the south!": "Raiders approach from the south!",
+    "msg.Raiders approach from the south-west!": "Raiders approach from the south-west!",
+    "msg.Raiders approach from the west!": "Raiders approach from the west!",
+    "msg.Raiders approach from the north-west!": "Raiders approach from the north-west!",
+    "msg.Raiders approach from the north!": "Raiders approach from the north!",
+    "msg.Raiders approach from the north-east!": "Raiders approach from the north-east!"
   }
 }

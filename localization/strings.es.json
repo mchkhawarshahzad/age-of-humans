@@ -305,6 +305,14 @@
     "msg.A stone deposit has been worked out.": "Un yacimiento de piedra se ha agotado.",
     "msg.A iron deposit has been worked out.": "Un yacimiento de hierro se ha agotado.",
     "msg.A gold deposit has been worked out.": "Un yacimiento de oro se ha agotado.",
-    "advisor.full": "Sus almacenes están llenos. Construya otro Almacén o Granero, o los trabajadores no tendrán dónde dejar los bienes."
+    "advisor.full": "Sus almacenes están llenos. Construya otro Almacén o Granero, o los trabajadores no tendrán dónde dejar los bienes.",
+    "msg.Raiders approach from the east!": "¡Los asaltantes se acercan desde el este!",
+    "msg.Raiders approach from the south-east!": "¡Los asaltantes se acercan desde el sureste!",
+    "msg.Raiders approach from the south!": "¡Los asaltantes se acercan desde el sur!",
+    "msg.Raiders approach from the south-west!": "¡Los asaltantes se acercan desde el suroeste!",
+    "msg.Raiders approach from the west!": "¡Los asaltantes se acercan desde el oeste!",
+    "msg.Raiders approach from the north-west!": "¡Los asaltantes se acercan desde el noroeste!",
+    "msg.Raiders approach from the north!": "¡Los asaltantes se acercan desde el norte!",
+    "msg.Raiders approach from the north-east!": "¡Los asaltantes se acercan desde el noreste!"
   }
 }

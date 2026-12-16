@@ -818,7 +818,15 @@ func _on_select_idle() -> int:
 func _on_spawn_raiders() -> void:
 	var spawned: Array[int] = military_system.spawn_raid(3)
 	if not spawned.is_empty():
-		EventBus.notify("Raiders approach the settlement!", GameEnums.NotificationKind.WARNING)
+		var from_text: String = "Raiders approach the settlement!"
+		var raider: Raider = military_system.get_enemy(spawned[0])
+		if raider != null:
+			var keep: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+			var offset: Vector2 = raider.position - grid.cell_to_world(keep)
+			var names: Array[String] = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+			var sector: int = int(round(offset.angle() / (PI / 4.0))) & 7
+			from_text = "Raiders approach from the %s!" % names[sector]
+		EventBus.notify(from_text, GameEnums.NotificationKind.WARNING)
 
 
 func _on_soldier_trained(_villager_id: int) -> void:
