@@ -419,3 +419,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(int(end_progress.get("kills", -1)), 7, "end screen reports raiders defeated")
 	a.check(end_progress.has("title") and end_progress.has("milestones_total"), "end screen reports rank and milestones")
 	session.enemies_defeated = 0
+
+	a.section("Fanfare")
+	a.check(SfxPlayer.is_celebration("Milestone: ten raiders defeated. +30 gold."), "milestones get a fanfare")
+	a.check(SfxPlayer.is_celebration("Scenario complete: A Quiet Start!"), "scenario wins get a fanfare")
+	a.check(not SfxPlayer.is_celebration("Game saved."), "ordinary messages do not")

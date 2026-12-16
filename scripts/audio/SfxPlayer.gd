@@ -106,9 +106,19 @@ func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> vo
 	projectiles.arrow_fired.connect(func() -> void: play("arrow"))
 
 
-func _on_notification(_text: Variant, kind: Variant) -> void:
+func _on_notification(text: Variant, kind: Variant) -> void:
 	if int(kind) == GameEnums.NotificationKind.ERROR:
 		play("horn")
+	elif int(kind) == GameEnums.NotificationKind.SUCCESS and is_celebration(String(text)):
+		play("win", -9.0)
+
+
+## Milestones, rank-ups, scenario wins and festivals get a short fanfare.
+static func is_celebration(text: String) -> bool:
+	for prefix: String in ["Milestone", "Your settlement is now", "Scenario complete", "The villagers celebrate", "The rival stronghold has fallen"]:
+		if text.begins_with(prefix):
+			return true
+	return false
 
 
 func play(name: String, offset_db: float = 0.0) -> void:
