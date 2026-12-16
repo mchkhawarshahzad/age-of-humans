@@ -92,7 +92,7 @@ func _top_of(instance: BuildingInstance) -> Vector2:
 func _draw() -> void:
 	if camera_controller == null or building_manager == null or grid == null:
 		return
-	var view: Rect2 = Rect2(Vector2.ZERO, size).grow(40.0)
+	var view: Rect2 = Rect2(Vector2(-40.0, -40.0), size.max(Vector2.ZERO) + Vector2(80.0, 80.0))
 	_hover_text = ""
 	var mouse: Vector2 = get_local_mouse_position()
 	if garrison_system != null:
@@ -138,7 +138,9 @@ func _draw_enemy_arrows() -> void:
 	if military_system == null or military_system.get_enemy_count() == 0:
 		return
 	var centre: Vector2 = size * 0.5
-	var inner: Rect2 = Rect2(Vector2(60.0, 90.0), size - Vector2(120.0, 190.0))
+	if size.x < 400.0 or size.y < 400.0:
+		return
+	var inner: Rect2 = Rect2(Vector2(60.0, 90.0), (size - Vector2(120.0, 190.0)).max(Vector2(10.0, 10.0)))
 	var drawn: Array[Vector2] = []
 	for id: Variant in military_system.enemies.keys():
 		var raider: Raider = military_system.enemies[id] as Raider
