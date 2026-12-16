@@ -2,6 +2,10 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "menu.resources": "Recursos iniciales",
+    "menu.resources.0": "Escasos",
+    "menu.resources.1": "Normales",
+    "menu.resources.2": "Abundantes",
     "status.campaign": "Objetivo de campaña: {brief} (día {day}).",
     "status.rival": "Señor rival: próximo ataque en {days} días con unos {army} combatientes. Fortaleza ({health}% de salud): {direction}.",
     "msg.rival_start": "Un señor rival ha levantado una fortaleza al {direction}. Destrúyela para ganar y resiste a sus ejércitos.",

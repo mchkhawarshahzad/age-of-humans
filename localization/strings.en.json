@@ -2,6 +2,10 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "menu.resources": "Starting resources",
+    "menu.resources.0": "Poor",
+    "menu.resources.1": "Normal",
+    "menu.resources.2": "Rich",
     "status.campaign": "Campaign goal: {brief} (day {day}).",
     "status.rival": "Rival lord: next attack in {days} days with about {army} fighters. Stronghold ({health}% health): {direction}.",
     "msg.rival_start": "A rival lord has built a stronghold to the {direction}. Destroy it to win, and hold off his armies.",

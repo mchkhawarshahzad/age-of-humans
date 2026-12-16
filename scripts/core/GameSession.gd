@@ -681,6 +681,23 @@ func _on_speed_selected(speed: float) -> void:
 	SimulationManager.set_speed(speed)
 
 
+## Skirmish start: 0 = poor (half the wood and stone), 1 = normal, 2 = rich
+## (more wood, stone and gold, as far as storage allows).
+func apply_start_resources(level: int) -> void:
+	match level:
+		0:
+			for resource_id: String in ["wood", "stone"]:
+				var half: int = resource_manager.get_quantity(resource_id) / 2
+				if half > 0:
+					resource_manager.debit(resource_id, half, "start_poor:" + resource_id)
+		2:
+			for entry: Array in [["wood", 120], ["stone", 60], ["gold", 100]]:
+				var resource_id: String = String(entry[0])
+				var amount: int = mini(int(entry[1]), resource_manager.get_space(resource_id))
+				if amount > 0:
+					resource_manager.credit(resource_id, amount, "start_rich:" + resource_id)
+
+
 ## Skirmish against a computer-controlled rival lord: its fortress stands in the
 ## far corner of the map, raid waves are off, and destroying the fortress wins.
 func start_rival_game(seed_value: int, level: int) -> bool:

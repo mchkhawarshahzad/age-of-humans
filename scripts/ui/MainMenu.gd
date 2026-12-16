@@ -20,6 +20,7 @@ var _theme: Theme = null
 var _difficulty: OptionButton = null
 var _seed_edit: LineEdit = null
 var _opponent: OptionButton = null
+var _resources: OptionButton = null
 
 
 func setup(game_session: Node) -> void:
@@ -187,6 +188,19 @@ func _build_skirmish() -> void:
 	_opponent.add_item(_t("menu.opponent.rival", "Rival lord (vs AI)"))
 	opponent_row.add_child(_opponent)
 	_column.add_child(opponent_row)
+	var resources_row := HBoxContainer.new()
+	var resources_label := Label.new()
+	resources_label.text = _t("menu.resources", "Starting resources")
+	resources_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resources_row.add_child(resources_label)
+	_resources = OptionButton.new()
+	_resources.theme = _theme
+	_resources.add_item(_t("menu.resources.0", "Poor"))
+	_resources.add_item(_t("menu.resources.1", "Normal"))
+	_resources.add_item(_t("menu.resources.2", "Rich"))
+	_resources.select(1)
+	resources_row.add_child(_resources)
+	_column.add_child(resources_row)
 	var seed_row := HBoxContainer.new()
 	var seed_label := Label.new()
 	seed_label.text = _t("menu.seed", "Map seed")
@@ -316,14 +330,17 @@ func _on_start_skirmish() -> void:
 	var level: int = _difficulty.selected if _difficulty != null else 1
 	_was_paused = false
 	var versus_ai: bool = _opponent != null and _opponent.selected == 1
+	var wealth: int = _resources.selected if _resources != null else 1
 	if versus_ai:
 		if session.start_rival_game(seed_value, level):
+			session.apply_start_resources(wealth)
 			close()
 		else:
 			_was_paused = true
 		return
 	if GameManager.start_new_game(seed_value):
 		session.raid_system.set_difficulty(level)
+		session.apply_start_resources(wealth)
 		if session.has_method("_offer_granary"):
 			session._offer_granary()
 		close()
