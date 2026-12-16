@@ -371,6 +371,7 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(_on_day_passed_autosave)
 	EventBus.command_load_game.connect(_on_load_game)
 	EventBus.command_center_selection.connect(_on_center_selection)
+	EventBus.command_center_keep.connect(_on_center_keep)
 	EventBus.command_center_world.connect(_on_center_world)
 	EventBus.command_assign_workers.connect(_on_assign_workers)
 	EventBus.command_unassign_workers.connect(_on_unassign_workers)
@@ -609,6 +610,14 @@ func _on_load_game() -> void:
 
 func _on_center_selection() -> void:
 	selection_controller.center_on_selection()
+
+
+func _on_center_keep() -> void:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "keep":
+			var cells: Vector2i = building_manager.get_definition("keep").footprint
+			camera_controller.center_on(grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5)
+			return
 
 
 func _on_center_world(world_position: Vector2) -> void:
