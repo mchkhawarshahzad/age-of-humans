@@ -59,3 +59,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	rng.seed = 7
 	world.regrow_trees(1.0, rng)
 	a.check(not tree.is_depleted() and tree.amount < tree.initial_amount, "a stump regrows as a sapling")
+	var state: Dictionary = world.serialize()
+	world.restore(state)
+	var again: ResourceNode = world.get_tree_node(tree.cell)
+	a.check(again != null and not again.is_depleted() and again.amount == tree.amount, "a regrown sapling survives save and load")
