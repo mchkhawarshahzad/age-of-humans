@@ -376,6 +376,7 @@ func _connect_signals() -> void:
 	EventBus.command_load_game.connect(_on_load_game)
 	EventBus.command_center_selection.connect(_on_center_selection)
 	EventBus.command_center_keep.connect(_on_center_keep)
+	EventBus.command_select_soldiers.connect(_on_select_soldiers)
 	EventBus.command_center_world.connect(_on_center_world)
 	EventBus.command_assign_workers.connect(_on_assign_workers)
 	EventBus.command_unassign_workers.connect(_on_unassign_workers)
@@ -616,6 +617,14 @@ func _on_load_game() -> void:
 
 func _on_center_selection() -> void:
 	selection_controller.center_on_selection()
+
+
+func _on_select_soldiers() -> void:
+	var ids: Array[int] = military_system.get_soldier_ids()
+	if ids.is_empty():
+		EventBus.notify("You have no soldiers.", GameEnums.NotificationKind.INFO)
+		return
+	selection_controller.select_villagers(ids)
 
 
 func _on_center_keep() -> void:
