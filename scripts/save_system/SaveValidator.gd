@@ -15,10 +15,8 @@ static func validate(state: Variant) -> Dictionary:
 		return _fail("Missing schema_version.")
 	if int(data["schema_version"]) != SCHEMA_VERSION:
 		return _fail("Unsupported save schema version: %s" % str(data["schema_version"]))
-	if (
-		typeof(data.get("game_version", "")) != TYPE_STRING
-		or String(data["game_version"]).is_empty()
-	):
+	var game_version: Variant = data.get("game_version", "")
+	if typeof(game_version) != TYPE_STRING or String(game_version).is_empty():
 		return _fail("Missing game_version.")
 	if not _is_number(data.get("map_seed", null)):
 		return _fail("Missing map_seed.")

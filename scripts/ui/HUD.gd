@@ -429,7 +429,16 @@ func _build_ui() -> void:
 	_build_kingdom_panel(theme)
 	var menu_column := VBoxContainer.new()
 	menu_column.add_theme_constant_override("separation", 4)
-	menu_panel.add_child(menu_column)
+	# The menu is tall (sliders, panels, language, log); it scrolls instead of
+	# running off small windows.
+	menu_panel.anchor_bottom = 1.0
+	menu_panel.offset_bottom = -(BOTTOM_H + 8.0)
+	var menu_scroll := ScrollContainer.new()
+	menu_scroll.name = "MenuScroll"
+	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_panel.add_child(menu_scroll)
+	menu_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_scroll.add_child(menu_column)
 	var speed_label := Label.new()
 	speed_label.name = "Top_speed"
 	speed_label.text = localization.translate("hud.top.speed", "Speed")

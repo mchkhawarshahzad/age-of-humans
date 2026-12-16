@@ -80,7 +80,6 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	pop.reset()
 
 	# Foods can be stopped one by one, like a Stronghold granary.
-	var resources: ResourceManager = session.resource_manager
 	pop.set_food_enabled("bread", false)
 	a.check(not pop.is_food_enabled("bread"), "bread can be stopped")
 	a.check(pop.is_food_enabled("meat"), "other foods keep being eaten")

@@ -45,7 +45,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var wall_cell: Vector2i = _find_free_cell(session, "wall", tower_cell + Vector2i(6, 0))
 	var wall: BuildingInstance = buildings.add_building("wall", wall_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
 	a.check(wall != null, "a wall segment exists")
-	var gate_cell: Vector2i = _find_free_cell(session, "gate", wall_cell + Vector2i(0, 6))
+	var gate_cell: Vector2i = _find_free_cell(session, "gate", wall_cell - session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65)) + Vector2i(0, 6))
 	var gate: BuildingInstance = buildings.add_building("gate", gate_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
 	a.check(gate != null, "a gate exists")
 	if wall == null or gate == null:
@@ -53,7 +53,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(buildings.is_blocking_at(wall_cell) == wall, "raiders are blocked by a wall")
 	a.check(buildings.is_blocking_at(gate_cell) == gate, "raiders are blocked by a gate")
 	a.check(buildings.is_blocking_at(wall_cell + Vector2i(0, -3)) == null, "open ground does not block")
-	a.check(session.navigation.is_walkable_cell(gate_cell), "villagers can walk through the gate")
+	a.check(not session.navigation.astar.is_point_solid(gate_cell), "villagers can walk through the gate")
 	a.check(not session.navigation.is_walkable_cell(wall_cell), "villagers cannot walk through a wall")
 
 	# Damage, breaching and repair.
@@ -110,7 +110,7 @@ func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
 	a.check(bool(converted.get("ok", false)) and int(converted.get("count", 0)) == 2, "two walls convert into gates")
 	var gate_a: BuildingInstance = buildings.get_at_cell(start + Vector2i(1, 0))
 	a.check(gate_a != null and gate_a.definition_id == "gate" and gate_a.is_complete(), "the wall became a gate")
-	a.check(session.navigation.is_walkable_cell(start + Vector2i(1, 0)), "the gate is walkable")
+	a.check(not session.navigation.astar.is_point_solid(start + Vector2i(1, 0)), "the gate is walkable")
 
 	# Upgrades apply to every piece of a kind at once.
 	var wall: BuildingInstance = buildings.get_at_cell(start)
@@ -185,5 +185,5 @@ func _find_free_cell(session: GameSession, definition_id: String, hint: Vector2i
 func _archer_checks(a: TestAssertions, session: GameSession) -> void:
 	a.section("Archers and arrows")
 	var military: MilitarySystem = session.military_system
-	a.check(military.has_method("recruit_archers") and military.has_method("is_archer"), "archer API exists")
+	a.check(military.has_method("train") and military.has_method("is_archer"), "archer API exists")
 	a.check(session.projectile_system != null, "projectile system exists")

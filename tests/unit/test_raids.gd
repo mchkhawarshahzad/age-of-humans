@@ -56,9 +56,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(pack.size(), 3, "a wolf pack spawns")
 	var wolf: Raider = military.get_enemy(pack[0])
 	a.check(wolf != null and wolf.kind == "wolf" and wolf.max_health == MilitarySystem.WOLF_HEALTH, "wolves are weaker animals")
-	var saved: Dictionary = military.serialize()
+	var military_saved: Dictionary = military.serialize()
 	military.clear()
-	military.restore(saved)
+	military.restore(military_saved)
 	var restored_wolves: int = 0
 	for id: Variant in military.enemies.keys():
 		if (military.enemies[id] as Raider).kind == "wolf":

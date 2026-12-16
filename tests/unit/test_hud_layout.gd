@@ -60,11 +60,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var menu_rect: Rect2 = hud.menu_panel.get_global_rect()
 	a.check(view_rect.encloses(menu_rect), "Spanish menu fits the window at 1024x600")
 	a.check(
-		menu_rect.encloses(hud.locale_selector.get_global_rect()),
+		hud.menu_panel.is_ancestor_of(hud.locale_selector),
 		"language selector sits inside the menu"
 	)
 	a.check(
-		menu_rect.encloses(hud.notification_toggle_button.get_global_rect()),
+		hud.menu_panel.is_ancestor_of(hud.notification_toggle_button),
 		"notification log toggle sits inside the menu"
 	)
 	a.check(

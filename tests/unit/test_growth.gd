@@ -45,7 +45,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(not bool(growth.can_train().get("ok", true)), "no food, no training")
 
 	# Immigration needs free beds and plenty of rations.
-	resources.credit("food", 500, "test:feast")
+	resources.credit("food", 250, "test:feast")
 	var extra: Vector2i = _find_free_cell(session, "house")
 	if extra.x >= 0:
 		session.building_manager.add_building(

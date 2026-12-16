@@ -10,11 +10,11 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	var seasons: Array[SeasonDefinition] = DefinitionRepository.load_seasons()
 	var terrains: Array[TerrainDefinition] = DefinitionRepository.load_terrains()
 	var workplaces: Array[WorkplaceDefinition] = DefinitionRepository.load_workplaces()
-	a.equal(resources.size(), 14, "14 resource definitions loaded")
+	a.equal(resources.size(), 15, "15 resource definitions loaded")
 	a.equal(professions.size(), 16, "16 profession definitions loaded")
 	a.equal(buildings.size(), 22, "22 building definitions loaded")
 	a.equal(seasons.size(), 4, "4 season definitions loaded")
-	a.equal(terrains.size(), 7, "7 terrain definitions loaded")
+	a.equal(terrains.size(), 8, "8 terrain definitions loaded")
 	a.equal(config.get_int("world.width", 0), 128, "configured map width is 128")
 	a.equal(config.get_int("world.height", 0), 128, "configured map height is 128")
 	a.equal(config.get_int("calendar.days_per_season", 0), 30, "30 days per season")
@@ -28,7 +28,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	for profession: ProfessionDefinition in professions:
 		if profession.prototype_enabled:
 			enabled += 1
-	a.equal(enabled, 13, "thirteen professions are prototype-enabled")
+	a.equal(enabled, 15, "fifteen professions are prototype-enabled")
 	var house: BuildingDefinition = null
 	var keep: BuildingDefinition = null
 	for definition: BuildingDefinition in buildings:
@@ -41,7 +41,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 		"house blueprint has costs and is buildable"
 	)
 	a.check(keep != null and not keep.buildable, "starting keep is not player-buildable")
-	a.equal(workplaces.size(), 10, "10 workplace chain definitions loaded")
+	a.equal(workplaces.size(), 13, "13 workplace chain definitions loaded")
 	for workplace: WorkplaceDefinition in workplaces:
 		a.check(workplace.is_valid(), "workplace definition is valid: " + workplace.id)
 	a.check(
