@@ -261,14 +261,14 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#a9c3d6")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#c9c4b4")
+	env.ambient_light_color = Color("#d6cdb2")
 	env.ambient_light_energy = 0.55
 	# Filmic grading: soft highlights, slightly muted colours, gentle bloom.
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
 	env.tonemap_white = 5.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.82
+	env.adjustment_saturation = 1.0
 	env.adjustment_contrast = 1.08
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
@@ -281,14 +281,14 @@ func _build_environment() -> void:
 	env.ssao_detail = 0.6
 	env.ssil_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color("#b9cfdc")
-	env.fog_density = 0.0025
+	env.fog_light_color = Color("#d4d2bc")
+	env.fog_density = 0.0016
 	world_environment.environment = env
 	add_child(world_environment)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
-	sun.light_energy = 0.95
-	sun.light_color = Color(1.0, 0.95, 0.84)
+	sun.light_energy = 1.1
+	sun.light_color = Color(1.0, 0.92, 0.78)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)

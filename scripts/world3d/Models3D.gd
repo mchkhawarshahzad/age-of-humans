@@ -1114,7 +1114,7 @@ static func _kit_house(root: Node3D, definition_id: String, width: float, depth:
 	if not prop_exists(roof_name):
 		roof_name = "Roof_RoundTiles_4x4"
 		turn = 0.0
-	_kit_piece(root, roof_name, Vector3(0, KIT_WALL_HEIGHT + 0.2, 0), turn, look, Vector3(1, 0.85, 1))
+	_kit_piece(root, roof_name, Vector3(0, KIT_WALL_HEIGHT + 0.2, 0), turn, look, Vector3(0.94, 0.58, 0.94))
 	return true
 
 
