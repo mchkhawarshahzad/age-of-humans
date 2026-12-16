@@ -7,6 +7,8 @@ extends Node2D
 var id: int = -1
 var health: float = 60.0
 var max_health: float = 60.0
+## "raider" (human) or "wolf" (winter pack animal).
+var kind: String = "raider"
 
 
 func set_camera_rotation(radians: float) -> void:
@@ -23,7 +25,23 @@ func is_dead() -> bool:
 	return health <= 0.0
 
 
+func _draw_wolf() -> void:
+	draw_circle(Vector2(1.5, 5.0), 9.0, Color(0.05, 0.05, 0.05, 0.35))
+	draw_rect(Rect2(-9.0, -3.0, 16.0, 8.0), Color("#5d5f66"))
+	draw_rect(Rect2(6.0, -6.0, 7.0, 6.0), Color("#6d7078"))
+	draw_rect(Rect2(11.0, -4.0, 4.0, 2.5), Color("#3b3d42"))
+	draw_rect(Rect2(-12.0, -2.0, 4.0, 2.0), Color("#4b4d54"))
+	draw_rect(Rect2(-7.0, 4.0, 2.5, 5.0), Color("#44464c"))
+	draw_rect(Rect2(3.0, 4.0, 2.5, 5.0), Color("#44464c"))
+	if health < max_health:
+		draw_rect(Rect2(-8.0, -14.0, 16.0, 3.0), Color("#2a1210"))
+		draw_rect(Rect2(-8.0, -14.0, 16.0 * (health / maxf(1.0, max_health)), 3.0), Color("#d9534f"))
+
+
 func _draw() -> void:
+	if kind == "wolf":
+		_draw_wolf()
+		return
 	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.05, 0.05, 0.35))
 	var art: Texture2D = CharacterSprites.sprite("raider")
 	if art != null:

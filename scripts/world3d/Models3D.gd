@@ -457,41 +457,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	ring.position = Vector3(0, 0.03, 0)
 	ring.visible = false
 	root.add_child(ring)
-	# Health bar floating above the head (shown on hover or selection).
-	var bar := Node3D.new()
-	bar.name = "HealthBar"
-	bar.position = Vector3(0, 2.2, 0)
-	bar.visible = false
-	var back_material := StandardMaterial3D.new()
-	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	back_material.no_depth_test = true
-	back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.85)
-	back_material.render_priority = 10
-	var fill_material := StandardMaterial3D.new()
-	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fill_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	fill_material.no_depth_test = true
-	fill_material.albedo_color = Color("#6fd06a")
-	fill_material.render_priority = 11
-	var back := MeshInstance3D.new()
-	var back_quad := QuadMesh.new()
-	back_quad.size = Vector2(BAR_WIDTH + 0.08, 0.16)
-	back.mesh = back_quad
-	back.material_override = back_material
-	bar.add_child(back)
-	var fill_holder := Node3D.new()
-	bar.add_child(fill_holder)
-	var fill := MeshInstance3D.new()
-	var fill_quad := QuadMesh.new()
-	fill_quad.size = Vector2(BAR_WIDTH, 0.1)
-	fill.mesh = fill_quad
-	fill.material_override = fill_material
-	fill_holder.add_child(fill)
-	root.add_child(bar)
-	rig["bar"] = bar
-	rig["bar_fill"] = fill_holder
-	rig["bar_fill_material"] = fill_material
+	rig.merge(_health_bar(root, 2.2), true)
 	rig["root"] = root
 	rig["body"] = body
 	rig["sack"] = sack
@@ -602,6 +568,58 @@ static func _authored_gear(profession: String, rig: Dictionary) -> Dictionary:
 				arm_l.add_child(bow)
 				result["bow"] = true
 	return result
+
+
+## Health bar floating above a unit (shown on hover or selection).
+static func _health_bar(root: Node3D, height: float) -> Dictionary:
+	var bar := Node3D.new()
+	bar.name = "HealthBar"
+	bar.position = Vector3(0, height, 0)
+	bar.visible = false
+	var back_material := StandardMaterial3D.new()
+	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	back_material.no_depth_test = true
+	back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.85)
+	back_material.render_priority = 10
+	var fill_material := StandardMaterial3D.new()
+	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fill_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fill_material.no_depth_test = true
+	fill_material.albedo_color = Color("#6fd06a")
+	fill_material.render_priority = 11
+	var back := MeshInstance3D.new()
+	var back_quad := QuadMesh.new()
+	back_quad.size = Vector2(BAR_WIDTH + 0.08, 0.16)
+	back.mesh = back_quad
+	back.material_override = back_material
+	bar.add_child(back)
+	var fill_holder := Node3D.new()
+	bar.add_child(fill_holder)
+	var fill := MeshInstance3D.new()
+	var fill_quad := QuadMesh.new()
+	fill_quad.size = Vector2(BAR_WIDTH, 0.1)
+	fill.mesh = fill_quad
+	fill.material_override = fill_material
+	fill_holder.add_child(fill)
+	root.add_child(bar)
+	return {"bar": bar, "bar_fill": fill_holder, "bar_fill_material": fill_material}
+
+
+## A wolf for the 3D view, or an empty dictionary when the model is missing.
+static func build_wolf() -> Dictionary:
+	var model: Node3D = prop_fit("Wolf", 1.7)
+	if model == null:
+		return {}
+	var root := Node3D.new()
+	root.name = "Wolf"
+	root.add_child(model)
+	var rig: Dictionary = {"root": root, "model": model, "ring": Node3D.new(), "sack": Node3D.new(), "wolf": true}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 1.6), true)
+	play_any(model, ["idle"])
+	return rig
 
 
 static func _limb(

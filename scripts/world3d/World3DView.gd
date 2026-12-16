@@ -796,6 +796,14 @@ func _sync_enemies(delta: float) -> void:
 			continue
 		seen[id] = true
 		var rig: Dictionary = _enemy_people.get(id, {})
+		if rig.is_empty() and raider.kind == "wolf":
+			rig = Models3D.build_wolf()
+			if not rig.is_empty():
+				rig["last"] = raider.global_position
+				rig["yaw"] = 0.0
+				rig["moving"] = false
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
 		if rig.is_empty():
 			rig = Models3D.build_person("raider", int(id))
 			rig["profession"] = "raider"
@@ -806,6 +814,18 @@ func _sync_enemies(delta: float) -> void:
 		var last: Vector2 = rig.get("last", raider.global_position)
 		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
 		rig["last"] = raider.global_position
+		if bool(rig.get("wolf", false)):
+			var wolf_root: Node3D = rig["root"] as Node3D
+			wolf_root.position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			var running: bool = velocity.length() > 6.0
+			if running:
+				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 8.0, 0.0, 1.0))
+			wolf_root.rotation.y = float(rig["yaw"])
+			if running != bool(rig["moving"]):
+				rig["moving"] = running
+				Models3D.play_any(rig["model"] as Node, ["gallop", "walk"] if running else ["idle"])
+			_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
 		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))

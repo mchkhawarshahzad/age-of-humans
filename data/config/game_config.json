@@ -161,5 +161,12 @@
   "ending": {
     "victory_population": 40,
     "victory_waves": 3
+  },
+  "wolves": {
+    "enabled": true,
+    "min_day": 20,
+    "winter_chance": 0.12,
+    "min_size": 2,
+    "max_size": 4
   }
 }

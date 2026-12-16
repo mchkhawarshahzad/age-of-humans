@@ -88,7 +88,7 @@ Third-party Quaternius packs (CC0 / free licence, quaternius.com). Files are mat
 normalised in code (scale, centring, orientation of weapons), so any export works:
 `Sheep`, `Pig` (sheep pen animals), `Boat` (fishing hut), `Hammer_Small`, `Axe` (builder and
 woodcutter tools), `Spear` + `Shield_Round` (soldiers), `Sword_Big` (raiders), `Bow_Wooden` (archers).
-Ambient herds (`scripts/world3d/AmbientLife.gd`): `Cow`, `Horse`, `Horse_White`, `Donkey` graze on meadows; `Deer`, `Stag`, `Fox` at forest edges. `BoatWSail` and `Viking_boat` sail on the lakes.
+Ambient herds (`scripts/world3d/AmbientLife.gd`): `Cow`, `Horse`, `Horse_White`, `Donkey` graze on meadows; `Deer`, `Stag`, `Fox` at forest edges; `Wolf` packs raid in winter. `BoatWSail` and `Viking_boat` sail on the lakes.
 
 ## Mega-kit houses and hunting
 `house`, `bakery`, `smithy`, `woodcutter`, `storage`, `granary` and `barracks` are assembled from Quaternius mega-kit modules in `assets/models/props/`

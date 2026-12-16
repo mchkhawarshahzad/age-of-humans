@@ -43,6 +43,12 @@ const RAIDER_RANGE: float = 24.0
 const RAIDER_COOLDOWN: float = 1.5
 const RAIDER_SPEED: float = 55.0
 const RAIDER_AGGRO_RANGE: float = 160.0
+const WOLF_HEALTH: float = 35.0
+const WOLF_DAMAGE: float = 5.0
+const WOLF_RANGE: float = 20.0
+const WOLF_COOLDOWN: float = 1.1
+const WOLF_SPEED: float = 92.0
+const WOLF_AGGRO_RANGE: float = 280.0
 const RAID_DISTANCE: float = 520.0
 const LOOT_PER_HIT: int = 6
 const SIEGE_DAMAGE: float = 14.0
@@ -210,20 +216,34 @@ func get_enemy_at(world_position: Vector2, radius: float = 18.0) -> int:
 	return best_id
 
 
-func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = -1.0) -> int:
+func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = -1.0, kind: String = "raider") -> int:
 	if units_layer == null:
 		return -1
 	var raider := Raider.new()
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
-	raider.max_health = RAIDER_HEALTH
-	raider.health = RAIDER_HEALTH if health <= 0.0 else minf(health, RAIDER_HEALTH)
+	raider.kind = kind
+	var full: float = WOLF_HEALTH if kind == "wolf" else RAIDER_HEALTH
+	raider.max_health = full
+	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
 	units_layer.add_child(raider)
 	raider.position = _clamp_to_world(world_position)
 	raider.set_camera_rotation(_camera_rotation)
 	enemies[raider.id] = raider
 	return raider.id
+
+
+## A pack of wolves arriving from one side of the map. Returns the ids created.
+func spawn_wolves(count: int, direction: float) -> Array[int]:
+	var spawned: Array[int] = []
+	var centre: Vector2 = _get_keep_position()
+	for i: int in range(maxi(0, count)):
+		var angle: float = direction + float(i) * 0.25
+		var spawn_id: int = spawn_raider(centre + Vector2.from_angle(angle) * RAID_DISTANCE, -1, -1.0, "wolf")
+		if spawn_id > 0:
+			spawned.append(spawn_id)
+	return spawned
 
 
 ## Spawns a small band on a ring around the keep. Returns the ids created.
@@ -405,21 +425,26 @@ func _tick_enemies(step: float) -> void:
 		var raider: Raider = get_enemy(enemy_id)
 		if raider == null:
 			continue
+		var wolf: bool = raider.kind == "wolf"
+		var attack_range: float = WOLF_RANGE if wolf else RAIDER_RANGE
+		var attack_cooldown: float = WOLF_COOLDOWN if wolf else RAIDER_COOLDOWN
+		var attack_damage: float = WOLF_DAMAGE if wolf else RAIDER_DAMAGE
+		var speed: float = WOLF_SPEED if wolf else RAIDER_SPEED
 		var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
 		_enemy_cooldowns[enemy_id] = cooldown
-		var victim_id: int = _nearest_villager(raider.position, RAIDER_AGGRO_RANGE)
+		var victim_id: int = _nearest_villager(raider.position, WOLF_AGGRO_RANGE if wolf else RAIDER_AGGRO_RANGE)
 		var goal: Vector2 = keep_position
 		if victim_id >= 0:
 			goal = population_manager.get_villager_node(victim_id).global_position
 		var to_goal: Vector2 = goal - raider.position
-		if victim_id >= 0 and to_goal.length() <= RAIDER_RANGE:
+		if victim_id >= 0 and to_goal.length() <= attack_range:
 			if cooldown <= 0.0:
-				_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+				_enemy_cooldowns[enemy_id] = attack_cooldown
 				attack_performed.emit("raider", enemy_id, goal)
-				damage_villager(victim_id, RAIDER_DAMAGE)
+				damage_villager(victim_id, attack_damage)
 			continue
-		if to_goal.length() > RAIDER_RANGE:
-			var advance: Vector2 = to_goal.normalized() * RAIDER_SPEED * step
+		if to_goal.length() > attack_range:
+			var advance: Vector2 = to_goal.normalized() * speed * step
 			var blocker: BuildingInstance = _blocker_on_route(raider.position, advance)
 			if blocker == null:
 				raider.position = _clamp_to_world(raider.position + advance)
@@ -428,11 +453,11 @@ func _tick_enemies(step: float) -> void:
 				var slide: Vector2 = _slide_around(raider.position, advance)
 				if slide != Vector2.ZERO:
 					raider.position = _clamp_to_world(raider.position + slide)
-				elif cooldown <= 0.0:
+				elif cooldown <= 0.0 and not wolf:
 					_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
 					attack_performed.emit("raider", enemy_id, grid.cell_to_world(blocker.origin))
 					damage_building(blocker.id, SIEGE_DAMAGE)
-		elif victim_id < 0 and cooldown <= 0.0:
+		elif victim_id < 0 and cooldown <= 0.0 and not wolf:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
@@ -540,6 +565,7 @@ func serialize() -> Dictionary:
 					"x": raider.position.x,
 					"y": raider.position.y,
 					"health": raider.health,
+					"kind": raider.kind,
 				}
 			)
 	var archer_ids: Array = []
@@ -565,5 +591,5 @@ func restore(state: Dictionary) -> bool:
 		var position := Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0)))
 		if not is_finite(position.x) or not is_finite(position.y):
 			continue
-		spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)))
+		spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)), String(entry.get("kind", "raider")))
 	return true

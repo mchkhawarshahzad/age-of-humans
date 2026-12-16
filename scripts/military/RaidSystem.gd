@@ -20,6 +20,12 @@ var max_size: int = 16
 var warning_days: int = 1
 var bounty_per_wave: int = 20
 
+var wolves_enabled: bool = true
+var wolves_min_day: int = 20
+var wolves_chance: float = 0.12
+var wolves_min_size: int = 2
+var wolves_max_size: int = 4
+
 var wave: int = 0
 var next_raid_day: int = 30
 var _days: int = 0
@@ -46,6 +52,11 @@ func setup(
 	max_size = config.get_int("raids.max_size", 16)
 	warning_days = config.get_int("raids.warning_days", 1)
 	bounty_per_wave = config.get_int("raids.bounty_per_wave", 20)
+	wolves_enabled = config.get_bool("wolves.enabled", true)
+	wolves_min_day = config.get_int("wolves.min_day", 20)
+	wolves_chance = clampf(config.get_float("wolves.winter_chance", 0.12), 0.0, 1.0)
+	wolves_min_size = maxi(1, config.get_int("wolves.min_size", 2))
+	wolves_max_size = maxi(wolves_min_size, config.get_int("wolves.max_size", 4))
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	military_system.keep_pillaged.connect(_on_pillaged)
 	reset()
@@ -70,10 +81,11 @@ func days_until_raid() -> int:
 	return maxi(0, next_raid_day - _days)
 
 
-func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+func on_day_passed(_day: int, season_id: String, _year: int) -> void:
 	if not enabled:
 		return
 	_days += 1
+	_maybe_wolf_pack(season_id)
 	_pillage_notice_cooldown = maxi(0, _pillage_notice_cooldown - 1)
 	if _days == next_raid_day - warning_days and warning_days > 0:
 		var defenders: int = military_system.get_soldier_ids().size()
@@ -84,6 +96,23 @@ func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 		)
 	if _days >= next_raid_day:
 		launch_wave()
+
+
+## Hungry wolf packs come down from the hills on winter days.
+func _maybe_wolf_pack(season_id: String) -> void:
+	if not wolves_enabled or season_id != "winter" or _days < wolves_min_day:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _days * 7919 + wave * 131
+	if rng.randf() > wolves_chance:
+		return
+	var count: int = rng.randi_range(wolves_min_size, wolves_max_size)
+	var pack: Array[int] = military_system.spawn_wolves(count, rng.randf() * TAU)
+	if not pack.is_empty():
+		EventBus.notify(
+			"Wolves are prowling near the settlement (%d)! Keep your villagers close." % pack.size(),
+			GameEnums.NotificationKind.WARNING
+		)
 
 
 func launch_wave() -> Array[int]:

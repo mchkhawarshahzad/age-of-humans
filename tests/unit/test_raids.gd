@@ -49,4 +49,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	military._pillage()
 	var stock_after: int = resources.get_quantity("food") + resources.get_quantity("wood") + resources.get_quantity("stone")
 	a.check(stock_after < stock_before or resources.get_quantity("gold") > 0 or resources.get_quantity("iron") > 0, "pillaging takes goods")
+	# Wolf packs: weaker than raiders, never pillage, and keep their kind when saved.
+	for id: Variant in military.enemies.keys():
+		military.kill_enemy(int(id))
+	var pack: Array[int] = military.spawn_wolves(3, 0.5)
+	a.equal(pack.size(), 3, "a wolf pack spawns")
+	var wolf: Raider = military.get_enemy(pack[0])
+	a.check(wolf != null and wolf.kind == "wolf" and wolf.max_health == MilitarySystem.WOLF_HEALTH, "wolves are weaker animals")
+	var saved: Dictionary = military.serialize()
+	military.clear()
+	military.restore(saved)
+	var restored_wolves: int = 0
+	for id: Variant in military.enemies.keys():
+		if (military.enemies[id] as Raider).kind == "wolf":
+			restored_wolves += 1
+	a.equal(restored_wolves, 3, "wolf packs survive a save and load")
+	var stock_wolf_before: int = resources.get_quantity("food") + resources.get_quantity("wood")
+	for _i: int in range(60):
+		military.on_simulation_tick(0.5)
+	var stock_wolf_after: int = resources.get_quantity("food") + resources.get_quantity("wood")
+	a.check(stock_wolf_after >= stock_wolf_before - 1, "wolves do not loot the keep")
+	for id: Variant in military.enemies.keys():
+		military.kill_enemy(int(id))
 	raids.enabled = was_enabled
