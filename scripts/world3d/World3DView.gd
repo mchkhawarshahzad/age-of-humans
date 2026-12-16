@@ -592,6 +592,7 @@ func _rebuild_resources() -> void:
 	var cs: float = grid.cell_size * S
 	var per_kind: Dictionary = {}
 	var colors: Dictionary = {}
+	var under: Dictionary = {}
 	for kind: String in Models3D.TREE_KINDS:
 		per_kind[kind] = [] as Array[Transform3D]
 		colors[kind] = [] as Array[Color]
@@ -611,6 +612,24 @@ func _rebuild_resources() -> void:
 		(per_kind[kind] as Array[Transform3D]).append(Transform3D(basis, origin))
 		var tone: float = 0.9 + 0.2 * _hash01(node.cell.x, node.cell.y, 31)
 		(colors[kind] as Array[Color]).append(Color(tone, tone, tone))
+		# Undergrowth at the foot of some trees: ferns, bushes, mushrooms.
+		var under_roll: float = _hash01(node.cell.x, node.cell.y, 111)
+		if under_roll < 0.5:
+			var under_kind: String = "fern" if under_roll < 0.25 else ("bush" if under_roll < 0.42 else "mushroom")
+			var offset := Vector3((_hash01(node.cell.x, node.cell.y, 113) - 0.5) * 1.4, 0.0, (_hash01(node.cell.x, node.cell.y, 117) - 0.5) * 1.4)
+			if not under.has(under_kind):
+				under[under_kind] = [] as Array[Transform3D]
+			var us: float = 0.7 + 0.5 * _hash01(node.cell.x, node.cell.y, 119)
+			(under[under_kind] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 121) * TAU).scaled(Vector3.ONE * us), origin + offset))
+	for under_kind: String in under.keys():
+		var under_mesh: Mesh = Models3D.scenery_mesh(under_kind)
+		if under_mesh == null:
+			continue
+		var under_list: Array[Transform3D] = under[under_kind]
+		var under_colors: Array[Color] = []
+		under_colors.resize(under_list.size())
+		under_colors.fill(Color.WHITE)
+		_add_multimesh(_resource_root, under_mesh, under_list, under_colors, 80.0, false)
 	for kind: String in Models3D.TREE_KINDS:
 		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind], 170.0)
 	_build_deposit_formations(cs)
