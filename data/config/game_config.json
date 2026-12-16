@@ -64,11 +64,11 @@
     "starting_inventory": {
       "wood": 100,
       "stone": 50,
-      "food": 100,
+      "food": 160,
       "iron": 8,
       "gold": 0,
       "flour": 12,
-      "bread": 0,
+      "bread": 12,
       "tools": 0
     },
     "food_per_villager_per_day": 0.5,
@@ -114,19 +114,19 @@
   },
   "raids": {
     "enabled": true,
-    "first_raid_day": 60,
+    "first_raid_day": 75,
     "interval_days": 28,
     "base_size": 2,
     "growth_per_wave": 1,
-    "villagers_per_extra_raider": 6,
+    "villagers_per_extra_raider": 8,
     "max_size": 16,
-    "warning_days": 2,
+    "warning_days": 5,
     "bounty_per_wave": 20
   },
   "growth": {
     "train_food_cost": 50,
-    "immigration_interval_days": 3,
-    "immigration_rations_per_villager": 5,
+    "immigration_interval_days": 2,
+    "immigration_rations_per_villager": 4,
     "min_popularity": 40.0
   },
   "construction": {

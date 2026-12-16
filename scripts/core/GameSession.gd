@@ -89,7 +89,6 @@ func _offer_granary() -> void:
 		"Place a Granary near the keep. Workers carry food, wood and stone to storage.",
 		GameEnums.NotificationKind.INFO
 	)
-	_on_build_selected("granary")
 
 
 func _build_systems() -> void:

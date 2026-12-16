@@ -89,7 +89,7 @@ func on_day_passed(_day: int, season_id: String, _year: int) -> void:
 	_pillage_notice_cooldown = maxi(0, _pillage_notice_cooldown - 1)
 	if _days == next_raid_day - warning_days and warning_days > 0:
 		var defenders: int = military_system.get_soldier_ids().size()
-		var hint: String = "" if defenders > 0 else " Build a barracks and train soldiers!"
+		var hint: String = "" if defenders > 0 else " Raiders kill villagers and loot the keep. Build a barracks, train soldiers and raise walls and towers!"
 		EventBus.notify(
 			"Scouts report a raiding party approaching (wave %d).%s" % [wave + 1, hint],
 			GameEnums.NotificationKind.WARNING

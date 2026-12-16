@@ -65,7 +65,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(population.get_population_count(), before_count, "unhappy villagers attract no settlers")
 	pop.popularity = 80.0
 	growth.reset()
-	for d: int in range(growth.immigration_interval_days):
+	for d: int in range(1):
 		growth.on_day_passed(d, "spring", 1)
 	a.equal(population.get_population_count(), before_count + 1, "a cheerful settlement attracts settlers")
 

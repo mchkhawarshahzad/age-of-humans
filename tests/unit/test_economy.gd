@@ -8,7 +8,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var starting: Dictionary = resources.get_snapshot()
 	a.equal(int(starting["wood"]), 100, "starting wood is 100")
 	a.equal(int(starting["stone"]), 50, "starting stone is 50")
-	a.equal(int(starting["food"]), 100, "starting food is 100")
+	a.equal(int(starting["food"]), 160, "starting food is 160")
 	a.check(not resources.debit("wood", 100000, "test:negative"), "overdraft is rejected")
 	a.equal(resources.get_quantity("wood"), 100, "inventory cannot become negative")
 

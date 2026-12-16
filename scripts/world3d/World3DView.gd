@@ -525,6 +525,7 @@ func _rebuild_decor() -> void:
 	var tuft_colors: Array[Color] = []
 	var rocks: Array[Transform3D] = []
 	var peaks: Array[Transform3D] = []
+	var scenery: Dictionary = {}
 	var cs: float = grid.cell_size * S
 	for y: int in range(grid.size.y):
 		for x: int in range(grid.size.x):
@@ -538,6 +539,13 @@ func _rebuild_decor() -> void:
 					if roll < 0.22:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 2.0)), center + jitter))
 						tuft_colors.append(Color(1.1, 1.1, 0.9) if kind == GameEnums.Terrain.FERTILE else Color.WHITE)
+					elif roll < 0.35:
+						var pick: float = _hash01(x, y, 53)
+						var scenery_kind: String = "flowers" if pick < 0.3 else ("flowers2" if pick < 0.45 else ("bush" if pick < 0.6 else ("bush_flowers" if pick < 0.64 else ("fern" if pick < 0.88 else ("mushroom" if pick < 0.94 else "pebbles")))))
+						if not scenery.has(scenery_kind):
+							scenery[scenery_kind] = [] as Array[Transform3D]
+						var size_factor: float = 0.8 + _hash01(x, y, 59) * 0.5
+						(scenery[scenery_kind] as Array[Transform3D]).append(Transform3D(yaw.scaled(Vector3.ONE * size_factor), center + jitter))
 				GameEnums.Terrain.MARSH:
 					if roll < 0.5:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (1.2 + roll)), center + jitter))
@@ -554,6 +562,14 @@ func _rebuild_decor() -> void:
 				_:
 					pass
 	_add_multimesh(_decor_root, Models3D.grass_tuft_mesh(), tufts, tuft_colors)
+	for scenery_kind: String in scenery.keys():
+		var scenery_mesh: Mesh = Models3D.scenery_mesh(scenery_kind)
+		if scenery_mesh != null:
+			var placed: Array[Transform3D] = scenery[scenery_kind]
+			var white: Array[Color] = []
+			white.resize(placed.size())
+			white.fill(Color.WHITE)
+			_add_multimesh(_decor_root, scenery_mesh, placed, white)
 	var peak_colors: Array[Color] = []
 	for _p: int in range(peaks.size()):
 		peak_colors.append(Color.WHITE)
@@ -628,12 +644,18 @@ func _rebuild_resources() -> void:
 
 func _tree_kind(cell: Vector2i) -> String:
 	var roll: float = _hash01(cell.x, cell.y, 43)
-	if roll < 0.42:
+	if roll < 0.2:
 		return "oak"
-	if roll < 0.74:
-		return "pine"
-	if roll < 0.9:
+	if roll < 0.34:
+		return "oak2"
+	if roll < 0.46:
 		return "birch"
+	if roll < 0.62:
+		return "pine"
+	if roll < 0.76:
+		return "pine2"
+	if roll < 0.9:
+		return "twisted"
 	return "dead"
 
 
@@ -849,6 +871,9 @@ func _pose_person(
 	var profession: String = String(rig.get("profession", ""))
 	_show_carried(rig, carried)
 	var moving: bool = velocity.length() > 4.0
+	if rig.has("skinned"):
+		_pose_skinned(rig, root, velocity, moving, carried, activity, delta)
+		return
 	var swing: float = 0.0
 	if moving:
 		rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 10.0, 0.0, 1.0))
@@ -897,6 +922,51 @@ func _pose_person(
 	(rig["body"] as Node3D).rotation.x = lean
 	if rig.has("anim"):
 		_play_person_animation(rig["anim"] as AnimationPlayer, moving, activity)
+
+
+## Animated characters: face the walking direction, pick a clip, keep the hand
+## tool in the palm.
+func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: bool, carried: String, activity: int, delta: float) -> void:
+	if moving:
+		rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 10.0, 0.0, 1.0))
+	root.rotation.y = float(rig["yaw"])
+	var profession: String = String(rig.get("profession", ""))
+	var tool_name: String = _tool_for(profession, activity)
+	var working: bool = not moving and carried.is_empty() and (
+		activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING
+	)
+	_show_tool(rig, tool_name if carried.is_empty() else "")
+	var wanted: String = "idle"
+	if int(rig.get("attack_frame", -10)) >= Engine.get_process_frames() - 3:
+		wanted = "punch" if String(rig.get("profession", "")) == "archer" else "slash"
+	elif moving:
+		wanted = "run" if velocity.length() > 85.0 else "walk"
+	elif working:
+		wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
+	_play_clip(rig, wanted)
+	var attach: BoneAttachment3D = rig.get("attach") as BoneAttachment3D
+	var grip: Node3D = rig.get("grip") as Node3D
+	if attach != null and grip != null and attach.is_inside_tree():
+		var hand: Basis = attach.global_transform.basis.orthonormalized()
+		grip.global_transform = Transform3D(hand * Basis(Vector3.RIGHT, GRIP_TILT) * Basis.IDENTITY.scaled(Vector3.ONE * PERSON_SCALE), attach.global_transform.origin)
+
+
+const GRIP_TILT: float = 0.0
+const CLIP_WORDS: Dictionary = {
+	"idle": ["idle"], "walk": ["walk"], "run": ["run"], "slash": ["slash", "punch"], "punch": ["punch"],
+	"death": ["death"],
+}
+
+
+func _play_clip(rig: Dictionary, wanted: String) -> void:
+	if String(rig.get("clip", "")) == wanted:
+		return
+	var player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+	if player == null:
+		return
+	rig["clip"] = wanted
+	var words: Array = CLIP_WORDS.get(wanted, [wanted])
+	Models3D.play_any(player.get_parent(), words)
 
 
 func _tool_for(profession: String, activity: int) -> String:
@@ -980,6 +1050,15 @@ func _apply_combat_pose(rig: Dictionary, key: String, delta: float) -> void:
 	var attack: Dictionary = _attacks.get(key, {})
 	if attack.is_empty():
 		return
+	if rig.has("skinned"):
+		rig["attack_frame"] = Engine.get_process_frames()
+		var to_foe: Vector2 = Vector2(attack["target"]) - Vector2((rig["root"] as Node3D).position.x, (rig["root"] as Node3D).position.z) / S
+		if to_foe.length() > 1.0:
+			rig["yaw"] = atan2(to_foe.x, to_foe.y)
+		attack["left"] = float(attack["left"]) - delta
+		if float(attack["left"]) <= 0.0:
+			_attacks.erase(key)
+		return
 	attack["left"] = float(attack["left"]) - delta
 	if float(attack["left"]) <= 0.0:
 		_attacks.erase(key)
@@ -1049,7 +1128,15 @@ func _retire_rig(rig: Dictionary, killed: bool) -> void:
 	(rig["bar"] as Node3D).visible = false
 	(rig["ring"] as Node3D).visible = false
 	(rig["sack"] as Node3D).visible = false
-	_corpses.append({"root": root, "age": 0.0, "yaw": root.rotation.y})
+	var skinned: bool = rig.has("skinned")
+	if skinned:
+		_show_tool(rig, "")
+		rig["clip"] = ""
+		_play_clip(rig, "death")
+		var player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+		if player != null and player.current_animation != "":
+			player.get_animation(player.current_animation).loop_mode = Animation.LOOP_NONE
+	_corpses.append({"root": root, "age": 0.0, "yaw": root.rotation.y, "skinned": skinned})
 
 
 func _update_corpses(delta: float) -> void:
@@ -1061,8 +1148,9 @@ func _update_corpses(delta: float) -> void:
 		if not is_instance_valid(root):
 			continue
 		var fall: float = smoothstep(0.0, 0.55, age)
-		root.rotation.x = -fall * PI * 0.5
-		root.position.y = 0.12 * fall
+		if not bool(corpse.get("skinned", false)):
+			root.rotation.x = -fall * PI * 0.5
+			root.position.y = 0.12 * fall
 		if age > CORPSE_LINGER:
 			var fade: float = clampf((age - CORPSE_LINGER) / CORPSE_FADE, 0.0, 1.0)
 			root.position.y = 0.12 - fade * 0.7

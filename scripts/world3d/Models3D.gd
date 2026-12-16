@@ -7,7 +7,17 @@ extends RefCounted
 
 const CELL: float = 2.0
 const BAR_WIDTH: float = 0.9
-const TREE_KINDS: Array[String] = ["oak", "pine", "birch", "dead"]
+const TREE_KINDS: Array[String] = ["oak", "pine", "birch", "dead", "oak2", "pine2", "twisted"]
+
+# Authored nature pieces (res://assets/models/nature/<id>.gltf): the id and the
+# height (or width) they are scaled to, in world units. Missing files fall back
+# to the procedural shapes.
+const NATURE_DIR: String = "res://assets/models/nature/"
+const NATURE_TREES: Dictionary = {
+	"oak": ["CommonTree_1", 3.6], "oak2": ["CommonTree_4", 3.3], "birch": ["CommonTree_3", 3.4],
+	"pine": ["Pine_1", 4.4], "pine2": ["Pine_3", 3.9], "twisted": ["TwistedTree_2", 3.4],
+	"dead": ["DeadTree_2", 3.0],
+}
 
 static var _mesh_cache: Dictionary = {}
 
@@ -188,7 +198,7 @@ static func flat_prop(id: String, size: float, centre: Vector3) -> Node3D:
 
 
 ## Starts an idle-like clip on an animated prop.
-static func play_any(model: Node, wanted: Array[String]) -> void:
+static func play_any(model: Node, wanted: Array) -> void:
 	var player: AnimationPlayer = _find_animation_player(model)
 	if player == null:
 		return
@@ -267,7 +277,99 @@ static func _find_animation_player(node: Node) -> AnimationPlayer:
 
 # --- trees and rocks --------------------------------------------------------
 
+## An authored nature model baked into one mesh, scaled so its height (or its
+## widest side when `by_width`) equals `target`, standing on the ground at the
+## origin. Null when the file is not there.
+static func nature_mesh(id: String, target: float, by_width: bool = false) -> Mesh:
+	var path: String = "%s%s.gltf" % [NATURE_DIR, id]
+	if not ResourceLoader.exists(path):
+		return null
+	return cached("nature_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
+
+
+static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMesh:
+	var scene: Resource = load(path)
+	if not (scene is PackedScene):
+		return null
+	var root: Node3D = (scene as PackedScene).instantiate() as Node3D
+	var pieces: Array = []
+	_collect_surfaces(root, Transform3D.IDENTITY, pieces)
+	root.free()
+	if pieces.is_empty():
+		return null
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	for piece: Dictionary in pieces:
+		var xf: Transform3D = piece["xf"]
+		for vertex: Vector3 in (piece["arrays"] as Array)[Mesh.ARRAY_VERTEX]:
+			var v: Vector3 = xf * vertex
+			low = low.min(v)
+			high = high.max(v)
+	var size: Vector3 = high - low
+	var reference: float = maxf(size.x, size.z) if by_width else size.y
+	var factor: float = target / maxf(0.001, reference)
+	var centre := Vector3((low.x + high.x) * 0.5, low.y, (low.z + high.z) * 0.5)
+	var mesh := ArrayMesh.new()
+	for piece: Dictionary in pieces:
+		var xf: Transform3D = piece["xf"]
+		var arrays: Array = (piece["arrays"] as Array).duplicate()
+		var positions := PackedVector3Array()
+		for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			positions.append((xf * vertex - centre) * factor)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		if arrays[Mesh.ARRAY_NORMAL] != null:
+			var normals := PackedVector3Array()
+			for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
+				normals.append((xf.basis * normal).normalized())
+			arrays[Mesh.ARRAY_NORMAL] = normals
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, piece["material"] as Material)
+	return mesh
+
+
+static func _collect_surfaces(node: Node, parent_transform: Transform3D, out: Array) -> void:
+	var local: Transform3D = parent_transform
+	if node is Node3D:
+		local = parent_transform * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for i: int in range(mesh.get_surface_count()):
+			var arrays: Array = mesh.surface_get_arrays(i)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			out.append({"xf": local, "arrays": arrays, "material": mesh.surface_get_material(i)})
+	for child: Node in node.get_children():
+		_collect_surfaces(child, local, out)
+
+
+## Ground cover and small scenery from the nature pack; null when absent.
+static func scenery_mesh(kind: String) -> Mesh:
+	match kind:
+		"bush":
+			return nature_mesh("Bush_Common", 1.1)
+		"bush_flowers":
+			return nature_mesh("Bush_Common_Flowers", 1.1)
+		"flowers":
+			return nature_mesh("Flower_3_Group", 0.7)
+		"flowers2":
+			return nature_mesh("Flower_4_Group", 0.7)
+		"fern":
+			return nature_mesh("Fern_1", 0.8)
+		"mushroom":
+			return nature_mesh("Mushroom_Common", 0.4)
+		"pebbles":
+			return nature_mesh("Pebble_Round_3", 0.7, true)
+		"boulder":
+			return nature_mesh("Rock_Medium_3", 1.5, true)
+	return null
+
+
 static func tree_mesh(kind: String) -> Mesh:
+	if NATURE_TREES.has(kind):
+		var entry: Array = NATURE_TREES[kind]
+		var nature: Mesh = nature_mesh(String(entry[0]), float(entry[1]))
+		if nature != null:
+			return nature
 	var custom: Mesh = authored_mesh(["tree_" + kind, "tree"])
 	if custom != null:
 		return custom
@@ -305,6 +407,9 @@ static func _build_tree(kind: String) -> ArrayMesh:
 
 
 static func rock_mesh() -> Mesh:
+	var nature: Mesh = nature_mesh("Rock_Medium_1", 1.7, true)
+	if nature != null:
+		return nature
 	var custom: Mesh = authored_mesh(["rock"])
 	if custom != null:
 		return custom
@@ -348,6 +453,9 @@ static func arrow_mesh() -> Mesh:
 
 
 static func grass_tuft_mesh() -> Mesh:
+	var nature: Mesh = nature_mesh("Grass_Common_Short", 0.55)
+	if nature != null:
+		return nature
 	var custom: Mesh = authored_mesh(["grass_tuft"])
 	if custom != null:
 		return custom
@@ -462,8 +570,126 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	rig["body"] = body
 	rig["sack"] = sack
 	rig["ring"] = ring
-	_apply_authored_person(rig, profession)
+	if not _apply_skinned_person(rig, profession, seed_value):
+		_apply_authored_person(rig, profession)
 	return rig
+
+
+# --- animated characters (res://assets/models/chars/<Name>.fbx) -------------------
+
+const CHAR_DIR: String = "res://assets/models/chars/"
+const CHAR_HEIGHT: float = 1.78
+const CHAR_VARIANTS: Array[String] = [
+	"Male_Casual", "Male_Shirt", "Male_LongSleeve", "Smooth_Male_Casual", "Smooth_Male_Shirt", "Male_Suit",
+]
+const CHAR_RAIDERS: Array[String] = ["Male_LongSleeve", "Smooth_Male_LongSleeve", "Male_Shirt"]
+
+
+static func skinned_available() -> bool:
+	return ResourceLoader.exists(CHAR_DIR + CHAR_VARIANTS[0] + ".fbx")
+
+
+static func _transform_within(node: Node, ancestor: Node) -> Transform3D:
+	var result: Transform3D = Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != ancestor:
+		if current is Node3D:
+			result = (current as Node3D).transform * result
+		current = current.get_parent()
+	return result
+
+
+## Animated character: scaled to CHAR_HEIGHT, feet on the origin, turned so it
+## faces +Z. Returns {} when the file is missing.
+static func build_skinned(variant: String, tint: Color, tint_strength: float) -> Dictionary:
+	var path: String = "%s%s.fbx" % [CHAR_DIR, variant]
+	if not ResourceLoader.exists(path):
+		return {}
+	var resource: Resource = load(path)
+	if not (resource is PackedScene):
+		return {}
+	var model: Node3D = (resource as PackedScene).instantiate() as Node3D
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return {}
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var factor: float = CHAR_HEIGHT / maxf(0.001, box.size.y)
+	# Which way the toes point tells us where the model faces.
+	var yaw: float = 0.0
+	var skeleton: Skeleton3D = null
+	for found: Node in model.find_children("*", "Skeleton3D", true, false):
+		skeleton = found as Skeleton3D
+	if skeleton != null:
+		var heel: int = skeleton.find_bone("Foot.L")
+		var toe: int = skeleton.find_bone("Foot.L_end")
+		if heel >= 0 and toe >= 0:
+			var skel_xf: Transform3D = _transform_within(skeleton, model)
+			var forward: Vector3 = skel_xf.basis * (
+				skeleton.get_bone_global_rest(toe).origin - skeleton.get_bone_global_rest(heel).origin
+			)
+			forward.y = 0.0
+			if forward.length() > 0.0001:
+				yaw = -atan2(forward.x, forward.z)
+	var centre := Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5)
+	var fit := Transform3D(Basis(Vector3.UP, yaw) * Basis.IDENTITY.scaled(Vector3.ONE * factor), Basis(Vector3.UP, yaw) * (-centre * factor))
+	var holder: Node3D = _wrap(model, fit)
+	if tint_strength > 0.0:
+		var overlay := StandardMaterial3D.new()
+		overlay.albedo_color = Color(tint.r, tint.g, tint.b, tint_strength)
+		overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			(mesh_node as MeshInstance3D).material_overlay = overlay
+	return {"model": holder, "player": _find_animation_player(model), "skeleton": skeleton, "factor": factor}
+
+
+## Swaps the procedural figure for a skinned, animated character when its
+## files exist: the procedural body stays as hidden pivots for the posing code.
+static func _apply_skinned_person(rig: Dictionary, profession: String, seed_value: int) -> bool:
+	if not skinned_available():
+		return false
+	var raider: bool = profession == "raider"
+	var variant: String = CHAR_RAIDERS[abs(seed_value) % CHAR_RAIDERS.size()] if raider else CHAR_VARIANTS[abs(seed_value) % CHAR_VARIANTS.size()]
+	var coat := Color(String(COATS.get(profession, "#6b7892")))
+	var built: Dictionary = build_skinned(variant, Color("#8a2b22") if raider else coat, 0.5 if raider else 0.32)
+	if built.is_empty():
+		return false
+	var body: Node3D = rig["body"] as Node3D
+	for child: Node in body.get_children():
+		if child != rig["sack"]:
+			(child as Node3D).visible = false
+	body.add_child(built["model"] as Node3D)
+	rig["skinned"] = true
+	rig["anim"] = built["player"]
+	rig["skeleton"] = built["skeleton"]
+	rig["clip"] = ""
+	# Hand tools ride on the right palm; they are placed from the bone each frame.
+	var skeleton: Skeleton3D = built["skeleton"] as Skeleton3D
+	if skeleton != null and skeleton.find_bone("Palm.R") >= 0:
+		var attach := BoneAttachment3D.new()
+		attach.bone_name = "Palm.R"
+		skeleton.add_child(attach)
+		var grip := Node3D.new()
+		grip.top_level = true
+		(rig["root"] as Node3D).add_child(grip)
+		var tools: Dictionary = {}
+		for tool_kind: String in ["hammer", "axe", "pick"]:
+			var tool_node: Node3D = null
+			if tool_kind == "hammer":
+				tool_node = weapon("Hammer_Small", 0.9, Vector3.UP, Vector3(0, -0.05, 0))
+			elif tool_kind == "axe":
+				tool_node = weapon("Axe", 1.2, Vector3.UP, Vector3(0, -0.05, 0))
+			if tool_node == null:
+				tool_node = mesh_instance(_tool_mesh(tool_kind))
+				tool_node.rotation.x = PI
+			tool_node.visible = false
+			grip.add_child(tool_node)
+			tools[tool_kind] = tool_node
+		rig["tools"] = tools
+		rig["grip"] = grip
+		rig["attach"] = attach
+	return true
 
 
 ## Swaps the procedural figure for an authored model when one exists. The

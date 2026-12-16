@@ -23,7 +23,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	var starting: Dictionary = config.get_dictionary("economy.starting_inventory", {})
 	a.equal(int(starting.get("wood", 0)), 100, "starting wood is 100")
 	a.equal(int(starting.get("stone", 0)), 50, "starting stone is 50")
-	a.equal(int(starting.get("food", 0)), 100, "starting food is 100")
+	a.equal(int(starting.get("food", 0)), 160, "starting food is 160")
 	var enabled: int = 0
 	for profession: ProfessionDefinition in professions:
 		if profession.prototype_enabled:
