@@ -19,6 +19,8 @@ var bottom_bar: PanelContainer = null
 var notification_box: VBoxContainer = null
 var objective_manager: ObjectiveManager = null
 var objectives_panel: ObjectivesPanel = null
+## Returns the scenario goal lines [{text, done}] for the objectives panel.
+var goal_provider: Callable = Callable()
 var top_right_column: VBoxContainer = null
 var drag_overlay: DragSelectionOverlay = null
 var building_badges: BuildingBadges = null
@@ -1398,6 +1400,12 @@ func _update_objectives() -> void:
 	objective_manager.resource_manager = resource_manager
 	objective_manager.building_manager = building_manager
 	objectives_panel.render(objective_manager.get_snapshot())
+	refresh_goals()
+
+
+func refresh_goals() -> void:
+	if objectives_panel != null:
+		objectives_panel.set_goal_lines(goal_provider.call() if goal_provider.is_valid() else [])
 
 
 func _localized_speed_label() -> String:

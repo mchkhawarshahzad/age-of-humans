@@ -8,6 +8,7 @@ var title_label: Label = null
 var rows: Dictionary = {}
 var _list: VBoxContainer = null
 var _translate: Callable = Callable()
+var _goal_box: VBoxContainer = null
 
 
 func _init() -> void:
@@ -69,6 +70,53 @@ func render(snapshot: Array[Dictionary]) -> void:
 		row.add_theme_color_override(
 			"font_color", ThemeFactory.SUCCESS if bool(entry["complete"]) else ThemeFactory.INK
 		)
+
+
+## Scenario goals (campaign or rival skirmish), shown above the tutorial list.
+func set_goal_lines(lines: Array) -> void:
+	if _goal_box == null:
+		_goal_box = VBoxContainer.new()
+		_goal_box.name = "ScenarioGoals"
+		_goal_box.add_theme_constant_override("separation", 2)
+		(_list.get_parent() as Node).add_child(_goal_box)
+		(_list.get_parent() as Node).move_child(_goal_box, 0)
+	for child: Node in _goal_box.get_children():
+		_goal_box.remove_child(child)
+		child.queue_free()
+	_goal_box.visible = not lines.is_empty()
+	if lines.is_empty():
+		return
+	var header := Label.new()
+	header.text = _tr("hud.objectives.scenario", "Scenario goals")
+	header.add_theme_font_size_override("font_size", 15)
+	header.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	_goal_box.add_child(header)
+	for entry: Variant in lines:
+		var line: Dictionary = entry as Dictionary
+		var row := Label.new()
+		var done: bool = bool(line.get("done", false))
+		row.text = ("[x] " if done else "[ ] ") + _translate_goal(String(line.get("text", "")))
+		row.add_theme_font_size_override("font_size", 13)
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.custom_minimum_size = Vector2(210, 0)
+		row.add_theme_color_override("font_color", ThemeFactory.SUCCESS if done else ThemeFactory.INK)
+		_goal_box.add_child(row)
+
+
+## Goal text carries numbers; look it up as a template with "#" for each number.
+func _translate_goal(text: String) -> String:
+	var digits := RegEx.new()
+	digits.compile("\\d+")
+	var numbers: Array[String] = []
+	for found: RegExMatch in digits.search_all(text):
+		numbers.append(found.get_string())
+	var template: String = digits.sub(text, "#", true)
+	var translated: String = _tr("goal#." + template, template)
+	var parts: PackedStringArray = translated.split("#")
+	var out: String = parts[0]
+	for i: int in range(1, parts.size()):
+		out += (numbers[i - 1] if i - 1 < numbers.size() else "#") + parts[i]
+	return out
 
 
 func _row_text(entry: Dictionary) -> String:

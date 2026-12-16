@@ -2,6 +2,11 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "goal#.Reach # villagers (# / #)": "Alcanza # aldeanos (# / #)",
+    "goal#.Survive # days (# / #)": "Sobrevive # días (# / #)",
+    "goal#.Repel # raids (# / #)": "Rechaza # incursiones (# / #)",
+    "goal#.Destroy the rival fortress": "Destruye la fortaleza rival",
+    "hud.objectives.scenario": "Objetivos del escenario",
     "msg.Rival scouts have been seen approaching.": "Se ha visto acercarse a exploradores rivales.",
     "msg.Lookouts: ON. The bell rings itself when enemies come close.": "Vigías: ACTIVADOS. La campana suena sola cuando se acercan enemigos.",
     "msg.Lookouts: OFF.": "Vigías: DESACTIVADOS.",

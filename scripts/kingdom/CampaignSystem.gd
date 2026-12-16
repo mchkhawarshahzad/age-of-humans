@@ -74,6 +74,27 @@ func goal_met(snapshot: Dictionary) -> bool:
 	)
 
 
+## Goal checklist for the objectives panel: [{"text", "done"}].
+func progress_lines(snapshot: Dictionary) -> Array[Dictionary]:
+	var lines: Array[Dictionary] = []
+	if active < 0:
+		return lines
+	var goal: Dictionary = scenario(active)
+	if bool(goal["rival"]):
+		lines.append({"text": "Destroy the rival fortress", "done": bool(snapshot.get("rival_fallen", false))})
+		return lines
+	var population: int = int(snapshot.get("population", 0))
+	var days: int = int(snapshot.get("days", 0))
+	var waves: int = int(snapshot.get("waves", 0))
+	if int(goal["population"]) > 0:
+		lines.append({"text": "Reach %d villagers (%d / %d)" % [goal["population"], population, goal["population"]], "done": population >= int(goal["population"])})
+	if int(goal["days"]) > 0:
+		lines.append({"text": "Survive %d days (%d / %d)" % [goal["days"], days, goal["days"]], "done": days >= int(goal["days"])})
+	if int(goal["waves"]) > 0:
+		lines.append({"text": "Repel %d raids (%d / %d)" % [goal["waves"], waves, goal["waves"]], "done": waves >= int(goal["waves"]) and int(snapshot.get("raiders", 0)) == 0})
+	return lines
+
+
 ## Marks the running scenario as won. Returns the index of the next scenario or -1.
 func complete_active() -> int:
 	if active < 0:

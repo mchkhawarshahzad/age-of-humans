@@ -338,6 +338,7 @@ func _build_systems() -> void:
 	camera_controller.setup(grid, config)
 
 	hud = HUD.new()
+	hud.goal_provider = Callable(self, "goal_lines")
 	hud.name = "HUD"
 	hud.setup(
 		resource_manager,
@@ -760,17 +761,31 @@ func start_campaign(index: int) -> bool:
 	return true
 
 
-## Daily check of the running scenario's goal.
-func _check_campaign_goal() -> void:
-	if not campaign.is_running():
-		return
-	var snapshot: Dictionary = {
+func _campaign_snapshot() -> Dictionary:
+	return {
 		"days": calendar_manager.clock.total_days,
 		"population": population_manager.get_population_count(),
 		"waves": raid_system.wave,
 		"raiders": military_system.get_enemy_count(),
 		"rival_fallen": rival_lord.fort_id >= 0 and not rival_lord.active,
 	}
+
+
+## Goal lines for the objectives panel: the campaign scenario, or the rival skirmish.
+func goal_lines() -> Array[Dictionary]:
+	if campaign.is_running():
+		return campaign.progress_lines(_campaign_snapshot())
+	var lines: Array[Dictionary] = []
+	if rival_lord.active:
+		lines.append({"text": "Destroy the rival fortress", "done": false})
+	return lines
+
+
+## Daily check of the running scenario's goal.
+func _check_campaign_goal() -> void:
+	if not campaign.is_running():
+		return
+	var snapshot: Dictionary = _campaign_snapshot()
 	if campaign.goal_met(snapshot):
 		var title: String = String(campaign.scenario(campaign.active)["title"])
 		var next_index: int = campaign.complete_active()
@@ -1003,6 +1018,7 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 	if recruited > 0:
 		EventBus.notify("Barracks trained %d soldier(s) (target %d)." % [recruited, soldier_target], GameEnums.NotificationKind.SUCCESS)
 	_check_campaign_goal()
+	hud.refresh_goals()
 	if achievements != null:
 		for line: String in achievements.evaluate(milestone_snapshot()):
 			EventBus.notify(line, GameEnums.NotificationKind.SUCCESS)

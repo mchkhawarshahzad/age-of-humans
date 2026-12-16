@@ -536,3 +536,24 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.military_system.get_enemy_count() > scouts_before + 3, "the daily tick sends scouts every few days")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	a.section("Campaign victory end to end")
+	session.campaign.completed = 0
+	a.check(session.start_campaign(0), "scenario one starts for the victory check")
+	session.campaign.persist = false
+	var pending: Array[Dictionary] = session.goal_lines()
+	a.equal(pending.size(), 2, "scenario one lists two goals")
+	a.check(not bool(pending[0]["done"]) and not session.ending_system.ended, "goals start unmet")
+	session.calendar_manager.clock.restore(40, 0.5)
+	while session.population_manager.get_population_count() < 20:
+		session.population_manager.create_villager(-1, session.military_system.get_keep_position())
+	var done_lines: Array[Dictionary] = session.goal_lines()
+	a.check(bool(done_lines[0]["done"]) and bool(done_lines[1]["done"]), "both goal lines turn complete")
+	session._check_campaign_goal()
+	a.check(session.ending_system.ended and session.ending_system.victory, "meeting the goals declares victory")
+	a.equal(session.campaign.completed, 1, "the scenario counts as completed")
+	session.campaign.completed = 0
+	session.start_new_game(1)
+	session.raid_system.set_difficulty(1)
+	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
+	session.raid_system.next_raid_day = session.raid_system.first_raid_day

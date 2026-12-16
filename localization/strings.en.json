@@ -2,6 +2,11 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "goal#.Reach # villagers (# / #)": "Reach # villagers (# / #)",
+    "goal#.Survive # days (# / #)": "Survive # days (# / #)",
+    "goal#.Repel # raids (# / #)": "Repel # raids (# / #)",
+    "goal#.Destroy the rival fortress": "Destroy the rival fortress",
+    "hud.objectives.scenario": "Scenario goals",
     "msg.Rival scouts have been seen approaching.": "Rival scouts have been seen approaching.",
     "msg.Lookouts: ON. The bell rings itself when enemies come close.": "Lookouts: ON. The bell rings itself when enemies come close.",
     "msg.Lookouts: OFF.": "Lookouts: OFF.",
