@@ -555,7 +555,7 @@ func _rebuild_buildings() -> void:
 		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
 		if definition == null:
 			continue
-		var signature: String = "%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation]
+		var signature: String = "%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id)]
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty() and String(entry["signature"]) == signature:
 			continue
@@ -568,9 +568,15 @@ func _rebuild_buildings() -> void:
 			_building_nodes.erase(id)
 
 
+func defense_level(definition_id: String) -> int:
+	if building_manager != null:
+		return building_manager.level_of(definition_id)
+	return 1
+
+
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
-	var built: Dictionary = Models3D.build_building(instance.definition_id, cells)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, cells, defense_level(instance.definition_id), instance.rotation)
 	var model: Node3D = built["root"] as Node3D
 	var holder := Node3D.new()
 	holder.name = "B%d" % instance.id

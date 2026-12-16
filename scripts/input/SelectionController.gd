@@ -121,7 +121,12 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			_drag_start = event.position
 			_drag_current = event.position
 			_dragging = true
-			if tool == GameEnums.Tool.BUILD:
+			if tool == GameEnums.Tool.BUILD and placement_manager.supports_line():
+				placement_manager.begin_line(camera_controller.screen_to_world(event.position))
+				_dragging = false
+				hud.set_drag_rect(Rect2(), false)
+				get_viewport().set_input_as_handled()
+			elif tool == GameEnums.Tool.BUILD:
 				var world_position: Vector2 = camera_controller.screen_to_world(event.position)
 				placement_manager.set_hover_world(world_position)
 				var result: Dictionary = placement_manager.try_place(selected_villagers.duplicate())
@@ -130,6 +135,14 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 				if bool(result.get("ok", false)) and not placement_manager.is_active():
 					set_tool(GameEnums.Tool.SELECT)
 				get_viewport().set_input_as_handled()
+		elif placement_manager.line_active:
+			placement_manager.update_line(camera_controller.screen_to_world(event.position))
+			placement_manager.commit_line(selected_villagers.duplicate())
+			_dragging = false
+			hud.set_drag_rect(Rect2(), false)
+			if not placement_manager.is_active():
+				set_tool(GameEnums.Tool.SELECT)
+			get_viewport().set_input_as_handled()
 		else:
 			_dragging = false
 			hud.set_drag_rect(Rect2(), false)
@@ -155,7 +168,9 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
-	if placement_manager.is_active():
+	if placement_manager.line_active:
+		placement_manager.update_line(camera_controller.screen_to_world(event.position))
+	elif placement_manager.is_active():
 		placement_manager.set_hover_world(camera_controller.screen_to_world(event.position))
 	if _dragging:
 		_drag_current = event.position

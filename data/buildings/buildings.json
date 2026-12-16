@@ -422,7 +422,7 @@
     "display_name": "Gate",
     "category": "defense",
     "footprint": [
-      2,
+      1,
       1
     ],
     "costs": {
@@ -437,7 +437,7 @@
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
-    "description": "Your villagers walk through it; raiders must smash it. Weaker than a wall.",
+    "description": "Your villagers walk through it; raiders must smash it. Weaker than a wall. Convert wall segments into gates from the wall card.",
     "max_health": 90.0,
     "passable": true
   }

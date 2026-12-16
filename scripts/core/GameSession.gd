@@ -254,7 +254,7 @@ func _build_systems() -> void:
 	)
 	military_system.soldier_trained.connect(_on_soldier_trained)
 	defense_system = DefenseSystem.new()
-	defense_system.setup(building_manager, military_system, resource_manager, grid)
+	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
 	military_system.enemy_killed.connect(_on_enemy_killed)
@@ -344,6 +344,8 @@ func _connect_signals() -> void:
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	EventBus.command_demolish.connect(_on_demolish)
 	EventBus.command_repair.connect(_on_repair)
+	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)
+	EventBus.command_convert_gate.connect(_on_convert_gate)
 	EventBus.command_toggle_3d.connect(func() -> void: set_view_3d(not view3d.is_active()))
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_select_idle.connect(_on_select_idle)
@@ -623,6 +625,29 @@ func _on_demolish(building_id: int) -> bool:
 	return true
 
 
+func _on_upgrade_defense(definition_id: String) -> void:
+	var result: Dictionary = defense_system.upgrade(definition_id)
+	if bool(result.get("ok", false)):
+		var name_text: String = building_manager.get_definition(definition_id).display_name
+		EventBus.notify(
+			"All %s upgraded to level %d." % [name_text, defense_system.level_of(definition_id)],
+			GameEnums.NotificationKind.SUCCESS
+		)
+	else:
+		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+	hud.refresh()
+
+
+func _on_convert_gate(wall_id: int, include_neighbour: bool) -> void:
+	var result: Dictionary = defense_system.convert_to_gates(wall_id, include_neighbour)
+	if bool(result.get("ok", false)):
+		selection_controller.deselect_building()
+		EventBus.notify("Converted %d wall segment(s) into gates." % int(result.get("count", 1)), GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+	hud.refresh()
+
+
 func _on_repair(building_id: int) -> void:
 	var result: Dictionary = defense_system.repair(building_id)
 	if bool(result.get("ok", false)):
@@ -729,6 +754,7 @@ func serialize() -> Dictionary:
 		"workplaces": workplace_system.serialize(),
 		"military": military_system.serialize(),
 		"raids": raid_system.serialize(),
+		"defense": defense_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"weather": weather_system.serialize(),
@@ -782,6 +808,11 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var defense_state: Variant = state.get("defense", {})
+	if typeof(defense_state) == TYPE_DICTIONARY:
+		defense_system.restore(defense_state)
+	else:
+		defense_system.reset()
 	var raid_state: Variant = state.get("raids", {})
 	if typeof(raid_state) == TYPE_DICTIONARY:
 		raid_system.restore(raid_state)

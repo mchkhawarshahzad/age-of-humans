@@ -132,11 +132,38 @@ func on_simulation_tick(step: float) -> void:
 			if building_manager.complete_building(instance.id):
 				var workers: Array = instance.assigned_workers.duplicate()
 				population_manager.cancel_tasks(workers)
+				_continue_to_next_site(workers, instance)
 				var completed_workers: Array[int] = []
 				building_manager.assign_workers(instance.id, completed_workers)
 				EventBus.notify(
 					"%s completed." % definition.display_name, GameEnums.NotificationKind.SUCCESS
 				)
+
+
+## Builders who finish a site move on to the nearest unattended one, so a row
+## of walls gets built end to end without re-ordering them.
+func _continue_to_next_site(workers: Array, finished: BuildingInstance) -> void:
+	var radius: float = float(config.get_int("construction.builder_assign_radius_cells", 24))
+	for value: Variant in workers:
+		var worker_id: int = int(value)
+		var best: BuildingInstance = null
+		var best_distance: float = radius
+		for site: BuildingInstance in building_manager.get_all():
+			if site.id == finished.id or site.state != GameEnums.BuildingState.UNDER_CONSTRUCTION:
+				continue
+			if population_manager.get_assigned_builder_ids(site.id).size() >= 2:
+				continue
+			var distance: float = Vector2(site.origin).distance_to(Vector2(finished.origin))
+			if distance < best_distance:
+				best_distance = distance
+				best = site
+		if best == null:
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(best.definition_id)
+		if definition == null:
+			continue
+		population_manager.assign_builders(best.id, [worker_id], 1, best.origin, best.get_footprint(definition))
+	reconcile_assignments()
 
 
 func _refund(costs: Dictionary, order_id: int) -> void:

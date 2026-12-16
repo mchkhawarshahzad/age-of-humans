@@ -31,6 +31,8 @@ signal command_assign_builders
 signal command_spawn_raiders
 signal command_demolish(building_id)
 signal command_repair(building_id)
+signal command_upgrade_defense(definition_id)
+signal command_convert_gate(wall_id, include_neighbour)
 signal command_toggle_3d
 signal command_train_villager
 signal command_select_idle

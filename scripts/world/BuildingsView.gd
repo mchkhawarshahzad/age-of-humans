@@ -233,7 +233,7 @@ func _draw() -> void:
 			elif definition.id == "tower":
 				_draw_tower(rect)
 			elif definition.id == "gate":
-				_draw_gate(rect)
+				_draw_gate(rect, instance.rotation)
 			else:
 				_draw_building(rect, base_color)
 		if instance.is_complete() and ANIMATED_WORKPLACES.has(definition.id) and _is_working(instance):
@@ -508,11 +508,11 @@ func _draw_tower(rect: Rect2) -> void:
 	draw_rect(Rect2(center - Vector2(1.5, 7), Vector2(3, 12)), Color("#1c1813"))
 
 
-func _draw_gate(rect: Rect2) -> void:
+func _draw_gate(rect: Rect2, rotation: int = 0) -> void:
 	# Two stone posts with a timber door between them.
 	var base: Rect2 = rect.grow(-2.0)
 	draw_rect(base, Color("#2f2a26"))
-	var horizontal: bool = rect.size.x >= rect.size.y
+	var horizontal: bool = rotation % 2 == 0
 	var post: float = minf(rect.size.x, rect.size.y) * 0.5
 	var door: Rect2 = base.grow(-3.0)
 	if horizontal:

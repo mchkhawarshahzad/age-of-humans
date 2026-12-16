@@ -60,6 +60,9 @@ var building_card_title: Label = null
 var building_hint_label: Label = null
 var demolish_button: Button = null
 var repair_button: Button = null
+var upgrade_button: Button = null
+var gate_button: Button = null
+var gate_pair_button: Button = null
 var defense_system: DefenseSystem = null
 var unassign_button: Button = null
 var placement_panel: PanelContainer = null
@@ -541,6 +544,32 @@ func _build_ui() -> void:
 	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unassign_button.pressed.connect(Callable(self, "_on_unassign_workers"))
 	card_buttons.add_child(unassign_button)
+	var defense_buttons := HBoxContainer.new()
+	defense_buttons.add_theme_constant_override("separation", 4)
+	card_column.add_child(defense_buttons)
+	upgrade_button = Button.new()
+	upgrade_button.name = "UpgradeButton"
+	upgrade_button.theme = theme
+	upgrade_button.visible = false
+	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	upgrade_button.pressed.connect(Callable(self, "_on_upgrade_pressed"))
+	card_column.add_child(upgrade_button)
+	gate_button = Button.new()
+	gate_button.name = "ConvertGateButton"
+	gate_button.theme = theme
+	gate_button.text = "Make gate"
+	gate_button.visible = false
+	gate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gate_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, false))
+	defense_buttons.add_child(gate_button)
+	gate_pair_button = Button.new()
+	gate_pair_button.name = "ConvertGatePairButton"
+	gate_pair_button.theme = theme
+	gate_pair_button.text = "Gate (2 wide)"
+	gate_pair_button.visible = false
+	gate_pair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gate_pair_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, true))
+	defense_buttons.add_child(gate_pair_button)
 	repair_button = Button.new()
 	repair_button.name = "RepairButton"
 	repair_button.theme = theme
@@ -1291,9 +1320,16 @@ func _update_building_card() -> void:
 			"hud.card.hint.train", "Right-click with villagers selected to train soldiers."
 		)
 	elif definition != null and definition.category == "defense":
-		hint = "Health: %d / %d" % [roundi(instance.health), roundi(definition.max_health)]
+		var level_now: int = defense_system.level_of(definition.id) if defense_system != null else 1
+		hint = "Level %d / %d\nHealth: %d / %d" % [
+			level_now, defense_system.max_level if defense_system != null else 1,
+			roundi(instance.health), roundi(building_manager.max_health_of(definition.id))
+		]
 		if definition.attack_damage > 0.0:
-			hint += "\nShoots raiders within %d cells." % roundi(definition.attack_range / grid.cell_size)
+			hint += "\nShoots %d dmg arrows at raiders within %d cells." % [
+				roundi(defense_system.damage_of(definition)) if defense_system != null else roundi(definition.attack_damage),
+				roundi((defense_system.range_of(definition) if defense_system != null else definition.attack_range) / grid.cell_size)
+			]
 		elif definition.passable:
 			hint += "\nVillagers pass through; raiders must break it."
 		else:
@@ -1314,6 +1350,25 @@ func _update_building_card() -> void:
 		)
 	demolish_button.visible = instance.definition_id != "keep"
 	repair_button.visible = false
+	upgrade_button.visible = false
+	gate_button.visible = false
+	gate_pair_button.visible = false
+	if defense_system != null and instance.is_complete() and defense_system.levels.has(instance.definition_id):
+		var upgrade_cost: Dictionary = defense_system.upgrade_cost(instance.definition_id)
+		upgrade_button.visible = true
+		if upgrade_cost.is_empty():
+			upgrade_button.text = "Highest level reached"
+			upgrade_button.disabled = true
+		else:
+			var parts: PackedStringArray = PackedStringArray()
+			for resource_id: Variant in upgrade_cost.keys():
+				parts.append("%d %s" % [int(upgrade_cost[resource_id]), String(resource_id)])
+			upgrade_button.text = "Upgrade all %ss to level %d (%s)" % [
+				building_card_title.text.to_lower(), defense_system.level_of(instance.definition_id) + 1, ", ".join(parts)
+			]
+			upgrade_button.disabled = false
+		gate_button.visible = instance.definition_id == "wall"
+		gate_pair_button.visible = instance.definition_id == "wall"
 	if defense_system != null and instance.is_complete():
 		var repair_stone: int = defense_system.repair_cost(instance)
 		repair_button.visible = repair_stone > 0
@@ -1347,6 +1402,12 @@ func _position_building_card() -> void:
 	)
 	building_card.position = spot
 	building_card.size = card_size
+
+
+func _on_upgrade_pressed() -> void:
+	var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
+	if instance != null:
+		EventBus.command_upgrade_defense.emit(instance.definition_id)
 
 
 func _on_demolish_pressed() -> void:

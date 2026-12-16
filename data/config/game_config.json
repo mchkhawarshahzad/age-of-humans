@@ -72,6 +72,17 @@
     "food_per_villager_per_day": 0.5,
     "food_shortage_health_loss": 2.0
   },
+  "defense": {
+    "max_level": 3,
+    "health_per_level": 0.6,
+    "damage_per_level": 0.35,
+    "range_per_level": 0.1,
+    "upgrades": {
+      "wall": [{"stone": 40, "wood": 20}, {"stone": 90, "iron": 20}],
+      "gate": [{"wood": 30, "iron": 8}, {"wood": 50, "iron": 24}],
+      "tower": [{"stone": 60, "wood": 30}, {"stone": 120, "iron": 30}]
+    }
+  },
   "raids": {
     "enabled": true,
     "first_raid_day": 30,

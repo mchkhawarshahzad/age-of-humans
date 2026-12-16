@@ -67,6 +67,104 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(buildings.get_instance(gate_id) == null, "a broken gate is destroyed")
 	a.check(buildings.is_blocking_at(gate_cell) == null, "a destroyed gate no longer blocks")
 
+	_walls_gates_upgrades(a, session)
+	_storage_rules(a, session)
+
+
+func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
+	a.section("Wall rows, gate conversion and upgrades")
+	session.start_new_game(6262)
+	var buildings: BuildingManager = session.building_manager
+	var defense: DefenseSystem = session.defense_system
+	var resources: ResourceManager = session.resource_manager
+	var placement: PlacementManager = session.placement_manager
+	resources.credit("wood", 400, "test:wall_wood")
+	resources.credit("stone", 400, "test:wall_stone")
+	resources.credit("iron", 100, "test:wall_iron")
+
+	# A dragged line places a whole row of walls.
+	var start: Vector2i = _find_free_run(session, 6)
+	a.check(start.x >= 0, "found open ground for a wall row")
+	if start.x < 0:
+		return
+	a.check(placement.begin("wall"), "wall placement starts")
+	var grid: GridManager = session.grid
+	placement.begin_line(grid.cell_to_world(start))
+	placement.update_line(grid.cell_to_world(start + Vector2i(5, 1)))
+	a.equal(placement.line_cells.size(), 6, "the drag covers six cells along one axis")
+	var result: Dictionary = placement.commit_line([])
+	a.equal(int(result.get("placed", 0)), 6, "six wall segments are placed")
+	for i: int in range(6):
+		var piece: BuildingInstance = buildings.get_at_cell(start + Vector2i(i, 0))
+		a.check(piece != null and piece.definition_id == "wall", "wall segment %d exists" % i)
+		if piece != null:
+			buildings.complete_building(piece.id)
+
+	# Walls can be converted into gates, one or two at a time.
+	var second: BuildingInstance = buildings.get_at_cell(start + Vector2i(1, 0))
+	var converted: Dictionary = defense.convert_to_gates(second.id, true)
+	a.check(bool(converted.get("ok", false)) and int(converted.get("count", 0)) == 2, "two walls convert into gates")
+	var gate_a: BuildingInstance = buildings.get_at_cell(start + Vector2i(1, 0))
+	a.check(gate_a != null and gate_a.definition_id == "gate" and gate_a.is_complete(), "the wall became a gate")
+	a.check(session.navigation.is_walkable_cell(start + Vector2i(1, 0)), "the gate is walkable")
+
+	# Upgrades apply to every piece of a kind at once.
+	var wall: BuildingInstance = buildings.get_at_cell(start)
+	var health_before: float = wall.health
+	a.equal(defense.level_of("wall"), 1, "walls start at level one")
+	var upgraded: Dictionary = defense.upgrade("wall")
+	a.check(bool(upgraded.get("ok", false)), "the wall upgrade succeeds")
+	a.equal(defense.level_of("wall"), 2, "walls are now level two")
+	a.check(wall.health > health_before, "every wall gains health")
+	a.check(buildings.get_at_cell(start + Vector2i(5, 0)).health > health_before, "distant walls upgrade too")
+	a.check(defense.upgrade_cost("wall").size() > 0, "a level-three upgrade is available")
+	defense.upgrade("wall")
+	a.check(defense.upgrade_cost("wall").is_empty(), "no upgrade beyond the top level")
+	var saved: Dictionary = defense.serialize()
+	defense.reset()
+	a.equal(defense.level_of("wall"), 1, "reset returns to level one")
+	defense.restore(saved)
+	a.equal(defense.level_of("wall"), 3, "levels survive a save")
+	defense.reset()
+
+
+func _storage_rules(a: TestAssertions, session: GameSession) -> void:
+	a.section("Where workers store goods")
+	session.start_new_game(7373)
+	var hauling: HaulingSystem = session.hauling_system
+	var buildings: BuildingManager = session.building_manager
+	var keep: BuildingInstance = null
+	for instance: BuildingInstance in buildings.get_all():
+		if instance.definition_id == "keep":
+			keep = instance
+	var origin: Vector2 = session.grid.cell_to_world(keep.origin)
+	a.equal(hauling.find_storage("wood", origin).definition_id, "keep", "with no lodge or storehouse, wood goes to the keep")
+	a.equal(hauling.find_storage("stone", origin).definition_id, "keep", "stone goes to the keep by default")
+	var barn_cell: Vector2i = _find_free_cell(session, "storage", Vector2i(8, 0))
+	var barn: BuildingInstance = buildings.add_building("storage", barn_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	a.equal(hauling.find_storage("stone", origin).id, barn.id, "stone and iron go to a storehouse once one exists")
+	a.equal(hauling.find_storage("wood", origin).id, barn.id, "wood goes to the storehouse when there is no woodcutter")
+	var cutter_cell: Vector2i = _find_free_cell(session, "woodcutter", Vector2i(-8, 0))
+	var cutter: BuildingInstance = buildings.add_building("woodcutter", cutter_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	a.equal(hauling.find_storage("wood", origin).id, cutter.id, "wood goes to the nearest woodcutter's lodge")
+	a.equal(hauling.find_storage("iron", origin).id, barn.id, "iron still goes to the storehouse")
+
+
+func _find_free_run(session: GameSession, length: int) -> Vector2i:
+	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(4, 30):
+		for y: int in range(center.y - radius, center.y + radius + 1):
+			for x: int in range(center.x - radius, center.x + radius + 1):
+				var ok: bool = true
+				for i: int in range(length):
+					var cell := Vector2i(x + i, y)
+					if not bool(session.building_manager.validate_placement("wall", cell, 0).get("ok", false)):
+						ok = false
+						break
+				if ok:
+					return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
 
 func _find_free_cell(session: GameSession, definition_id: String, hint: Vector2i) -> Vector2i:
 	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65)) + hint

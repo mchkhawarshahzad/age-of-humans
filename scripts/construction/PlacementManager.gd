@@ -21,6 +21,10 @@ var reason_params: Dictionary = {}
 var _has_hover: bool = false
 var footprint: Vector2i = Vector2i.ONE
 var repeat_mode: bool = false
+## Stronghold-style drag placement for walls: press, drag along a line, release.
+var line_active: bool = false
+var line_start: Vector2i = Vector2i.ZERO
+var line_cells: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -65,6 +69,8 @@ func set_repeat_mode(enabled: bool) -> void:
 
 
 func cancel() -> void:
+	line_active = false
+	line_cells.clear()
 	active_definition_id = ""
 	repeat_mode = false
 	valid = false
@@ -162,6 +168,87 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 		else:
 			cancel()
 	return result
+
+
+func supports_line() -> bool:
+	return active_definition_id == "wall"
+
+
+func begin_line(world_position: Vector2) -> void:
+	if not supports_line():
+		return
+	line_active = true
+	line_start = grid.clamp_cell(grid.world_to_cell(world_position))
+	update_line(world_position)
+
+
+## Straight, axis-aligned run of cells from the press point to the cursor.
+func update_line(world_position: Vector2) -> void:
+	if not line_active:
+		return
+	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
+	var end: Vector2i = cell
+	if absi(cell.x - line_start.x) >= absi(cell.y - line_start.y):
+		end = Vector2i(cell.x, line_start.y)
+	else:
+		end = Vector2i(line_start.x, cell.y)
+	line_cells.clear()
+	var delta: Vector2i = Vector2i(signi(end.x - line_start.x), signi(end.y - line_start.y))
+	var count: int = maxi(absi(end.x - line_start.x), absi(end.y - line_start.y)) + 1
+	for i: int in range(count):
+		line_cells.append(line_start + delta * i)
+	var low := Vector2i(mini(line_start.x, end.x), mini(line_start.y, end.y))
+	var high := Vector2i(maxi(line_start.x, end.x), maxi(line_start.y, end.y))
+	hover_cell = low
+	footprint = high - low + Vector2i.ONE
+	_has_hover = true
+	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+	var any_valid: bool = false
+	for line_cell: Vector2i in line_cells:
+		if bool(building_manager.validate_placement(active_definition_id, line_cell, 0).get("ok", false)):
+			any_valid = true
+			break
+	valid = any_valid and definition != null and resource_manager.can_afford(definition.costs)
+	reason = "" if valid else "Cannot build a wall here."
+	_update_preview()
+	status_changed.emit()
+
+
+## Places every valid segment of the dragged line until resources run out.
+func commit_line(preferred_worker_ids: Array) -> Dictionary:
+	if not line_active:
+		return {"ok": false, "placed": 0}
+	var cells: Array[Vector2i] = line_cells.duplicate()
+	line_active = false
+	line_cells.clear()
+	var placed: int = 0
+	var workers: Array = preferred_worker_ids
+	var stopped_for_cost: bool = false
+	for cell: Vector2i in cells:
+		if not bool(building_manager.validate_placement(active_definition_id, cell, 0).get("ok", false)):
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+		if definition == null or not resource_manager.can_afford(definition.costs):
+			stopped_for_cost = true
+			break
+		var result: Dictionary = construction_manager.place_building(active_definition_id, cell, 0, workers)
+		if bool(result.get("ok", false)):
+			placed += 1
+			workers = []
+	if placed == 0:
+		var message: String = "Not enough resources for walls." if stopped_for_cost else "Cannot build a wall here."
+		EventBus.notify(message, GameEnums.NotificationKind.WARNING)
+	elif stopped_for_cost:
+		EventBus.notify("Placed %d wall segments; out of materials." % placed, GameEnums.NotificationKind.WARNING)
+	elif placed > 1:
+		EventBus.notify("Placed %d wall segments." % placed, GameEnums.NotificationKind.INFO)
+	if repeat_mode:
+		_validate()
+		_update_preview()
+		status_changed.emit()
+	else:
+		cancel()
+	return {"ok": placed > 0, "placed": placed}
 
 
 func get_status() -> Dictionary:

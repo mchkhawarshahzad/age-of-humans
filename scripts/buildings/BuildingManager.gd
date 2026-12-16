@@ -121,7 +121,7 @@ func add_building(
 	instance.costs_deducted = costs_deducted
 	instance.progress = clampf(progress, 0.0, 1.0)
 	instance.completion_emitted = state == GameEnums.BuildingState.COMPLETE
-	instance.health = definition.max_health
+	instance.health = max_health_of(definition_id)
 	if not grid.occupy_footprint(origin, footprint, instance.id):
 		return null
 	if not definition.passable:
@@ -207,6 +207,24 @@ func is_blocking_at(cell: Vector2i) -> BuildingInstance:
 	if definition == null or definition.category != "defense":
 		return null
 	return instance
+
+
+## Upgrade levels live in DefenseSystem; this callable maps definition id -> level.
+var level_lookup: Callable = Callable()
+var health_per_level: float = 0.6
+
+
+func level_of(definition_id: String) -> int:
+	if level_lookup.is_valid():
+		return maxi(1, int(level_lookup.call(definition_id)))
+	return 1
+
+
+func max_health_of(definition_id: String) -> float:
+	var definition: BuildingDefinition = get_definition(definition_id)
+	if definition == null:
+		return 100.0
+	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1))
 
 
 func get_instance(building_id: int) -> BuildingInstance:

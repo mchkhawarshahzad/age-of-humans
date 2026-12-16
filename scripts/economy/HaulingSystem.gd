@@ -127,8 +127,32 @@ func send_to_workplace(villager_id: int, building_id: int) -> void:
 	)
 
 
+## Where goods go, in order of preference: wood to the nearest woodcutter's
+## lodge, then the storehouse; stone, iron and other materials to a storehouse;
+## food to a granary; and the keep when nothing better is built.
+const DROP_PREFERENCE: Dictionary = {
+	"wood": ["woodcutter", "storage"],
+	"materials": ["storage"],
+	"food": ["granary"],
+	"goods": ["storage"],
+}
+
+
 func find_storage(resource_id: String, from_position: Vector2) -> BuildingInstance:
 	var group: String = ResourceManager.storage_group_of(resource_id)
+	var tiers: Array = []
+	if DROP_PREFERENCE.has(resource_id):
+		tiers = DROP_PREFERENCE[resource_id]
+	elif DROP_PREFERENCE.has(group):
+		tiers = DROP_PREFERENCE[group]
+	for definition_id: String in tiers:
+		var found: BuildingInstance = _nearest_of(definition_id, from_position)
+		if found != null:
+			return found
+	var keep: BuildingInstance = _nearest_of("keep", from_position)
+	if keep != null:
+		return keep
+	# Last resort: any finished building that can hold this kind of good.
 	var best: BuildingInstance = null
 	var best_distance: float = INF
 	for instance: BuildingInstance in building_manager.get_all():
@@ -137,8 +161,23 @@ func find_storage(resource_id: String, from_position: Vector2) -> BuildingInstan
 		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 		if definition == null or int(definition.storage_capacity.get(group, 0)) <= 0:
 			continue
-		var center: Vector2 = _center_of(instance, definition)
-		var distance: float = center.distance_to(from_position)
+		var distance: float = _center_of(instance, definition).distance_to(from_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = instance
+	return best
+
+
+func _nearest_of(definition_id: String, from_position: Vector2) -> BuildingInstance:
+	var best: BuildingInstance = null
+	var best_distance: float = INF
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != definition_id or not instance.is_complete():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		if definition == null:
+			continue
+		var distance: float = _center_of(instance, definition).distance_to(from_position)
 		if distance < best_distance:
 			best_distance = distance
 			best = instance
