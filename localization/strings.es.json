@@ -287,6 +287,16 @@
     "msg.The keep cannot be demolished.": "El castillo no se puede demoler.",
     "msg.Villagers are content. Settlers may arrive.": "Los aldeanos están contentos. Pueden llegar colonos.",
     "msg.Villagers are furious and may leave.": "Los aldeanos están furiosos y pueden marcharse.",
-    "msg.Wall converted into a four-tile gate.": "Muralla convertida en puerta de cuatro casillas."
+    "msg.Wall converted into a four-tile gate.": "Muralla convertida en puerta de cuatro casillas.",
+    "hud.train_spear": "Entrenar lancero (10 madera)",
+    "hud.train_archer": "Entrenar arquero (15 madera)",
+    "hud.gate_make": "Hacer puerta de 4 casillas",
+    "hud.gate_pair": "Puerta (2 de ancho)",
+    "hud.repair": "Reparar",
+    "hud.gate_mode.0": "Auto",
+    "hud.gate_mode.1": "Mantener abierta",
+    "hud.gate_mode.2": "Mantener cerrada",
+    "hud.rally_move": "Mover punto de reunión",
+    "hud.rally_set": "Fijar punto de reunión"
   }
 }

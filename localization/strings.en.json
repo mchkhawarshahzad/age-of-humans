@@ -287,6 +287,16 @@
     "msg.The keep cannot be demolished.": "The keep cannot be demolished.",
     "msg.Villagers are content. Settlers may arrive.": "Villagers are content. Settlers may arrive.",
     "msg.Villagers are furious and may leave.": "Villagers are furious and may leave.",
-    "msg.Wall converted into a four-tile gate.": "Wall converted into a four-tile gate."
+    "msg.Wall converted into a four-tile gate.": "Wall converted into a four-tile gate.",
+    "hud.train_spear": "Train Spearman (10 wood)",
+    "hud.train_archer": "Train Archer (15 wood)",
+    "hud.gate_make": "Make 4-tile gate",
+    "hud.gate_pair": "Gate (2 wide)",
+    "hud.repair": "Repair",
+    "hud.gate_mode.0": "Auto",
+    "hud.gate_mode.1": "Hold open",
+    "hud.gate_mode.2": "Hold closed",
+    "hud.rally_move": "Move Rally Point",
+    "hud.rally_set": "Set Rally Point"
   }
 }

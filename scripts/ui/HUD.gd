@@ -622,7 +622,7 @@ func _build_ui() -> void:
 	train_spear_button.name = "TrainSpearmanButton"
 	train_spear_button.theme = theme
 	train_spear_button.visible = false
-	train_spear_button.text = "Train Spearman (10 wood)"
+	train_spear_button.text = localization.translate("hud.train_spear", "Train Spearman (10 wood)")
 	train_spear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	train_spear_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, false))
 	card_column.add_child(train_spear_button)
@@ -630,7 +630,7 @@ func _build_ui() -> void:
 	train_archer_button.name = "TrainArcherButton"
 	train_archer_button.theme = theme
 	train_archer_button.visible = false
-	train_archer_button.text = "Train Archer (15 wood)"
+	train_archer_button.text = localization.translate("hud.train_archer", "Train Archer (15 wood)")
 	train_archer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	train_archer_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, true))
 	card_column.add_child(train_archer_button)
@@ -654,7 +654,7 @@ func _build_ui() -> void:
 	gate_button = Button.new()
 	gate_button.name = "ConvertGateButton"
 	gate_button.theme = theme
-	gate_button.text = "Make 4-tile gate"
+	gate_button.text = localization.translate("hud.gate_make", "Make 4-tile gate")
 	gate_button.visible = false
 	gate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, false))
@@ -662,7 +662,7 @@ func _build_ui() -> void:
 	gate_pair_button = Button.new()
 	gate_pair_button.name = "ConvertGatePairButton"
 	gate_pair_button.theme = theme
-	gate_pair_button.text = "Gate (2 wide)"
+	gate_pair_button.text = localization.translate("hud.gate_pair", "Gate (2 wide)")
 	gate_pair_button.visible = false
 	gate_pair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_pair_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, true))
@@ -676,7 +676,7 @@ func _build_ui() -> void:
 		var mode_button := Button.new()
 		mode_button.name = "GateMode%d" % mode
 		mode_button.theme = theme
-		mode_button.text = ["Auto", "Hold open", "Hold closed"][mode]
+		mode_button.text = localization.translate("hud.gate_mode.%d" % mode, ["Auto", "Hold open", "Hold closed"][mode])
 		mode_button.tooltip_text = [
 			"Opens for villagers and soldiers, shuts when raiders come.",
 			"Stays open, but shuts automatically when raiders come.",
@@ -689,7 +689,7 @@ func _build_ui() -> void:
 	repair_button = Button.new()
 	repair_button.name = "RepairButton"
 	repair_button.theme = theme
-	repair_button.text = "Repair"
+	repair_button.text = localization.translate("hud.repair", "Repair")
 	repair_button.visible = false
 	repair_button.pressed.connect(func() -> void: EventBus.command_repair.emit(_selected_building_id))
 	card_buttons.add_child(repair_button)
@@ -1722,7 +1722,7 @@ func _update_building_card() -> void:
 	train_archer_button.visible = is_barracks
 	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
 	if rally_button.visible:
-		rally_button.text = "Move Rally Point" if military_system.has_rally(instance.id) else "Set Rally Point"
+		rally_button.text = localization.translate("hud.rally_move", "Move Rally Point") if military_system.has_rally(instance.id) else localization.translate("hud.rally_set", "Set Rally Point")
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false
