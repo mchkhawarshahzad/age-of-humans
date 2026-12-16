@@ -623,6 +623,8 @@ func _rebuild_resources() -> void:
 		if node == null:
 			continue
 		if node.is_depleted():
+			if grid != null and grid.is_occupied(node.cell):
+				continue  # a building now stands on this stump
 			# A felled tree leaves a stump.
 			if not under.has("stump"):
 				under["stump"] = [] as Array[Transform3D]

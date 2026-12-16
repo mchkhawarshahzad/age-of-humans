@@ -120,7 +120,9 @@ func is_walkable_terrain(cell: Vector2i) -> bool:
 
 func has_resource_node(cell: Vector2i) -> bool:
 	var key: String = grid.cell_key(cell)
-	return trees.has(key) or stones.has(key)
+	# A felled tree leaves only a stump, which never blocks building.
+	var tree: ResourceNode = trees.get(key, null) as ResourceNode
+	return (tree != null and not tree.is_depleted()) or stones.has(key)
 
 
 func has_tree(cell: Vector2i) -> bool:
