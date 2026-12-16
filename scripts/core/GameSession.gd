@@ -28,6 +28,7 @@ var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
 var rival_lord: RivalLord = null
+var campaign := CampaignSystem.new()
 var healing_system: HealingSystem = null
 var stats_history := StatsHistory.new()
 var settlement_rank := SettlementRank.new()
@@ -460,6 +461,7 @@ func _connect_signals() -> void:
 	season_manager.season_changed.connect(_on_season_notice)
 	military_system.enemy_killed.connect(func(_id: int) -> void:
 		enemies_defeated += 1
+		_check_campaign_goal()
 		if rival_lord.active and _id != rival_lord.fort_id:
 			resource_manager.credit("gold", 3, "rival_kill:%d" % _id, "Rival soldier slain"))
 	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)
@@ -556,6 +558,7 @@ func start_new_game(seed_value: int) -> bool:
 	raid_system.reset()
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	rival_lord.reset()
+	campaign.active = -1
 	research_system.reset()
 	building_manager.health_bonus = 0.0
 	ending_system.reset()
@@ -688,6 +691,45 @@ func start_rival_game(seed_value: int, level: int) -> bool:
 	raid_system.enabled = false
 	EventBus.notify("A rival lord has built a stronghold to the %s. Destroy it to win, and hold off his armies." % _compass_word(site - keep), GameEnums.NotificationKind.WARNING)
 	return true
+
+
+## Starts campaign scenario `index` (must be unlocked).
+func start_campaign(index: int) -> bool:
+	campaign.load_progress()
+	if not campaign.is_unlocked(index):
+		return false
+	var goal: Dictionary = campaign.scenario(index)
+	if bool(goal["rival"]):
+		if not start_rival_game(int(goal["seed"]), int(goal["difficulty"])):
+			return false
+	else:
+		if not GameManager.start_new_game(int(goal["seed"])):
+			return false
+		raid_system.set_difficulty(int(goal["difficulty"]))
+		raid_system.first_raid_day = int(goal["first_raid_day"])
+		raid_system.next_raid_day = int(goal["first_raid_day"])
+		ending_system.rival_mode = true  # the scenario goal decides victory
+	campaign.active = index
+	EventBus.notify("Campaign: %s. %s" % [goal["title"], goal["brief"]], GameEnums.NotificationKind.INFO)
+	return true
+
+
+## Daily check of the running scenario's goal.
+func _check_campaign_goal() -> void:
+	if not campaign.is_running():
+		return
+	var snapshot: Dictionary = {
+		"days": calendar_manager.clock.total_days,
+		"population": population_manager.get_population_count(),
+		"waves": raid_system.wave,
+		"raiders": military_system.get_enemy_count(),
+		"rival_fallen": rival_lord.fort_id >= 0 and not rival_lord.active,
+	}
+	if campaign.goal_met(snapshot):
+		var title: String = String(campaign.scenario(campaign.active)["title"])
+		var next_index: int = campaign.complete_active()
+		EventBus.notify("Scenario complete: %s!%s" % [title, " The next scenario is unlocked." if next_index >= 0 else " You finished the campaign!"], GameEnums.NotificationKind.SUCCESS)
+		ending_system.declare_victory()
 
 
 func _compass_word(offset: Vector2) -> String:
@@ -826,6 +868,7 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 		"wood": resource_manager.get_quantity("wood"),
 		"stone": resource_manager.get_quantity("stone"),
 		"gold": resource_manager.get_quantity("gold")}
+	_check_campaign_goal()
 	if achievements != null:
 		for line: String in achievements.evaluate(milestone_snapshot()):
 			EventBus.notify(line, GameEnums.NotificationKind.SUCCESS)
@@ -1233,7 +1276,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1314,6 +1357,7 @@ func restore_state(state: Dictionary) -> bool:
 	if typeof(popularity_state) == TYPE_DICTIONARY:
 		popularity_system.restore(popularity_state)
 	rival_lord.reset()
+	campaign.active = -1
 	ending_system.rival_mode = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	var events_state: Variant = state.get("events", {})
@@ -1326,10 +1370,13 @@ func restore_state(state: Dictionary) -> bool:
 			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
 		_bookmarks_from_array(events_state.get("bookmarks", []))
+		campaign.active = int(events_state.get("campaign_active", -1))
 		var rival_state: Variant = events_state.get("rival", {})
 		if typeof(rival_state) == TYPE_DICTIONARY:
 			rival_lord.restore(rival_state)
 			raid_system.enabled = not rival_lord.active and config.get_bool("raids.enabled", true)
+		if campaign.active >= 0:
+			ending_system.rival_mode = true
 		stats_history.restore(events_state.get("history", []))
 		settlement_rank.restore(events_state.get("rank", {}))
 		var tally: Variant = events_state.get("tally", {})

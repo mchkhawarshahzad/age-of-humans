@@ -323,3 +323,29 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		session.projectile_system.on_simulation_tick(3.0)
 		a.check(session.population_manager.get_villager_data(victim_id).health < hp_before or session.projectile_system.arrows.size() > 0, "the fortress shoots intruders")
 	session.start_new_game(1)
+
+	a.section("Campaign")
+	var camp := CampaignSystem.new()
+	camp.completed = 0
+	camp.persist = false
+	a.check(camp.is_unlocked(0) and not camp.is_unlocked(1), "only the first scenario is unlocked at the start")
+	camp.active = 0
+	a.check(not camp.goal_met({"days": 10, "population": 25, "waves": 0, "raiders": 0}), "goal needs enough days")
+	a.check(camp.goal_met({"days": 40, "population": 20, "waves": 0, "raiders": 0}), "goal is met with days and population")
+	camp.active = 2
+	a.check(not camp.goal_met({"days": 99, "population": 99, "waves": 6, "raiders": 3}), "wave goals wait for the raiders to die")
+	a.check(camp.goal_met({"days": 0, "population": 0, "waves": 6, "raiders": 0}), "six repelled waves win Hold the Line")
+	camp.active = 3
+	a.check(camp.goal_met({"rival_fallen": true}) and not camp.goal_met({}), "the rival scenario needs the fortress destroyed")
+	camp.active = 0
+	a.equal(camp.complete_active(), 1, "finishing a scenario points to the next")
+	a.check(camp.is_unlocked(1), "the next scenario unlocks")
+	session.campaign.completed = 0
+	a.check(not session.start_campaign(2), "locked scenarios cannot be started")
+	a.check(session.start_campaign(0) and session.campaign.active == 0, "scenario one starts")
+	a.check(session.ending_system.rival_mode and session.raid_system.first_raid_day == 45, "scenario settings are applied")
+	session.start_new_game(1)
+	a.equal(session.campaign.active, -1, "a normal new game leaves the campaign")
+	session.raid_system.set_difficulty(1)
+	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
+	session.raid_system.next_raid_day = session.raid_system.first_raid_day

@@ -9,6 +9,7 @@ const PAGE_MAIN: String = "main"
 const PAGE_SKIRMISH: String = "skirmish"
 const PAGE_LOAD: String = "load"
 const PAGE_SETTINGS: String = "settings"
+const PAGE_CAMPAIGN: String = "campaign"
 
 var session: Node = null
 var page: String = PAGE_MAIN
@@ -75,6 +76,8 @@ func show_page(new_page: String) -> void:
 			_build_load()
 		PAGE_SETTINGS:
 			_build_settings()
+		PAGE_CAMPAIGN:
+			_build_campaign()
 		_:
 			_build_main()
 
@@ -150,7 +153,7 @@ func _build_main() -> void:
 	_button(_t("menu.continue", "Continue"), _on_continue, not latest.is_empty(), continue_tip)
 	_button(_t("menu.new_game", "New Game (Skirmish)"), show_page.bind(PAGE_SKIRMISH))
 	_button(_t("menu.load", "Load Game"), show_page.bind(PAGE_LOAD), has_any_save())
-	_button(_t("menu.campaign", "Campaign"), Callable(), false, _t("menu.campaign_tip", "Campaigns are not available yet"))
+	_button(_t("menu.campaign", "Campaign"), show_page.bind(PAGE_CAMPAIGN))
 	_button(_t("menu.settings", "Settings"), show_page.bind(PAGE_SETTINGS))
 	_button(_t("menu.help", "How to Play"), _on_help)
 	_button(_t("menu.resume", "Back to Game"), close)
@@ -204,6 +207,25 @@ func _build_load() -> void:
 		var text: String = "%s  %s" % [_t("menu.slot", "Slot") + " " + SaveManager.slot_label(slot), summary if not summary.is_empty() else _t("menu.empty", "(empty)")]
 		_button(text, _on_load_slot.bind(slot), not summary.is_empty(), stamp)
 	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
+
+
+func _build_campaign() -> void:
+	_header(_t("menu.campaign", "Campaign"))
+	var campaign: CampaignSystem = session.campaign
+	campaign.load_progress()
+	for i: int in range(campaign.count()):
+		var info: Dictionary = campaign.scenario(i)
+		var mark: String = "  ✓" if i < campaign.completed else ("" if campaign.is_unlocked(i) else "  🔒")
+		_button("%d. %s%s" % [i + 1, info["title"], mark], _on_start_campaign.bind(i), campaign.is_unlocked(i), String(info["brief"]))
+	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
+
+
+func _on_start_campaign(index: int) -> void:
+	_was_paused = false
+	if session.start_campaign(index):
+		close()
+	else:
+		_was_paused = true
 
 
 func _build_settings() -> void:
