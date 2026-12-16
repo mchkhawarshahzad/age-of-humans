@@ -33,6 +33,9 @@ var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
 var slot_button: Button = null
 var help_panel: PanelContainer = null
+var trade_panel: PanelContainer = null
+var trade_list: VBoxContainer = null
+var trade_source: TradeSystem = null
 var research_panel: PanelContainer = null
 var research_list: VBoxContainer = null
 var research_source: ResearchSystem = null
@@ -476,6 +479,10 @@ func _build_ui() -> void:
 	_bind_localized(research_button, "hud.session.research", "Research [T]")
 	research_button.pressed.connect(Callable(self, "_toggle_research"))
 	menu_column.add_child(research_button)
+	var trade_button := _make_button(localization.translate("hud.session.trade", "Trade [B]"), theme, false)
+	_bind_localized(trade_button, "hud.session.trade", "Trade [B]")
+	trade_button.pressed.connect(Callable(self, "_toggle_trade"))
+	menu_column.add_child(trade_button)
 	var help_button := _make_button(localization.translate("hud.session.help", "Help [H]"), theme, false)
 	_bind_localized(help_button, "hud.session.help", "Help [H]")
 	help_button.pressed.connect(Callable(self, "_toggle_help"))
@@ -857,6 +864,66 @@ func set_sfx_player(player: SfxPlayer) -> void:
 	sfx_source = player
 
 
+func set_trade_system(system: TradeSystem) -> void:
+	trade_source = system
+	EventBus.resource_inventory_changed.connect(func(_snapshot: Variant) -> void: _refresh_trade())
+
+
+func _toggle_trade() -> void:
+	if trade_panel == null:
+		trade_panel = PanelContainer.new()
+		trade_panel.name = "TradePanel"
+		trade_panel.set_anchors_preset(Control.PRESET_CENTER)
+		trade_panel.custom_minimum_size = Vector2(460, 360)
+		trade_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		trade_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 8)
+		trade_panel.add_child(column)
+		var title := Label.new()
+		title.text = localization.translate("hud.trade.title", "Market")
+		title.add_theme_font_size_override("font_size", 26)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(title)
+		trade_list = VBoxContainer.new()
+		trade_list.add_theme_constant_override("separation", 6)
+		column.add_child(trade_list)
+		var close := _make_button(localization.translate("hud.trade.close", "Close [B]"), ThemeFactory.button_theme(), false)
+		close.pressed.connect(Callable(self, "_toggle_trade"))
+		column.add_child(close)
+		root.add_child(trade_panel)
+		trade_panel.visible = false
+	trade_panel.visible = not trade_panel.visible
+	_refresh_trade()
+
+
+func _refresh_trade() -> void:
+	if trade_panel == null or not trade_panel.visible or trade_source == null:
+		return
+	for child: Node in trade_list.get_children():
+		child.queue_free()
+	var theme: Theme = ThemeFactory.button_theme()
+	var open: bool = trade_source.has_market()
+	var note := Label.new()
+	note.text = "%s: %d" % [localization.translate("resource.gold", "Gold"), resource_manager.get_quantity("gold")] if open else localization.translate("hud.trade.need_market", "Build a Market to trade.")
+	trade_list.add_child(note)
+	for resource_id: String in ["wood", "stone", "iron", "food", "bread", "meat"]:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = "%s (%d)" % [localization.translate("resource." + resource_id, resource_id.capitalize()), resource_manager.get_quantity(resource_id)]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var buy := _make_button("%s %d: %dg" % [localization.translate("hud.trade.buy", "Buy"), trade_source.lot_size, trade_source.buy_price(resource_id)], theme, false)
+		buy.disabled = not open
+		buy.pressed.connect(func() -> void: EventBus.command_trade.emit(resource_id, false))
+		row.add_child(buy)
+		var sell := _make_button("%s %d: %dg" % [localization.translate("hud.trade.sell", "Sell"), trade_source.lot_size, trade_source.sell_price(resource_id)], theme, false)
+		sell.disabled = not open
+		sell.pressed.connect(func() -> void: EventBus.command_trade.emit(resource_id, true))
+		row.add_child(sell)
+		trade_list.add_child(row)
+
+
 func set_research_system(system: ResearchSystem) -> void:
 	research_source = system
 	EventBus.research_completed.connect(func(_id: Variant) -> void: _refresh_research())
@@ -1021,6 +1088,7 @@ func _on_ending_continue() -> void:
 
 
 func _connect_signals() -> void:
+	EventBus.command_toggle_trade.connect(_toggle_trade)
 	EventBus.command_toggle_research.connect(_toggle_research)
 	EventBus.command_toggle_help.connect(_toggle_help)
 	EventBus.game_ended.connect(_on_game_ended)

@@ -39,6 +39,8 @@ signal command_toggle_3d
 signal command_toggle_help
 signal command_research(tech_id)
 signal command_toggle_research
+signal command_toggle_trade
+signal command_trade(resource_id, selling)
 signal research_completed(tech_id)
 signal command_train_villager
 signal command_select_idle

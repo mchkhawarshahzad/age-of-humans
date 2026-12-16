@@ -168,5 +168,17 @@
     "winter_chance": 0.12,
     "min_size": 2,
     "max_size": 4
+  },
+  "trade": {
+    "lot_size": 10,
+    "sell_ratio": 0.5,
+    "prices": {
+      "wood": 20,
+      "stone": 30,
+      "iron": 60,
+      "food": 15,
+      "bread": 30,
+      "meat": 30
+    }
   }
 }

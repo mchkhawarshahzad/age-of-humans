@@ -27,6 +27,7 @@ var raid_system: RaidSystem = null
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
 var research_system: ResearchSystem = null
+var trade_system: TradeSystem = null
 var defense_system: DefenseSystem = null
 var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
@@ -270,6 +271,8 @@ func _build_systems() -> void:
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
+	trade_system = TradeSystem.new()
+	trade_system.setup(config, resource_manager, building_manager)
 	research_system = ResearchSystem.new()
 	research_system.setup(resource_manager)
 	workplace_system.research = research_system
@@ -326,6 +329,7 @@ func _build_systems() -> void:
 	sfx.connect_game(military_system, projectile_system)
 	hud.set_sfx_player(sfx)
 	hud.set_research_system(research_system)
+	hud.set_trade_system(trade_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -380,6 +384,7 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(ending_system.on_day_passed)
 	EventBus.day_passed.connect(research_system.on_day_passed)
 	EventBus.command_research.connect(_on_research_command)
+	EventBus.command_trade.connect(_on_trade_command)
 	EventBus.research_completed.connect(_on_research_completed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
@@ -537,6 +542,12 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 	var every: int = maxi(0, GameSettings.get_int("save.autosave_days", 3))
 	if every > 0 and day > 0 and day % every == 0 and not autosave_suspended:
 		GameManager.autosave()
+
+
+func _on_trade_command(resource_id: String, selling: bool) -> void:
+	var result: Dictionary = trade_system.sell(resource_id) if selling else trade_system.buy(resource_id)
+	if not bool(result["ok"]):
+		EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
 
 
 func _on_research_command(tech_id: String) -> void:
