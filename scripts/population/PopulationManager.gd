@@ -260,11 +260,13 @@ func assign_builders(
 		var villager_id: int = int(value)
 		if has_villager(villager_id) and not candidates.has(villager_id):
 			candidates.append(villager_id)
+	# Villagers the player selected all go to work; only automatic helpers are capped.
+	var explicit: bool = not candidates.is_empty()
 	if candidates.is_empty():
 		candidates = _find_nearest_idle_villagers(origin, footprint, max_workers)
 	if candidates.is_empty():
 		return 0
-	var limit: int = mini(candidates.size(), maxi(1, max_workers))
+	var limit: int = candidates.size() if explicit else mini(candidates.size(), maxi(1, max_workers))
 	var assigned: int = 0
 	for i: int in range(limit):
 		if _assign_build_task(candidates[i], building_id, origin, footprint, i):

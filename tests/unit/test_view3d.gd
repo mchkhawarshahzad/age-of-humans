@@ -18,6 +18,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for profession: String in ["woodcutter", "farmer", "builder", "soldier", "baker", "raider", "merchant"]:
 		var rig: Dictionary = Models3D.build_person(profession, 7)
 		a.check(rig.has("leg_l") and rig.has("arm_r") and rig.has("ring"), "%s person is rigged" % profession)
+		a.check((rig["loads"] as Dictionary).has("logs") and (rig["tools"] as Dictionary).has("hammer"), "%s carries visible goods and tools" % profession)
 		(rig["root"] as Node3D).free()
 	for definition: BuildingDefinition in session.building_manager.get_buildable_definitions():
 		var built: Dictionary = Models3D.build_building(definition.id, definition.footprint)

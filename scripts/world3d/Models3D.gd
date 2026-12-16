@@ -182,14 +182,27 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 		LowPoly.cylinder(spear, Vector3(0, -0.5, 0.1), 0.025, 1.9, 4, Color("#6b4a2e"))
 		LowPoly.cone(spear, Vector3(0, 1.4, 0.1), 0.06, 0.22, 4, Color("#cfd2d6"))
 		arm.add_child(mesh_instance(LowPoly.finish(spear)))
-	# Sack carried on the back while delivering goods.
-	var sack := Node3D.new()
-	sack.name = "Sack"
-	var sack_mesh: SurfaceTool = LowPoly.begin()
-	LowPoly.sphere(sack_mesh, Vector3(0, 1.1, 0.26), 0.22, Color("#b99a62"), Vector3(1.0, 1.2, 0.9), 4, 7)
-	sack.add_child(mesh_instance(LowPoly.finish(sack_mesh)))
-	sack.visible = false
-	body.add_child(sack)
+	# Goods carried in front of the chest, one model per kind of good.
+	var carry := Node3D.new()
+	carry.name = "Carry"
+	carry.visible = false
+	body.add_child(carry)
+	var loads: Dictionary = {}
+	for kind: String in ["logs", "stone", "iron", "gold", "bread", "meat", "apples", "food", "sack"]:
+		var holder: Node3D = mesh_instance(_load_mesh(kind))
+		holder.visible = false
+		carry.add_child(holder)
+		loads[kind] = holder
+	# Tools held in the right hand.
+	var tools: Dictionary = {}
+	for tool_kind: String in ["hammer", "axe", "pick"]:
+		var tool_node: Node3D = mesh_instance(_tool_mesh(tool_kind))
+		tool_node.visible = false
+		(rig["arm_r"] as Node3D).add_child(tool_node)
+		tools[tool_kind] = tool_node
+	var sack: Node3D = carry
+	rig["loads"] = loads
+	rig["tools"] = tools
 	# Selection ring under the feet.
 	var ring := MeshInstance3D.new()
 	ring.name = "SelectionRing"
@@ -236,6 +249,56 @@ static func _apply_authored_person(rig: Dictionary, profession: String) -> void:
 	if player != null:
 		rig["anim"] = player
 	rig["authored"] = true
+
+
+## Model for goods held in front of the chest (local to the body, +Z is forward).
+static func _load_mesh(kind: String) -> ArrayMesh:
+	return cached("load_" + kind, func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		var front := Vector3(0, 1.0, 0.42)
+		match kind:
+			"logs":
+				for i: int in range(3):
+					var log_centre: Vector3 = front + Vector3(0, float(i % 2) * 0.12, float(i - 1) * 0.14)
+					var log_tilt := Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), log_centre)
+					LowPoly.cylinder(st, Vector3(0, -0.35, 0), 0.075, 0.7, 6, Color("#7a5632"), log_tilt)
+				LowPoly.box(st, front + Vector3(0, -0.16, 0), Vector3(0.5, 0.05, 0.12), Color("#5d4326"))
+			"stone", "iron", "gold":
+				var tone: Color = {"stone": Color("#a8a79c"), "iron": Color("#6c7076"), "gold": Color("#e0b83c")}[kind]
+				LowPoly.box(st, front + Vector3(-0.1, 0, 0), Vector3(0.28, 0.24, 0.26), tone)
+				LowPoly.box(st, front + Vector3(0.14, 0.02, 0.02), Vector3(0.24, 0.3, 0.24), tone.darkened(0.12))
+				LowPoly.box(st, front + Vector3(0.0, 0.2, 0), Vector3(0.22, 0.18, 0.22), tone.lightened(0.1))
+			"bread", "meat", "apples", "food":
+				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.16, 8, Color("#9a7442"))
+				var goods: Color = {"bread": Color("#d9a35a"), "meat": Color("#b0453a"), "apples": Color("#c8372d"), "food": Color("#c7b25a")}[kind]
+				for j: int in range(4):
+					var a: float = float(j) * 1.57
+					LowPoly.sphere(st, front + Vector3(cos(a) * 0.11, 0.08, sin(a) * 0.11), 0.1, goods, Vector3.ONE, 3, 6)
+				LowPoly.sphere(st, front + Vector3(0, 0.14, 0), 0.11, goods.lightened(0.1), Vector3.ONE, 3, 6)
+			_:
+				LowPoly.sphere(st, front, 0.24, Color("#b99a62"), Vector3(1.0, 1.15, 0.9), 4, 7)
+				LowPoly.box(st, front + Vector3(0, 0.26, 0), Vector3(0.14, 0.06, 0.14), Color("#7a6238"))
+		return LowPoly.finish(st))
+
+
+## Hand tools. Origin is the hand; the handle continues along the arm (-Y).
+static func _tool_mesh(kind: String) -> ArrayMesh:
+	return cached("tool_" + kind, func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		var wood := Color("#6b4a2e")
+		var steel := Color("#b9bcc0")
+		match kind:
+			"hammer":
+				LowPoly.box(st, Vector3(0, -0.55, 0.02), Vector3(0.05, 0.6, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -0.88, 0.02), Vector3(0.12, 0.14, 0.3), Color("#5b5f66"))
+			"axe":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.12, 0.14), Vector3(0.04, 0.26, 0.3), steel)
+				LowPoly.box(st, Vector3(0, -1.12, -0.04), Vector3(0.08, 0.16, 0.1), Color("#5b5f66"))
+			"pick":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.14, 0.02), Vector3(0.06, 0.1, 0.62), steel)
+		return LowPoly.finish(st))
 
 
 static func _limb(

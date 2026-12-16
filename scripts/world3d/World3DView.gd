@@ -634,7 +634,11 @@ func _sync_people(delta: float) -> void:
 			rig["yaw"] = 0.0
 			_people[id] = rig
 			_people_root.add_child(rig["root"] as Node3D)
-		var held: bool = hauling_system != null and hauling_system.get_load_amount(id) > 0
+		var held: String = ""
+		if hauling_system != null and hauling_system.get_load_amount(id) > 0:
+			held = hauling_system.get_load_resource(id)
+			if held.is_empty():
+				held = "sack"
 		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, node.data.activity, delta)
 	for id: Variant in _people.keys():
 		if not seen.has(id):
@@ -662,7 +666,7 @@ func _sync_enemies(delta: float) -> void:
 		var last: Vector2 = rig.get("last", raider.global_position)
 		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
 		rig["last"] = raider.global_position
-		_pose_person(rig, raider.global_position, velocity, true, false, false, GameEnums.Activity.MOVING, delta)
+		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
 	for id: Variant in _enemy_people.keys():
 		if not seen.has(id):
 			(_enemy_people[id]["root"] as Node3D).queue_free()
@@ -671,7 +675,7 @@ func _sync_enemies(delta: float) -> void:
 
 func _pose_person(
 	rig: Dictionary, world_position: Vector2, velocity: Vector2, shown: bool,
-	selected: bool, carrying: bool, activity: int, delta: float
+	selected: bool, carried: String, activity: int, delta: float
 ) -> void:
 	var root: Node3D = rig["root"] as Node3D
 	var target := Vector3(world_position.x * S, 0.0, world_position.y * S)
@@ -679,7 +683,8 @@ func _pose_person(
 	root.scale = Vector3.ONE * PERSON_SCALE
 	root.visible = shown
 	(rig["ring"] as Node3D).visible = selected
-	(rig["sack"] as Node3D).visible = carrying
+	var profession: String = String(rig.get("profession", ""))
+	_show_carried(rig, carried)
 	var moving: bool = velocity.length() > 4.0
 	var swing: float = 0.0
 	if moving:
@@ -691,18 +696,73 @@ func _pose_person(
 	body.position.y = absf(sin(float(rig["phase"]))) * 0.05 if moving else 0.0
 	(rig["leg_l"] as Node3D).rotation.x = swing
 	(rig["leg_r"] as Node3D).rotation.x = -swing
-	if rig.has("anim"):
-		_play_person_animation(rig["anim"] as AnimationPlayer, moving, activity)
 	var arm_l: Node3D = rig["arm_l"] as Node3D
 	var arm_r: Node3D = rig["arm_r"] as Node3D
-	if not moving and (activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING):
-		# Chopping or hammering.
-		var strike: float = -0.4 - absf(sin(_time * 6.0 + float(rig["yaw"]))) * 1.5
-		arm_r.rotation.x = strike
-		arm_l.rotation.x = strike * 0.8
+	var working: bool = not moving and carried.is_empty() and (
+		activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING
+	)
+	var tool_name: String = _tool_for(profession, activity)
+	_show_tool(rig, tool_name if carried.is_empty() else "")
+	var lean: float = 0.0
+	if not carried.is_empty():
+		# Hold the goods out in front with both hands.
+		arm_l.rotation.x = -0.95 + swing * 0.1
+		arm_r.rotation.x = -0.95 - swing * 0.1
+		lean = -0.05
+	elif working and tool_name == "hammer":
+		# One hand holds the work, the other drives the hammer.
+		var beat: float = 0.5 + 0.5 * sin(_time * 7.0 + float(rig["yaw"]))
+		arm_r.rotation.x = -0.6 - 1.5 * beat
+		arm_l.rotation.x = -0.75
+		lean = 0.12 + 0.05 * beat
+	elif working and (tool_name == "axe" or tool_name == "pick"):
+		# Two-handed overhead swing with the whole body behind it.
+		var swing_t: float = 0.5 + 0.5 * sin(_time * 4.5 + float(rig["yaw"]))
+		var chop: float = swing_t * swing_t
+		arm_r.rotation.x = -0.45 - 2.1 * (1.0 - chop)
+		arm_l.rotation.x = arm_r.rotation.x + 0.1
+		lean = 0.32 * chop - 0.1
+	elif working:
+		var sway: float = sin(_time * 3.0 + float(rig["yaw"]))
+		arm_r.rotation.x = -0.5 - 0.35 * sway
+		arm_l.rotation.x = -0.3 + 0.2 * sway
+		lean = 0.1
 	else:
 		arm_l.rotation.x = -swing * 0.8
 		arm_r.rotation.x = swing * 0.8
+	(rig["body"] as Node3D).rotation.x = lean
+	if rig.has("anim"):
+		_play_person_animation(rig["anim"] as AnimationPlayer, moving, activity)
+
+
+func _tool_for(profession: String, activity: int) -> String:
+	match profession:
+		"builder":
+			return "hammer"
+		"woodcutter":
+			return "axe"
+		"stone_miner", "iron_miner", "gold_miner":
+			return "pick"
+		_:
+			# Anyone building a site carries a hammer.
+			return "hammer" if activity == GameEnums.Activity.BUILDING else ""
+
+
+func _show_tool(rig: Dictionary, wanted: String) -> void:
+	var tools: Dictionary = rig.get("tools", {})
+	for key: Variant in tools.keys():
+		(tools[key] as Node3D).visible = String(key) == wanted
+
+
+func _show_carried(rig: Dictionary, resource: String) -> void:
+	var carry: Node3D = rig["sack"] as Node3D
+	carry.visible = not resource.is_empty()
+	var loads: Dictionary = rig.get("loads", {})
+	var kind: String = "logs" if resource == "wood" else resource
+	if not loads.has(kind):
+		kind = "sack"
+	for key: Variant in loads.keys():
+		(loads[key] as Node3D).visible = String(key) == kind and not resource.is_empty()
 
 
 ## Plays "walk", "work" or "idle" clips from an authored model when present.

@@ -70,6 +70,10 @@ func get_load_amount(villager_id: int) -> int:
 	return int((_loads.get(str(villager_id), {}) as Dictionary).get("amount", 0))
 
 
+func get_load_resource(villager_id: int) -> String:
+	return String((_loads.get(str(villager_id), {}) as Dictionary).get("resource", ""))
+
+
 func is_hauling(villager_id: int) -> bool:
 	return _trips.has(str(villager_id))
 
