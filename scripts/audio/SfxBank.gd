@@ -7,7 +7,7 @@ extends RefCounted
 const RATE: int = 22050
 static var _cache: Dictionary = {}
 
-const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "horn", "win", "lose", "click", "coin"]
+const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "horn", "win", "lose", "click", "coin", "bird", "bird2"]
 
 
 static func get_stream(name: String) -> AudioStreamWAV:
@@ -169,6 +169,15 @@ static func _synth(name: String) -> PackedFloat32Array:
 			s = _buffer(1.5)
 			for i: int in range(3):
 				_tone(s, float(i) * 0.35, 0.8, [392.0, 311.1, 196.0][i], [380.0, 300.0, 185.0][i], 0.45, 2)
+		"bird":
+			s = _buffer(0.5)
+			for i: int in range(3):
+				_tone(s, float(i) * 0.13, 0.09, 3200.0 + float(i) * 300.0, 2600.0 + float(i) * 500.0, 0.22)
+		"bird2":
+			s = _buffer(0.6)
+			_tone(s, 0.0, 0.18, 2400.0, 3600.0, 0.2)
+			_tone(s, 0.25, 0.12, 3400.0, 2500.0, 0.2)
+			_tone(s, 0.42, 0.1, 2800.0, 3300.0, 0.18)
 		"coin":
 			s = _buffer(0.3)
 			_tone(s, 0.0, 0.1, 988.0, 988.0, 0.35)

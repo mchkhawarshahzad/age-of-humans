@@ -59,8 +59,15 @@ func _start_music() -> void:
 		music_player.play()
 
 
+var _next_bird: float = 8.0
+
+
 func _process(delta: float) -> void:
 	_clock += delta
+	# Occasional birdsong in the background.
+	if _clock >= _next_bird:
+		_next_bird = _clock + randf_range(7.0, 20.0)
+		play("bird" if randf() < 0.5 else "bird2", -8.0)
 
 
 func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> void:
@@ -85,7 +92,7 @@ func _on_notification(_text: Variant, kind: Variant) -> void:
 		play("horn")
 
 
-func play(name: String) -> void:
+func play(name: String, offset_db: float = 0.0) -> void:
 	if muted or _players.is_empty():
 		return
 	var gap: float = float(MIN_GAP.get(name, 0.05))
@@ -95,7 +102,7 @@ func play(name: String) -> void:
 	for player: AudioStreamPlayer in _players:
 		if not player.playing:
 			player.stream = SfxBank.get_stream(name)
-			player.volume_db = volume_db
+			player.volume_db = volume_db + offset_db
 			player.play()
 			played += 1
 			return
