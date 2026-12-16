@@ -157,5 +157,9 @@
   "localization": {
     "locale": "en",
     "fallback_locale": "en"
+  },
+  "ending": {
+    "victory_population": 40,
+    "victory_waves": 3
   }
 }

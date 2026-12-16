@@ -202,6 +202,13 @@
     "building.hunting_lodge": "Hunting Lodge",
     "workplace.hunt_game": "Hunting Lodge",
     "hud.session.slot": "Slot",
-    "hud.session.slot_empty": "Empty"
+    "hud.session.slot_empty": "Empty",
+    "hud.ending.victory": "Victory!",
+    "hud.ending.defeat": "Defeat",
+    "hud.ending.continue": "Keep playing",
+    "hud.ending.new": "New settlement",
+    "hud.ending.stats": "Days: {days}   Villagers: {population}   Raid waves faced: {waves}",
+    "hud.ending.won_text": "Your people thrive and the raiders have been beaten back.",
+    "hud.ending.lost_text": "The last villager is gone. The settlement has fallen."
   }
 }

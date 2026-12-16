@@ -22,6 +22,8 @@ signal tool_changed(tool_id)
 signal notification(text, kind)
 signal game_saved(path)
 signal game_loaded(path)
+## The settlement was won or lost: game_ended(victory, progress dictionary).
+signal game_ended(victory, progress)
 
 # --- UI commands ---
 signal command_tool_selected(tool_id)

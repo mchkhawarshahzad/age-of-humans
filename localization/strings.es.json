@@ -202,6 +202,13 @@
     "building.hunting_lodge": "Cabaña de caza",
     "workplace.hunt_game": "Cabaña de caza",
     "hud.session.slot": "Ranura",
-    "hud.session.slot_empty": "Vacía"
+    "hud.session.slot_empty": "Vacía",
+    "hud.ending.victory": "¡Victoria!",
+    "hud.ending.defeat": "Derrota",
+    "hud.ending.continue": "Seguir jugando",
+    "hud.ending.new": "Nuevo asentamiento",
+    "hud.ending.stats": "Días: {days}   Aldeanos: {population}   Oleadas enfrentadas: {waves}",
+    "hud.ending.won_text": "Tu pueblo prospera y los saqueadores han sido derrotados.",
+    "hud.ending.lost_text": "El último aldeano ha muerto. El asentamiento ha caído."
   }
 }

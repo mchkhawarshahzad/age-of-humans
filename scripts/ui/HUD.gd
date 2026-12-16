@@ -32,6 +32,11 @@ var workplace_system: WorkplaceSystem = null
 var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
 var slot_button: Button = null
+var ending_panel: PanelContainer = null
+var ending_title: Label = null
+var ending_text: Label = null
+var ending_continue: Button = null
+var ending_source: EndingSystem = null
 var view3d_button: Button = null
 var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
@@ -806,7 +811,59 @@ func _localized_resource(id: String) -> String:
 	return localization.translate("resource." + id, fallback)
 
 
+func _build_ending_panel() -> void:
+	ending_panel = PanelContainer.new()
+	ending_panel.name = "EndingPanel"
+	ending_panel.visible = false
+	ending_panel.set_anchors_preset(Control.PRESET_CENTER)
+	ending_panel.custom_minimum_size = Vector2(420, 220)
+	ending_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ending_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	ending_panel.add_child(column)
+	ending_title = Label.new()
+	ending_title.add_theme_font_size_override("font_size", 30)
+	ending_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(ending_title)
+	ending_text = Label.new()
+	ending_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ending_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(ending_text)
+	var theme: Theme = ThemeFactory.button_theme()
+	ending_continue = _make_button(localization.translate("hud.ending.continue", "Keep playing"), theme, false)
+	ending_continue.pressed.connect(Callable(self, "_on_ending_continue"))
+	column.add_child(ending_continue)
+	var again := _make_button(localization.translate("hud.ending.new", "New settlement"), theme, false)
+	again.pressed.connect(func() -> void:
+		ending_panel.visible = false
+		EventBus.command_new_game.emit())
+	column.add_child(again)
+	root.add_child(ending_panel)
+
+
+func _on_game_ended(won: bool, progress: Dictionary) -> void:
+	if ending_panel == null:
+		_build_ending_panel()
+	ending_title.text = localization.translate("hud.ending.victory", "Victory!") if won else localization.translate("hud.ending.defeat", "Defeat")
+	var summary: String = localization.translate("hud.ending.stats", "Days: {days}   Villagers: {population}   Raid waves faced: {waves}")
+	summary = summary.format({"days": progress.get("days", 0), "population": progress.get("population", 0), "waves": progress.get("waves", 0)})
+	var message: String = localization.translate("hud.ending.won_text", "Your people thrive and the raiders have been beaten back.") if won else localization.translate("hud.ending.lost_text", "The last villager is gone. The settlement has fallen.")
+	ending_text.text = message + "\n\n" + summary
+	ending_continue.visible = won
+	ending_panel.visible = true
+	EventBus.command_speed_selected.emit(0.0)
+
+
+func _on_ending_continue() -> void:
+	ending_panel.visible = false
+	EventBus.command_speed_selected.emit(1.0)
+	if ending_source != null:
+		ending_source.dismissed = true
+
+
 func _connect_signals() -> void:
+	EventBus.game_ended.connect(_on_game_ended)
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
 	EventBus.resource_gained.connect(_on_resource_gained)
 	EventBus.storage_full.connect(_on_storage_full)
@@ -1265,6 +1322,10 @@ func _update_kingdom_panel() -> void:
 			lines.append("%s %+d" % [String(key).capitalize(), roundi(amount)])
 	lines.append("Tax income: %.1f gold/day" % popularity_system.get_tax_gold_per_day())
 	kingdom_label.text = "\n".join(lines)
+
+
+func set_ending_system(system: EndingSystem) -> void:
+	ending_source = system
 
 
 func set_defense_system(system: DefenseSystem) -> void:

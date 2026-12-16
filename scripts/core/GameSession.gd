@@ -24,6 +24,7 @@ var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
+var ending_system: EndingSystem = null
 var defense_system: DefenseSystem = null
 var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
@@ -267,6 +268,8 @@ func _build_systems() -> void:
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
+	ending_system = EndingSystem.new()
+	ending_system.setup(config, raid_system, population_manager, military_system)
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	military_system.villager_killed.connect(_on_villager_killed)
 
@@ -305,6 +308,7 @@ func _build_systems() -> void:
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
 	hud.set_defense_system(defense_system)
+	hud.set_ending_system(ending_system)
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
@@ -360,6 +364,7 @@ func _connect_signals() -> void:
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
 	EventBus.day_passed.connect(raid_system.on_day_passed)
+	EventBus.day_passed.connect(ending_system.on_day_passed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
 
@@ -400,6 +405,7 @@ func start_new_game(seed_value: int) -> bool:
 	workplace_system.reset_state()
 	growth_system.reset()
 	raid_system.reset()
+	ending_system.reset()
 	weather_system.reset(seed_value)
 	popularity_system.reset()
 	var initial_camera: Dictionary = {
@@ -830,6 +836,7 @@ func restore_state(state: Dictionary) -> bool:
 		defense_system.restore(defense_state)
 	else:
 		defense_system.reset()
+	ending_system.reset()
 	var raid_state: Variant = state.get("raids", {})
 	if typeof(raid_state) == TYPE_DICTIONARY:
 		raid_system.restore(raid_state)
