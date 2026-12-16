@@ -149,23 +149,8 @@ func harvest_tree(cell: Vector2i, amount: int) -> int:
 		return 0
 	var harvested: int = node.harvest(maxi(0, amount))
 	if harvested > 0:
-		if node.is_depleted():
-			retire_deposit(cell)
 		_refresh_views()
 	return harvested
-
-
-## An exhausted deposit leaves bare, walkable grass behind.
-func retire_deposit(cell: Vector2i) -> void:
-	var key: String = grid.cell_key(cell)
-	if not stones.has(key):
-		return
-	stones.erase(key)
-	if terrain[grid.index(cell)] == GameEnums.Terrain.STONE:
-		terrain[grid.index(cell)] = GameEnums.Terrain.GRASS
-	if navigation != null and not grid.is_occupied(cell):
-		navigation.set_solid(cell, false)
-	deposit_exhausted.emit(cell)
 
 
 func refund_tree(cell: Vector2i, amount: int, previous_harvest_count: int) -> void:
@@ -213,8 +198,22 @@ func harvest_stone(cell: Vector2i, amount: int) -> int:
 		return 0
 	var harvested: int = node.harvest(maxi(0, amount))
 	if harvested > 0:
+		if node.is_depleted():
+			retire_deposit(cell)
 		_refresh_views()
 	return harvested
+
+## An exhausted deposit leaves bare, walkable grass behind.
+func retire_deposit(cell: Vector2i) -> void:
+	var key: String = grid.cell_key(cell)
+	if not stones.has(key):
+		return
+	stones.erase(key)
+	if terrain[grid.index(cell)] == GameEnums.Terrain.STONE:
+		terrain[grid.index(cell)] = GameEnums.Terrain.GRASS
+	if navigation != null and not grid.is_occupied(cell):
+		navigation.set_solid(cell, false)
+	deposit_exhausted.emit(cell)
 
 
 func refund_stone(cell: Vector2i, amount: int, previous_harvest_count: int) -> void:
