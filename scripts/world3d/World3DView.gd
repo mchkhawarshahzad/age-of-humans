@@ -244,6 +244,16 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#c9c4b4")
 	env.ambient_light_energy = 0.55
+	# Filmic grading: soft highlights, slightly muted colours, gentle bloom.
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 5.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.82
+	env.adjustment_contrast = 1.08
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = true
 	env.fog_light_color = Color("#b9cfdc")
 	env.fog_density = 0.0025
@@ -287,7 +297,7 @@ func _ground_color_for(value: int) -> Color:
 	if definition.id == "forest" or definition.id == "stone":
 		for other: TerrainDefinition in terrain_definitions:
 			if other.id == "grass":
-				return other.color
+				return _naturalise(other.color)
 	return definition.color
 
 

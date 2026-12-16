@@ -5,6 +5,7 @@ extends RefCounted
 ## per-vertex colours and explicit outward normals, so no external model files
 ## are needed and winding order cannot flip the lighting.
 
+const DETAIL_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
 static var _material: StandardMaterial3D = null
 
 
@@ -15,6 +16,16 @@ static func shared_material() -> StandardMaterial3D:
 		_material.roughness = 0.92
 		_material.metallic = 0.0
 		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Grainy world-space texture on every model: stone, plaster, bark and cloth
+		# stop looking like flat plastic.
+		if ResourceLoader.exists(DETAIL_TEXTURE):
+			var detail: Texture2D = load(DETAIL_TEXTURE) as Texture2D
+			if detail != null:
+				_material.albedo_texture = detail
+				_material.uv1_triplanar = true
+				_material.uv1_world_triplanar = true
+				_material.uv1_scale = Vector3.ONE * 0.5
+				_material.albedo_color = Color(1.9, 1.9, 1.9)
 	return _material
 
 
