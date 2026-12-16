@@ -121,6 +121,10 @@ func _draw() -> void:
 			if raider == null:
 				continue
 			var spot: Vector2 = map_rect.position + Vector2(grid.world_to_cell(raider.position)) * scale
+			if raider.kind == "fort":
+				draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("#e0392d"))
+				draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("#ffe9a8"), false, 1.0)
+				continue
 			draw_rect(Rect2(spot - Vector2(1.5, 1.5), Vector2(3.5, 3.5)), Color("#e0392d"))
 	if camera_controller != null:
 		var view_rect: Rect2 = _camera_view_rect(map_rect)

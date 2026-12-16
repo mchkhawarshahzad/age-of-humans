@@ -349,3 +349,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.raid_system.set_difficulty(1)
 	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
 	session.raid_system.next_raid_day = session.raid_system.first_raid_day
+
+	a.section("Campaign text")
+	a.check(session.campaign_status_text() == "", "no campaign status outside the campaign")
+	for scenario_info: Dictionary in CampaignSystem.SCENARIOS:
+		a.check(session.hud.localization.has_key("campaign.%s.title" % scenario_info["id"]), "scenario title is localized: " + String(scenario_info["id"]))

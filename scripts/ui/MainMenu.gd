@@ -216,7 +216,9 @@ func _build_campaign() -> void:
 	for i: int in range(campaign.count()):
 		var info: Dictionary = campaign.scenario(i)
 		var mark: String = "  ✓" if i < campaign.completed else ("" if campaign.is_unlocked(i) else "  🔒")
-		_button("%d. %s%s" % [i + 1, info["title"], mark], _on_start_campaign.bind(i), campaign.is_unlocked(i), String(info["brief"]))
+		var title: String = _t("campaign.%s.title" % info["id"], String(info["title"]))
+		var brief: String = _t("campaign.%s.brief" % info["id"], String(info["brief"]))
+		_button("%d. %s%s" % [i + 1, title, mark], _on_start_campaign.bind(i), campaign.is_unlocked(i), brief)
 	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
 
 

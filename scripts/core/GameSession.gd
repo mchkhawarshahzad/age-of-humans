@@ -453,7 +453,9 @@ func _connect_signals() -> void:
 	EventBus.command_show_status.connect(func() -> void:
 		EventBus.notify(status_text(), GameEnums.NotificationKind.INFO)
 		if rival_lord.active:
-			EventBus.notify(rival_status_text(), GameEnums.NotificationKind.WARNING))
+			EventBus.notify(rival_status_text(), GameEnums.NotificationKind.WARNING)
+		if campaign.is_running():
+			EventBus.notify(campaign_status_text(), GameEnums.NotificationKind.INFO))
 	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
 	EventBus.command_cycle_difficulty.connect(func() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
@@ -710,7 +712,13 @@ func start_campaign(index: int) -> bool:
 		raid_system.next_raid_day = int(goal["first_raid_day"])
 		ending_system.rival_mode = true  # the scenario goal decides victory
 	campaign.active = index
-	EventBus.notify("Campaign: %s. %s" % [goal["title"], goal["brief"]], GameEnums.NotificationKind.INFO)
+	var localization_repo: LocalizationRepository = hud.localization if hud != null else null
+	var title_text: String = String(goal["title"])
+	var brief_text: String = String(goal["brief"])
+	if localization_repo != null:
+		title_text = localization_repo.translate("campaign.%s.title" % goal["id"], title_text)
+		brief_text = localization_repo.translate("campaign.%s.brief" % goal["id"], brief_text)
+	EventBus.notify("%s: %s" % [title_text, brief_text], GameEnums.NotificationKind.INFO)
 	return true
 
 
@@ -801,6 +809,13 @@ func worn_defences() -> int:
 
 
 ## Extra status line while a rival lord exists.
+func campaign_status_text() -> String:
+	if not campaign.is_running():
+		return ""
+	var goal: Dictionary = campaign.scenario(campaign.active)
+	return "Campaign goal: %s (day %d)." % [goal["brief"], calendar_manager.clock.total_days]
+
+
 func rival_status_text() -> String:
 	if not rival_lord.active:
 		return ""
