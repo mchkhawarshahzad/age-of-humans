@@ -8,6 +8,8 @@ signal destination_reached
 
 var data: VillagerData = null
 var move_speed: float = 96.0
+## Combined terrain and weather factor for a world position, set by the session.
+static var speed_provider: Callable = Callable()
 var arrival_distance: float = 8.0
 var world_bounds: Rect2 = Rect2()
 var path: PackedVector2Array = PackedVector2Array()
@@ -104,6 +106,8 @@ func _physics_process(delta: float) -> void:
 	# Movement follows the same pause/speed controls as scheduled simulation.
 	# Keep the path intact while paused so a queued order resumes correctly.
 	var simulation_speed: float = SimulationManager.get_effective_speed()
+	if speed_provider.is_valid():
+		simulation_speed *= maxf(0.1, float(speed_provider.call(global_position)))
 	if simulation_speed <= 0.0 or delta <= 0.0:
 		velocity = Vector2.ZERO
 		return

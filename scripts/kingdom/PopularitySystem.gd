@@ -28,6 +28,7 @@ var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
 var resource_manager: ResourceManager = null
 var subsistence_system: SubsistenceSystem = null
+var weather_system: WeatherSystem = null
 var _tax_carry: float = 0.0
 var _mood_band: int = 1
 
@@ -96,6 +97,7 @@ func compute_breakdown(season_id: String = "") -> Dictionary:
 	var hungry: bool = subsistence_system != null and subsistence_system.shortage_today
 	result["hunger"] = -10.0 if hungry else 0.0
 	result["season"] = float(SEASON_EFFECTS.get(season_id, 0.0))
+	result["weather"] = weather_system.get_mood() if weather_system != null else 0.0
 	return result
 
 

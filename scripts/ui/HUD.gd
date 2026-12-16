@@ -63,6 +63,7 @@ var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var train_button: Button = null
 var popularity_system: PopularitySystem = null
+var weather_system: WeatherSystem = null
 var popularity_button: Button = null
 var kingdom_panel: PanelContainer = null
 var kingdom_label: Label = null
@@ -723,6 +724,8 @@ func _update_top_bar() -> void:
 		. replace("{year}", str(int(calendar.get("year", 1))))
 		. replace("{day}", str(int(calendar.get("day", 1))))
 	)
+	if weather_system != null:
+		top_labels["calendar"].text += " · " + weather_system.get_label()
 	top_labels["population"].text = (
 		"%s\n%d / %d"
 		% [
@@ -954,6 +957,12 @@ func _update_building_panel_content() -> void:
 		. replace("{workers}", str((info["workers"] as Array).size()))
 	)
 	_update_workplace_panel()
+
+
+func set_weather_system(system: WeatherSystem) -> void:
+	weather_system = system
+	if weather_system != null and not weather_system.changed.is_connected(_update_top_bar):
+		weather_system.changed.connect(_update_top_bar)
 
 
 func set_popularity_system(system: PopularitySystem) -> void:
@@ -1312,6 +1321,9 @@ func _update_workplace_panel() -> void:
 			]
 		)
 	)
+	var environment: float = float(info.get("environment_rate", 1.0))
+	if absf(environment - 1.0) > 0.01:
+		workplace_info_label.text += "\nGround & weather: ×%.2f" % environment
 
 
 func _format_hour(hour: float) -> String:

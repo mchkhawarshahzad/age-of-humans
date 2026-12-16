@@ -83,6 +83,33 @@ func get_terrain_id(cell: Vector2i) -> String:
 	return definition.id if definition != null else "water"
 
 
+## Terrain id that building rules see (fertile meadow and hills build like grass).
+func get_build_terrain_id(cell: Vector2i) -> String:
+	var definition: TerrainDefinition = _definition_at(cell)
+	if definition == null:
+		return "water"
+	return definition.build_as if not definition.build_as.is_empty() else definition.id
+
+
+func get_move_factor_at(world_position: Vector2) -> float:
+	var definition: TerrainDefinition = _definition_at(grid.world_to_cell(world_position))
+	return definition.move_factor if definition != null else 1.0
+
+
+## Average farm or mine yield multiplier under a footprint.
+func get_footprint_yield(origin: Vector2i, footprint: Vector2i, kind: String) -> float:
+	var total: float = 0.0
+	var count: int = 0
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var definition: TerrainDefinition = _definition_at(Vector2i(origin.x + x, origin.y + y))
+			if definition == null:
+				continue
+			total += definition.mine_yield if kind == "mine" else definition.farm_yield
+			count += 1
+	return total / float(count) if count > 0 else 1.0
+
+
 func is_walkable_terrain(cell: Vector2i) -> bool:
 	var definition: TerrainDefinition = _definition_at(cell)
 	return definition != null and definition.walkable

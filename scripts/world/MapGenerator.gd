@@ -85,7 +85,41 @@ func generate(seed_value: int) -> Dictionary:
 
 	_clear_starting_area(terrain, trees, stones, keep_origin, 4)
 	_clear_starting_area(terrain, trees, stones, spawn_origin, 3)
+	# Terrain variety: fertile meadows, rocky hills and marshes. These come last so
+	# the trees and deposits for a seed stay exactly as before.
+	var special := {"keep": keep_origin, "spawn": spawn_origin}
+	_paint_patch(terrain, trees, stones, keep_origin + Vector2i(10, 2), 3, GameEnums.Terrain.FERTILE)
+	var patch_plan: Array = [
+		[GameEnums.Terrain.FERTILE, "world.fertile_patches", 8, 3, 6],
+		[GameEnums.Terrain.HILLS, "world.hills_patches", 6, 3, 6],
+		[GameEnums.Terrain.MARSH, "world.marsh_patches", 4, 2, 4],
+	]
+	for plan: Array in patch_plan:
+		var patches: int = maxi(0, config.get_int(String(plan[1]), int(plan[2])))
+		for _i: int in range(patches):
+			var center := Vector2i(rng.randi_range(6, size.x - 7), rng.randi_range(6, size.y - 7))
+			var radius: int = rng.randi_range(int(plan[3]), int(plan[4]))
+			var near_start: bool = false
+			for anchor: Vector2i in special.values():
+				if Vector2(center).distance_to(Vector2(anchor)) < float(radius + 12):
+					near_start = true
+			if not near_start:
+				_paint_patch(terrain, trees, stones, center, radius, int(plan[0]))
 	return {"terrain": terrain, "trees": trees, "stones": stones}
+
+
+## Turns plain, empty grass inside a rough circle into another ground type.
+func _paint_patch(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary, center: Vector2i, radius: int, kind: int
+) -> void:
+	for y: int in range(center.y - radius, center.y + radius + 1):
+		for x: int in range(center.x - radius, center.x + radius + 1):
+			var cell := Vector2i(x, y)
+			if not _inside(cell) or Vector2(cell).distance_to(Vector2(center)) > float(radius) + 0.2:
+				continue
+			var key: String = _key(cell)
+			if terrain[_index(cell)] == GameEnums.Terrain.GRASS and not trees.has(key) and not stones.has(key):
+				terrain[_index(cell)] = kind
 
 
 func _clear_starting_area(

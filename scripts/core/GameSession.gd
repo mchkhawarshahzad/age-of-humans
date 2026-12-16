@@ -24,6 +24,8 @@ var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var popularity_system: PopularitySystem = null
+var weather_system: WeatherSystem = null
+var weather_view: WeatherView = null
 var _idle_cursor: int = 0
 var housing_system: HousingSystem = null
 var camera_controller: CameraController = null
@@ -195,9 +197,19 @@ func _build_systems() -> void:
 	growth_system = GrowthSystem.new()
 	growth_system.setup(config, population_manager, building_manager, resource_manager, grid)
 
+	weather_system = WeatherSystem.new()
+	weather_system.changed.connect(_refresh_world_tint)
+	weather_view = WeatherView.new()
+	weather_view.name = "WeatherView"
+	add_child(weather_view)
+	weather_view.setup(weather_system)
+	workplace_system.weather_system = weather_system
+	Villager.speed_provider = Callable(self, "_movement_factor")
+
 	popularity_system = PopularitySystem.new()
 	popularity_system.setup(population_manager, building_manager, resource_manager, subsistence_system)
 	growth_system.popularity = popularity_system
+	popularity_system.weather_system = weather_system
 
 	military_system = MilitarySystem.new()
 	military_system.name = "MilitarySystem"
@@ -250,6 +262,7 @@ func _build_systems() -> void:
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
 	hud.set_popularity_system(popularity_system)
+	hud.set_weather_system(weather_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -295,6 +308,7 @@ func _connect_signals() -> void:
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
+	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
 
 
@@ -331,6 +345,7 @@ func start_new_game(seed_value: int) -> bool:
 		return false
 	workplace_system.reset_state()
 	growth_system.reset()
+	weather_system.reset(seed_value)
 	popularity_system.reset()
 	var initial_camera: Dictionary = {
 		"position": [grid.cell_to_world(spawn_origin).x, grid.cell_to_world(spawn_origin).y],
@@ -339,7 +354,7 @@ func start_new_game(seed_value: int) -> bool:
 	}
 	camera_controller.restore(initial_camera)
 	population_manager.set_camera_rotation(camera_controller.rotation)
-	world_view.set_season_tint(season_manager.get_tint())
+	_refresh_world_tint()
 	hud.set_active_building("")
 	hud.refresh()
 	return true
@@ -360,8 +375,18 @@ func _on_simulation_tick(step: float) -> void:
 	hud.refresh()
 
 
+func _movement_factor(world_position: Vector2) -> float:
+	return world_manager.get_move_factor_at(world_position) * weather_system.get_move_factor()
+
+
+func _refresh_world_tint() -> void:
+	if world_view == null or season_manager == null:
+		return
+	world_view.set_season_tint(season_manager.get_tint() * weather_system.get_tint())
+
+
 func _on_season_modifiers_changed(_season_id: String, _year: int, _day: int) -> void:
-	world_view.set_season_tint(season_manager.get_tint())
+	_refresh_world_tint()
 	hud.minimap.set_season_tint(season_manager.get_tint())
 
 
@@ -652,6 +677,7 @@ func serialize() -> Dictionary:
 		"military": military_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
+		"weather": weather_system.serialize(),
 		"settings":
 		{
 			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
@@ -702,6 +728,10 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var weather_state: Variant = state.get("weather", {})
+	weather_system.reset(world_manager.seed_value)
+	if typeof(weather_state) == TYPE_DICTIONARY:
+		weather_system.restore(weather_state)
 	var popularity_state: Variant = state.get("popularity", {})
 	if typeof(popularity_state) == TYPE_DICTIONARY:
 		popularity_system.restore(popularity_state)
@@ -712,7 +742,7 @@ func restore_state(state: Dictionary) -> bool:
 		return false
 	population_manager.set_camera_rotation(camera_controller.rotation)
 	military_system.set_camera_rotation(camera_controller.rotation)
-	world_view.set_season_tint(season_manager.get_tint())
+	_refresh_world_tint()
 	hud.minimap.set_season_tint(season_manager.get_tint())
 	var settings: Dictionary = state["settings"]
 	camera_controller.edge_scroll_enabled = bool(settings.get("edge_scroll_enabled", true))

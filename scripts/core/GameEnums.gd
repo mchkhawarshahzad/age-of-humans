@@ -8,6 +8,9 @@ enum Terrain {
 	FOREST = 1,
 	STONE = 2,
 	WATER = 3,
+	FERTILE = 4,
+	HILLS = 5,
+	MARSH = 6,
 }
 
 enum Tool {

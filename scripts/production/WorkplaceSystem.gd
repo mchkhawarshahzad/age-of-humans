@@ -27,6 +27,7 @@ var _produced: Dictionary = {}
 # Goods made but not yet carried to storage, per building id (String).
 var _pending: Dictionary = {}
 var hauling: HaulingSystem = null
+var weather_system: WeatherSystem = null
 
 
 func setup(
@@ -212,6 +213,7 @@ func get_workplace_info(building_id: int) -> Dictionary:
 		"progress": get_progress(building_id),
 		"cycle_seconds": definition.cycle_seconds,
 		"produced": int(_produced.get(str(building_id), 0)),
+		"environment_rate": get_environment_rate(building_id, definition),
 		"shift_start_hour": definition.shift_start_hour,
 		"shift_end_hour": definition.shift_end_hour,
 		"on_shift":
@@ -221,6 +223,26 @@ func get_workplace_info(building_id: int) -> Dictionary:
 			else false
 		),
 	}
+
+
+## Terrain under the building and the weather scale how fast it produces.
+func get_environment_rate(building_id: int, definition: WorkplaceDefinition) -> float:
+	var farming: bool = definition.season_modifier == "agriculture"
+	var mining: bool = definition.source_kind == "stone"
+	if not farming and not mining:
+		return 1.0
+	var rate: float = 1.0
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance != null and world_manager != null:
+		var footprint: Vector2i = instance.get_footprint(
+			building_manager.get_definition(instance.definition_id)
+		)
+		rate *= world_manager.get_footprint_yield(
+			instance.origin, footprint, "farm" if farming else "mine"
+		)
+	if farming and weather_system != null:
+		rate *= weather_system.get_farm_factor()
+	return rate
 
 
 func get_progress(building_id: int) -> float:
@@ -360,7 +382,11 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 		var cycle: float = definition.cycle_seconds
 		var current: float = get_progress(building_id)
 		current += (
-			active_seconds * definition.work_rate * maxf(0.0, seasonal_rate) * float(active_workers)
+			active_seconds
+			* definition.work_rate
+			* maxf(0.0, seasonal_rate)
+			* get_environment_rate(building_id, definition)
+			* float(active_workers)
 		)
 		var cycles: int = 0
 		while current >= cycle and cycles < 4:

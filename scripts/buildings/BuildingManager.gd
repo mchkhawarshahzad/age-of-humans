@@ -78,7 +78,7 @@ func validate_placement(
 					"reason_code": "occupied"
 				}
 			var terrain_id: String = world_manager.get_terrain_id(cell)
-			if not definition.terrain_allows(terrain_id):
+			if not definition.terrain_allows(world_manager.get_build_terrain_id(cell)):
 				return {
 					"ok": false,
 					"reason": "Terrain is not suitable: " + terrain_id + ".",

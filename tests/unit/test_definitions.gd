@@ -14,7 +14,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 	a.equal(professions.size(), 14, "14 profession definitions loaded")
 	a.equal(buildings.size(), 17, "17 building definitions loaded")
 	a.equal(seasons.size(), 4, "4 season definitions loaded")
-	a.equal(terrains.size(), 4, "4 terrain definitions loaded")
+	a.equal(terrains.size(), 7, "7 terrain definitions loaded")
 	a.equal(config.get_int("world.width", 0), 128, "configured map width is 128")
 	a.equal(config.get_int("world.height", 0), 128, "configured map height is 128")
 	a.equal(config.get_int("calendar.days_per_season", 0), 30, "30 days per season")
