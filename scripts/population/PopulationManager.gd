@@ -604,6 +604,18 @@ func apply_food_shortage(_shortage: int, health_loss: float) -> void:
 		EventBus.villager_state_changed.emit(data.id)
 
 
+func _rank_suffix(data: VillagerData) -> String:
+	if data.profession_id != "soldier" or not rank_provider.is_valid():
+		return ""
+	var rank: int = clampi(int(rank_provider.call(data.id)), 0, RANK_NAMES.size() - 1)
+	return "" if rank == 0 else " (%s)" % RANK_NAMES[rank]
+
+
+## Optional hook (soldier id -> rank 0..2) set by the session for veterancy.
+var rank_provider: Callable = Callable()
+const RANK_NAMES: Array[String] = ["", "Veteran", "Elite"]
+
+
 func get_villager_info(villager_id: int) -> Dictionary:
 	var data: VillagerData = get_villager_data(villager_id)
 	var node: Villager = get_villager_node(villager_id)
@@ -615,7 +627,7 @@ func get_villager_info(villager_id: int) -> Dictionary:
 	return {
 		"id": data.id,
 		"name": data.villager_name,
-		"profession": profession.display_name if profession != null else data.profession_id,
+		"profession": (profession.display_name if profession != null else data.profession_id) + _rank_suffix(data),
 		"profession_id": data.profession_id,
 		"task_type":
 		data.current_task.type if data.current_task != null else GameEnums.TaskType.NONE,

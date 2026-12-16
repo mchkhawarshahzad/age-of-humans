@@ -165,3 +165,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	mil.restore(saved_state)
 	a.equal(mil.rank_of(777), 2, "ranks survive save and load")
 	mil.soldier_kills.clear()
+
+	a.section("Archer kills and rank label")
+	a.check(session.population_manager.rank_provider.is_valid(), "rank provider is wired")
+	var any_soldier: Array[int] = session.military_system.get_soldier_ids()
+	if not any_soldier.is_empty():
+		session.military_system.soldier_kills[any_soldier[0]] = MilitarySystem.ELITE_KILLS
+		a.check(String(session.population_manager.get_villager_info(any_soldier[0]).get("profession", "")).ends_with("(Elite)"), "elite soldiers are labelled")
+		session.military_system.soldier_kills.clear()

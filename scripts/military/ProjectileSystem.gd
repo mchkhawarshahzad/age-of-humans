@@ -28,11 +28,11 @@ func reset() -> void:
 
 
 ## target_kind is "enemy" or "villager".
-func fire(from_position: Vector2, target_kind: String, target_id: int, damage: float) -> void:
+func fire(from_position: Vector2, target_kind: String, target_id: int, damage: float, shooter_id: int = -1) -> void:
 	var target: Vector2 = _target_position(target_kind, target_id, from_position)
 	arrows.append({
 		"id": _next_id, "from": from_position, "pos": from_position, "target": target,
-		"kind": target_kind, "target_id": target_id, "damage": damage, "age": 0.0,
+		"kind": target_kind, "target_id": target_id, "damage": damage, "shooter": shooter_id, "age": 0.0,
 		"total": maxf(1.0, from_position.distance_to(target)),
 	})
 	_next_id += 1
@@ -62,7 +62,7 @@ func on_simulation_tick(step: float) -> void:
 func _hit(arrow: Dictionary) -> void:
 	var target_id: int = int(arrow["target_id"])
 	if String(arrow["kind"]) == "enemy":
-		military_system.damage_enemy(target_id, float(arrow["damage"]))
+		military_system.damage_enemy(target_id, float(arrow["damage"]), int(arrow.get("shooter", -1)))
 	elif population_manager.has_villager(target_id):
 		military_system.damage_villager(target_id, float(arrow["damage"]))
 

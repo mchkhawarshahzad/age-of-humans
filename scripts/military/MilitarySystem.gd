@@ -485,9 +485,9 @@ func _tick_soldiers(step: float) -> void:
 			if archer:
 				_soldier_cooldowns[villager_id] = ARCHER_COOLDOWN
 				if projectiles != null:
-					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage"))
+					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id), villager_id)
 				else:
-					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage"))
+					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id), villager_id)
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
 				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id), villager_id)

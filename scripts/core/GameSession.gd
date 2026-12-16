@@ -280,6 +280,7 @@ func _build_systems() -> void:
 	defense_system = DefenseSystem.new()
 	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
+	population_manager.rank_provider = Callable(military_system, "rank_of")
 	achievements = AchievementSystem.new()
 	achievements.setup(resource_manager)
 	festival_system = FestivalSystem.new()
