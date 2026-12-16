@@ -6,6 +6,8 @@ extends Node
 ## Barracks. Raiders are lightweight hostile units owned by this system. All
 ## combat runs on the shared simulation tick, so pause and speed controls apply.
 
+var _last_attack_alert: int = -100000
+
 signal soldier_trained(villager_id)
 signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
@@ -533,6 +535,11 @@ func damage_building(building_id: int, amount: float) -> void:
 		return
 	instance.health = maxf(0.0, instance.health - maxf(0.0, amount))
 	if instance.health > 0.0:
+		var now: int = Time.get_ticks_msec()
+		if amount > 0.0 and now - _last_attack_alert > 20000:
+			_last_attack_alert = now
+			var hit: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+			EventBus.notify("%s is under attack!" % (hit.display_name if hit != null else instance.definition_id), GameEnums.NotificationKind.WARNING)
 		return
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	var label: String = definition.display_name if definition != null else instance.definition_id
