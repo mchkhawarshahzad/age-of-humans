@@ -76,6 +76,8 @@ func _rules(day: int) -> Array:
 	return [
 		["storage", day >= 2 and _count("granary") + _count("storage") == 0,
 			_say("storage", "Build a Granary or Storage near the keep so workers have somewhere to carry goods.")],
+		["full", day >= 8 and (resource_manager.get_space("wood") == 0 or resource_manager.get_space("stone") == 0),
+			_say("full", "Your stores are full. Build another Storage or Granary, or workers will have nowhere to put goods.")],
 		["homes", day >= 4 and people >= 6 and _count("house") < 2,
 			_say("homes", "My lord, your people sleep rough. Build more Houses to attract settlers.")],
 		["food_low", day >= 6 and food < 40,

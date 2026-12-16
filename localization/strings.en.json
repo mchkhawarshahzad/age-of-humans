@@ -304,6 +304,7 @@
     "deposit.gold": "gold",
     "msg.A stone deposit has been worked out.": "A stone deposit has been worked out.",
     "msg.A iron deposit has been worked out.": "A iron deposit has been worked out.",
-    "msg.A gold deposit has been worked out.": "A gold deposit has been worked out."
+    "msg.A gold deposit has been worked out.": "A gold deposit has been worked out.",
+    "advisor.full": "Your stores are full. Build another Storage or Granary, or workers will have nowhere to put goods."
   }
 }

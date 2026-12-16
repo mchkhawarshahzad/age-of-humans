@@ -304,6 +304,7 @@
     "deposit.gold": "oro",
     "msg.A stone deposit has been worked out.": "Un yacimiento de piedra se ha agotado.",
     "msg.A iron deposit has been worked out.": "Un yacimiento de hierro se ha agotado.",
-    "msg.A gold deposit has been worked out.": "Un yacimiento de oro se ha agotado."
+    "msg.A gold deposit has been worked out.": "Un yacimiento de oro se ha agotado.",
+    "advisor.full": "Sus almacenes están llenos. Construya otro Almacén o Granero, o los trabajadores no tendrán dónde dejar los bienes."
   }
 }
