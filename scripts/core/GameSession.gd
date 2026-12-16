@@ -330,6 +330,9 @@ func _build_systems() -> void:
 		if node != null:
 			var label: String = {"stone": "Stone", "iron": "Iron ore", "gold": "Gold"}.get(node.resource_id, "Deposit")
 			EventBus.notify("%s deposit: %d / %d left." % [label, node.amount, node.initial_amount], GameEnums.NotificationKind.INFO))
+	world_manager.deposit_worked_out.connect(func(ore: String) -> void:
+		var ore_name: String = {"stone": "stone", "iron": "iron", "gold": "gold"}.get(ore, ore)
+		EventBus.notify("A %s deposit has been worked out." % ore_name, GameEnums.NotificationKind.WARNING))
 	view3d.projectile_system = projectile_system
 	sfx = SfxPlayer.new()
 	sfx.name = "Sfx"

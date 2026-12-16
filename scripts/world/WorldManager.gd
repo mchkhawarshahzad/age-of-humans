@@ -13,6 +13,8 @@ var terrain: PackedByteArray = PackedByteArray()
 var trees: Dictionary = {}
 var stones: Dictionary = {}
 signal deposit_exhausted(cell)
+## Emitted when mining empties a deposit (not when a save is restored).
+signal deposit_worked_out(resource_id)
 var seed_value: int = 0
 var _terrain_by_enum: Dictionary = {}
 var _terrain_by_id: Dictionary = {}
@@ -200,6 +202,7 @@ func harvest_stone(cell: Vector2i, amount: int) -> int:
 	if harvested > 0:
 		if node.is_depleted():
 			retire_deposit(cell)
+			deposit_worked_out.emit(node.resource_id)
 		_refresh_views()
 	return harvested
 

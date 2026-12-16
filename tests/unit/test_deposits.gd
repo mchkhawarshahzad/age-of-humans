@@ -46,7 +46,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var cell: Vector2i = sample.cell
 	a.equal(world.harvest_stone(cell, 299), 299, "ore can be mined")
 	a.check(world.get_stone_node(cell) != null, "a deposit with ore left stays")
+	var worked_out: Array = []
+	world.deposit_worked_out.connect(func(ore: String) -> void: worked_out.append(ore))
 	a.equal(world.harvest_stone(cell, 5), 1, "the last ore is mined")
+	a.equal(worked_out, ["gold"], "mining out a deposit announces it")
 	a.check(world.get_stone_node(cell) == null, "an exhausted deposit disappears")
 	a.check(world.is_walkable_terrain(cell), "the ground is walkable again")
 
