@@ -61,6 +61,7 @@ var building_hint_label: Label = null
 var demolish_button: Button = null
 var repair_button: Button = null
 var upgrade_button: Button = null
+var recruit_button: Button = null
 var gate_button: Button = null
 var gate_pair_button: Button = null
 var defense_system: DefenseSystem = null
@@ -544,6 +545,16 @@ func _build_ui() -> void:
 	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unassign_button.pressed.connect(Callable(self, "_on_unassign_workers"))
 	card_buttons.add_child(unassign_button)
+	recruit_button = Button.new()
+	recruit_button.name = "RecruitModeButton"
+	recruit_button.theme = theme
+	recruit_button.visible = false
+	recruit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	recruit_button.pressed.connect(func() -> void:
+		if military_system != null:
+			military_system.recruit_archers = not military_system.recruit_archers
+		_update_building_card())
+	card_column.add_child(recruit_button)
 	var defense_buttons := HBoxContainer.new()
 	defense_buttons.add_theme_constant_override("separation", 4)
 	card_column.add_child(defense_buttons)
@@ -1350,6 +1361,11 @@ func _update_building_card() -> void:
 		)
 	demolish_button.visible = instance.definition_id != "keep"
 	repair_button.visible = false
+	recruit_button.visible = instance.definition_id == "barracks" and instance.is_complete() and military_system != null
+	if recruit_button.visible:
+		recruit_button.text = (
+			"Recruiting: Archers (15 wood)" if military_system.recruit_archers else "Recruiting: Spearmen (10 wood)"
+		)
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false

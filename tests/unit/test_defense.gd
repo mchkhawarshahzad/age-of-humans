@@ -33,6 +33,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var near_health: float = military.get_enemy(near_id).health
 	var far_health: float = military.get_enemy(far_id).health
 	defense.on_simulation_tick(0.1)
+	a.check(session.projectile_system.arrows.size() > 0, "the tower looses a visible arrow")
+	for i: int in range(40):
+		session.projectile_system.on_simulation_tick(0.1)
 	a.check(military.get_enemy(near_id) == null or military.get_enemy(near_id).health < near_health, "the tower hits a raider in range")
 	if military.get_enemy(far_id) != null:
 		a.approx(military.get_enemy(far_id).health, far_health, 0.001, "distant raiders are left alone")
@@ -69,6 +72,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	_walls_gates_upgrades(a, session)
 	_storage_rules(a, session)
+	_archer_checks(a, session)
 
 
 func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
@@ -176,3 +180,10 @@ func _find_free_cell(session: GameSession, definition_id: String, hint: Vector2i
 				if bool(check.get("ok", false)) and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)
+
+
+func _archer_checks(a: TestAssertions, session: GameSession) -> void:
+	a.section("Archers and arrows")
+	var military: MilitarySystem = session.military_system
+	a.check(military.has_method("recruit_archers") and military.has_method("is_archer"), "archer API exists")
+	a.check(session.projectile_system != null, "projectile system exists")

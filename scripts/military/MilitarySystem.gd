@@ -11,12 +11,18 @@ signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
 signal keep_pillaged(resource_id, amount)
 signal building_breached(building_id)
+signal attack_performed(attacker_kind, attacker_id, target_position)
 
 const SOLDIER_PROFESSION: String = "soldier"
 const CIVILIAN_PROFESSION: String = "woodcutter"
 const SOLDIERS_PER_BARRACKS: int = 5
 const TRAIN_COST: Dictionary = {"wood": 10}
 
+const ARCHER_COST: Dictionary = {"wood": 15}
+const ARCHER_DAMAGE: float = 8.0
+const ARCHER_RANGE: float = 190.0
+const ARCHER_ENGAGE_RANGE: float = 230.0
+const ARCHER_COOLDOWN: float = 1.4
 const SOLDIER_DAMAGE: float = 12.0
 const SOLDIER_RANGE: float = 28.0
 const SOLDIER_COOLDOWN: float = 1.0
@@ -42,6 +48,10 @@ var id_generator: IdGenerator = null
 var units_layer: Node2D = null
 var grid: GridManager = null
 
+var projectiles: ProjectileSystem = null
+## Barracks recruit archers instead of spearmen while this is on.
+var recruit_archers: bool = false
+var archers: Dictionary = {}
 var enemies: Dictionary = {}
 var orders: Dictionary = {}
 var _soldier_cooldowns: Dictionary = {}
@@ -111,20 +121,30 @@ func train(barracks_id: int, villager_id: int) -> Dictionary:
 		return {"ok": false, "reason": "Villager has a workplace. Unassign first."}
 	if get_soldier_ids().size() >= get_soldier_capacity():
 		return {"ok": false, "reason": "Barracks are full. Build another barracks."}
-	if not resource_manager.debit("wood", int(TRAIN_COST["wood"]), "train:%d" % villager_id):
-		return {"ok": false, "reason": "Training costs %d wood." % int(TRAIN_COST["wood"])}
+	var cost: int = int((ARCHER_COST if recruit_archers else TRAIN_COST)["wood"])
+	if not resource_manager.debit("wood", cost, "train:%d" % villager_id):
+		return {"ok": false, "reason": "Training costs %d wood." % cost}
 	population_manager.cancel_tasks([villager_id])
 	population_manager.assign_workplace(villager_id, -1, SOLDIER_PROFESSION)
+	if recruit_archers:
+		archers[villager_id] = true
+	else:
+		archers.erase(villager_id)
 	_refresh_node(villager_id)
 	soldier_trained.emit(villager_id)
 	return {"ok": true, "reason": ""}
 
 
 ## Soldiers return to civilian life as woodcutters.
+func is_archer(villager_id: int) -> bool:
+	return archers.has(villager_id) and is_soldier(villager_id)
+
+
 func release(villager_id: int) -> bool:
 	if not is_soldier(villager_id):
 		return false
 	orders.erase(villager_id)
+	archers.erase(villager_id)
 	var released: bool = population_manager.assign_workplace(villager_id, -1, CIVILIAN_PROFESSION)
 	_refresh_node(villager_id)
 	return released
@@ -227,6 +247,7 @@ func clear() -> void:
 			raider.queue_free()
 	enemies.clear()
 	orders.clear()
+	archers.clear()
 	_soldier_cooldowns.clear()
 	_enemy_cooldowns.clear()
 	_chase_destinations.clear()
@@ -255,6 +276,7 @@ func kill_enemy(enemy_id: int) -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	if raider == null:
 		return
+	_leave_corpse(raider.position, Color("#7a2f2a"))
 	enemies.erase(enemy_id)
 	_enemy_cooldowns.erase(enemy_id)
 	for villager_id: Variant in orders.keys():
@@ -279,8 +301,12 @@ func kill_villager(villager_id: int) -> void:
 	if not population_manager.has_villager(villager_id):
 		return
 	orders.erase(villager_id)
+	archers.erase(villager_id)
 	_soldier_cooldowns.erase(villager_id)
 	_chase_destinations.erase(villager_id)
+	var fallen: Villager = population_manager.get_villager_node(villager_id)
+	if fallen != null:
+		_leave_corpse(fallen.global_position, Color("#3f5f8a"))
 	if workplace_system != null:
 		workplace_system.unassign(villager_id)
 	population_manager.remove_villager(villager_id)
@@ -293,6 +319,9 @@ func _tick_soldiers(step: float) -> void:
 		var node: Villager = population_manager.get_villager_node(villager_id)
 		if data == null or node == null:
 			continue
+		var archer: bool = is_archer(villager_id)
+		var reach: float = ARCHER_RANGE if archer else SOLDIER_RANGE
+		var engage: float = ARCHER_ENGAGE_RANGE if archer else SOLDIER_ENGAGE_RANGE
 		var cooldown: float = maxf(0.0, float(_soldier_cooldowns.get(villager_id, 0.0)) - step)
 		_soldier_cooldowns[villager_id] = cooldown
 		var target_id: int = int(orders.get(villager_id, -1))
@@ -303,14 +332,14 @@ func _tick_soldiers(step: float) -> void:
 			# Idle soldiers defend themselves against anything close by.
 			if data.activity != GameEnums.Activity.IDLE:
 				continue
-			target_id = _nearest_enemy(node.global_position, SOLDIER_ENGAGE_RANGE)
+			target_id = _nearest_enemy(node.global_position, engage)
 			if target_id < 0:
 				continue
 		var raider: Raider = get_enemy(target_id)
 		if raider == null:
 			continue
 		var distance: float = node.global_position.distance_to(raider.position)
-		if distance > SOLDIER_RANGE:
+		if distance > reach:
 			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
 			if (
 				data.activity != GameEnums.Activity.MOVING
@@ -324,8 +353,16 @@ func _tick_soldiers(step: float) -> void:
 			population_manager.cancel_tasks([villager_id])
 		_chase_destinations.erase(villager_id)
 		if cooldown <= 0.0:
-			_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
-			damage_enemy(target_id, SOLDIER_DAMAGE)
+			attack_performed.emit("soldier", villager_id, raider.position)
+			if archer:
+				_soldier_cooldowns[villager_id] = ARCHER_COOLDOWN
+				if projectiles != null:
+					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE)
+				else:
+					damage_enemy(target_id, ARCHER_DAMAGE)
+			else:
+				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
+				damage_enemy(target_id, SOLDIER_DAMAGE)
 
 
 func _tick_enemies(step: float) -> void:
@@ -346,6 +383,7 @@ func _tick_enemies(step: float) -> void:
 		if victim_id >= 0 and to_goal.length() <= RAIDER_RANGE:
 			if cooldown <= 0.0:
 				_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+				attack_performed.emit("raider", enemy_id, goal)
 				damage_villager(victim_id, RAIDER_DAMAGE)
 			continue
 		if to_goal.length() > RAIDER_RANGE:
@@ -360,6 +398,7 @@ func _tick_enemies(step: float) -> void:
 					raider.position = _clamp_to_world(raider.position + slide)
 				elif cooldown <= 0.0:
 					_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+					attack_performed.emit("raider", enemy_id, grid.cell_to_world(blocker.origin))
 					damage_building(blocker.id, SIEGE_DAMAGE)
 		elif victim_id < 0 and cooldown <= 0.0:
 			# Nobody stopped them: they loot the stores at the keep.
@@ -394,6 +433,15 @@ func damage_building(building_id: int, amount: float) -> void:
 	building_manager.remove_building(building_id)
 	building_breached.emit(building_id)
 	EventBus.notify("%s destroyed by raiders!" % label, GameEnums.NotificationKind.ERROR)
+
+
+func _leave_corpse(world_position: Vector2, tint: Color) -> void:
+	if units_layer == null:
+		return
+	var corpse := CorpseMarker.new()
+	corpse.tint = tint
+	units_layer.add_child(corpse)
+	corpse.position = world_position
 
 
 func _pillage() -> void:
@@ -462,11 +510,18 @@ func serialize() -> Dictionary:
 					"health": raider.health,
 				}
 			)
-	return {"enemies": saved}
+	var archer_ids: Array = []
+	for archer_id: Variant in archers.keys():
+		archer_ids.append(int(archer_id))
+	return {"enemies": saved, "archers": archer_ids}
 
 
 func restore(state: Dictionary) -> bool:
 	clear()
+	var saved_archers: Variant = state.get("archers", [])
+	if typeof(saved_archers) == TYPE_ARRAY:
+		for archer_id: Variant in saved_archers:
+			archers[int(archer_id)] = true
 	var raw: Variant = state.get("enemies", [])
 	if typeof(raw) != TYPE_ARRAY:
 		return true

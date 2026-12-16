@@ -82,6 +82,14 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 	visible = false
 
 
+var projectile_system: ProjectileSystem = null
+var _attacks: Dictionary = {}
+var _dying: Dictionary = {}
+var _corpses: Array[Dictionary] = []
+var _arrow_nodes: Dictionary = {}
+var _hover_key: String = ""
+
+
 func bind(
 	buildings: BuildingManager,
 	population: PopulationManager,
@@ -96,6 +104,10 @@ func bind(
 	placement_manager = placement
 	hauling_system = hauling
 	workplace_system = workplaces
+	if not military_system.attack_performed.is_connected(_on_attack):
+		military_system.attack_performed.connect(_on_attack)
+		military_system.enemy_killed.connect(func(enemy_id: int) -> void: _dying["e:%d" % enemy_id] = true)
+		military_system.villager_killed.connect(func(villager_id: int) -> void: _dying["p:%d" % villager_id] = true)
 
 
 func activate(on: bool) -> void:
@@ -613,8 +625,11 @@ func _process(delta: float) -> void:
 	if _dirty_buildings:
 		_rebuild_buildings()
 	_animate_buildings()
+	_update_hover()
 	_sync_people(delta)
 	_sync_enemies(delta)
+	_sync_arrows(delta)
+	_update_corpses(delta)
 	_update_ghost()
 
 
@@ -662,6 +677,8 @@ func _sync_people(delta: float) -> void:
 		var id: int = node.data.id
 		seen[id] = true
 		var profession: String = node.data.profession_id
+		if military_system != null and military_system.is_archer(id):
+			profession = "archer"
 		var rig: Dictionary = _people.get(id, {})
 		if rig.is_empty() or String(rig["profession"]) != profession:
 			if not rig.is_empty():
@@ -678,9 +695,12 @@ func _sync_people(delta: float) -> void:
 			if held.is_empty():
 				held = "sack"
 		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, node.data.activity, delta)
+		_apply_combat_pose(rig, "soldier:%d" % id, delta)
+		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
 	for id: Variant in _people.keys():
 		if not seen.has(id):
-			(_people[id]["root"] as Node3D).queue_free()
+			_retire_rig(_people[id], _dying.has("p:%d" % int(id)))
+			_dying.erase("p:%d" % int(id))
 			_people.erase(id)
 
 
@@ -705,9 +725,12 @@ func _sync_enemies(delta: float) -> void:
 		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
 		rig["last"] = raider.global_position
 		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
+		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
+		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 	for id: Variant in _enemy_people.keys():
 		if not seen.has(id):
-			(_enemy_people[id]["root"] as Node3D).queue_free()
+			_retire_rig(_enemy_people[id], _dying.has("e:%d" % int(id)))
+			_dying.erase("e:%d" % int(id))
 			_enemy_people.erase(id)
 
 
@@ -732,6 +755,7 @@ func _pose_person(
 	root.rotation.y = float(rig["yaw"])
 	var body: Node3D = rig["body"] as Node3D
 	body.position.y = absf(sin(float(rig["phase"]))) * 0.05 if moving else 0.0
+	body.position.z = 0.0
 	(rig["leg_l"] as Node3D).rotation.x = swing
 	(rig["leg_r"] as Node3D).rotation.x = -swing
 	var arm_l: Node3D = rig["arm_l"] as Node3D
@@ -830,6 +854,144 @@ func add_tracer(from_position: Vector2, to_position: Vector2) -> void:
 	add_child(mesh_instance)
 	mesh_instance.look_at_from_position((start + end) * 0.5, end, Vector3.UP)
 	get_tree().create_timer(0.18).timeout.connect(mesh_instance.queue_free)
+
+
+func _on_attack(kind: String, attacker_id: int, target_position: Vector2) -> void:
+	_attacks["%s:%d" % [kind, attacker_id]] = {"target": target_position, "left": ATTACK_SECONDS}
+
+
+const ATTACK_SECONDS: float = 0.5
+const CORPSE_LINGER: float = 14.0
+const CORPSE_FADE: float = 3.0
+
+
+## Swings, lunges and bow draws while a unit is fighting.
+func _apply_combat_pose(rig: Dictionary, key: String, delta: float) -> void:
+	var attack: Dictionary = _attacks.get(key, {})
+	if attack.is_empty():
+		return
+	attack["left"] = float(attack["left"]) - delta
+	if float(attack["left"]) <= 0.0:
+		_attacks.erase(key)
+		return
+	var t: float = 1.0 - float(attack["left"]) / ATTACK_SECONDS
+	var root: Node3D = rig["root"] as Node3D
+	var to_target: Vector2 = Vector2(attack["target"]) - Vector2(root.position.x, root.position.z) / S
+	if to_target.length() > 1.0:
+		rig["yaw"] = atan2(to_target.x, to_target.y)
+		root.rotation.y = float(rig["yaw"])
+	var arm_l: Node3D = rig["arm_l"] as Node3D
+	var arm_r: Node3D = rig["arm_r"] as Node3D
+	var body: Node3D = rig["body"] as Node3D
+	if String(rig.get("profession", "")) == "archer":
+		arm_l.rotation.x = -1.55
+		arm_r.rotation.x = -1.45 + 0.5 * sin(t * PI)
+		body.rotation.x = -0.04
+	else:
+		var strike: float = smoothstep(0.25, 0.7, t)
+		arm_r.rotation.x = -2.5 + 2.9 * strike
+		arm_l.rotation.x = -0.7
+		body.rotation.x = 0.32 * sin(t * PI)
+		body.position.z = 0.28 * sin(t * PI)
+
+
+func _update_bar(rig: Dictionary, shown: bool, ratio: float) -> void:
+	var bar: Node3D = rig["bar"] as Node3D
+	bar.visible = shown
+	if not shown:
+		return
+	var clamped: float = clampf(ratio, 0.0, 1.0)
+	var holder: Node3D = rig["bar_fill"] as Node3D
+	holder.scale.x = maxf(0.02, clamped)
+	holder.position.x = -(1.0 - clamped) * Models3D.BAR_WIDTH * 0.5
+	var color: Color = Color("#6fd06a") if clamped > 0.6 else (Color("#e6c452") if clamped > 0.3 else Color("#e0564a"))
+	(rig["bar_fill_material"] as StandardMaterial3D).albedo_color = color
+
+
+## Mouse hover: the person nearest the cursor, if close enough.
+func _update_hover() -> void:
+	_hover_key = ""
+	var viewport: Viewport = get_viewport()
+	if viewport == null or viewport.gui_get_hovered_control() != null:
+		return
+	var ground: Vector2 = ground_point(viewport.get_mouse_position())
+	var best: float = 22.0
+	for id: Variant in _people.keys():
+		var root: Node3D = (_people[id] as Dictionary)["root"] as Node3D
+		var distance: float = (Vector2(root.position.x, root.position.z) / S).distance_to(ground)
+		if root.visible and distance < best:
+			best = distance
+			_hover_key = "p:%d" % int(id)
+	for id: Variant in _enemy_people.keys():
+		var root: Node3D = (_enemy_people[id] as Dictionary)["root"] as Node3D
+		var distance: float = (Vector2(root.position.x, root.position.z) / S).distance_to(ground)
+		if distance < best:
+			best = distance
+			_hover_key = "e:%d" % int(id)
+
+
+## A removed unit either lies down as a corpse (killed) or just disappears.
+func _retire_rig(rig: Dictionary, killed: bool) -> void:
+	var root: Node3D = rig["root"] as Node3D
+	if not killed:
+		root.queue_free()
+		return
+	(rig["bar"] as Node3D).visible = false
+	(rig["ring"] as Node3D).visible = false
+	(rig["sack"] as Node3D).visible = false
+	_corpses.append({"root": root, "age": 0.0, "yaw": root.rotation.y})
+
+
+func _update_corpses(delta: float) -> void:
+	var keep: Array[Dictionary] = []
+	for corpse: Dictionary in _corpses:
+		corpse["age"] = float(corpse["age"]) + delta
+		var age: float = float(corpse["age"])
+		var root: Node3D = corpse["root"] as Node3D
+		if not is_instance_valid(root):
+			continue
+		var fall: float = smoothstep(0.0, 0.55, age)
+		root.rotation.x = -fall * PI * 0.5
+		root.position.y = 0.12 * fall
+		if age > CORPSE_LINGER:
+			var fade: float = clampf((age - CORPSE_LINGER) / CORPSE_FADE, 0.0, 1.0)
+			root.position.y = 0.12 - fade * 0.7
+		if age > CORPSE_LINGER + CORPSE_FADE:
+			root.queue_free()
+			continue
+		keep.append(corpse)
+	_corpses = keep
+
+
+## Flying arrows from towers and archers, with a gentle arc.
+func _sync_arrows(delta: float) -> void:
+	if projectile_system == null:
+		return
+	var alive: Dictionary = {}
+	for arrow: Dictionary in projectile_system.arrows:
+		var id: int = int(arrow["id"])
+		alive[id] = true
+		var progress: float = clampf(1.0 - Vector2(arrow["pos"]).distance_to(arrow["target"]) / float(arrow["total"]), 0.0, 1.0)
+		var arc: float = sin(progress * PI) * minf(2.6, float(arrow["total"]) * S * 0.18)
+		var height: float = lerpf(2.4, 1.2, progress) + arc
+		var goal := Vector3(Vector2(arrow["pos"]).x * S, height, Vector2(arrow["pos"]).y * S)
+		var entry: Dictionary = _arrow_nodes.get(id, {})
+		if entry.is_empty():
+			var mesh_instance := Models3D.mesh_instance(Models3D.arrow_mesh())
+			add_child(mesh_instance)
+			mesh_instance.position = Vector3(Vector2(arrow["from"]).x * S, height, Vector2(arrow["from"]).y * S)
+			entry = {"node": mesh_instance}
+			_arrow_nodes[id] = entry
+		var node: Node3D = entry["node"] as Node3D
+		var before: Vector3 = node.position
+		node.position = before.move_toward(goal, 26.0 * delta + before.distance_to(goal) * 0.35)
+		var heading: Vector3 = goal - before
+		if heading.length() > 0.01:
+			node.look_at(node.position + heading, Vector3.UP)
+	for id: Variant in _arrow_nodes.keys():
+		if not alive.has(id):
+			((_arrow_nodes[id] as Dictionary)["node"] as Node3D).queue_free()
+			_arrow_nodes.erase(id)
 
 
 func _update_ghost() -> void:

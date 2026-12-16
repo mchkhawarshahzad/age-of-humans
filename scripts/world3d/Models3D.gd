@@ -6,6 +6,7 @@ extends RefCounted
 ## "rock", "grass_tuft", "villager_<profession>" / "villager", "soldier", "raider".
 
 const CELL: float = 2.0
+const BAR_WIDTH: float = 0.9
 const TREE_KINDS: Array[String] = ["oak", "pine", "birch", "dead"]
 
 static var _mesh_cache: Dictionary = {}
@@ -139,6 +140,17 @@ static func peak_mesh() -> Mesh:
 		return LowPoly.finish(st))
 
 
+## Arrow: shaft, steel head and feather fletching, pointing along -Z.
+static func arrow_mesh() -> Mesh:
+	return cached("arrow", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(st, Vector3(0, 0, 0), Vector3(0.05, 0.05, 1.1), Color("#c9b48a"))
+		LowPoly.box(st, Vector3(0, 0, -0.62), Vector3(0.09, 0.09, 0.16), Color("#d4d6da"))
+		LowPoly.box(st, Vector3(0, 0, 0.5), Vector3(0.16, 0.02, 0.2), Color("#e8e2d2"))
+		LowPoly.box(st, Vector3(0, 0, 0.5), Vector3(0.02, 0.16, 0.2), Color("#e8e2d2"))
+		return LowPoly.finish(st))
+
+
 static func grass_tuft_mesh() -> Mesh:
 	var custom: Mesh = authored_mesh(["grass_tuft"])
 	if custom != null:
@@ -158,7 +170,7 @@ const COATS: Dictionary = {
 	"woodcutter": "#5c7f4d", "builder": "#a4763f", "farmer": "#b59a54", "soldier": "#8c4b45",
 	"stone_miner": "#6d6a64", "iron_miner": "#55585c", "gold_miner": "#a38a35",
 	"baker": "#e8e2d2", "blacksmith": "#3d3a38", "merchant": "#7a3d6a",
-	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "raider": "#7a2a24",
+	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "raider": "#7a2a24", "archer": "#4f7a46",
 }
 const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b0"]
 const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
@@ -190,6 +202,14 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	rig["leg_r"] = _limb(body, Vector3(0.13, 0.74, 0), 0.7, 0.1, trousers, Color("#3a2c20"))
 	rig["arm_l"] = _limb(body, Vector3(-0.34, 1.32, 0), 0.55, 0.08, coat.lightened(0.05), skin)
 	rig["arm_r"] = _limb(body, Vector3(0.34, 1.32, 0), 0.55, 0.08, coat.lightened(0.05), skin)
+	if profession == "archer":
+		var bow: SurfaceTool = LowPoly.begin()
+		for i: int in range(5):
+			var t: float = float(i) / 4.0
+			var bend: float = sin(t * PI) * 0.22
+			LowPoly.box(bow, Vector3(0.0, -0.1 + t * 0.9, 0.12 + bend), Vector3(0.04, 0.2, 0.04), Color("#6b4a2e"))
+		LowPoly.box(bow, Vector3(0.0, 0.35, 0.12), Vector3(0.01, 0.9, 0.01), Color("#d8d0b8"))
+		(rig["arm_l"] as Node3D).add_child(mesh_instance(LowPoly.finish(bow)))
 	if profession == "soldier" or profession == "raider":
 		var arm: Node3D = rig["arm_r"]
 		var spear: SurfaceTool = LowPoly.begin()
@@ -234,6 +254,41 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	ring.position = Vector3(0, 0.03, 0)
 	ring.visible = false
 	root.add_child(ring)
+	# Health bar floating above the head (shown on hover or selection).
+	var bar := Node3D.new()
+	bar.name = "HealthBar"
+	bar.position = Vector3(0, 2.2, 0)
+	bar.visible = false
+	var back_material := StandardMaterial3D.new()
+	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	back_material.no_depth_test = true
+	back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.85)
+	back_material.render_priority = 10
+	var fill_material := StandardMaterial3D.new()
+	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fill_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fill_material.no_depth_test = true
+	fill_material.albedo_color = Color("#6fd06a")
+	fill_material.render_priority = 11
+	var back := MeshInstance3D.new()
+	var back_quad := QuadMesh.new()
+	back_quad.size = Vector2(BAR_WIDTH + 0.08, 0.16)
+	back.mesh = back_quad
+	back.material_override = back_material
+	bar.add_child(back)
+	var fill_holder := Node3D.new()
+	bar.add_child(fill_holder)
+	var fill := MeshInstance3D.new()
+	var fill_quad := QuadMesh.new()
+	fill_quad.size = Vector2(BAR_WIDTH, 0.1)
+	fill.mesh = fill_quad
+	fill.material_override = fill_material
+	fill_holder.add_child(fill)
+	root.add_child(bar)
+	rig["bar"] = bar
+	rig["bar_fill"] = fill_holder
+	rig["bar_fill_material"] = fill_material
 	rig["root"] = root
 	rig["body"] = body
 	rig["sack"] = sack

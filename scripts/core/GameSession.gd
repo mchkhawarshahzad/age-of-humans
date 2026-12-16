@@ -25,6 +25,7 @@ var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var defense_system: DefenseSystem = null
+var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
@@ -253,7 +254,15 @@ func _build_systems() -> void:
 		grid
 	)
 	military_system.soldier_trained.connect(_on_soldier_trained)
+	projectile_system = ProjectileSystem.new()
+	projectile_system.setup(military_system, population_manager)
+	var projectile_view := ProjectileView.new()
+	projectile_view.name = "ProjectileView"
+	projectile_view.projectiles = projectile_system
+	projectile_view.z_index = 20
+	world_view.units_layer.add_child(projectile_view)
 	defense_system = DefenseSystem.new()
+	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
@@ -295,12 +304,10 @@ func _build_systems() -> void:
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
 	hud.set_defense_system(defense_system)
-	defense_system.shot_fired.connect(func(from_pos: Vector2, to_pos: Vector2) -> void:
-		if view3d != null:
-			view3d.add_tracer(from_pos, to_pos))
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
+	view3d.projectile_system = projectile_system
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -362,6 +369,7 @@ func start_new_game(seed_value: int) -> bool:
 	selection_controller.clear_selection()
 	population_manager.clear()
 	military_system.clear()
+	projectile_system.reset()
 	defense_system.reset()
 	hauling_system.clear()
 	building_manager.clear()
@@ -417,6 +425,7 @@ func _on_simulation_tick(step: float) -> void:
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	military_system.on_simulation_tick(step)
 	defense_system.on_simulation_tick(step)
+	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
 	hud.refresh()
 

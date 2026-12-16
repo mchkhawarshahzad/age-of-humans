@@ -12,6 +12,7 @@ var military_system: MilitarySystem = null
 var resource_manager: ResourceManager = null
 var grid: GridManager = null
 var config: ConfigRepository = null
+var projectiles: ProjectileSystem = null
 var max_level: int = 3
 var health_per_level: float = 0.6
 var damage_per_level: float = 0.35
@@ -191,7 +192,10 @@ func on_simulation_tick(step: float) -> void:
 			continue
 		_cooldowns[instance.id] = definition.attack_cooldown
 		shot_fired.emit(center, raider.position)
-		military_system.damage_enemy(target_id, damage_of(definition))
+		if projectiles != null:
+			projectiles.fire(center, "enemy", target_id, damage_of(definition))
+		else:
+			military_system.damage_enemy(target_id, damage_of(definition))
 
 
 func tower_position(instance: BuildingInstance, definition: BuildingDefinition) -> Vector2:
