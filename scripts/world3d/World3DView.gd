@@ -42,6 +42,7 @@ var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
 var _ground: MeshInstance3D = null
 var _decor_root: Node3D = null
+var _ambient: AmbientLife = null
 var _resource_root: Node3D = null
 var _building_root: Node3D = null
 var _people_root: Node3D = null
@@ -70,6 +71,9 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 	_decor_root = Node3D.new()
 	_decor_root.name = "Decor"
 	add_child(_decor_root)
+	_ambient = AmbientLife.new()
+	_ambient.name = "AmbientLife"
+	add_child(_ambient)
 	_resource_root = Node3D.new()
 	_resource_root.name = "Resources"
 	add_child(_resource_root)
@@ -511,6 +515,8 @@ func _rebuild_terrain() -> void:
 
 
 func _rebuild_decor() -> void:
+	if _ambient != null:
+		_ambient.populate(_terrain, grid, _terrain_seed)
 	for child: Node in _decor_root.get_children():
 		child.queue_free()
 	var tufts: Array[Transform3D] = []

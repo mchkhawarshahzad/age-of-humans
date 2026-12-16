@@ -88,4 +88,4 @@ Third-party Quaternius packs (CC0 / free licence, quaternius.com). Files are mat
 normalised in code (scale, centring, orientation of weapons), so any export works:
 `Sheep`, `Pig` (sheep pen animals), `Boat` (fishing hut), `Hammer_Small`, `Axe` (builder and
 woodcutter tools), `Spear` + `Shield_Round` (soldiers), `Sword_Big` (raiders), `Bow_Wooden` (archers).
-Also present but not used yet: `Cow`, `Horse`, `BoatWSail`, `Viking_boat`.
+Ambient herds (`scripts/world3d/AmbientLife.gd`): `Cow`, `Horse`, `Horse_White`, `Donkey` graze on meadows; `Deer`, `Stag`, `Fox` at forest edges. Present but unused: `BoatWSail`, `Viking_boat`.
