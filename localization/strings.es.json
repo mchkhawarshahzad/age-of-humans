@@ -357,6 +357,8 @@
     "hud.food.raw": "Ingredientes:",
     "hud.food.raw_hint": "El trigo y la harina no se comen: necesitan un Molino y una Panadería con trabajadores.",
     "hud.food.winter": "Invierno: granjas, huertos y pastos están parados. La pesca y la caza siguen funcionando.",
-    "advisor.winter": "Se acerca el invierno y las granjas se detendrán. Almacene comida y construya Cabañas de Pesca o de Caza, que funcionan todo el año."
+    "advisor.winter": "Se acerca el invierno y las granjas se detendrán. Almacene comida y construya Cabañas de Pesca o de Caza, que funcionan todo el año.",
+    "hud.workplace.waiting": "Esperando: {items}",
+    "hud.workplace.storage_full": "espacio de almacén"
   }
 }

@@ -29,6 +29,7 @@ var assignments: Dictionary = {}
 var _progress: Dictionary = {}
 var _cycle_counts: Dictionary = {}
 var _produced: Dictionary = {}
+var _waiting: Dictionary = {}  # building_id (str) -> Array of missing input ids
 # Goods made but not yet carried to storage, per building id (String).
 var _pending: Dictionary = {}
 var hauling: HaulingSystem = null
@@ -72,6 +73,7 @@ func reset_state() -> void:
 	_progress.clear()
 	_cycle_counts.clear()
 	_produced.clear()
+	_waiting.clear()
 	_pending.clear()
 	_workplaces.clear()
 	_workplaces_by_id.clear()
@@ -218,6 +220,7 @@ func get_workplace_info(building_id: int) -> Dictionary:
 		"progress": get_progress(building_id),
 		"cycle_seconds": definition.cycle_seconds,
 		"produced": int(_produced.get(str(building_id), 0)),
+		"waiting_for": (_waiting.get(str(building_id), []) as Array).duplicate(),
 		"environment_rate": get_environment_rate(building_id, definition),
 		"shift_start_hour": definition.shift_start_hour,
 		"shift_end_hour": definition.shift_end_hour,
@@ -228,6 +231,19 @@ func get_workplace_info(building_id: int) -> Dictionary:
 			else false
 		),
 	}
+
+
+## Ingredient ids the workplace lacks right now, or "storage" when the finished
+## goods would have nowhere to go.
+func _missing_inputs(definition: WorkplaceDefinition) -> Array:
+	var missing: Array = []
+	for resource_id: Variant in definition.inputs.keys():
+		if resource_manager.get_quantity(String(resource_id)) < int(definition.inputs[resource_id]):
+			missing.append(String(resource_id))
+	if missing.is_empty() and not _is_hauled() and definition.source_kind != "stone":
+		if resource_manager.get_space(definition.output_id) < _yield_of(definition):
+			missing.append("storage")
+	return missing
 
 
 ## Terrain under the building and the weather scale how fast it produces.
@@ -373,6 +389,12 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 			):
 				active_workers += 1
 		if active_workers == 0:
+			continue
+		# Without ingredients (or room for the output) the work simply waits: no
+		# progress is made and no empty cycle is counted.
+		var missing: Array = _missing_inputs(definition)
+		_waiting[str(building_id)] = missing
+		if not missing.is_empty():
 			continue
 		var active_seconds: float = definition.work_seconds(
 			start_day_progress, delta, seconds_per_day

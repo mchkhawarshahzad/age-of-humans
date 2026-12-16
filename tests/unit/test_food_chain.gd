@@ -89,6 +89,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(resources.get_quantity("flour"), flour_before + 4, "two mill cycles make four flour")
 	a.equal(resources.get_quantity("wheat"), wheat_mid - 4, "the mill consumed four wheat")
 
+	# A bakery without flour must wait, not complete empty cycles.
+	var bakery_cell: Vector2i = _find_free_cell(session, "bakery")
+	if bakery_cell.x >= 0:
+		var bakery: BuildingInstance = session.building_manager.add_building(
+			"bakery", bakery_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+		if bakery != null:
+			session.workplace_system._register_building(bakery)
+			session.workplace_system.unassign(miller_id)
+			session.workplace_system.assign(bakery.id, miller_id)
+			var bread_before: int = resources.get_quantity("bread")
+			resources.debit("flour", resources.get_quantity("flour"), "test:clear_flour")
+			session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
+			var info: Dictionary = session.workplace_system.get_workplace_info(bakery.id)
+			a.check(
+				PackedStringArray(info.get("waiting_for", [])).has("flour"),
+				"a bakery without flour reports it is waiting for flour"
+			)
+			a.equal(resources.get_quantity("bread"), bread_before, "no bread is made without flour")
+
 	# Eating: bread first, then food.
 	resources.debit("food", resources.get_quantity("food"), "test:clear_food")
 	resources.credit("bread", 3, "test:add_bread")

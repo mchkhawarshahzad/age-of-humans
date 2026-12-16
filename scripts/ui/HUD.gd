@@ -2039,6 +2039,12 @@ func _update_workplace_panel() -> void:
 			]
 		)
 	)
+	var waiting: Array = info.get("waiting_for", [])
+	if not waiting.is_empty():
+		var names: PackedStringArray = PackedStringArray()
+		for needed: Variant in waiting:
+			names.append(localization.translate("hud.workplace.storage_full", "storage space") if String(needed) == "storage" else _localized_resource(String(needed)))
+		workplace_info_label.text += "\n" + localization.translate("hud.workplace.waiting", "Waiting for: {items}").replace("{items}", ", ".join(names))
 	var shift_status: String = (
 		localization.translate("hud.workplace.on_shift", "On shift")
 		if bool(info.get("on_shift", false))

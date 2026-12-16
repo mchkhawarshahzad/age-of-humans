@@ -357,6 +357,8 @@
     "hud.food.raw": "Ingredients:",
     "hud.food.raw_hint": "Wheat and flour cannot be eaten: they need a staffed Mill and Bakery.",
     "hud.food.winter": "Winter: farms, orchards and pastures are idle. Fishing and hunting still work.",
-    "advisor.winter": "Winter is coming and farms will stop. Stockpile food and build Fishing Huts or Hunting Lodges, which work all year."
+    "advisor.winter": "Winter is coming and farms will stop. Stockpile food and build Fishing Huts or Hunting Lodges, which work all year.",
+    "hud.workplace.waiting": "Waiting for: {items}",
+    "hud.workplace.storage_full": "storage space"
   }
 }
