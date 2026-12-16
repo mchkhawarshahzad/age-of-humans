@@ -211,6 +211,7 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 			selected_villagers.append(villager_id)
 		if not additive:
 			selected_building_id = -1
+		EventBus.deposit_selected.emit(Vector2i(-1, -1))
 		_publish_selection()
 		return
 	var instance: BuildingInstance = building_manager.get_at_cell(cell)
@@ -218,6 +219,7 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 		if not additive:
 			selected_villagers = _empty_ids()
 		selected_building_id = instance.id
+		EventBus.deposit_selected.emit(Vector2i(-1, -1))
 		_publish_selection()
 		return
 	var deposit: ResourceNode = _deposit_near(world_position)
