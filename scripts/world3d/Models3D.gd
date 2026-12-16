@@ -133,10 +133,16 @@ static func peak_mesh() -> Mesh:
 		return custom
 	return cached("peak", func() -> ArrayMesh:
 		var st: SurfaceTool = LowPoly.begin()
-		LowPoly.cone(st, Vector3.ZERO, 1.7, 4.6, 7, Color("#76736c"))
-		LowPoly.cone(st, Vector3(0.5, 0, 0.3), 1.1, 3.1, 6, Color("#8a877f"))
-		LowPoly.cone(st, Vector3(-0.6, 0, -0.4), 0.9, 2.5, 5, Color("#65625c"))
-		LowPoly.cone(st, Vector3(0, 3.4, 0), 0.62, 1.25, 7, Color("#eef1f4"))
+		# Broad, craggy massif: wide skirt, several uneven shoulders, a snowy crest.
+		LowPoly.cone(st, Vector3.ZERO, 2.5, 2.1, 9, Color("#7b786e"))
+		LowPoly.cone(st, Vector3(0.7, 0, -0.5), 1.9, 3.0, 7, Color("#6f6c64"))
+		LowPoly.cone(st, Vector3(-0.9, 0, 0.6), 1.7, 2.6, 6, Color("#85827a"))
+		LowPoly.cone(st, Vector3(0.1, 0, 0.9), 1.5, 2.0, 6, Color("#625f58"))
+		LowPoly.cone(st, Vector3(-0.2, 0, -0.2), 1.6, 3.5, 6, Color("#74716a"))
+		LowPoly.cone(st, Vector3(-0.2, 2.45, -0.2), 0.62, 1.05, 6, Color("#eef1f4"))
+		LowPoly.cone(st, Vector3(0.7, 2.0, -0.5), 0.45, 1.0, 5, Color("#e4e8ec"))
+		LowPoly.sphere(st, Vector3(1.6, 0.2, 1.0), 0.5, Color("#8e8b82"), Vector3(1.3, 0.8, 1.0), 3, 6)
+		LowPoly.sphere(st, Vector3(-1.7, 0.2, -0.8), 0.45, Color("#7d7a71"), Vector3(1.2, 0.8, 1.0), 3, 6)
 		return LowPoly.finish(st))
 
 
@@ -170,7 +176,7 @@ const COATS: Dictionary = {
 	"woodcutter": "#5c7f4d", "builder": "#a4763f", "farmer": "#b59a54", "soldier": "#8c4b45",
 	"stone_miner": "#6d6a64", "iron_miner": "#55585c", "gold_miner": "#a38a35",
 	"baker": "#e8e2d2", "blacksmith": "#3d3a38", "merchant": "#7a3d6a",
-	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "raider": "#7a2a24", "archer": "#4f7a46",
+	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "fisherman": "#3f6a86", "raider": "#7a2a24", "archer": "#4f7a46",
 }
 const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b0"]
 const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
@@ -222,7 +228,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	carry.visible = false
 	body.add_child(carry)
 	var loads: Dictionary = {}
-	for kind: String in ["logs", "stone", "iron", "gold", "bread", "meat", "apples", "food", "sack"]:
+	for kind: String in ["logs", "stone", "iron", "gold", "bread", "meat", "fish", "apples", "food", "sack"]:
 		var holder: Node3D = mesh_instance(_load_mesh(kind))
 		holder.visible = false
 		carry.add_child(holder)
@@ -337,6 +343,10 @@ static func _load_mesh(kind: String) -> ArrayMesh:
 				LowPoly.box(st, front + Vector3(-0.1, 0, 0), Vector3(0.28, 0.24, 0.26), tone)
 				LowPoly.box(st, front + Vector3(0.14, 0.02, 0.02), Vector3(0.24, 0.3, 0.24), tone.darkened(0.12))
 				LowPoly.box(st, front + Vector3(0.0, 0.2, 0), Vector3(0.22, 0.18, 0.22), tone.lightened(0.1))
+			"fish":
+				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.1, 8, Color("#6b5a3e"))
+				for j: int in range(3):
+					LowPoly.sphere(st, front + Vector3(float(j - 1) * 0.12, 0.0, 0.0), 0.09, Color("#8fa6b4"), Vector3(1.8, 0.8, 0.9), 3, 6)
 			"bread", "meat", "apples", "food":
 				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.16, 8, Color("#9a7442"))
 				var goods: Color = {"bread": Color("#d9a35a"), "meat": Color("#b0453a"), "apples": Color("#c8372d"), "food": Color("#c7b25a")}[kind]
@@ -385,7 +395,7 @@ static func _limb(
 
 static func _add_headwear(st: SurfaceTool, profession: String) -> void:
 	match profession:
-		"farmer", "shepherd", "orchardist":
+		"farmer", "shepherd", "orchardist", "fisherman":
 			LowPoly.cylinder(st, Vector3(0, 1.72, 0), 0.34, 0.03, 8, Color("#d8c27a"))
 			LowPoly.cylinder(st, Vector3(0, 1.74, 0), 0.17, 0.12, 8, Color("#d8c27a"))
 		"builder":
@@ -469,6 +479,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_sheep_pen(st, width, depth)
 		"orchard":
 			_orchard(st, width, depth)
+		"fishing_hut":
+			_fishing_hut(st, width, depth)
 		"wall":
 			_wall_piece(st, width, depth, level)
 		"tower":
@@ -669,6 +681,21 @@ static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
 			LowPoly.box(st, p + Vector3(lx, 0.15, 0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 			LowPoly.box(st, p + Vector3(lx, 0.15, -0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 	LowPoly.box(st, Vector3(w * 0.35, 0.25, -d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
+
+
+static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank jetty, a small timber hut with a thatch roof, drying nets and a rowing boat.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#8a6b44"))
+	LowPoly.box(st, Vector3(-w * 0.12, 0.7, -d * 0.12), Vector3(w * 0.5, 1.1, d * 0.46), Color("#9c7a52"))
+	LowPoly.cone(st, Vector3(-w * 0.12, 1.25, -d * 0.12), w * 0.46, 0.8, 4, Color("#c9ad68"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(-w * 0.12, 0.45, d * 0.12), Vector3(0.28, 0.6, 0.05), Color("#4a3320"))
+	# Drying net on posts.
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.cylinder(st, Vector3(w * 0.3 + sx * 0.4, 0.15, d * 0.36), 0.05, 1.1, 5, Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.3, 0.7, d * 0.36), Vector3(0.8, 0.5, 0.03), Color("#cdbf95"))
+	# Boat.
+	LowPoly.box(st, Vector3(w * 0.34, 0.12, -d * 0.35), Vector3(0.55, 0.22, 1.2), Color("#6e4a2a"))
+	LowPoly.cone(st, Vector3(w * 0.34, 0.1, -d * 0.35 - 0.7), 0.27, 0.5, 4, Color("#6e4a2a"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
 
 
 static func _orchard(st: SurfaceTool, w: float, d: float) -> void:

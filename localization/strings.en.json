@@ -191,6 +191,11 @@
     "hud.storage.tooltip": "{group} storage: {stored} / {capacity}",
     "storage.group.materials": "Materials",
     "storage.group.food": "Food",
-    "storage.group.goods": "Goods"
+    "storage.group.goods": "Goods",
+    "building.fishing_hut": "Fishing Hut",
+    "profession.fisherman": "Fisherman",
+    "workplace.fish_catch": "Fishing Hut",
+    "resource.fish": "Fish",
+    "placement.reason.shore": "A fishing hut must stand on the shore, touching water."
   }
 }

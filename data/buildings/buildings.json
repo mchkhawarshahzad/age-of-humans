@@ -440,5 +440,28 @@
     "description": "Your villagers walk through it; raiders must smash it. Weaker than a wall. Convert wall segments into gates from the wall card.",
     "max_health": 90.0,
     "passable": true
+  },
+  {
+    "id": "fishing_hut",
+    "display_name": "Fishing Hut",
+    "category": "agriculture",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 0
+    },
+    "construction_time": 10.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "requires_shore": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Fishermen cast nets from the shore. Must touch water."
   }
 ]

@@ -37,7 +37,7 @@ var _effects: Array = []
 
 const ANIMATED_WORKPLACES: Array[String] = [
 	"farm", "mill", "bakery", "smithy", "quarry", "iron_mine", "market",
-	"sheep_pen", "orchard", "gold_mine"
+	"sheep_pen", "orchard", "gold_mine", "fishing_hut"
 ]
 const EFFECT_DURATION: Dictionary = {"pop": 0.7, "complete": 1.0, "collapse": 1.2}
 

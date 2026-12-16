@@ -9,7 +9,7 @@ static var _cache: Dictionary = {}
 
 
 static func has_icon(definition_id: String) -> bool:
-	return ["farm", "wall", "mill", "granary", "barracks", "sheep_pen", "orchard", "gold_mine", "tower", "gate"].has(definition_id)
+	return ["farm", "wall", "mill", "granary", "barracks", "sheep_pen", "orchard", "gold_mine", "tower", "gate", "fishing_hut"].has(definition_id)
 
 
 static func make(definition_id: String) -> Texture2D:
@@ -34,6 +34,8 @@ static func make(definition_id: String) -> Texture2D:
 			_sheep_pen(image)
 		"orchard":
 			_orchard(image)
+		"fishing_hut":
+			_fishing_hut(image)
 		"gold_mine":
 			_gold_mine(image)
 		"tower":
@@ -67,6 +69,16 @@ static func _sheep_pen(image: Image) -> void:
 	for p: Vector2i in [Vector2i(14, 22), Vector2i(30, 18), Vector2i(26, 32)]:
 		_rect(image, p.x, p.y, 10, 7, Color("#f1ede0"))
 		_rect(image, p.x + 8, p.y + 1, 4, 4, Color("#3a2f2a"))
+
+
+static func _fishing_hut(image: Image) -> void:
+	_rect(image, 2, 26, 44, 20, Color("#2f6a8a"))
+	_rect(image, 4, 30, 14, 2, Color("#6fa6c0"))
+	_rect(image, 10, 14, 20, 14, Color("#9c7a52"))
+	_rect(image, 8, 8, 24, 7, Color("#c9ad68"))
+	_rect(image, 16, 20, 5, 8, Color("#4a3320"))
+	_rect(image, 28, 34, 16, 5, Color("#6e4a2a"))
+	_rect(image, 33, 28, 2, 8, Color("#d8cfa8"))
 
 
 static func _orchard(image: Image) -> void:

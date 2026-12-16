@@ -91,7 +91,23 @@ func validate_placement(
 					"reason": "Clear trees or stone before building here.",
 					"reason_code": "resource_node"
 				}
+	if definition.requires_shore and not _touches_water(origin, footprint):
+		return {
+			"ok": false,
+			"reason": "A fishing hut must stand on the shore, touching water.",
+			"reason_code": "shore"
+		}
 	return {"ok": true, "reason": "", "footprint": footprint}
+
+
+## True when any cell next to the footprint (diagonals included) is water.
+func _touches_water(origin: Vector2i, footprint: Vector2i) -> bool:
+	for y: int in range(origin.y - 1, origin.y + footprint.y + 1):
+		for x: int in range(origin.x - 1, origin.x + footprint.x + 1):
+			var cell := Vector2i(x, y)
+			if grid.is_inside(cell) and world_manager.get_terrain_id(cell) == "water":
+				return true
+	return false
 
 
 func add_building(

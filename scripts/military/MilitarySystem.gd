@@ -23,6 +23,14 @@ const ARCHER_DAMAGE: float = 8.0
 const ARCHER_RANGE: float = 190.0
 const ARCHER_ENGAGE_RANGE: float = 230.0
 const ARCHER_COOLDOWN: float = 1.4
+## Villagers defend themselves with the tools of their trade.
+const VILLAGER_RANGE: float = 26.0
+const VILLAGER_COOLDOWN: float = 1.6
+const VILLAGER_WEAPON_DAMAGE: Dictionary = {
+	"woodcutter": 7.0, "builder": 6.0, "stone_miner": 7.0, "iron_miner": 7.0, "gold_miner": 7.0,
+	"blacksmith": 8.0, "farmer": 5.0, "shepherd": 4.0, "orchardist": 3.0, "fisherman": 4.0,
+}
+const VILLAGER_DEFAULT_DAMAGE: float = 2.5
 const SOLDIER_DAMAGE: float = 12.0
 const SOLDIER_RANGE: float = 28.0
 const SOLDIER_COOLDOWN: float = 1.0
@@ -55,6 +63,7 @@ var archers: Dictionary = {}
 var enemies: Dictionary = {}
 var orders: Dictionary = {}
 var _soldier_cooldowns: Dictionary = {}
+var _villager_cooldowns: Dictionary = {}
 var _enemy_cooldowns: Dictionary = {}
 var _chase_destinations: Dictionary = {}
 var _camera_rotation: float = 0.0
@@ -260,6 +269,7 @@ func on_simulation_tick(step: float) -> void:
 	if population_manager == null or step <= 0.0:
 		return
 	_tick_soldiers(step)
+	_tick_villager_defence(step)
 	_tick_enemies(step)
 
 
@@ -363,6 +373,28 @@ func _tick_soldiers(step: float) -> void:
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
 				damage_enemy(target_id, SOLDIER_DAMAGE)
+
+
+func _tick_villager_defence(step: float) -> void:
+	if enemies.is_empty():
+		return
+	for node: Villager in population_manager.get_all_nodes():
+		var id: int = node.data.id
+		if is_soldier(id):
+			continue
+		var cooldown: float = maxf(0.0, float(_villager_cooldowns.get(id, 0.0)) - step)
+		_villager_cooldowns[id] = cooldown
+		if cooldown > 0.0:
+			continue
+		var target_id: int = _nearest_enemy(node.global_position, VILLAGER_RANGE)
+		if target_id < 0:
+			continue
+		var raider: Raider = get_enemy(target_id)
+		if raider == null:
+			continue
+		_villager_cooldowns[id] = VILLAGER_COOLDOWN
+		attack_performed.emit("villager", id, raider.position)
+		damage_enemy(target_id, float(VILLAGER_WEAPON_DAMAGE.get(node.data.profession_id, VILLAGER_DEFAULT_DAMAGE)))
 
 
 func _tick_enemies(step: float) -> void:

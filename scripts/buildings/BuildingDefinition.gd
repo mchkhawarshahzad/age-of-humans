@@ -11,6 +11,7 @@ extends Resource
 @export var construction_time: float = 0.0
 @export var required_workers: int = 0
 @export var allowed_terrain: Array[String] = []
+@export var requires_shore: bool = false
 @export var visual_scene: String = ""
 @export var housing_capacity: int = 0
 @export var buildable: bool = false
@@ -43,6 +44,7 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.attack_damage = maxf(0.0, float(data.get("attack_damage", 0.0)))
 	definition.attack_cooldown = maxf(0.1, float(data.get("attack_cooldown", 1.2)))
 	definition.passable = bool(data.get("passable", false))
+	definition.requires_shore = bool(data.get("requires_shore", false))
 	var raw_storage: Variant = data.get("storage", {})
 	if typeof(raw_storage) == TYPE_DICTIONARY:
 		var storage_data: Dictionary = raw_storage

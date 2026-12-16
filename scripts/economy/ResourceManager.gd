@@ -10,8 +10,8 @@ const MAX_TRACKED_SOURCES: int = 1024
 ## Edible resources and how many daily rations each unit feeds. Bread is more
 ## filling than raw food, so a bakery chain can sustain a larger population.
 ## Listed in the order villagers eat them.
-const RATION_ORDER: Array[String] = ["bread", "meat", "apples", "food"]
-const RATION_VALUES: Dictionary = {"bread": 3, "meat": 2, "apples": 1, "food": 1}
+const RATION_ORDER: Array[String] = ["bread", "meat", "fish", "apples", "food"]
+const RATION_VALUES: Dictionary = {"bread": 3, "meat": 2, "fish": 2, "apples": 1, "food": 1}
 
 ## Which storage group holds each resource. Gold is uncapped until a treasury
 ## exists. Groups get their capacity from completed buildings.
@@ -28,6 +28,7 @@ const STORAGE_GROUPS: Dictionary = {
 	"milk": "food",
 	"cheese": "food",
 	"apples": "food",
+	"fish": "food",
 	"tools": "goods",
 }
 const UNLIMITED: int = 1073741824

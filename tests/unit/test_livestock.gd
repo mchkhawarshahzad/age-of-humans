@@ -5,6 +5,7 @@ extends RefCounted
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Sheep, orchards, gold and mixed rations")
 	session.start_new_game(5151)
+	_fishing_checks(a, session)
 	var resources: ResourceManager = session.resource_manager
 	a.equal(ResourceManager.RATION_VALUES.get("meat", 0), 2, "meat is worth two rations")
 	a.equal(ResourceManager.RATION_VALUES.get("apples", 0), 1, "apples are worth one ration")
@@ -76,3 +77,23 @@ func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:
 				if ok and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)
+
+
+func _fishing_checks(a: TestAssertions, session: GameSession) -> void:
+	a.section("Fishing")
+	var buildings: BuildingManager = session.building_manager
+	var definition: BuildingDefinition = buildings.get_definition("fishing_hut")
+	a.check(definition != null and definition.requires_shore, "the fishing hut needs a shore")
+	var keep: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	var inland: Dictionary = buildings.validate_placement("fishing_hut", keep + Vector2i(6, 6), 0)
+	a.check(not bool(inland.get("ok", true)) or String(inland.get("reason_code", "")) == "shore", "a hut away from water is refused")
+	a.equal(ResourceManager.RATION_VALUES.get("fish", 0), 2, "fish is worth two rations")
+	var found: bool = false
+	for y: int in range(buildings.grid.size.y - 2):
+		for x: int in range(buildings.grid.size.x - 2):
+			if bool(buildings.validate_placement("fishing_hut", Vector2i(x, y), 0).get("ok", false)):
+				found = true
+				break
+		if found:
+			break
+	a.check(found, "the map has a shore where a fishing hut can stand (lake or river)")

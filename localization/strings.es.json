@@ -191,6 +191,11 @@
     "hud.storage.tooltip": "Almacén de {group}: {stored} / {capacity}",
     "storage.group.materials": "materiales",
     "storage.group.food": "comida",
-    "storage.group.goods": "bienes"
+    "storage.group.goods": "bienes",
+    "building.fishing_hut": "Cabaña de pesca",
+    "profession.fisherman": "Pescador",
+    "workplace.fish_catch": "Cabaña de pesca",
+    "resource.fish": "Pescado",
+    "placement.reason.shore": "La cabaña de pesca debe estar en la orilla, junto al agua."
   }
 }

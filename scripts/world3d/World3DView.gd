@@ -13,7 +13,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
-	"sheep_pen": 0.8, "orchard": 2.4, "wall": 3.2,
+	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "wall": 3.2,
 }
 
 var camera: Camera3D = null
@@ -36,6 +36,7 @@ var _stones: Dictionary = {}
 var _buildings: Array[BuildingInstance] = []
 var _selected_building_id: int = -1
 var _dirty_terrain: bool = false
+var _water: MeshInstance3D = null
 var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
@@ -350,6 +351,39 @@ void fragment() {
 	SPECULAR = 0.05;
 }
 """
+const WATER_SHADER: String = """
+shader_type spatial;
+render_mode cull_disabled, specular_schlick_ggx;
+uniform vec4 shallow : source_color = vec4(0.16, 0.42, 0.52, 1.0);
+uniform vec4 deep : source_color = vec4(0.05, 0.2, 0.34, 1.0);
+varying vec3 world_pos;
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = world_pos.xz;
+	float w1 = sin(p.x * 1.7 + TIME * 1.3) * sin(p.y * 1.3 - TIME * 1.1);
+	float w2 = sin((p.x + p.y) * 2.9 + TIME * 2.1);
+	float ripple = 0.5 + 0.25 * w1 + 0.12 * w2;
+	ALBEDO = mix(deep.rgb, shallow.rgb, clamp(ripple, 0.0, 1.0));
+	ALPHA = 0.9;
+	ROUGHNESS = 0.08;
+	METALLIC = 0.15;
+	SPECULAR = 0.9;
+}
+"""
+static var _water_shader: Shader = null
+
+
+static func water_material() -> ShaderMaterial:
+	if _water_shader == null:
+		_water_shader = Shader.new()
+		_water_shader.code = WATER_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = _water_shader
+	return material
+
+
 const GROUND_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
 static var _ground_shader: Shader = null
 
@@ -406,20 +440,59 @@ func _rebuild_terrain() -> void:
 			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)
 			var shade: float = 0.9 + 0.14 * broad + 0.04 * _hash01(vx, vy, 3)
 			corner_colors[vy * (width + 1) + vx] = Color(sum.r / n * shade, sum.g / n * shade, sum.b / n * shade, 1.0)
+	# Corner depth: the lake bed sinks below the water surface, shores slope down.
+	var depths: Array[float] = []
+	depths.resize((width + 1) * (height + 1))
+	for vy: int in range(height + 1):
+		for vx: int in range(width + 1):
+			var wet: int = 0
+			var total: int = 0
+			for oy: int in range(-1, 1):
+				for ox: int in range(-1, 1):
+					var cx: int = vx + ox
+					var cy: int = vy + oy
+					if cx < 0 or cy < 0 or cx >= width or cy >= height:
+						continue
+					total += 1
+					if int(_terrain[grid.index(Vector2i(cx, cy))]) == GameEnums.Terrain.WATER:
+						wet += 1
+			depths[vy * (width + 1) + vx] = 0.0 if wet == 0 else (-0.55 if wet == total else -0.2)
+	var water_st: SurfaceTool = LowPoly.begin()
 	for y: int in range(height):
 		for x: int in range(width):
 			var x0: float = float(x) * cs
 			var z0: float = float(y) * cs
-			var a := Vector3(x0, 0.0, z0)
-			var b := Vector3(x0 + cs, 0.0, z0)
-			var c := Vector3(x0 + cs, 0.0, z0 + cs)
-			var d := Vector3(x0, 0.0, z0 + cs)
+			var a := Vector3(x0, depths[y * (width + 1) + x], z0)
+			var b := Vector3(x0 + cs, depths[y * (width + 1) + x + 1], z0)
+			var c := Vector3(x0 + cs, depths[(y + 1) * (width + 1) + x + 1], z0 + cs)
+			var d := Vector3(x0, depths[(y + 1) * (width + 1) + x], z0 + cs)
+			if int(_terrain[grid.index(Vector2i(x, y))]) == GameEnums.Terrain.WATER:
+				var wa := Vector3(x0, 0.0, z0)
+				var wb := Vector3(x0 + cs, 0.0, z0)
+				var wc := Vector3(x0 + cs, 0.0, z0 + cs)
+				var wd := Vector3(x0, 0.0, z0 + cs)
+				LowPoly.tri_colors(water_st, wa, wb, wc, Color.WHITE, Color.WHITE, Color.WHITE)
+				LowPoly.tri_colors(water_st, wa, wc, wd, Color.WHITE, Color.WHITE, Color.WHITE)
 			var ca: Color = corner_colors[y * (width + 1) + x]
 			var cb: Color = corner_colors[y * (width + 1) + x + 1]
 			var cc: Color = corner_colors[(y + 1) * (width + 1) + x + 1]
 			var cd: Color = corner_colors[(y + 1) * (width + 1) + x]
+			var gc: Color = _ground_color_for(int(_terrain[grid.index(Vector2i(x, y))]))
+			if int(_terrain[grid.index(Vector2i(x, y))]) == GameEnums.Terrain.WATER:
+				ca = gc.darkened(0.15)
+				cb = ca
+				cc = ca
+				cd = ca
 			LowPoly.tri_colors(st, a, b, c, ca, cb, cc)
 			LowPoly.tri_colors(st, a, c, d, ca, cc, cd)
+	if _water != null:
+		_water.queue_free()
+	_water = MeshInstance3D.new()
+	_water.name = "Water"
+	_water.mesh = LowPoly.finish(water_st)
+	_water.material_override = water_material()
+	_water.position.y = -0.14
+	add_child(_water)
 	_ground = MeshInstance3D.new()
 	_ground.name = "Ground"
 	_ground.mesh = LowPoly.finish(st)
@@ -462,7 +535,8 @@ func _rebuild_decor() -> void:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (1.2 + roll)), center + jitter))
 						tuft_colors.append(Color(0.75, 0.85, 1.0))
 				GameEnums.Terrain.MOUNTAIN:
-					peaks.append(Transform3D(yaw.scaled(Vector3.ONE * (0.85 + roll * 0.9)), center + jitter * 0.5))
+					var spread: float = 0.8 + roll * 0.6
+					peaks.append(Transform3D(yaw.scaled(Vector3(spread, spread * (0.75 + _hash01(x, y, 17) * 0.7), spread)), center + jitter * 0.5))
 				GameEnums.Terrain.HILLS:
 					if roll < 0.3:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * 0.6), center + jitter))
@@ -695,7 +769,7 @@ func _sync_people(delta: float) -> void:
 			if held.is_empty():
 				held = "sack"
 		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, node.data.activity, delta)
-		_apply_combat_pose(rig, "soldier:%d" % id, delta)
+		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
 	for id: Variant in _people.keys():
 		if not seen.has(id):

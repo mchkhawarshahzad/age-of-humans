@@ -112,6 +112,12 @@ func generate(seed_value: int) -> Dictionary:
 	var anchors: Array[Vector2i] = [keep_origin, spawn_origin]
 	for _r: int in range(maxi(0, config.get_int("world.rivers", 1))):
 		_carve_river(terrain, trees, stones, geo, anchors)
+	var island_budget: int = maxi(0, config.get_int("world.islands", 2))
+	for _l: int in range(maxi(0, config.get_int("world.lakes", 3))):
+		var with_island: bool = island_budget > 0
+		if _carve_lake(terrain, trees, stones, geo, anchors, with_island):
+			if with_island:
+				island_budget -= 1
 	for _m: int in range(maxi(0, config.get_int("world.mountain_ranges", 3))):
 		_raise_mountains(terrain, trees, stones, geo, anchors)
 	return {"terrain": terrain, "trees": trees, "stones": stones}
@@ -151,6 +157,54 @@ func _carve_river(
 				var cell: Vector2i = path[step] + (Vector2i(w, 0) if vertical else Vector2i(0, w))
 				_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.WATER)
 		return
+
+
+## An irregular lake, optionally with a wooded island in the middle. Returns
+## false when no spot clear of the start area was found.
+func _carve_lake(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary,
+	geo: RandomNumberGenerator, anchors: Array[Vector2i], with_island: bool
+) -> bool:
+	for _attempt: int in range(30):
+		var radius: float = geo.randf_range(8.0, 12.0) if with_island else geo.randf_range(4.5, 8.0)
+		var centre := Vector2(
+			geo.randf_range(radius + 6.0, float(size.x) - radius - 6.0),
+			geo.randf_range(radius + 6.0, float(size.y) - radius - 6.0)
+		)
+		var clear: bool = true
+		for anchor: Vector2i in anchors:
+			if centre.distance_to(Vector2(anchor)) < radius + 20.0:
+				clear = false
+		if not clear:
+			continue
+		var phase: float = geo.randf() * TAU
+		var reach: int = int(radius * 1.5) + 2
+		for y: int in range(int(centre.y) - reach, int(centre.y) + reach + 1):
+			for x: int in range(int(centre.x) - reach, int(centre.x) + reach + 1):
+				var cell := Vector2i(x, y)
+				if not _inside(cell):
+					continue
+				var offset: Vector2 = Vector2(cell) - centre
+				var angle: float = offset.angle()
+				var edge: float = radius * (1.0 + 0.22 * sin(angle * 3.0 + phase) + 0.12 * sin(angle * 5.0 + phase * 2.3))
+				if offset.length() <= edge:
+					_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.WATER)
+		if with_island:
+			var island_radius: float = radius * 0.34
+			for y: int in range(int(centre.y) - int(island_radius) - 2, int(centre.y) + int(island_radius) + 3):
+				for x: int in range(int(centre.x) - int(island_radius) - 2, int(centre.x) + int(island_radius) + 3):
+					var cell := Vector2i(x, y)
+					if not _inside(cell):
+						continue
+					var d: float = Vector2(cell).distance_to(centre + Vector2(1.0, -1.0))
+					var wobble: float = island_radius * (1.0 + 0.2 * sin(Vector2(cell - Vector2i(centre)).angle() * 4.0 + phase))
+					if d <= wobble:
+						_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.GRASS)
+						if d < wobble * 0.7 and geo.randf() < 0.35:
+							terrain[_index(cell)] = GameEnums.Terrain.FOREST
+							trees[_key(cell)] = ResourceNode.create_tree(cell, maxi(1, config.get_int("world.tree_wood", 30)))
+		return true
+	return false
 
 
 ## A mountain range: a ridge of impassable peaks with rocky foothills around it.
