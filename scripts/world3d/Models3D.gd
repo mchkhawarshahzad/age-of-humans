@@ -366,7 +366,7 @@ const COATS: Dictionary = {
 	"woodcutter": "#5c7f4d", "builder": "#a4763f", "farmer": "#b59a54", "soldier": "#8c4b45",
 	"stone_miner": "#6d6a64", "iron_miner": "#55585c", "gold_miner": "#a38a35",
 	"baker": "#e8e2d2", "blacksmith": "#3d3a38", "merchant": "#7a3d6a",
-	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "fisherman": "#3f6a86", "raider": "#7a2a24", "archer": "#4f7a46",
+	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "fisherman": "#3f6a86", "hunter": "#5a6a3a", "raider": "#7a2a24", "archer": "#4f7a46",
 }
 const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b0"]
 const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
@@ -619,7 +619,7 @@ static func _limb(
 
 static func _add_headwear(st: SurfaceTool, profession: String) -> void:
 	match profession:
-		"farmer", "shepherd", "orchardist", "fisherman":
+		"farmer", "shepherd", "orchardist", "fisherman", "hunter":
 			LowPoly.cylinder(st, Vector3(0, 1.72, 0), 0.34, 0.03, 8, Color("#d8c27a"))
 			LowPoly.cylinder(st, Vector3(0, 1.74, 0), 0.17, 0.12, 8, Color("#d8c27a"))
 		"builder":
@@ -664,6 +664,13 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		return result
 	var root := Node3D.new()
 	root.name = "Building_" + definition_id
+	if _kit_house(root, definition_id, width, depth):
+		if ["bakery", "smithy"].has(definition_id):
+			var kit_smoke := _smoke(width, depth, definition_id)
+			root.add_child(kit_smoke)
+			result["smoke"] = kit_smoke
+		result["root"] = root
+		return result
 	var st: SurfaceTool = LowPoly.begin()
 	match definition_id:
 		"keep":
@@ -707,6 +714,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_fishing_hut(st, width, depth)
 		"pasture":
 			_pasture(st, width, depth)
+		"hunting_lodge":
+			_hunting_lodge(st, width, depth)
 		"wall":
 			_wall_piece(st, width, depth, level)
 		"tower":
@@ -734,6 +743,127 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		result["smoke"] = smoke
 	result["root"] = root
 	return result
+
+
+static func _hunting_lodge(st: SurfaceTool, w: float, d: float) -> void:
+	_cottage(st, w, d, Color("#6e5236"), Color("#3f5a34"))
+	# Antlers over the door, a hide-drying rack and a woodpile.
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * 0.25, 2.1, d * 0.5 + 0.05), Vector3(0.07, 0.5, 0.07), Color("#d8cfb4"))
+		LowPoly.box(st, Vector3(side * 0.4, 2.35, d * 0.5 + 0.05), Vector3(0.28, 0.06, 0.06), Color("#d8cfb4"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.cylinder(st, Vector3(w * 0.4 + sx * 0.4, 0.0, d * 0.32), 0.05, 1.5, 5, Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.4, 1.1, d * 0.32), Vector3(0.8, 0.8, 0.04), Color("#a8744a"))
+	for i: int in range(3):
+		LowPoly.cylinder(st, Vector3(-w * 0.4 + float(i) * 0.2, 0.15, d * 0.4), 0.09, 0.5, 5, Color("#7d5a38"))
+
+
+# --- mega-kit houses --------------------------------------------------------
+# Quaternius mega-kit modules are 2 units wide and 3.1 tall (one grid cell wide),
+# so a house is simply a ring of modules, corner posts and a tiled roof.
+
+const KIT_STYLES: Dictionary = {
+	"house": {"style": "plaster", "roof": "#a8523a", "plaster": "#e2d6b8"},
+	"bakery": {"style": "plaster", "roof": "#b8743e", "plaster": "#efe2c0"},
+	"smithy": {"style": "brick", "roof": "#4d4943", "plaster": "#cfc8b8"},
+}
+const KIT_PIECES: Dictionary = {
+	"plaster": {"straight": "Wall_Plaster_Straight", "door": "Wall_Plaster_Door_Round", "window": "Wall_Plaster_Window_Wide_Round", "corner": "Corner_Exterior_Wood"},
+	"brick": {"straight": "Wall_UnevenBrick_Straight", "door": "Wall_UnevenBrick_Door_Round", "window": "Wall_UnevenBrick_Window_Wide_Round", "corner": "Corner_Exterior_Brick"},
+}
+const KIT_WALL_HEIGHT: float = 3.1
+const KIT_COLORS: Dictionary = {
+	"woodtrim": "#5b3f26", "rocktrim": "#8c877c", "unevenbrick": "#8f7a66", "redbrick": "#9c4b3c",
+	"brick": "#a0705a", "metal": "#3a3a3e", "glass": "#8fb2c0", "vine": "#4f7a3a",
+}
+
+
+static func kit_available() -> bool:
+	return prop_exists("Wall_Plaster_Straight") and prop_exists("Roof_RoundTiles_4x4")
+
+
+static func _kit_tint(node: Node, look: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var instance: MeshInstance3D = node as MeshInstance3D
+		if instance.mesh != null:
+			for surface: int in range(instance.mesh.get_surface_count()):
+				var source: Material = instance.get_active_material(surface)
+				if source is BaseMaterial3D and (source as BaseMaterial3D).albedo_texture != null:
+					continue
+				var name: String = (source.resource_name if source != null else "").to_lower().replace("mi_", "").replace("_wear", "")
+				var color: Color = Color("#c8c0b0")
+				if name == "plaster":
+					color = Color(String(look["plaster"]))
+				elif name == "roundtiles":
+					color = Color(String(look["roof"]))
+				elif KIT_COLORS.has(name):
+					color = Color(String(KIT_COLORS[name]))
+				var key: String = "kit_%s_%s" % [name, color.to_html()]
+				if not _kit_materials.has(key):
+					var material := StandardMaterial3D.new()
+					material.albedo_color = color
+					material.roughness = 0.9
+					_kit_materials[key] = material
+				instance.set_surface_override_material(surface, _kit_materials[key] as Material)
+	for child: Node in node.get_children():
+		_kit_tint(child, look)
+
+
+static var _kit_materials: Dictionary = {}
+
+
+static func _kit_piece(root: Node3D, id: String, position: Vector3, yaw: float, look: Dictionary, scale: Vector3 = Vector3.ONE) -> void:
+	var piece: Node3D = _prop_scene(id)
+	if piece == null:
+		return
+	_kit_tint(piece, look)
+	piece.position = position
+	piece.rotation.y = yaw
+	piece.scale = scale
+	root.add_child(piece)
+
+
+static func _kit_house(root: Node3D, definition_id: String, width: float, depth: float) -> bool:
+	if not kit_available() or not KIT_STYLES.has(definition_id):
+		return false
+	var look: Dictionary = KIT_STYLES[definition_id]
+	var pieces: Dictionary = KIT_PIECES[String(look["style"])]
+	var nx: int = maxi(1, int(round(width / 2.0)))
+	var nz: int = maxi(1, int(round(depth / 2.0)))
+	var module_x: float = width / float(nx) / 2.0
+	var module_z: float = depth / float(nz) / 2.0
+	# Floor slab.
+	var slab: SurfaceTool = LowPoly.begin()
+	LowPoly.box(slab, Vector3(0, 0.05, 0), Vector3(width * 1.04, 0.1, depth * 1.04), Color("#8f8a7e"))
+	root.add_child(mesh_instance(LowPoly.finish(slab)))
+	for i: int in range(nx):
+		var x: float = -width * 0.5 + (float(i) + 0.5) * width / float(nx)
+		var front: String = pieces["door"] if i == nx / 2 else pieces["window"]
+		var back: String = pieces["window"] if i == 0 and nx > 1 else pieces["straight"]
+		_kit_piece(root, front, Vector3(x, 0, depth * 0.5), 0.0, look, Vector3(module_x, 1, 1))
+		_kit_piece(root, back, Vector3(x, 0, -depth * 0.5), PI, look, Vector3(module_x, 1, 1))
+		if i == nx / 2:
+			_kit_piece(root, "Door_1_Round", Vector3(x, 0, depth * 0.5), 0.0, look)
+	for j: int in range(nz):
+		var z: float = -depth * 0.5 + (float(j) + 0.5) * depth / float(nz)
+		var side: String = pieces["window"] if j == 0 else pieces["straight"]
+		_kit_piece(root, side, Vector3(-width * 0.5, 0, z), -PI * 0.5, look, Vector3(module_z, 1, 1))
+		_kit_piece(root, pieces["straight"] if j == 0 else pieces["window"], Vector3(width * 0.5, 0, z), PI * 0.5, look, Vector3(module_z, 1, 1))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_kit_piece(root, pieces["corner"], Vector3(corner.x * width * 0.5, 0, corner.y * depth * 0.5), 0.0, look)
+	# Tiled roof: pick the module sized for the footprint, nearest even size.
+	var roof_w: int = clampi(int(round(width / 2.0)) * 2, 4, 8)
+	var roof_d: int = clampi(int(round(depth / 2.0)) * 2, 4, 14)
+	var roof_name: String = "Roof_RoundTiles_%dx%d" % [roof_w, roof_d]
+	var turn: float = 0.0
+	if not prop_exists(roof_name):
+		roof_name = "Roof_RoundTiles_%dx%d" % [roof_d, roof_w]
+		turn = PI * 0.5
+	if not prop_exists(roof_name):
+		roof_name = "Roof_RoundTiles_4x4"
+		turn = 0.0
+	_kit_piece(root, roof_name, Vector3(0, KIT_WALL_HEIGHT + 0.2, 0), turn, look, Vector3(1, 0.85, 1))
+	return true
 
 
 static func _pasture(st: SurfaceTool, w: float, d: float) -> void:

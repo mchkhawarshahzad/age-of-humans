@@ -198,6 +198,8 @@
     "resource.fish": "Fish",
     "placement.reason.shore": "A fishing hut must stand on the shore, touching water.",
     "building.pasture": "Cattle Pasture",
-    "workplace.cattle_meat": "Cattle Pasture"
+    "workplace.cattle_meat": "Cattle Pasture",
+    "building.hunting_lodge": "Hunting Lodge",
+    "workplace.hunt_game": "Hunting Lodge"
   }
 }

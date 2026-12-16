@@ -13,7 +13,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
-	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "pasture": 0.9, "wall": 3.2,
+	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2,
 }
 
 var camera: Camera3D = null
@@ -109,6 +109,8 @@ func bind(
 	placement_manager = placement
 	hauling_system = hauling
 	workplace_system = workplaces
+	if workplaces != null and not workplaces.cycle_completed.is_connected(_on_cycle_completed):
+		workplaces.cycle_completed.connect(_on_cycle_completed)
 	if not military_system.attack_performed.is_connected(_on_attack):
 		military_system.attack_performed.connect(_on_attack)
 		military_system.enemy_killed.connect(func(enemy_id: int) -> void: _dying["e:%d" % enemy_id] = true)
@@ -934,6 +936,14 @@ func add_tracer(from_position: Vector2, to_position: Vector2) -> void:
 	add_child(mesh_instance)
 	mesh_instance.look_at_from_position((start + end) * 0.5, end, Vector3.UP)
 	get_tree().create_timer(0.18).timeout.connect(mesh_instance.queue_free)
+
+
+func _on_cycle_completed(building_id: int, definition_id: String, _amount: int) -> void:
+	if definition_id != "hunt_game" or _ambient == null or building_manager == null:
+		return
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance != null:
+		_ambient.hunt(Vector2(instance.origin) + Vector2.ONE)
 
 
 func _on_attack(kind: String, attacker_id: int, target_position: Vector2) -> void:

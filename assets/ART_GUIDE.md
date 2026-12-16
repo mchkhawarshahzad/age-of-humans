@@ -89,3 +89,12 @@ normalised in code (scale, centring, orientation of weapons), so any export work
 `Sheep`, `Pig` (sheep pen animals), `Boat` (fishing hut), `Hammer_Small`, `Axe` (builder and
 woodcutter tools), `Spear` + `Shield_Round` (soldiers), `Sword_Big` (raiders), `Bow_Wooden` (archers).
 Ambient herds (`scripts/world3d/AmbientLife.gd`): `Cow`, `Horse`, `Horse_White`, `Donkey` graze on meadows; `Deer`, `Stag`, `Fox` at forest edges. Present but unused: `BoatWSail`, `Viking_boat`.
+
+## Mega-kit houses and hunting
+`house`, `bakery` and `smithy` are assembled from Quaternius mega-kit modules in `assets/models/props/`
+(`Wall_Plaster_*`, `Wall_UnevenBrick_*`, `Corner_Exterior_*`, `Door_1_Round`, `Roof_RoundTiles_<w>x<d>`).
+Modules are 2 units wide, so one module per cell side. The kit's textures (`T_*.png`) were not in the zip,
+so materials get flat colours by material name (plaster, tiles, brick, trim); if you add the textures next
+to the FBX files Godot uses them instead. Without the files the houses fall back to the built-in cottage.
+The Hunting Lodge's hunters take down the nearest deer, stag or fox shown in the meadows; a new one
+appears about 90 seconds later.

@@ -9,6 +9,8 @@ extends Node
 ## rejected. The system owns no villager or building state.
 
 signal workplace_progress(building_id, ratio)
+## A production cycle finished and yielded goods (used for hunting visuals).
+signal cycle_completed(building_id, definition_id, amount)
 
 var definitions: Array[WorkplaceDefinition] = []
 var world_manager: WorldManager = null
@@ -397,6 +399,7 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 			var amount: int = _produce(definition, building_id, next_cycle)
 			if amount > 0:
 				_produced[str(building_id)] = int(_produced.get(str(building_id), 0)) + amount
+				cycle_completed.emit(building_id, definition.id, amount)
 		_progress[str(building_id)] = current
 		_dispatch_pending(building_id, definition, workers)
 		workplace_progress.emit(building_id, clampf(current / cycle, 0.0, 1.0))

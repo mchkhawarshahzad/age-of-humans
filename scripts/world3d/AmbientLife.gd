@@ -58,6 +58,41 @@ func populate(terrain: PackedByteArray, grid_manager: GridManager, seed_value: i
 				placed += 1
 
 
+const GAME_SPECIES: Array[String] = ["Deer", "Stag", "Fox"]
+const HUNT_RADIUS: float = 26.0
+const RESPAWN_SECONDS: float = 90.0
+
+
+## A hunter has made a kill: the nearest game animal within reach falls, lies
+## there for a while, and is replaced by a new one near its home later.
+func hunt(from_cell: Vector2) -> void:
+	var best: int = -1
+	var best_distance: float = HUNT_RADIUS
+	for i: int in range(_animals.size()):
+		var animal: Dictionary = _animals[i]
+		if not GAME_SPECIES.has(String(animal["species"])) or String(animal["state"]) == "dead":
+			continue
+		var distance: float = from_cell.distance_to(animal["pos"])
+		if distance < best_distance:
+			best_distance = distance
+			best = i
+	if best < 0:
+		return
+	var victim: Dictionary = _animals[best]
+	victim["state"] = "dead"
+	victim["dead_for"] = 0.0
+	var node: Node3D = victim["node"] as Node3D
+	var player: AnimationPlayer = Models3D._find_animation_player(node)
+	if player != null:
+		for clip: String in player.get_animation_list():
+			if clip.to_lower().contains("death"):
+				var animation: Animation = player.get_animation(clip)
+				animation.loop_mode = Animation.LOOP_NONE
+				player.play(clip)
+				return
+	node.rotation.z = PI * 0.5
+
+
 func _add_animal(species: String, at: Vector2, herd: Dictionary) -> bool:
 	if not Models3D.prop_exists(species):
 		return false
@@ -69,7 +104,7 @@ func _add_animal(species: String, at: Vector2, herd: Dictionary) -> bool:
 	var yaw: float = _rng.randf() * TAU
 	model.rotation.y = yaw
 	_animals.append({
-		"node": model, "home": at, "pos": at, "target": at, "speed": float(herd["speed"]),
+		"node": model, "species": species, "home": at, "pos": at, "target": at, "speed": float(herd["speed"]),
 		"radius": float(herd["radius"]), "wait": _rng.randf_range(0.0, 4.0), "yaw": yaw, "state": "",
 	})
 	Models3D.play_any(model, ["eat", "idle"])
@@ -100,6 +135,19 @@ func _process(delta: float) -> void:
 	for animal: Dictionary in _animals:
 		var node: Node3D = animal["node"] as Node3D
 		if not is_instance_valid(node):
+			continue
+		if String(animal["state"]) == "dead":
+			animal["dead_for"] = float(animal["dead_for"]) + delta
+			var gone: float = float(animal["dead_for"])
+			if gone > 20.0:
+				node.position.y = -clampf((gone - 20.0) * 0.3, 0.0, 1.5)
+			if gone > RESPAWN_SECONDS:
+				node.rotation.z = 0.0
+				node.position = Vector3(float(animal["home"].x) * CELL, 0.0, float(animal["home"].y) * CELL)
+				animal["pos"] = animal["home"]
+				animal["target"] = animal["home"]
+				animal["state"] = ""
+				animal["wait"] = 2.0
 			continue
 		var pos: Vector2 = animal["pos"]
 		var target: Vector2 = animal["target"]

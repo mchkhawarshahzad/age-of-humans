@@ -207,6 +207,22 @@
       "shift_start_hour": 0.0,
       "shift_end_hour": 24.0,
       "enabled": true
+    },
+    {
+      "id": "hunt_game",
+      "display_name": "Hunting Lodge",
+      "building_id": "hunting_lodge",
+      "profession_id": "hunter",
+      "source_kind": "",
+      "inputs": {},
+      "output_id": "meat",
+      "yield_amount": 4,
+      "cycle_seconds": 10.0,
+      "work_rate": 1.0,
+      "max_workers": 2,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
+      "enabled": true
     }
   ]
 }

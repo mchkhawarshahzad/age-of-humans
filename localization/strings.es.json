@@ -198,6 +198,8 @@
     "resource.fish": "Pescado",
     "placement.reason.shore": "La cabaña de pesca debe estar en la orilla, junto al agua.",
     "building.pasture": "Pastizal de ganado",
-    "workplace.cattle_meat": "Pastizal de ganado"
+    "workplace.cattle_meat": "Pastizal de ganado",
+    "building.hunting_lodge": "Cabaña de caza",
+    "workplace.hunt_game": "Cabaña de caza"
   }
 }
