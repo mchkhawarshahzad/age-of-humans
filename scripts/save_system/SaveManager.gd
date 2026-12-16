@@ -7,11 +7,45 @@ extends Node
 const DEFAULT_PATH: String = "user://saves/prototype_01.json"
 
 
+const SLOTS: Array[String] = ["slot1", "slot2", "slot3", "autosave"]
+const SLOT_LABELS: Dictionary = {"slot1": "1", "slot2": "2", "slot3": "3", "autosave": "Auto"}
+
+## Slot used by the Save and Load buttons. Slot 1 keeps the original file name.
+var current_slot: String = "slot1"
+
+
 func get_save_path() -> String:
 	return GameSettings.get_string("save.path", DEFAULT_PATH)
 
 
-func save_state(session_state: Dictionary) -> Dictionary:
+func path_for(slot: String = "") -> String:
+	var chosen: String = current_slot if slot.is_empty() else slot
+	var base: String = get_save_path()
+	if chosen == "slot1" or not SLOTS.has(chosen):
+		return base
+	return base.get_base_dir().path_join(chosen + ".json")
+
+
+func cycle_slot() -> String:
+	current_slot = SLOTS[(SLOTS.find(current_slot) + 1) % SLOTS.size()]
+	return current_slot
+
+
+func slot_label(slot: String = "") -> String:
+	var chosen: String = current_slot if slot.is_empty() else slot
+	return String(SLOT_LABELS.get(chosen, chosen))
+
+
+## Human-readable save time for a slot, or "" when the slot is empty.
+func slot_stamp(slot: String = "") -> String:
+	var path: String = path_for(slot)
+	if not FileAccess.file_exists(path):
+		return ""
+	var stamp: Dictionary = Time.get_datetime_dict_from_unix_time(FileAccess.get_modified_time(path))
+	return "%04d-%02d-%02d %02d:%02d" % [stamp["year"], stamp["month"], stamp["day"], stamp["hour"], stamp["minute"]]
+
+
+func save_state(session_state: Dictionary, slot: String = "") -> Dictionary:
 	var packed: Dictionary = SaveSerializer.pack(session_state)
 	var validation: Dictionary = SaveValidator.validate(packed)
 	if not bool(validation.get("ok", false)):
@@ -19,7 +53,7 @@ func save_state(session_state: Dictionary) -> Dictionary:
 			"Refusing to save invalid state: " + String(validation.get("error", "unknown"))
 		)
 
-	var path: String = get_save_path()
+	var path: String = path_for(slot)
 	var tmp_suffix: String = GameSettings.get_string("save.temporary_suffix", ".tmp")
 	var backup_suffix: String = GameSettings.get_string("save.backup_suffix", ".bak")
 	var tmp_path: String = path + tmp_suffix
@@ -74,8 +108,8 @@ func save_state(session_state: Dictionary) -> Dictionary:
 	return {"ok": true, "path": path, "error": ""}
 
 
-func load_state() -> Dictionary:
-	var path: String = get_save_path()
+func load_state(slot: String = "") -> Dictionary:
+	var path: String = path_for(slot)
 	var result: Dictionary = _read_and_validate(path)
 	if not bool(result.get("ok", false)):
 		return result
@@ -83,8 +117,8 @@ func load_state() -> Dictionary:
 	return {"ok": true, "path": path, "state": result["state"], "error": ""}
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(get_save_path())
+func has_save(slot: String = "") -> bool:
+	return FileAccess.file_exists(path_for(slot))
 
 
 func _read_and_validate(path: String) -> Dictionary:

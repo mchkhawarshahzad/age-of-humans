@@ -25,6 +25,7 @@ var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var defense_system: DefenseSystem = null
+var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
@@ -337,6 +338,7 @@ func _connect_signals() -> void:
 	EventBus.command_speed_selected.connect(_on_speed_selected)
 	EventBus.command_new_game.connect(_on_new_game)
 	EventBus.command_save_game.connect(_on_save_game)
+	EventBus.day_passed.connect(_on_day_passed_autosave)
 	EventBus.command_load_game.connect(_on_load_game)
 	EventBus.command_center_selection.connect(_on_center_selection)
 	EventBus.command_center_world.connect(_on_center_world)
@@ -505,6 +507,12 @@ func _on_speed_selected(speed: float) -> void:
 func _on_new_game() -> void:
 	GameManager.start_new_game(int(Time.get_unix_time_from_system()))
 	_offer_granary()
+
+
+func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	var every: int = maxi(0, GameSettings.get_int("save.autosave_days", 3))
+	if every > 0 and day > 0 and day % every == 0 and not autosave_suspended:
+		GameManager.autosave()
 
 
 func _on_save_game() -> void:

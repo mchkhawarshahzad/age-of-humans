@@ -151,7 +151,8 @@
   "save": {
     "path": "user://saves/prototype_01.json",
     "backup_suffix": ".bak",
-    "temporary_suffix": ".tmp"
+    "temporary_suffix": ".tmp",
+    "autosave_days": 3
   },
   "localization": {
     "locale": "en",

@@ -48,6 +48,17 @@ func save_game() -> bool:
 	return false
 
 
+## Quiet periodic save into the dedicated autosave slot.
+func autosave() -> bool:
+	if session == null or not session.has_method("serialize"):
+		return false
+	var result: Dictionary = SaveManager.save_state(session.call("serialize"), "autosave")
+	if bool(result.get("ok", false)):
+		EventBus.notify("Autosaved.", GameEnums.NotificationKind.INFO)
+		return true
+	return false
+
+
 func load_game() -> bool:
 	var result: Dictionary = SaveManager.load_state()
 	if not bool(result.get("ok", false)):

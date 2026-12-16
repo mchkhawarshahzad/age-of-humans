@@ -200,6 +200,8 @@
     "building.pasture": "Pastizal de ganado",
     "workplace.cattle_meat": "Pastizal de ganado",
     "building.hunting_lodge": "Cabaña de caza",
-    "workplace.hunt_game": "Cabaña de caza"
+    "workplace.hunt_game": "Cabaña de caza",
+    "hud.session.slot": "Ranura",
+    "hud.session.slot_empty": "Vacía"
   }
 }

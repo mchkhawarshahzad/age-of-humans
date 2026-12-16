@@ -200,6 +200,8 @@
     "building.pasture": "Cattle Pasture",
     "workplace.cattle_meat": "Cattle Pasture",
     "building.hunting_lodge": "Hunting Lodge",
-    "workplace.hunt_game": "Hunting Lodge"
+    "workplace.hunt_game": "Hunting Lodge",
+    "hud.session.slot": "Slot",
+    "hud.session.slot_empty": "Empty"
   }
 }

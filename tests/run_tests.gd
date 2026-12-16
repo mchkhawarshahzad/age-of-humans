@@ -32,6 +32,7 @@ const TestTerrainWeatherScript = preload("res://tests/unit/test_terrain_weather.
 const TestView3DScript = preload("res://tests/unit/test_view3d.gd")
 const TestGrowthScript = preload("res://tests/unit/test_growth.gd")
 const TestLivestockScript = preload("res://tests/unit/test_livestock.gd")
+const TestSaveSlotsScript = preload("res://tests/unit/test_saveslots.gd")
 const TestMilitaryScript = preload("res://tests/unit/test_military.gd")
 const TestSmartCommandScript = preload("res://tests/unit/test_smart_command.gd")
 const TestProductionScript = preload("res://tests/unit/test_production.gd")
@@ -127,6 +128,7 @@ func _run() -> void:
 	TestTerrainWeatherScript.new().run(assertions, session)
 	TestView3DScript.new().run(assertions, session)
 	TestLivestockScript.new().run(assertions, session)
+	TestSaveSlotsScript.new().run(assertions, session)
 	TestBuildingLifeScript.new().run(assertions, session)
 	TestThemeScript.new().run(assertions)
 

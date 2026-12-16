@@ -31,6 +31,7 @@ var localization: LocalizationRepository = null
 var workplace_system: WorkplaceSystem = null
 var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
+var slot_button: Button = null
 var view3d_button: Button = null
 var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
@@ -432,6 +433,11 @@ func _build_ui() -> void:
 	_bind_localized(save_button, "hud.session.save", "Save [Ctrl+S]")
 	save_button.pressed.connect(Callable(self, "_on_save_game"))
 	menu_column.add_child(save_button)
+	slot_button = _make_button("", theme, false)
+	slot_button.name = "SaveSlotButton"
+	slot_button.pressed.connect(Callable(self, "_on_slot_pressed"))
+	menu_column.add_child(slot_button)
+	_refresh_slot_button()
 	var load_button := _make_button(
 		localization.translate("hud.session.load", "Load [Ctrl+L]"), theme, false
 	)
@@ -1844,6 +1850,19 @@ func _on_cancel() -> void:
 
 func _on_new_game() -> void:
 	EventBus.command_new_game.emit()
+
+
+func _refresh_slot_button() -> void:
+	if slot_button == null:
+		return
+	var stamp: String = SaveManager.slot_stamp()
+	slot_button.text = "%s: %s" % [localization.translate("hud.session.slot", "Slot"), SaveManager.slot_label()]
+	slot_button.tooltip_text = stamp if not stamp.is_empty() else localization.translate("hud.session.slot_empty", "Empty")
+
+
+func _on_slot_pressed() -> void:
+	SaveManager.cycle_slot()
+	_refresh_slot_button()
 
 
 func _on_save_game() -> void:
