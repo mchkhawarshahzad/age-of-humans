@@ -36,6 +36,9 @@ var _stones: Dictionary = {}
 var _buildings: Array[BuildingInstance] = []
 var _selected_building_id: int = -1
 var _rally_flag: Node3D = null
+var _deposit_label: Label3D = null
+var _deposit_cell: Vector2i = Vector2i(-1, -1)
+var world_manager: WorldManager = null
 var _dirty_terrain: bool = false
 var _water: MeshInstance3D = null
 var _dirty_resources: bool = false
@@ -392,15 +395,17 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float body = clamp(0.5 + 0.35 * h, 0.0, 1.0);
 	vec3 col = mix(deep.rgb, shallow.rgb, body);
-	// Shore: COLOR.r is 1 at the bank and 0 in open water. Foam laps in and out.
-	float shore = COLOR.r;
-	float lap = 0.5 + 0.5 * sin(TIME * 1.5 + p.x * 0.7 + p.y * 0.5);
-	float edge = smoothstep(0.75 - 0.3 * lap, 1.0, shore);
-	float sparkle = 0.5 + 0.5 * sin(p.x * 3.0 + TIME * 1.4) * sin(p.y * 2.6 - TIME * 1.1);
-	col = mix(col, shallow.rgb * 1.25, shore * 0.5);
-	col = mix(col, vec3(0.93, 0.97, 1.0), edge * (0.7 + 0.2 * sparkle));
+	// Shore: COLOR.r is 1 at the bank and 0 in open water. A wobbling threshold
+	// turns the square cell edge into a soft, irregular waterline.
+	float n1 = sin(p.x * 2.3 + p.y * 1.7) * sin(p.y * 2.9 - p.x * 1.1);
+	float n2 = sin(p.x * 5.1 - p.y * 4.3 + TIME * 0.4);
+	float s = clamp(COLOR.r + 0.22 * n1 + 0.08 * n2, 0.0, 1.0);
+	float lap = 0.5 + 0.5 * sin(TIME * 1.4 + p.x * 0.6 + p.y * 0.45);
+	col = mix(col, shallow.rgb * 1.2, smoothstep(0.1, 0.8, s) * 0.7);
+	float foam = exp(-pow((s - (0.66 + 0.06 * lap)) / 0.07, 2.0));
+	col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.55);
 	ALBEDO = col;
-	ALPHA = mix(0.88, 0.97, edge);
+	ALPHA = (1.0 - smoothstep(0.62, 0.9, s)) * 0.92;
 	ROUGHNESS = 0.06;
 	METALLIC = 0.1;
 	SPECULAR = 0.95;
@@ -439,6 +444,15 @@ static func ground_material(tint: Color) -> ShaderMaterial:
 	else:
 		material.set_shader_parameter("strength", 0.0)
 	return material
+
+
+## Shoreline strength of a lake-bed corner: bank 1, half-wet edge 0.5, deep water 0.
+func _shore_level(depth: float) -> float:
+	if depth > -0.1:
+		return 1.0
+	if depth > -0.4:
+		return 0.5
+	return 0.0
 
 
 func _rebuild_terrain() -> void:
@@ -545,10 +559,10 @@ func _rebuild_terrain() -> void:
 				var wb := Vector3(x0 + cs, 0.0, z0)
 				var wc := Vector3(x0 + cs, 0.0, z0 + cs)
 				var wd := Vector3(x0, 0.0, z0 + cs)
-				var fa := Color(1.0 if depths[y * (width + 1) + x] > -0.5 else 0.0, 0, 0, 1)
-				var fb := Color(1.0 if depths[y * (width + 1) + x + 1] > -0.5 else 0.0, 0, 0, 1)
-				var fc := Color(1.0 if depths[(y + 1) * (width + 1) + x + 1] > -0.5 else 0.0, 0, 0, 1)
-				var fd := Color(1.0 if depths[(y + 1) * (width + 1) + x] > -0.5 else 0.0, 0, 0, 1)
+				var fa := Color(_shore_level(depths[y * (width + 1) + x]), 0, 0, 1)
+				var fb := Color(_shore_level(depths[y * (width + 1) + x + 1]), 0, 0, 1)
+				var fc := Color(_shore_level(depths[(y + 1) * (width + 1) + x + 1]), 0, 0, 1)
+				var fd := Color(_shore_level(depths[(y + 1) * (width + 1) + x]), 0, 0, 1)
 				LowPoly.tri_colors(water_st, wa, wb, wc, fa, fb, fc)
 				LowPoly.tri_colors(water_st, wa, wc, wd, fa, fc, fd)
 			var ca: Color = corner_colors[y * (width + 1) + x]
@@ -760,14 +774,20 @@ func _rebuild_resources() -> void:
 		if stone == null or stone.is_depleted():
 			continue
 		var ratio_s: float = clampf(float(stone.amount) / maxf(1.0, float(stone.initial_amount)), 0.0, 1.0)
-		var size_s: float = (0.55 + 0.3 * _hash01(stone.cell.x, stone.cell.y, 37)) * (0.55 + 0.45 * ratio_s)
-		if stone.resource_id != "stone":
-			size_s *= 1.15
-		var rock_basis := Basis(Vector3.UP, _hash01(stone.cell.x, stone.cell.y, 41) * TAU).scaled(Vector3.ONE * size_s)
 		var group: String = stone.resource_id if rock_groups.has(stone.resource_id) else "stone"
-		(rock_groups[group] as Array[Transform3D]).append(
-			Transform3D(rock_basis, Vector3((float(stone.cell.x) + 0.5) * cs, 0.0, (float(stone.cell.y) + 0.5) * cs))
-		)
+		# A heap of rocks that thins out as the deposit is worked.
+		var pieces: int = maxi(1, int(ceil(ratio_s * 7.0)))
+		for piece: int in range(pieces):
+			var seed_a: int = 100 + piece * 7
+			var piece_scale: float = (0.34 + 0.22 * _hash01(stone.cell.x, stone.cell.y, seed_a)) * (1.0 if group == "stone" else 0.85)
+			if piece == 0:
+				piece_scale *= 1.5
+			var spread: float = 0.0 if piece == 0 else 0.75
+			var rock_basis := Basis(Vector3.UP, _hash01(stone.cell.x, stone.cell.y, seed_a + 1) * TAU).scaled(Vector3(piece_scale, piece_scale * (0.7 + 0.5 * _hash01(stone.cell.x, stone.cell.y, seed_a + 2)), piece_scale))
+			var offset := Vector3((_hash01(stone.cell.x, stone.cell.y, seed_a + 3) - 0.5) * 2.0 * spread, 0.0, (_hash01(stone.cell.x, stone.cell.y, seed_a + 4) - 0.5) * 2.0 * spread)
+			(rock_groups[group] as Array[Transform3D]).append(
+				Transform3D(rock_basis, Vector3((float(stone.cell.x) + 0.5) * cs, 0.0, (float(stone.cell.y) + 0.5) * cs) + offset)
+			)
 	for group_id: String in rock_groups.keys():
 		var group_transforms: Array[Transform3D] = rock_groups[group_id]
 		var group_colors: Array[Color] = []
@@ -925,6 +945,7 @@ func _animate_buildings() -> void:
 				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
 				Models3D.animate_smoke(smoke, _time, dusty)
 	_update_rally_flag()
+	_update_deposit_label()
 	# Highlight the selected building.
 	var selected: Dictionary = _building_nodes.get(_selected_building_id, {})
 	if selected.is_empty():
@@ -942,6 +963,35 @@ func _animate_buildings() -> void:
 	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+func inspect_deposit(cell: Vector2i) -> void:
+	_deposit_cell = cell
+
+
+func _update_deposit_label() -> void:
+	if _deposit_label == null:
+		_deposit_label = Label3D.new()
+		_deposit_label.name = "DepositLabel"
+		_deposit_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_deposit_label.no_depth_test = true
+		_deposit_label.font_size = 40
+		_deposit_label.pixel_size = 0.012
+		_deposit_label.outline_size = 10
+		_deposit_label.modulate = Color("#ffe9a8")
+		_deposit_label.visible = false
+		add_child(_deposit_label)
+	var node: ResourceNode = null
+	if world_manager != null and _deposit_cell.x >= 0:
+		node = world_manager.get_stone_node(_deposit_cell)
+	if node == null or node.is_depleted():
+		_deposit_label.visible = false
+		return
+	var names: Dictionary = {"stone": "Stone", "iron": "Iron ore", "gold": "Gold"}
+	_deposit_label.text = "%s deposit\n%d / %d" % [names.get(node.resource_id, "Deposit"), node.amount, node.initial_amount]
+	var cs: float = grid.cell_size * S
+	_deposit_label.position = Vector3((float(node.cell.x) + 0.5) * cs, 2.6, (float(node.cell.y) + 0.5) * cs)
+	_deposit_label.visible = true
 
 
 ## A red pennant marks the selected building's rally point.

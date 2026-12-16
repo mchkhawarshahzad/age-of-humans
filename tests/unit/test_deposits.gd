@@ -35,3 +35,17 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(not bool(elsewhere.get("ok", true)) and String(elsewhere.get("reason_code", "")) in ["deposit", "terrain", "occupied", "resource_node"], "a gold mine is refused away from gold")
 	var wrong: Dictionary = buildings.validate_placement("quarry", accepted, 0)
 	a.check(not bool(wrong.get("ok", true)) or world.deposit_near(accepted, Vector2i(2, 2), "stone", 2), "a quarry beside iron ore needs stone nearby too")
+
+	# Every deposit holds 300 and vanishes, leaving walkable grass, once worked out.
+	var sample: ResourceNode = null
+	for node: ResourceNode in world.get_all_stones():
+		if node.resource_id == "gold":
+			sample = node
+			break
+	a.equal(sample.initial_amount, 300, "a deposit holds 300")
+	var cell: Vector2i = sample.cell
+	a.equal(world.harvest_stone(cell, 299), 299, "ore can be mined")
+	a.check(world.get_stone_node(cell) != null, "a deposit with ore left stays")
+	a.equal(world.harvest_stone(cell, 5), 1, "the last ore is mined")
+	a.check(world.get_stone_node(cell) == null, "an exhausted deposit disappears")
+	a.check(world.is_walkable_terrain(cell), "the ground is walkable again")

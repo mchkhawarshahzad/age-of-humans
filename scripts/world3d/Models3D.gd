@@ -436,7 +436,7 @@ static func ore_mesh(kind: String) -> Mesh:
 	return cached("ore_" + kind, func() -> Mesh:
 		var base: Mesh = rock_mesh()
 		var copy: Mesh = base.duplicate() as Mesh
-		var tint: Color = Color("#c08a5a") if kind == "iron" else Color("#ffd24a")
+		var tint: Color = Color("#b8633f") if kind == "iron" else Color("#ffcf3a")
 		for surface: int in range(copy.get_surface_count()):
 			var material: Material = copy.surface_get_material(surface)
 			var tinted := StandardMaterial3D.new()

@@ -81,7 +81,7 @@ func generate(seed_value: int) -> Dictionary:
 		if terrain[_index(cell)] != GameEnums.Terrain.GRASS or stones.has(key):
 			continue
 		terrain[_index(cell)] = GameEnums.Terrain.STONE
-		stones[key] = ResourceNode.create_stone(cell, 100)
+		stones[key] = ResourceNode.create_stone(cell, 300)
 
 	_clear_starting_area(terrain, trees, stones, keep_origin, 4)
 	_clear_starting_area(terrain, trees, stones, spawn_origin, 3)
@@ -133,9 +133,9 @@ func _place_deposit_clusters(
 	var ore := RandomNumberGenerator.new()
 	ore.seed = seed_value ^ 0x0BE5
 	var plan: Array = [
-		["stone", config.get_int("world.stone_clusters", 5), 100, 10, 36],
-		["iron", config.get_int("world.iron_clusters", 3), 70, 14, 46],
-		["gold", config.get_int("world.gold_clusters", 2), 45, 16, 56],
+		["stone", config.get_int("world.stone_clusters", 5), 300, 10, 36],
+		["iron", config.get_int("world.iron_clusters", 3), 300, 14, 46],
+		["gold", config.get_int("world.gold_clusters", 2), 300, 16, 56],
 	]
 	for entry: Array in plan:
 		var placed_clusters: int = 0

@@ -220,8 +220,37 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 		selected_building_id = instance.id
 		_publish_selection()
 		return
+	var deposit: ResourceNode = _deposit_near(world_position)
+	if deposit != null:
+		if not additive:
+			selected_villagers = _empty_ids()
+			selected_building_id = -1
+			_publish_selection()
+		EventBus.deposit_selected.emit(deposit.cell)
+		return
 	if not additive:
 		clear_selection()
+	EventBus.deposit_selected.emit(Vector2i(-1, -1))
+
+
+## The live stone, iron or gold deposit under a click, if any.
+func _deposit_near(world_position: Vector2) -> ResourceNode:
+	var world: WorldManager = building_manager.world_manager
+	if world == null:
+		return null
+	var centre: Vector2i = grid.world_to_cell(world_position)
+	var best: ResourceNode = null
+	var best_distance: float = grid.cell_size * 0.9
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var node: ResourceNode = world.get_stone_node(centre + Vector2i(dx, dy))
+			if node == null or node.is_depleted():
+				continue
+			var distance: float = grid.cell_to_world(node.cell).distance_to(world_position)
+			if distance < best_distance:
+				best_distance = distance
+				best = node
+	return best
 
 
 func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:

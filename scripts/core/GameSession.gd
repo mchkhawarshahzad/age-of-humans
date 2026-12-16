@@ -322,6 +322,13 @@ func _build_systems() -> void:
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
+	view3d.world_manager = world_manager
+	EventBus.deposit_selected.connect(func(cell: Vector2i) -> void:
+		view3d.inspect_deposit(cell)
+		var node: ResourceNode = world_manager.get_stone_node(cell) if cell.x >= 0 else null
+		if node != null:
+			var label: String = {"stone": "Stone", "iron": "Iron ore", "gold": "Gold"}.get(node.resource_id, "Deposit")
+			EventBus.notify("%s deposit: %d / %d left." % [label, node.amount, node.initial_amount], GameEnums.NotificationKind.INFO))
 	view3d.projectile_system = projectile_system
 	sfx = SfxPlayer.new()
 	sfx.name = "Sfx"
