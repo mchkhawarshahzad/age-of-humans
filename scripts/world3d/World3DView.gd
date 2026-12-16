@@ -305,7 +305,15 @@ func _ground_color_for(value: int) -> Color:
 		for other: TerrainDefinition in terrain_definitions:
 			if other.id == "grass":
 				return _naturalise(other.color)
-	return definition.color
+	return _naturalise(definition.color)
+
+
+## Real ground is duller and darker than the palette swatches.
+func _naturalise(color: Color) -> Color:
+	var grey: float = color.get_luminance()
+	return Color(
+		lerpf(grey, color.r, 0.72) * 0.9, lerpf(grey, color.g, 0.72) * 0.9, lerpf(grey, color.b, 0.72) * 0.88, 1.0
+	)
 
 
 const GROUND_SHADER: String = """
