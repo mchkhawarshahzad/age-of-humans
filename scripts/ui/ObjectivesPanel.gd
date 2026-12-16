@@ -33,8 +33,26 @@ func set_translator(translate: Callable) -> void:
 	_translate = translate
 
 
+## Only the next few open objectives are shown, plus the latest finished ones,
+## so a long tutorial chain never crowds the screen.
+const MAX_OPEN_SHOWN: int = 5
+const MAX_DONE_SHOWN: int = 2
+
+
 func render(snapshot: Array[Dictionary]) -> void:
 	title_label.text = _tr("hud.objectives.title", "Objectives")
+	var open_seen: int = 0
+	var done_ids: Array[String] = []
+	var visible_ids: Dictionary = {}
+	for entry: Dictionary in snapshot:
+		var entry_id: String = String(entry["id"])
+		if bool(entry["complete"]):
+			done_ids.append(entry_id)
+		elif open_seen < MAX_OPEN_SHOWN:
+			open_seen += 1
+			visible_ids[entry_id] = true
+	for i: int in range(maxi(0, done_ids.size() - MAX_DONE_SHOWN), done_ids.size()):
+		visible_ids[done_ids[i]] = true
 	for entry: Dictionary in snapshot:
 		var id: String = String(entry["id"])
 		var row: Label = rows.get(id, null) as Label
@@ -47,6 +65,7 @@ func render(snapshot: Array[Dictionary]) -> void:
 			_list.add_child(row)
 			rows[id] = row
 		row.text = _row_text(entry)
+		row.visible = visible_ids.has(id)
 		row.add_theme_color_override(
 			"font_color", ThemeFactory.SUCCESS if bool(entry["complete"]) else ThemeFactory.INK
 		)

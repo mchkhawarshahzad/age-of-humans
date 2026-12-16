@@ -37,6 +37,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		String(hud.objectives_panel.rows["build_keep"].text).begins_with("[x]"),
 		"completed objective is checked"
 	)
+	var shown: int = 0
+	for row: Variant in hud.objectives_panel.rows.values():
+		if (row as Label).visible:
+			shown += 1
+	a.check(shown <= ObjectivesPanel.MAX_OPEN_SHOWN + ObjectivesPanel.MAX_DONE_SHOWN, "only a short window of objectives is shown")
 
 
 func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
