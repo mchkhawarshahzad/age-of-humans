@@ -13,6 +13,8 @@ var _food_per_villager: float = 1.0
 var _hunger_carry: float = 0.0
 var ration_factor: float = 1.0
 var shortage_today: bool = false
+## Foods the player has stopped villagers from eating (resource id -> true).
+var stopped_foods: Dictionary = {}
 var _shortage_health_loss: float = 2.0
 
 
@@ -30,6 +32,17 @@ func setup(
 	config = game_config
 	_food_per_villager = maxf(0.0, config.get_float("economy.food_per_villager_per_day", 1.0))
 	_shortage_health_loss = maxf(0.0, config.get_float("economy.food_shortage_health_loss", 2.0))
+
+
+func is_eating(resource_id: String) -> bool:
+	return not stopped_foods.has(resource_id)
+
+
+func set_eating(resource_id: String, eating: bool) -> void:
+	if eating:
+		stopped_foods.erase(resource_id)
+	else:
+		stopped_foods[resource_id] = true
 
 
 func set_food_rate(rations_per_villager_per_day: float) -> float:
@@ -65,6 +78,8 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 	for resource_id: String in ResourceManager.RATION_ORDER:
 		if remaining <= 0:
 			break
+		if stopped_foods.has(resource_id):
+			continue
 		var value: int = maxi(1, int(ResourceManager.RATION_VALUES.get(resource_id, 1)))
 		var units: int = mini(
 			resource_manager.get_quantity(resource_id), int(ceil(float(remaining) / float(value)))

@@ -53,6 +53,8 @@ func reset() -> void:
 	breakdown = {}
 	_tax_carry = 0.0
 	_mood_band = 1
+	if subsistence_system != null:
+		subsistence_system.stopped_foods.clear()
 	_apply_ration_factor()
 	changed.emit()
 
@@ -60,6 +62,17 @@ func reset() -> void:
 func set_ration_level(level: int) -> void:
 	ration_level = clampi(level, 0, RATION_NAMES.size() - 1)
 	_apply_ration_factor()
+	breakdown = compute_breakdown()
+	changed.emit()
+
+
+func is_food_enabled(resource_id: String) -> bool:
+	return subsistence_system == null or subsistence_system.is_eating(resource_id)
+
+
+func set_food_enabled(resource_id: String, enabled: bool) -> void:
+	if subsistence_system != null:
+		subsistence_system.set_eating(resource_id, enabled)
 	breakdown = compute_breakdown()
 	changed.emit()
 
@@ -83,7 +96,7 @@ func compute_breakdown(season_id: String = "") -> Dictionary:
 	var kinds: int = 0
 	if resource_manager != null:
 		for resource_id: String in VARIETY_RESOURCES:
-			if resource_manager.get_quantity(resource_id) > 0:
+			if resource_manager.get_quantity(resource_id) > 0 and is_food_enabled(resource_id):
 				kinds += 1
 	result["variety"] = float(clampi(kinds - 1, 0, 3)) * 3.0
 	result["rations"] = RATION_EFFECTS[ration_level]
@@ -140,6 +153,7 @@ func serialize() -> Dictionary:
 		"ration_level": ration_level,
 		"tax_level": tax_level,
 		"tax_carry": _tax_carry,
+		"stopped_foods": (subsistence_system.stopped_foods.keys() if subsistence_system != null else []),
 	}
 
 
@@ -149,6 +163,12 @@ func restore(state: Dictionary) -> void:
 	tax_level = clampi(int(state.get("tax_level", 0)), 0, TAX_NAMES.size() - 1)
 	_tax_carry = maxf(0.0, float(state.get("tax_carry", 0.0)))
 	_mood_band = _band_of(popularity)
+	if subsistence_system != null:
+		subsistence_system.stopped_foods.clear()
+		var stopped: Variant = state.get("stopped_foods", [])
+		if typeof(stopped) == TYPE_ARRAY:
+			for value: Variant in stopped:
+				subsistence_system.stopped_foods[String(value)] = true
 	_apply_ration_factor()
 	breakdown = compute_breakdown()
 	changed.emit()

@@ -36,7 +36,7 @@ var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
-const TOP_H: float = 64.0
+const TOP_H: float = 72.0
 const BOTTOM_H: float = 188.0
 const LEFT_W: float = 236.0
 const SECTION_GAP: int = 8
@@ -72,6 +72,12 @@ var kingdom_label: Label = null
 var ration_label: Label = null
 var tax_label: Label = null
 var idle_button: Button = null
+var granary_box: VBoxContainer = null
+var granary_stock_label: Label = null
+var keep_box: VBoxContainer = null
+var keep_info_label: Label = null
+var food_rows: Dictionary = {}
+const FOOD_NAMES: Dictionary = {"bread": "Bread", "meat": "Meat", "apples": "Apples", "food": "Grain & other"}
 var placement_status_label: Label = null
 var tool_buttons: Dictionary = {}
 var speed_buttons: Dictionary = {}
@@ -200,18 +206,6 @@ func _build_ui() -> void:
 	var menu_row := HBoxContainer.new()
 	menu_row.add_theme_constant_override("separation", 6)
 	menu_section.add_child(menu_row)
-	popularity_button = _make_button("", theme, true)
-	popularity_button.name = "PopularityButton"
-	popularity_button.custom_minimum_size = Vector2(118, 30)
-	popularity_button.text = "Popularity: 50"
-	popularity_button.toggled.connect(Callable(self, "_on_popularity_toggled"))
-	menu_row.add_child(popularity_button)
-	idle_button = _make_button("", theme, false)
-	idle_button.name = "IdleButton"
-	idle_button.custom_minimum_size = Vector2(84, 30)
-	idle_button.text = "Idle: 0"
-	idle_button.pressed.connect(func() -> void: EventBus.command_select_idle.emit())
-	menu_row.add_child(idle_button)
 	menu_button = _make_button("", theme, true)
 	_bind_localized(menu_button, "hud.menu", "Menu")
 	menu_button.name = "MenuButton"
@@ -358,6 +352,31 @@ func _build_ui() -> void:
 	minimap.custom_minimum_size = Vector2(0, 80)
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
 	left_column.add_child(minimap)
+	# Idle villagers (top corner) and popularity (bottom corner) sit on the minimap.
+	idle_button = _make_button("", theme, false)
+	idle_button.name = "IdleButton"
+	idle_button.text = "Idle: 0"
+	idle_button.tooltip_text = "Select the next idle villager"
+	idle_button.add_theme_font_size_override("font_size", 12)
+	idle_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	idle_button.offset_left = -92.0
+	idle_button.offset_right = -6.0
+	idle_button.offset_top = 6.0
+	idle_button.offset_bottom = 30.0
+	idle_button.pressed.connect(func() -> void: EventBus.command_select_idle.emit())
+	minimap.add_child(idle_button)
+	popularity_button = _make_button("", theme, true)
+	popularity_button.name = "PopularityButton"
+	popularity_button.text = "Popularity: 50"
+	popularity_button.tooltip_text = "Mood of your people"
+	popularity_button.add_theme_font_size_override("font_size", 12)
+	popularity_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	popularity_button.offset_left = -128.0
+	popularity_button.offset_right = -6.0
+	popularity_button.offset_top = -30.0
+	popularity_button.offset_bottom = -6.0
+	popularity_button.toggled.connect(Callable(self, "_on_popularity_toggled"))
+	minimap.add_child(popularity_button)
 
 	# Objectives and toast notifications stack in one column at the top right.
 	top_right_column = VBoxContainer.new()
@@ -504,6 +523,7 @@ func _build_ui() -> void:
 	building_hint_label.add_theme_font_size_override("font_size", 12)
 	building_hint_label.add_theme_color_override("font_color", Color("#bda981"))
 	card_column.add_child(building_hint_label)
+	_build_card_sections(card_column, theme)
 	var card_buttons := HBoxContainer.new()
 	card_buttons.add_theme_constant_override("separation", 4)
 	card_column.add_child(card_buttons)
@@ -1043,38 +1063,114 @@ func set_popularity_system(system: PopularitySystem) -> void:
 	_update_kingdom_panel()
 
 
-func _build_kingdom_panel(theme: Theme) -> void:
+func _build_kingdom_panel(_theme: Theme) -> void:
 	kingdom_panel = _make_panel(
-		"KingdomPanel", Control.PRESET_TOP_RIGHT, -548.0, TOP_H + 4.0, -276.0, TOP_H + 4.0
+		"KingdomPanel", Control.PRESET_BOTTOM_LEFT, 8.0, -BOTTOM_H - 200.0, 288.0, -BOTTOM_H - 4.0
 	)
 	kingdom_panel.visible = false
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 5)
-	kingdom_panel.add_child(column)
 	kingdom_label = Label.new()
 	kingdom_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(kingdom_label)
-	ration_label = Label.new()
-	tax_label = Label.new()
-	for entry: Array in [["ration", ration_label], ["tax", tax_label]]:
+	kingdom_panel.add_child(kingdom_label)
+
+
+## Granary (rations and foods) and keep (taxes) controls inside the building card.
+func _build_card_sections(card_column: VBoxContainer, theme: Theme) -> void:
+	granary_box = VBoxContainer.new()
+	granary_box.name = "GranarySection"
+	granary_box.add_theme_constant_override("separation", 3)
+	granary_box.visible = false
+	card_column.add_child(granary_box)
+	granary_stock_label = Label.new()
+	granary_stock_label.add_theme_font_size_override("font_size", 12)
+	granary_box.add_child(granary_stock_label)
+	granary_box.add_child(_make_step_row("ration", theme))
+	for resource_id: String in ResourceManager.RATION_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
-		column.add_child(row)
-		var less := _make_button("◀", theme, false)
-		less.name = "%sLess" % String(entry[0]).capitalize()
-		less.custom_minimum_size = Vector2(32, 28)
-		var more := _make_button("▶", theme, false)
-		more.name = "%sMore" % String(entry[0]).capitalize()
-		more.custom_minimum_size = Vector2(32, 28)
-		var label: Label = entry[1]
+		granary_box.add_child(row)
+		var label := Label.new()
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 12)
-		less.pressed.connect(Callable(self, "_on_kingdom_step").bind(String(entry[0]), -1))
-		more.pressed.connect(Callable(self, "_on_kingdom_step").bind(String(entry[0]), 1))
-		row.add_child(less)
 		row.add_child(label)
-		row.add_child(more)
+		var toggle := _make_button("", theme, false)
+		toggle.name = "Eat_" + resource_id
+		toggle.custom_minimum_size = Vector2(84, 24)
+		toggle.add_theme_font_size_override("font_size", 12)
+		toggle.pressed.connect(Callable(self, "_on_food_toggle").bind(resource_id))
+		row.add_child(toggle)
+		food_rows[resource_id] = {"label": label, "button": toggle}
+	keep_box = VBoxContainer.new()
+	keep_box.name = "KeepSection"
+	keep_box.add_theme_constant_override("separation", 3)
+	keep_box.visible = false
+	card_column.add_child(keep_box)
+	keep_info_label = Label.new()
+	keep_info_label.add_theme_font_size_override("font_size", 12)
+	keep_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keep_box.add_child(keep_info_label)
+	keep_box.add_child(_make_step_row("tax", theme))
+
+
+func _make_step_row(kind: String, theme: Theme) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var less := _make_button("◀", theme, false)
+	less.name = "%sLess" % kind.capitalize()
+	less.custom_minimum_size = Vector2(32, 26)
+	var more := _make_button("▶", theme, false)
+	more.name = "%sMore" % kind.capitalize()
+	more.custom_minimum_size = Vector2(32, 26)
+	var label := Label.new()
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 12)
+	if kind == "ration":
+		ration_label = label
+	else:
+		tax_label = label
+	less.pressed.connect(Callable(self, "_on_kingdom_step").bind(kind, -1))
+	more.pressed.connect(Callable(self, "_on_kingdom_step").bind(kind, 1))
+	row.add_child(less)
+	row.add_child(label)
+	row.add_child(more)
+	return row
+
+
+func _on_food_toggle(resource_id: String) -> void:
+	if popularity_system != null:
+		popularity_system.set_food_enabled(resource_id, not popularity_system.is_food_enabled(resource_id))
+
+
+func _update_card_sections() -> void:
+	if popularity_system == null or granary_box == null:
+		return
+	if granary_box.visible and resource_manager != null:
+		var capacity: int = resource_manager.get_group_capacity("food")
+		var stored: int = resource_manager.get_group_total("food")
+		granary_stock_label.text = (
+			"Food stores: %d / %d" % [stored, capacity] if capacity >= 0 else "Food stores: %d" % stored
+		)
+		ration_label.text = "Rations: %s" % PopularitySystem.RATION_NAMES[popularity_system.ration_level]
+		for resource_id: String in food_rows.keys():
+			var entry: Dictionary = food_rows[resource_id]
+			var eating: bool = popularity_system.is_food_enabled(resource_id)
+			(entry["label"] as Label).text = "%s  x%d  (%d ration%s each)" % [
+				String(FOOD_NAMES.get(resource_id, resource_id.capitalize())),
+				resource_manager.get_quantity(resource_id),
+				int(ResourceManager.RATION_VALUES.get(resource_id, 1)),
+				"" if int(ResourceManager.RATION_VALUES.get(resource_id, 1)) == 1 else "s",
+			]
+			(entry["label"] as Label).add_theme_color_override(
+				"font_color", ThemeFactory.INK if eating else Color("#8a8070")
+			)
+			(entry["button"] as Button).text = "Eating" if eating else "Stopped"
+	if keep_box.visible:
+		var lines: PackedStringArray = PackedStringArray()
+		lines.append("Population mood: %s (%d)" % [popularity_system.get_mood_text(), roundi(popularity_system.popularity)])
+		lines.append("Tax income: %.1f gold/day" % popularity_system.get_tax_gold_per_day())
+		lines.append("Taxes affect mood by %+d." % roundi(PopularitySystem.TAX_EFFECTS[popularity_system.tax_level]))
+		keep_info_label.text = "\n".join(lines)
+		tax_label.text = "Taxes: %s" % PopularitySystem.TAX_NAMES[popularity_system.tax_level]
 
 
 func _on_popularity_toggled(open: bool) -> void:
@@ -1095,6 +1191,7 @@ func _on_kingdom_step(kind: String, direction: int) -> void:
 func _update_kingdom_panel() -> void:
 	if popularity_system == null or popularity_button == null:
 		return
+	_update_card_sections()
 	var value: int = roundi(popularity_system.popularity)
 	popularity_button.text = "Popularity: %d" % value
 	var tint: Color = Color("#e08a7a") if value < 30 else (Color("#e8d27a") if value < 60 else Color("#9ed07a"))
@@ -1113,8 +1210,6 @@ func _update_kingdom_panel() -> void:
 			lines.append("%s %+d" % [String(key).capitalize(), roundi(amount)])
 	lines.append("Tax income: %.1f gold/day" % popularity_system.get_tax_gold_per_day())
 	kingdom_label.text = "\n".join(lines)
-	ration_label.text = "Rations: %s" % PopularitySystem.RATION_NAMES[popularity_system.ration_level]
-	tax_label.text = "Taxes: %s" % PopularitySystem.TAX_NAMES[popularity_system.tax_level]
 
 
 func set_growth_system(system: GrowthSystem) -> void:
@@ -1197,6 +1292,9 @@ func _update_building_card() -> void:
 			. replace("{cost}", str(growth_system.train_food_cost))
 		)
 	demolish_button.visible = instance.definition_id != "keep"
+	granary_box.visible = instance.definition_id == "granary" and instance.is_complete()
+	keep_box.visible = instance.definition_id == "keep" and instance.is_complete()
+	_update_card_sections()
 	building_card.visible = true
 	_position_building_card()
 

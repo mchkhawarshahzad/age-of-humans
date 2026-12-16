@@ -5,18 +5,19 @@ extends RefCounted
 
 const INK: Color = Color("#e8d9b0")
 const GOLD: Color = Color("#d8b45c")
-const PANEL: Color = Color("#2a231b")
-const PANEL_DARK: Color = Color("#1c1813")
-const BORDER: Color = Color("#8a6a2e")
-const BUTTON: Color = Color("#2b2118")
-const BUTTON_ACTIVE: Color = Color("#6b5634")
+const PANEL: Color = Color("#12303d")
+const PANEL_DARK: Color = Color("#0c212b")
+const BORDER: Color = Color("#b8923c")
+const BUTTON: Color = Color("#17404a")
+const BUTTON_ACTIVE: Color = Color("#2f7378")
 const SUCCESS: Color = Color("#8fce7f")
 const WARNING: Color = Color("#e6b45c")
 const DANGER: Color = Color("#e07a63")
 
 
-const FRAME_SIZE: int = 48
-const FRAME_MARGIN: float = 8.0
+const FRAME_SIZE: int = 56
+const FRAME_MARGIN: float = 14.0
+const PATTERN_PERIOD: int = 7
 
 static var _frame_cache: Dictionary = {}
 
@@ -45,10 +46,12 @@ static func _frame_style(dark: bool) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = _frame_texture(dark)
 	style.set_texture_margin_all(FRAME_MARGIN)
-	style.content_margin_left = 10.0
-	style.content_margin_right = 10.0
-	style.content_margin_top = 7.0
-	style.content_margin_bottom = 7.0
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 9.0
+	style.content_margin_bottom = 9.0
 	return style
 
 
@@ -57,42 +60,54 @@ static func _frame_texture(dark: bool) -> ImageTexture:
 	if _frame_cache.has(key):
 		return _frame_cache[key] as ImageTexture
 	var image := Image.create(FRAME_SIZE, FRAME_SIZE, false, Image.FORMAT_RGBA8)
-	var base: Color = Color("#241b13") if dark else Color("#33271b")
+	# Arabesque panel: lapis ground with a tiled lattice, a gold and turquoise
+	# border, and eight-point star ornaments in the corners.
+	var base: Color = Color("#0b2230") if dark else Color("#12313f")
+	var lattice: Color = base.lightened(0.09)
 	var last: int = FRAME_SIZE - 1
 	for y: int in range(FRAME_SIZE):
 		for x: int in range(FRAME_SIZE):
 			var edge: int = mini(mini(x, y), mini(last - x, last - y))
 			var color: Color
 			if edge == 0:
-				color = Color("#100b07")
+				color = Color("#05121a")
 			elif edge == 1:
-				color = Color("#7a5c28")
+				color = Color("#9c7a2e")
 			elif edge == 2:
-				color = Color("#d8b45c")
+				color = Color("#e8c96c")
 			elif edge == 3:
-				color = Color("#6b5030")
+				color = Color("#8a6a26")
 			elif edge == 4:
-				color = Color("#150f09")
+				color = Color("#0a1c26")
+			elif edge == 5:
+				color = Color("#1f7f86")
+			elif edge == 6:
+				color = Color("#0e4a54")
+			elif edge == 7:
+				color = Color("#c9a64e")
+			elif edge < 10:
+				color = base.darkened(0.35 - 0.12 * float(edge - 8))
 			else:
-				# Faint vertical wood grain with a soft top-down light.
-				var grain: float = fposmod(sin(float(x) * 12.9898) * 43758.5453, 1.0) * 0.06
-				var light: float = (1.0 - float(y) / float(FRAME_SIZE)) * 0.05
-				color = base.lightened(grain + light)
+				var px: int = posmod(x - 14, PATTERN_PERIOD)
+				var py: int = posmod(y - 14, PATTERN_PERIOD)
+				var ring: int = absi(px - 3) + absi(py - 3)
+				color = lattice if ring == 3 or (px == 3 and py == 3) else base
 			image.set_pixel(x, y, color)
-	# Gold rivets in the four corners.
-	var rivet_centers: Array[Vector2] = [
-		Vector2(6.5, 6.5),
-		Vector2(last - 6.5, 6.5),
-		Vector2(6.5, last - 6.5),
-		Vector2(last - 6.5, last - 6.5),
+	# Eight-point star ornaments in the corners.
+	var corner_centers: Array[Vector2i] = [
+		Vector2i(7, 7), Vector2i(last - 7, 7), Vector2i(7, last - 7), Vector2i(last - 7, last - 7)
 	]
-	for center: Vector2 in rivet_centers:
-		for dy: int in range(-2, 3):
-			for dx: int in range(-2, 3):
-				var pixel := Vector2i(int(center.x) + dx, int(center.y) + dy)
-				var distance: float = Vector2(pixel).distance_to(center - Vector2(0.5, 0.5))
-				if distance <= 1.6:
-					image.set_pixelv(pixel, Color("#e6c970") if dx <= 0 and dy <= 0 else Color("#9a7a35"))
+	for center: Vector2i in corner_centers:
+		for dy: int in range(-5, 6):
+			for dx: int in range(-5, 6):
+				var manhattan: int = absi(dx) + absi(dy)
+				var chebyshev: int = maxi(absi(dx), absi(dy))
+				var star: bool = (manhattan == 5 and chebyshev <= 4) or (chebyshev == 3 and manhattan <= 6 and manhattan >= 5)
+				var pixel: Vector2i = center + Vector2i(dx, dy)
+				if star:
+					image.set_pixelv(pixel, Color("#f0d27a"))
+				elif manhattan <= 2:
+					image.set_pixelv(pixel, Color("#1f9aa2") if manhattan <= 1 else Color("#0e4a54"))
 	var texture := ImageTexture.create_from_image(image)
 	_frame_cache[key] = texture
 	return texture

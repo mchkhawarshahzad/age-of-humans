@@ -79,6 +79,25 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(pop.tax_level, 3, "tax level survives a save")
 	pop.reset()
 
+	# Foods can be stopped one by one, like a Stronghold granary.
+	var resources: ResourceManager = session.resource_manager
+	pop.set_food_enabled("bread", false)
+	a.check(not pop.is_food_enabled("bread"), "bread can be stopped")
+	a.check(pop.is_food_enabled("meat"), "other foods keep being eaten")
+	var saved_foods: Dictionary = pop.serialize()
+	pop.reset()
+	a.check(pop.is_food_enabled("bread"), "reset resumes every food")
+	pop.restore(saved_foods)
+	a.check(not pop.is_food_enabled("bread"), "stopped foods survive a save")
+	resources.credit("bread", 10, "test:bread_on")
+	var bread_before: int = resources.get_quantity("bread")
+	session.subsistence_system.on_day_passed(1, "spring", 1)
+	session.subsistence_system.set_food_rate(5.0)
+	session.subsistence_system.on_day_passed(2, "spring", 1)
+	a.equal(resources.get_quantity("bread"), bread_before, "stopped bread is not eaten")
+	pop.set_food_enabled("bread", true)
+	pop.reset()
+
 
 func _find_free_cell(session: GameSession) -> Vector2i:
 	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
