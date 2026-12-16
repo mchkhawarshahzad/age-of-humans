@@ -40,12 +40,11 @@ var _deposit_label: Label3D = null
 var _deposit_cell: Vector2i = Vector2i(-1, -1)
 var world_manager: WorldManager = null
 var _dirty_terrain: bool = false
-var _water: MeshInstance3D = null
 var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
-var _ground: MeshInstance3D = null
-var _rim_nodes: Array[Node] = []
+var _renderer: TerrainRenderer = null
+var _dirty_masks: bool = false
 var _decor_root: Node3D = null
 var _ambient: AmbientLife = null
 var _resource_root: Node3D = null
@@ -153,6 +152,7 @@ func set_resources(trees: Dictionary, stones: Dictionary) -> void:
 	_trees = trees
 	_stones = stones
 	_dirty_resources = true
+	_dirty_masks = true
 
 
 func set_buildings(instances: Array[BuildingInstance]) -> void:
@@ -342,129 +342,17 @@ func _naturalise(color: Color) -> Color:
 	)
 
 
-const GROUND_SHADER: String = """
-shader_type spatial;
-render_mode cull_disabled;
-uniform sampler2D detail : filter_linear_mipmap, repeat_enable;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform float strength = 1.0;
-uniform float near_size = 3.0;
-uniform float far_size = 19.0;
-varying vec3 world_pos;
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 uv = world_pos.xz;
-	vec3 far_tex = texture(detail, uv / far_size).rgb;
-	vec3 near_tex = texture(detail, uv / near_size + vec2(0.37, 0.11)).rgb;
-	vec3 grain = clamp(mix(far_tex, near_tex, 0.5) * 2.0, 0.45, 1.55);
-	ALBEDO = COLOR.rgb * tint.rgb * mix(vec3(1.0), grain, strength);
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.05;
-}
-"""
-const WATER_SHADER: String = """
-shader_type spatial;
-render_mode cull_disabled, specular_schlick_ggx;
-uniform vec4 shallow : source_color = vec4(0.22, 0.74, 0.78, 1.0);
-uniform vec4 deep : source_color = vec4(0.04, 0.36, 0.66, 1.0);
-varying vec3 world_pos;
-// Sum of travelling waves; returns height and writes the slope.
-float waves(vec2 p, float t, out vec2 slope) {
-	vec2 d1 = vec2(1.0, 0.3);
-	vec2 d2 = vec2(-0.4, 1.0);
-	vec2 d3 = vec2(0.8, -0.9);
-	float a1 = p.x * d1.x + p.y * d1.y;
-	float a2 = p.x * d2.x + p.y * d2.y;
-	float a3 = p.x * d3.x + p.y * d3.y;
-	float h = 0.5 * sin(a1 * 1.3 + t * 1.2) + 0.3 * sin(a2 * 2.1 + t * 1.7) + 0.2 * sin(a3 * 3.4 + t * 2.3);
-	slope = 0.5 * 1.3 * cos(a1 * 1.3 + t * 1.2) * d1 + 0.3 * 2.1 * cos(a2 * 2.1 + t * 1.7) * d2 + 0.2 * 3.4 * cos(a3 * 3.4 + t * 2.3) * d3;
-	return h;
-}
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 sl;
-	VERTEX.y += waves(world_pos.xz, TIME, sl) * 0.06 * (1.0 - COLOR.r);
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	vec2 slope;
-	float h = waves(p, TIME, slope);
-	vec3 n = normalize(vec3(-slope.x * 0.18, 1.0, -slope.y * 0.18));
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float body = clamp(0.5 + 0.35 * h, 0.0, 1.0);
-	vec3 col = mix(deep.rgb, shallow.rgb, body);
-	// Shore: COLOR.r is 1 at the bank and 0 in open water. A wobbling threshold
-	// turns the square cell edge into a soft, irregular waterline.
-	float n1 = sin(p.x * 2.3 + p.y * 1.7) * sin(p.y * 2.9 - p.x * 1.1);
-	float n2 = sin(p.x * 5.1 - p.y * 4.3 + TIME * 0.4);
-	float s = clamp(COLOR.r + 0.22 * n1 + 0.08 * n2, 0.0, 1.0);
-	float lap = 0.5 + 0.5 * sin(TIME * 1.4 + p.x * 0.6 + p.y * 0.45);
-	col = mix(col, shallow.rgb * 1.2, smoothstep(0.1, 0.8, s) * 0.7);
-	float foam = exp(-pow((s - (0.66 + 0.06 * lap)) / 0.07, 2.0));
-	col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.55);
-	ALBEDO = col;
-	ALPHA = (1.0 - smoothstep(0.62, 0.9, s)) * 0.92;
-	ROUGHNESS = 0.06;
-	METALLIC = 0.1;
-	SPECULAR = 0.95;
-}
-"""
-static var _water_shader: Shader = null
-
-
-static func water_material() -> ShaderMaterial:
-	if _water_shader == null:
-		_water_shader = Shader.new()
-		_water_shader.code = WATER_SHADER
-	var material := ShaderMaterial.new()
-	material.shader = _water_shader
-	return material
-
-
-const GROUND_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
-static var _ground_shader: Shader = null
-
-
-## Ground material: vertex colours multiplied by a tiling detail texture sampled
-## at two scales. Replace assets/terrain3d/ground_detail.png to restyle it.
-static func ground_material(tint: Color) -> ShaderMaterial:
-	if _ground_shader == null:
-		_ground_shader = Shader.new()
-		_ground_shader.code = GROUND_SHADER
-	var material := ShaderMaterial.new()
-	material.shader = _ground_shader
-	material.set_shader_parameter("tint", tint)
-	var texture: Texture2D = null
-	if ResourceLoader.exists(GROUND_TEXTURE):
-		texture = load(GROUND_TEXTURE) as Texture2D
-	if texture != null:
-		material.set_shader_parameter("detail", texture)
-	else:
-		material.set_shader_parameter("strength", 0.0)
-	return material
-
-
-## Shoreline strength of a lake-bed corner: bank 1, half-wet edge 0.5, deep water 0.
-func _shore_level(depth: float) -> float:
-	if depth > -0.1:
-		return 1.0
-	if depth > -0.4:
-		return 0.5
-	return 0.0
-
-
 func _rebuild_terrain() -> void:
 	_dirty_terrain = false
 	if grid == null or _terrain.is_empty() or terrain_definitions.is_empty():
 		return
-	if _ground != null:
-		_ground.queue_free()
-	var st: SurfaceTool = LowPoly.begin()
+	if _renderer == null:
+		_renderer = TerrainRenderer.new()
+		_renderer.name = "TerrainRenderer"
+		add_child(_renderer)
 	var cs: float = grid.cell_size * S
 	# One colour per grid corner: the average of the four cells around it, with
-	# soft large-scale noise. Neighbouring quads blend, so no tile grid shows.
+	# soft large-scale noise. The renderer interpolates these over a fine mesh.
 	var width: int = grid.size.x
 	var height: int = grid.size.y
 	var corner_colors: Array[Color] = []
@@ -494,124 +382,25 @@ func _rebuild_terrain() -> void:
 				patch_tint = Color(1.12, 1.04, 0.78).lerp(Color.WHITE, 1.0 - (patch - 0.35) * 1.4)
 			elif patch < -0.4:
 				patch_tint = Color(0.86, 1.0, 0.86).lerp(Color.WHITE, 1.0 - (-patch - 0.4) * 1.5)
-			sum.r *= patch_tint.r
-			sum.g *= patch_tint.g
-			sum.b *= patch_tint.b
-			var dirt: int = 0
-			for oy2: int in range(-1, 1):
-				for ox2: int in range(-1, 1):
-					if _dirt_cells.has(Vector2i(vx + ox2, vy + oy2)):
-						dirt += 1
-			if dirt > 0 and count > 0 and int(_terrain[grid.index(Vector2i(clampi(vx, 0, width - 1), clampi(vy, 0, height - 1)))]) != GameEnums.Terrain.WATER:
-				var mix: float = float(dirt) / 4.0 * 0.75
-				var earth := Color("#8a6f4a").lerp(Color("#7a6040"), _hash01(vx, vy, 9))
-				var blended := Color(sum.r / n, sum.g / n, sum.b / n, 1.0).lerp(earth, mix)
-				corner_colors[vy * (width + 1) + vx] = Color(blended.r * shade, blended.g * shade, blended.b * shade, 1.0)
-				continue
-			corner_colors[vy * (width + 1) + vx] = Color(sum.r / n * shade, sum.g / n * shade, sum.b / n * shade, 1.0)
-	# Corner depth: the lake bed sinks below the water surface, shores slope down.
-	var depths: Array[float] = []
-	depths.resize((width + 1) * (height + 1))
-	for vy: int in range(height + 1):
-		for vx: int in range(width + 1):
-			var wet: int = 0
-			var total: int = 0
-			for oy: int in range(-1, 1):
-				for ox: int in range(-1, 1):
-					var cx: int = vx + ox
-					var cy: int = vy + oy
-					if cx < 0 or cy < 0 or cx >= width or cy >= height:
-						continue
-					total += 1
-					if int(_terrain[grid.index(Vector2i(cx, cy))]) == GameEnums.Terrain.WATER:
-						wet += 1
-			depths[vy * (width + 1) + vx] = 0.0 if wet == 0 else (-0.55 if wet == total else -0.2)
-	# Sandy beaches ring every shore, as in the reference art: wet-edge corners turn
-	# to sand and the land just behind them is lightly dusted.
-	var beach := Color("#d2bd88")
-	for vy2: int in range(height + 1):
-		for vx2: int in range(width + 1):
-			var idx: int = vy2 * (width + 1) + vx2
-			var dust: float = 0.0
-			if is_equal_approx(depths[idx], -0.2):
-				dust = 0.92
-			elif is_equal_approx(depths[idx], 0.0):
-				for nb: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
-					var nx: int = vx2 + nb.x
-					var ny: int = vy2 + nb.y
-					if nx >= 0 and ny >= 0 and nx <= width and ny <= height and is_equal_approx(depths[ny * (width + 1) + nx], -0.2):
-						dust = 0.55
-						break
-			if dust > 0.0:
-				var grain: float = 0.94 + 0.1 * _hash01(vx2, vy2, 77)
-				corner_colors[idx] = corner_colors[idx].lerp(beach * grain, dust)
-	var water_st: SurfaceTool = LowPoly.begin()
-	for y: int in range(height):
-		for x: int in range(width):
-			var x0: float = float(x) * cs
-			var z0: float = float(y) * cs
-			var a := Vector3(x0, depths[y * (width + 1) + x], z0)
-			var b := Vector3(x0 + cs, depths[y * (width + 1) + x + 1], z0)
-			var c := Vector3(x0 + cs, depths[(y + 1) * (width + 1) + x + 1], z0 + cs)
-			var d := Vector3(x0, depths[(y + 1) * (width + 1) + x], z0 + cs)
-			if int(_terrain[grid.index(Vector2i(x, y))]) == GameEnums.Terrain.WATER:
-				var wa := Vector3(x0, 0.0, z0)
-				var wb := Vector3(x0 + cs, 0.0, z0)
-				var wc := Vector3(x0 + cs, 0.0, z0 + cs)
-				var wd := Vector3(x0, 0.0, z0 + cs)
-				var fa := Color(_shore_level(depths[y * (width + 1) + x]), 0, 0, 1)
-				var fb := Color(_shore_level(depths[y * (width + 1) + x + 1]), 0, 0, 1)
-				var fc := Color(_shore_level(depths[(y + 1) * (width + 1) + x + 1]), 0, 0, 1)
-				var fd := Color(_shore_level(depths[(y + 1) * (width + 1) + x]), 0, 0, 1)
-				LowPoly.tri_colors(water_st, wa, wb, wc, fa, fb, fc)
-				LowPoly.tri_colors(water_st, wa, wc, wd, fa, fc, fd)
-			var ca: Color = corner_colors[y * (width + 1) + x]
-			var cb: Color = corner_colors[y * (width + 1) + x + 1]
-			var cc: Color = corner_colors[(y + 1) * (width + 1) + x + 1]
-			var cd: Color = corner_colors[(y + 1) * (width + 1) + x]
-			var gc: Color = _ground_color_for(int(_terrain[grid.index(Vector2i(x, y))]))
-			if int(_terrain[grid.index(Vector2i(x, y))]) == GameEnums.Terrain.WATER:
-				ca = gc.darkened(0.15)
-				cb = ca
-				cc = ca
-				cd = ca
-			LowPoly.tri_colors(st, a, b, c, ca, cb, cc)
-			LowPoly.tri_colors(st, a, c, d, ca, cc, cd)
-	if _water != null:
-		_water.queue_free()
-	_water = MeshInstance3D.new()
-	_water.name = "Water"
-	_water.mesh = LowPoly.finish(water_st)
-	_water.material_override = water_material()
-	_water.position.y = -0.14
-	add_child(_water)
-	_ground = MeshInstance3D.new()
-	_ground.name = "Ground"
-	_ground.mesh = LowPoly.finish(st)
-	_ground.material_override = ground_material(Color.WHITE)
-	add_child(_ground)
-	# Surrounding ground so the map edge does not float in the void.
-	var map_w: float = float(grid.size.x) * cs
-	var map_h: float = float(grid.size.y) * cs
-	var reach: float = 800.0
-	var strips: Array[Rect2] = [
-		Rect2(-reach, -reach, map_w + reach * 2.0, reach), Rect2(-reach, map_h, map_w + reach * 2.0, reach),
-		Rect2(-reach, 0.0, reach, map_h), Rect2(map_w, 0.0, reach, map_h),
-	]
-	for old_rim: Node in _rim_nodes:
-		old_rim.queue_free()
-	_rim_nodes.clear()
-	for strip: Rect2 in strips:
-		var rim := MeshInstance3D.new()
-		rim.name = "Rim"
-		var plane := PlaneMesh.new()
-		plane.size = strip.size
-		rim.mesh = plane
-		rim.material_override = ground_material(Color("#46633b"))
-		rim.position = Vector3(strip.position.x + strip.size.x * 0.5, -0.06, strip.position.y + strip.size.y * 0.5)
-		add_child(rim)
-		_rim_nodes.append(rim)
+			corner_colors[vy * (width + 1) + vx] = Color(
+				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
+			)
+	_renderer.build(grid.size, cs, corner_colors)
+	_rebuild_masks()
 	_rebuild_decor()
+
+
+## Water, trodden yards and deposit rubble feed the terrain shaders as a texture.
+func _rebuild_masks() -> void:
+	_dirty_masks = false
+	if _renderer == null or grid == null or _terrain.is_empty():
+		return
+	var rubble: Dictionary = {}
+	for key: Variant in _stones.keys():
+		var node: ResourceNode = _stones[key] as ResourceNode
+		if node != null and not node.is_depleted():
+			rubble[node.cell] = true
+	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble)
 
 
 func _rebuild_decor() -> void:
@@ -847,7 +636,7 @@ func _refresh_dirt() -> void:
 		return
 	_dirt_signature = sig
 	_dirt_cells = cells
-	_dirty_terrain = true
+	_dirty_masks = true
 
 
 func _rebuild_buildings() -> void:
@@ -912,6 +701,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if _dirty_masks and not _dirty_terrain:
+		_rebuild_masks()
 	if _dirty_terrain:
 		_rebuild_terrain()
 	_resource_cooldown -= delta

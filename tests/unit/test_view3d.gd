@@ -31,8 +31,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# Ground and world content build without errors.
 	view._terrain = session.world_manager.terrain
 	view._rebuild_terrain()
-	a.check(view._ground != null and view._ground.mesh != null, "the ground mesh is built")
-	a.check(view._ground.material_override is ShaderMaterial, "the ground uses the textured shader material")
+	a.check(view._renderer != null and view._renderer.get_node_or_null("Ground") != null, "the continuous ground mesh is built")
+	a.check(view._renderer.get_node_or_null("Water") != null, "the water surface is built")
+	a.check((view._renderer.get_node("Ground") as MeshInstance3D).material_override is ShaderMaterial, "the ground uses the terrain shader material")
 	view._trees = session.world_manager.trees
 	view._stones = session.world_manager.stones
 	view._rebuild_resources()
