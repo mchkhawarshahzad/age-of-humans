@@ -291,6 +291,32 @@ func get_progress(building_id: int) -> float:
 	return float(_progress.get(str(building_id), 0.0))
 
 
+## Puts idle villagers to work in finished workplaces that have none, then fills
+## half-staffed ones. Returns how many villagers were assigned.
+func auto_staff() -> int:
+	if population_manager == null:
+		return 0
+	var idle: Array[int] = population_manager.get_idle_ids()
+	var placed: int = 0
+	for pass_number: int in range(2):
+		for workplace: Dictionary in _workplaces:
+			var building_id: int = int(workplace.get("building_id", -1))
+			var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+			if definition == null or idle.is_empty():
+				continue
+			var count: int = (workplace.get("workers", []) as Array).size()
+			if (pass_number == 0 and count > 0) or count >= definition.max_workers:
+				continue
+			while not idle.is_empty() and (workplace.get("workers", []) as Array).size() < definition.max_workers:
+				var result: Dictionary = assign(building_id, idle[0])
+				idle.remove_at(0)
+				if bool(result.get("ok", false)):
+					placed += 1
+					if pass_number == 0:
+						break
+	return placed
+
+
 func get_assignment(villager_id: int) -> int:
 	return int(assignments.get(str(villager_id), -1))
 

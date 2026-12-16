@@ -408,6 +408,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_auto_staff.connect(func() -> void:
+		var placed: int = workplace_system.auto_staff()
+		EventBus.notify("%d idle villager(s) sent to empty workplaces." % placed if placed > 0 else "No idle villagers or no workplace needs staff.", GameEnums.NotificationKind.SUCCESS if placed > 0 else GameEnums.NotificationKind.INFO))
 	EventBus.day_passed.connect(growth_system.on_day_passed)
 	EventBus.day_passed.connect(func(_d: Variant = null, _s: Variant = null, _y: Variant = null) -> void:
 		world_manager.regrow_trees(0.02, _regrow_rng))

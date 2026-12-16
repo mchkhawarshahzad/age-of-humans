@@ -69,6 +69,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_select_soldiers.emit()
 		KEY_HOME:
 			EventBus.command_center_keep.emit()
+		KEY_J:
+			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:
 			EventBus.command_select_idle.emit()
 		KEY_1:

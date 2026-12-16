@@ -119,6 +119,12 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				"no_worker",
 				"an unstaffed workplace reports no worker"
 			)
+			var staffed: int = session.workplace_system.auto_staff()
+			a.check(staffed >= 1, "auto-staff puts an idle villager into an empty workplace")
+			a.check(
+				String(session.workplace_system.get_stop_reason(bakery.id).get("kind", "")) != "no_worker",
+				"the staffed workplace no longer lacks a worker"
+			)
 
 	# Eating: bread first, then food.
 	resources.debit("food", resources.get_quantity("food"), "test:clear_food")
