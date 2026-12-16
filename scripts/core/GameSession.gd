@@ -40,6 +40,8 @@ var villagers_lost: int = 0
 var _stock_yesterday: Dictionary = {}
 ## When on, damaged buildings are repaired each dawn while 20 stone stays in reserve (toggle: U).
 var auto_repair: bool = false
+## Barracks keep training idle villagers until this many soldiers exist ([ and ] change it by 5).
+var soldier_target: int = 0
 const AUTO_REPAIR_RESERVE: int = 20
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
@@ -451,6 +453,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_soldier_target.connect(func(delta: int) -> void:
+		soldier_target = clampi(soldier_target + delta, 0, 60)
+		EventBus.notify("Soldier target: %d." % soldier_target if soldier_target > 0 else "Soldier target: off.", GameEnums.NotificationKind.INFO))
 	EventBus.command_open_main_menu.connect(func() -> void:
 		if main_menu != null:
 			hud.menu_button.button_pressed = false
@@ -874,6 +879,26 @@ func ending_extras() -> Dictionary:
 	}
 
 
+## Trains idle villagers at finished barracks until the soldier target is met
+## (at most five a day). Returns how many were trained.
+func auto_recruit() -> int:
+	if soldier_target <= 0:
+		return 0
+	var barracks: Array[int] = []
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "barracks" and instance.is_complete():
+			barracks.append(instance.id)
+	if barracks.is_empty():
+		return 0
+	var trained: int = 0
+	while trained < 5 and military_system.get_soldier_ids().size() < soldier_target:
+		var result: Dictionary = military_system.train_from_idle(barracks[trained % barracks.size()], false)
+		if not bool(result.get("ok", false)):
+			break
+		trained += 1
+	return trained
+
+
 func campaign_status_text() -> String:
 	if not campaign.is_running():
 		return ""
@@ -965,6 +990,9 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 		"wood": resource_manager.get_quantity("wood"),
 		"stone": resource_manager.get_quantity("stone"),
 		"gold": resource_manager.get_quantity("gold")}
+	var recruited: int = auto_recruit()
+	if recruited > 0:
+		EventBus.notify("Barracks trained %d soldier(s) (target %d)." % [recruited, soldier_target], GameEnums.NotificationKind.SUCCESS)
 	_check_campaign_goal()
 	if achievements != null:
 		for line: String in achievements.evaluate(milestone_snapshot()):
@@ -1373,7 +1401,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1466,6 +1494,7 @@ func restore_state(state: Dictionary) -> bool:
 		if typeof(toggles) == TYPE_DICTIONARY:
 			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
+			soldier_target = clampi(int((toggles as Dictionary).get("soldier_target", 0)), 0, 60)
 		_bookmarks_from_array(events_state.get("bookmarks", []))
 		campaign.active = int(events_state.get("campaign_active", -1))
 		var rival_state: Variant = events_state.get("rival", {})

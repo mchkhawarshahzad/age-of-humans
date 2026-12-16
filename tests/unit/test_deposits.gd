@@ -463,3 +463,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.apply_start_resources(0)
 	a.check(session.resource_manager.get_quantity("wood") <= wood_start / 2 + 1, "a poor start halves the wood")
 	session.start_new_game(1)
+
+	a.section("Soldier target")
+	EventBus.command_soldier_target.emit(5)
+	EventBus.command_soldier_target.emit(5)
+	a.equal(session.soldier_target, 10, "the bracket keys raise the target by 5")
+	EventBus.command_soldier_target.emit(-50)
+	a.equal(session.soldier_target, 0, "the target never goes below zero")
+	session.soldier_target = 5
+	a.equal(session.auto_recruit(), 0, "no recruiting without a finished barracks")
+	var target_save: Dictionary = session.serialize()
+	a.equal(int(target_save["events"]["toggles"]["soldier_target"]), 5, "the target is saved")
+	session.soldier_target = 0
