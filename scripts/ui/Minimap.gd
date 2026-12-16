@@ -9,6 +9,7 @@ var grid: GridManager = null
 var camera_controller: CameraController = null
 var building_manager: BuildingManager = null
 var season_tint: Color = Color.WHITE
+var military_system: MilitarySystem = null
 var _panning: bool = false
 
 
@@ -114,6 +115,13 @@ func _draw() -> void:
 				Color("#d7c28a") if instance.is_complete() else Color("#a47c4a"),
 				true
 			)
+	if military_system != null:
+		for id: Variant in military_system.enemies.keys():
+			var raider: Raider = military_system.enemies[id] as Raider
+			if raider == null:
+				continue
+			var spot: Vector2 = map_rect.position + Vector2(grid.world_to_cell(raider.position)) * scale
+			draw_rect(Rect2(spot - Vector2(1.5, 1.5), Vector2(3.5, 3.5)), Color("#e0392d"))
 	if camera_controller != null:
 		var view_rect: Rect2 = _camera_view_rect(map_rect)
 		draw_rect(view_rect, Color(0.95, 0.85, 0.55, 0.08), true)

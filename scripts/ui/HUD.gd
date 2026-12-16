@@ -1175,7 +1175,7 @@ func refresh() -> void:
 	_update_building_panel()
 	_update_placement_status()
 	var now: int = Time.get_ticks_msec()
-	if now - _last_minimap_refresh > 750:
+	if now - _last_minimap_refresh > (250 if military_system != null and military_system.get_enemy_count() > 0 else 750):
 		_last_minimap_refresh = now
 		minimap.refresh()
 
@@ -1629,6 +1629,8 @@ func _update_idle_button() -> void:
 
 func set_military_system(system: MilitarySystem) -> void:
 	military_system = system
+	if minimap != null:
+		minimap.military_system = system
 
 
 func _process(_delta: float) -> void:
