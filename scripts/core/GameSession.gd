@@ -24,6 +24,7 @@ var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
+var random_events: RandomEventSystem = null
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
 var research_system: ResearchSystem = null
@@ -273,6 +274,8 @@ func _build_systems() -> void:
 	defense_system = DefenseSystem.new()
 	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
+	random_events = RandomEventSystem.new()
+	random_events.setup(resource_manager, population_manager, building_manager)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
 	trade_system = TradeSystem.new()
@@ -410,6 +413,14 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_repair_all.connect(func() -> void:
+		var result: Dictionary = defense_system.repair_all()
+		if int(result["repaired"]) > 0:
+			EventBus.notify("Repaired %d building(s) for %d stone." % [int(result["repaired"]), int(result["stone"])], GameEnums.NotificationKind.SUCCESS)
+		elif int(result["skipped"]) > 0:
+			EventBus.notify("Not enough stone to repair.", GameEnums.NotificationKind.WARNING)
+		else:
+			EventBus.notify("Nothing needs repair.", GameEnums.NotificationKind.INFO))
 	EventBus.command_toggle_alert_pause.connect(func() -> void:
 		alert_pause = not alert_pause
 		EventBus.notify("Auto-pause on enemy sighting: ON." if alert_pause else "Auto-pause on enemy sighting: OFF.", GameEnums.NotificationKind.INFO))
@@ -612,6 +623,10 @@ func daily_report_text() -> String:
 
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	if day > 0 and random_events != null:
+		var event_text: String = random_events.on_day_passed(day)
+		if not event_text.is_empty():
+			EventBus.notify(event_text, GameEnums.NotificationKind.INFO)
 	if day > 0 and population_manager != null:
 		var low: bool = daily_report_text().ends_with("low!")
 		EventBus.notify(daily_report_text(), GameEnums.NotificationKind.WARNING if low else GameEnums.NotificationKind.INFO)

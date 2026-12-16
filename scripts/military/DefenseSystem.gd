@@ -321,6 +321,27 @@ func repair_cost(instance: BuildingInstance) -> int:
 	return maxi(1, int(ceil((max_health - instance.health) / 10.0)) * REPAIR_STONE_PER_10_HP)
 
 
+## Repairs every damaged finished building, most damaged first, until the
+## stone runs out. Returns {"repaired": int, "stone": int, "skipped": int}.
+func repair_all() -> Dictionary:
+	var damaged: Array[BuildingInstance] = []
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.is_complete() and repair_cost(instance) > 0:
+			damaged.append(instance)
+	damaged.sort_custom(func(a: BuildingInstance, b: BuildingInstance) -> bool: return a.health < b.health)
+	var repaired: int = 0
+	var spent: int = 0
+	var skipped: int = 0
+	for instance: BuildingInstance in damaged:
+		var cost: int = repair_cost(instance)
+		if repair(instance.id)["ok"]:
+			repaired += 1
+			spent += cost
+		else:
+			skipped += 1
+	return {"repaired": repaired, "stone": spent, "skipped": skipped}
+
+
 ## Restores a building to full health for stone. Returns {"ok", "reason"}.
 func repair(building_id: int) -> Dictionary:
 	var instance: BuildingInstance = building_manager.get_instance(building_id)

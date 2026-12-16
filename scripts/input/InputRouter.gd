@@ -71,6 +71,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_center_keep.emit()
 		KEY_Y:
 			EventBus.command_toggle_alert_pause.emit()
+		KEY_Z:
+			EventBus.command_repair_all.emit()
 		KEY_J:
 			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:

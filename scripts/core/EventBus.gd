@@ -51,6 +51,7 @@ signal command_gate_mode(building_id, mode)
 signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_auto_staff
+signal command_repair_all
 signal command_toggle_alert_pause
 signal command_speed_selected(speed)
 signal command_new_game
