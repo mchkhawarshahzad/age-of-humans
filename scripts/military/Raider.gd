@@ -11,6 +11,14 @@ var max_health: float = 60.0
 var kind: String = "raider"
 
 
+var _walk := WalkCycle.new()
+
+
+func _process(_delta: float) -> void:
+	if _walk.update(global_position, rotation):
+		queue_redraw()
+
+
 func set_camera_rotation(radians: float) -> void:
 	rotation = radians
 	queue_redraw()
@@ -27,12 +35,14 @@ func is_dead() -> bool:
 
 func _draw_wolf() -> void:
 	draw_circle(Vector2(1.5, 5.0), 9.0, Color(0.05, 0.05, 0.05, 0.35))
+	_walk.apply(self)
 	draw_rect(Rect2(-9.0, -3.0, 16.0, 8.0), Color("#5d5f66"))
 	draw_rect(Rect2(6.0, -6.0, 7.0, 6.0), Color("#6d7078"))
 	draw_rect(Rect2(11.0, -4.0, 4.0, 2.5), Color("#3b3d42"))
 	draw_rect(Rect2(-12.0, -2.0, 4.0, 2.0), Color("#4b4d54"))
 	draw_rect(Rect2(-7.0, 4.0, 2.5, 5.0), Color("#44464c"))
 	draw_rect(Rect2(3.0, 4.0, 2.5, 5.0), Color("#44464c"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if health < max_health:
 		draw_rect(Rect2(-8.0, -14.0, 16.0, 3.0), Color("#2a1210"))
 		draw_rect(Rect2(-8.0, -14.0, 16.0 * (health / maxf(1.0, max_health)), 3.0), Color("#d9534f"))
@@ -44,8 +54,10 @@ func _draw() -> void:
 		return
 	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.05, 0.05, 0.35))
 	var art: Texture2D = CharacterSprites.sprite("raider")
+	_walk.apply(self)
 	if art != null:
 		draw_texture_rect(art, Rect2(-20.0, -34.0, 40.0, 44.0), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if health < max_health:
 			draw_rect(Rect2(-8.0, -40.0, 16.0, 3.0), Color("#2a1210"))
 			draw_rect(Rect2(-8.0, -40.0, 16.0 * (health / maxf(1.0, max_health)), 3.0), Color("#d9534f"))
@@ -54,12 +66,13 @@ func _draw() -> void:
 	draw_rect(Rect2(-5.5, -1.5, 11.0, 9.0), Color("#3a1d1b"))
 	draw_rect(Rect2(-4.5, -1.5, 9.0, 7.5), Color("#7a2b25"))
 	draw_rect(Rect2(-5.0, 3.5, 10.0, 1.5), Color("#2b2320"))
-	draw_rect(Rect2(-4.5, 6.0, 3.5, 3.0), Color("#2b2320"))
-	draw_rect(Rect2(1.0, 6.0, 3.5, 3.0), Color("#2b2320"))
+	draw_rect(Rect2(-4.5, 6.0 + _walk.foot(-1), 3.5, 3.0), Color("#2b2320"))
+	draw_rect(Rect2(1.0, 6.0 + _walk.foot(1), 3.5, 3.0), Color("#2b2320"))
 	draw_circle(Vector2(0.0, -6.0), 4.5, Color("#c79a78"))
 	draw_rect(Rect2(-4.5, -10.5, 9.0, 4.0), Color("#4a4d52"))
 	draw_line(Vector2(7.0, -8.0), Vector2(7.0, 8.0), Color("#6b4a2e"), 2.0)
 	draw_rect(Rect2(7.0, -9.0, 5.0, 5.0), Color("#b8bcc2"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if health < max_health:
 		var width: float = 16.0
 		draw_rect(Rect2(-width * 0.5, -17.0, width, 3.0), Color("#2a1210"))

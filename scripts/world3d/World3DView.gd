@@ -1138,7 +1138,7 @@ func _pose_person(
 	var swing: float = 0.0
 	if moving:
 		rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 10.0, 0.0, 1.0))
-		rig["phase"] = float(rig["phase"]) + delta * 9.0
+		rig["phase"] = float(rig["phase"]) + delta * 9.0 * clampf(velocity.length() / 96.0, 0.4, 2.5)
 		swing = sin(float(rig["phase"])) * 0.75
 	root.rotation.y = float(rig["yaw"])
 	var body: Node3D = rig["body"] as Node3D
@@ -1205,6 +1205,10 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 	elif working:
 		wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
 	_play_clip(rig, wanted)
+	var clip_player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+	if clip_player != null:
+		# Feet keep pace with the ground: faster travel, faster stride.
+		clip_player.speed_scale = clampf(velocity.length() / 96.0, 0.5, 2.2) if moving else 1.0
 	var attach: BoneAttachment3D = rig.get("attach") as BoneAttachment3D
 	var grip: Node3D = rig.get("grip") as Node3D
 	if attach != null and grip != null and attach.is_inside_tree():

@@ -78,3 +78,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	keep_instance.health = 5.0
 	garrison.on_simulation_tick(0.1)
 	a.equal(garrison.count_in(keep_id), 0, "residents flee a badly damaged shelter")
+
+	# Walking figures animate while they travel and rest when they stop.
+	var walk := WalkCycle.new()
+	walk.update(Vector2.ZERO, 0.0)
+	walk.update(Vector2(8, 0), 0.0)
+	a.check(walk.moving and walk.phase > 0.0, "a figure that moves starts its stride")
+	a.check(walk.hop() < 0.0 and walk.facing == 1.0, "a stepping figure hops and faces its way")
+	walk.update(Vector2(0, 0), 0.0)
+	a.equal(walk.facing, -1.0, "walking left flips the figure")
+	walk.update(Vector2(0, 0), 0.0)
+	a.check(not walk.moving and walk.hop() == 0.0, "a standing figure is still")

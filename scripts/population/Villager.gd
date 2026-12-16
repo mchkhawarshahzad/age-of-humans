@@ -87,7 +87,12 @@ func get_movement_status() -> String:
 			return "Idle"
 
 
+var _walk := WalkCycle.new()
+
+
 func _process(_delta: float) -> void:
+	if _walk.update(global_position, rotation) and visible:
+		queue_redraw()
 	# Workers stay out of sight while they work inside their building.
 	var inside: bool = (
 		data != null
@@ -152,8 +157,10 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 13.0, 0.0, TAU, 24, Color("#f4d67a"), 2.0)
 	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.08, 0.05, 0.35))
 	var art: Texture2D = CharacterSprites.sprite(profession)
+	_walk.apply(self)
 	if art != null:
 		draw_texture_rect(art, Rect2(-20.0, -34.0, 40.0, 44.0), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if data != null and data.health < 35.0:
 			draw_circle(Vector2(12, -30), 2.5, Color("#d9534f"))
 		return
@@ -161,8 +168,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-5.5, -1.5, 11.0, 9.0), coat.darkened(0.28))
 	draw_rect(Rect2(-4.5, -1.5, 9.0, 7.5), coat)
 	draw_rect(Rect2(-5.0, 3.5, 10.0, 1.5), Color("#593e2a"))
-	draw_rect(Rect2(-4.5, 6.0, 3.5, 3.0), Color("#40352a"))
-	draw_rect(Rect2(1.0, 6.0, 3.5, 3.0), Color("#40352a"))
+	draw_rect(Rect2(-4.5, 6.0 + _walk.foot(-1), 3.5, 3.0), Color("#40352a"))
+	draw_rect(Rect2(1.0, 6.0 + _walk.foot(1), 3.5, 3.0), Color("#40352a"))
 	draw_circle(Vector2(0.0, -6.0), 4.5, Color("#d9b08a"))
 	draw_rect(Rect2(-4.5, -10.0, 9.0, 3.0), Color("#5b4630"))
 	draw_line(Vector2(-3.0, -9.0), Vector2(3.0, -9.0), Color("#9b7b52"), 1.0)
@@ -171,6 +178,7 @@ func _draw() -> void:
 		draw_rect(Rect2(-4.5, -10.5, 9.0, 4.0), Color("#6c7076"))
 		draw_line(Vector2(7.0, -12.0), Vector2(7.0, 9.0), Color("#6b4a2e"), 2.0)
 		draw_rect(Rect2(6.0, -15.0, 2.0, 4.0), Color("#c9ccd1"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if data != null and data.health < 35.0:
 		draw_circle(Vector2(7, -8), 2.0, Color("#d9534f"))
 
