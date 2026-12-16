@@ -133,7 +133,7 @@ func _place_deposit_clusters(
 	var ore := RandomNumberGenerator.new()
 	ore.seed = seed_value ^ 0x0BE5
 	var plan: Array = [
-		["stone", config.get_int("world.stone_clusters", 5), 300, 10, 36],
+		["stone", config.get_int("world.stone_clusters", 7), 300, 10, 36],
 		["iron", config.get_int("world.iron_clusters", 3), 300, 14, 46],
 		["gold", config.get_int("world.gold_clusters", 2), 300, 16, 56],
 	]
@@ -165,6 +165,14 @@ func _place_deposit_clusters(
 					break
 			if nodes >= 3:
 				placed_clusters += 1
+				# Open ground around the outcrop so the formation reads clearly.
+				for oy: int in range(-4, 5):
+					for ox: int in range(-4, 5):
+						var around: Vector2i = centre + Vector2i(ox, oy)
+						if _inside(around) and not stones.has(_key(around)) and trees.has(_key(around)) and Vector2(ox, oy).length() <= 3.6:
+							trees.erase(_key(around))
+							if terrain[_index(around)] == GameEnums.Terrain.FOREST:
+								terrain[_index(around)] = GameEnums.Terrain.GRASS
 
 
 ## A winding river from one map edge to the opposite one. Short fords stay

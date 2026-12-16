@@ -557,32 +557,73 @@ func _rebuild_resources() -> void:
 		(colors[kind] as Array[Color]).append(Color(tone, tone, tone))
 	for kind: String in Models3D.TREE_KINDS:
 		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind], 170.0)
-	var rock_groups: Dictionary = {"stone": [] as Array[Transform3D], "iron": [] as Array[Transform3D], "gold": [] as Array[Transform3D]}
+	_build_deposit_formations(cs)
+
+
+## Each deposit cell becomes a heap of overlapping boulders that merges with its
+## neighbours into one connected formation. Stone is pale grey; iron and gold sit
+## in dark host rock studded with rust-red or glittering ore. Heaps shrink as the
+## deposit is mined out.
+func _build_deposit_formations(cs: float) -> void:
+	var batches: Dictionary = {}
 	for key: Variant in _stones.keys():
-		var stone: ResourceNode = _stones[key] as ResourceNode
-		if stone == null or stone.is_depleted():
+		var node: ResourceNode = _stones[key] as ResourceNode
+		if node == null or node.is_depleted():
 			continue
-		var ratio_s: float = clampf(float(stone.amount) / maxf(1.0, float(stone.initial_amount)), 0.0, 1.0)
-		var group: String = stone.resource_id if rock_groups.has(stone.resource_id) else "stone"
-		# A heap of rocks that thins out as the deposit is worked.
-		var pieces: int = maxi(1, int(ceil(ratio_s * 7.0)))
-		for piece: int in range(pieces):
-			var seed_a: int = 100 + piece * 7
-			var piece_scale: float = (0.34 + 0.22 * _hash01(stone.cell.x, stone.cell.y, seed_a)) * (1.0 if group == "stone" else 0.85)
-			if piece == 0:
-				piece_scale *= 1.5
-			var spread: float = 0.0 if piece == 0 else 0.75
-			var rock_basis := Basis(Vector3.UP, _hash01(stone.cell.x, stone.cell.y, seed_a + 1) * TAU).scaled(Vector3(piece_scale, piece_scale * (0.7 + 0.5 * _hash01(stone.cell.x, stone.cell.y, seed_a + 2)), piece_scale))
-			var offset := Vector3((_hash01(stone.cell.x, stone.cell.y, seed_a + 3) - 0.5) * 2.0 * spread, 0.0, (_hash01(stone.cell.x, stone.cell.y, seed_a + 4) - 0.5) * 2.0 * spread)
-			(rock_groups[group] as Array[Transform3D]).append(
-				Transform3D(rock_basis, Vector3((float(stone.cell.x) + 0.5) * cs, 0.0, (float(stone.cell.y) + 0.5) * cs) + offset)
-			)
-	for group_id: String in rock_groups.keys():
-		var group_transforms: Array[Transform3D] = rock_groups[group_id]
+		var ore: String = node.resource_id
+		var ratio: float = clampf(float(node.amount) / maxf(1.0, float(node.initial_amount)), 0.0, 1.0)
+		var shrink: float = 0.55 + 0.45 * ratio
+		var host: String = "stone" if ore == "stone" else "dark"
+		var cx: int = node.cell.x
+		var cy: int = node.cell.y
+		var centre := Vector3((float(cx) + 0.5) * cs, 0.0, (float(cy) + 0.5) * cs)
+		# Host boulders: big, different sizes and heights.
+		for b: int in range(3):
+			var seed_b: int = 200 + b * 11
+			var width: float = (0.95 + 0.7 * _hash01(cx, cy, seed_b)) * shrink * (1.25 if b == 0 else 1.0)
+			var tall: float = 0.75 + 0.85 * _hash01(cx, cy, seed_b + 1)
+			var yaw: float = _hash01(cx, cy, seed_b + 2) * TAU
+			var lean := Basis.from_euler(Vector3((_hash01(cx, cy, seed_b + 3) - 0.5) * 0.4, yaw, (_hash01(cx, cy, seed_b + 4) - 0.5) * 0.4))
+			var spread: float = 0.0 if b == 0 else 0.7
+			var at: Vector3 = centre + Vector3((_hash01(cx, cy, seed_b + 5) - 0.5) * 2.0 * spread, -0.12, (_hash01(cx, cy, seed_b + 6) - 0.5) * 2.0 * spread)
+			_deposit_piece(batches, 1 + (cx * 7 + cy * 3 + b) % 3, host, Transform3D(lean.scaled(Vector3(width, width * tall, width)), at))
+		# Bridging boulders where the neighbouring cell also holds a deposit.
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			var other: ResourceNode = _stones.get("%d,%d" % [cx + step.x, cy + step.y], null) as ResourceNode
+			if other == null or other.is_depleted():
+				continue
+			var mid: Vector3 = centre + Vector3(float(step.x), -0.1, float(step.y)) * cs * 0.5
+			var bw: float = (0.9 + 0.5 * _hash01(cx, cy, 240 + step.x * 3 + step.y)) * shrink
+			var bridge_yaw := Basis(Vector3.UP, _hash01(cx, cy, 250 + step.x) * TAU)
+			_deposit_piece(batches, 1 + (cx + cy + step.x) % 3, host, Transform3D(bridge_yaw.scaled(Vector3(bw, bw * 0.9, bw)), mid))
+		# Ore: rusty or golden chunks heaped on and around the host rock.
+		var chunk_kind: String = "stone" if ore == "stone" else ore
+		var chunks: int = maxi(1, int(ceil(ratio * (4.0 if ore == "stone" else 9.0))))
+		for c: int in range(chunks):
+			var seed_c: int = 300 + c * 13
+			var size_c: float = (0.3 + 0.28 * _hash01(cx, cy, seed_c)) * (1.0 if ore == "stone" else 1.55)
+			var ring: float = 0.35 + 0.65 * _hash01(cx, cy, seed_c + 1)
+			var angle: float = _hash01(cx, cy, seed_c + 2) * TAU
+			var lift: float = 0.0 if ore == "stone" else 0.25 + 0.8 * _hash01(cx, cy, seed_c + 3) * (1.0 - ring * 0.5)
+			var chunk_basis := Basis(Vector3.UP, _hash01(cx, cy, seed_c + 4) * TAU).scaled(Vector3(size_c, size_c * (0.7 + 0.5 * _hash01(cx, cy, seed_c + 5)), size_c))
+			_deposit_piece(batches, 1 + c % 3, chunk_kind if ore != "stone" else "stone", Transform3D(chunk_basis, centre + Vector3(cos(angle) * ring * 0.95, lift, sin(angle) * ring * 0.95)))
+	for batch_key: String in batches.keys():
+		var parts: PackedStringArray = batch_key.split(":")
+		var group: Array[Transform3D] = batches[batch_key]
+		var mesh: Mesh = Models3D.tinted_rock(int(parts[0]), parts[1])
+		if mesh == null:
+			continue
 		var group_colors: Array[Color] = []
-		group_colors.resize(group_transforms.size())
+		group_colors.resize(group.size())
 		group_colors.fill(Color.WHITE)
-		_add_multimesh(_resource_root, Models3D.ore_mesh(group_id), group_transforms, group_colors)
+		_add_multimesh(_resource_root, mesh, group, group_colors)
+
+
+func _deposit_piece(batches: Dictionary, variant: int, kind: String, xf: Transform3D) -> void:
+	var key: String = "%d:%s" % [variant, kind]
+	if not batches.has(key):
+		batches[key] = [] as Array[Transform3D]
+	(batches[key] as Array[Transform3D]).append(xf)
 
 
 func _tree_kind(cell: Vector2i) -> String:

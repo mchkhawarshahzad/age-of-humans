@@ -429,6 +429,37 @@ static func rock_mesh() -> Mesh:
 
 
 ## Craggy mountain peak, one per mountain cell; neighbours overlap into a ridge.
+## One of three boulder shapes in a deposit palette: "stone" keeps the natural
+## grey, "dark" is a sombre grey host rock, "iron" is rust-red, "gold" glitters.
+static func tinted_rock(variant: int, kind: String, size: float = 1.7) -> Mesh:
+	var base: Mesh = nature_mesh("Rock_Medium_%d" % clampi(variant, 1, 3), size, true)
+	if base == null or kind == "stone":
+		return base if base != null else rock_mesh()
+	return cached("rock_%d_%s_%.2f" % [variant, kind, size], func() -> Mesh:
+		var copy: Mesh = base.duplicate() as Mesh
+		for surface: int in range(copy.get_surface_count()):
+			var material: Material = copy.surface_get_material(surface)
+			var tinted := StandardMaterial3D.new()
+			if material is BaseMaterial3D:
+				tinted = (material as BaseMaterial3D).duplicate() as StandardMaterial3D
+			match kind:
+				"dark":
+					tinted.albedo_color = Color("#6d6a64")
+				"iron":
+					tinted.albedo_color = Color("#b4583a")
+					tinted.metallic = 0.25
+					tinted.roughness = 0.6
+				"gold":
+					tinted.albedo_color = Color("#ffcd38")
+					tinted.metallic = 0.85
+					tinted.roughness = 0.28
+					tinted.emission_enabled = true
+					tinted.emission = Color("#7a5200")
+					tinted.emission_energy_multiplier = 0.7
+			copy.surface_set_material(surface, tinted)
+		return copy)
+
+
 ## Deposit rock tinted for its ore: rusty iron, glittering gold, plain grey stone.
 static func ore_mesh(kind: String) -> Mesh:
 	if kind == "stone":
