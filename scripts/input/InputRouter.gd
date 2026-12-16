@@ -91,6 +91,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_soldier_target.emit(-5)
 		KEY_BRACKETRIGHT:
 			EventBus.command_soldier_target.emit(5)
+		KEY_L:
+			EventBus.command_toggle_auto_bell.emit()
 		KEY_J:
 			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:

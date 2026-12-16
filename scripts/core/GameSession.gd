@@ -42,6 +42,8 @@ var _stock_yesterday: Dictionary = {}
 var auto_repair: bool = false
 ## Barracks keep training idle villagers until this many soldiers exist ([ and ] change it by 5).
 var soldier_target: int = 0
+## When on, the bell rings by itself as soon as enemies come close (toggle: L).
+var auto_bell: bool = false
 const AUTO_REPAIR_RESERVE: int = 20
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
@@ -435,6 +437,10 @@ func _connect_signals() -> void:
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	military_system.enemies_spotted.connect(_on_enemies_spotted)
 	military_system.enemies_close.connect(func() -> void:
+		if auto_bell and not garrison_system.bell_active:
+			garrison_system.ring_bell()
+			EventBus.notify("The lookouts ring the bell! Villagers take shelter.", GameEnums.NotificationKind.WARNING)
+			return
 		EventBus.notify("Enemies are close to the settlement! Ring the bell (K) now." if not garrison_system.bell_active else "Enemies are close to the settlement!", GameEnums.NotificationKind.ERROR))
 	military_system.enemy_killed.connect(func(_id: int) -> void:
 		if garrison_system.bell_active and military_system.get_enemy_count() == 0:
@@ -453,6 +459,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_toggle_auto_bell.connect(func() -> void:
+		auto_bell = not auto_bell
+		EventBus.notify("Lookouts: ON. The bell rings itself when enemies come close." if auto_bell else "Lookouts: OFF.", GameEnums.NotificationKind.INFO))
 	EventBus.command_soldier_target.connect(func(delta: int) -> void:
 		soldier_target = clampi(soldier_target + delta, 0, 60)
 		EventBus.notify("Soldier target: %d." % soldier_target if soldier_target > 0 else "Soldier target: off.", GameEnums.NotificationKind.INFO))
@@ -1401,7 +1410,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1494,6 +1503,7 @@ func restore_state(state: Dictionary) -> bool:
 		if typeof(toggles) == TYPE_DICTIONARY:
 			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
+			auto_bell = bool((toggles as Dictionary).get("auto_bell", false))
 			soldier_target = clampi(int((toggles as Dictionary).get("soldier_target", 0)), 0, 60)
 		_bookmarks_from_array(events_state.get("bookmarks", []))
 		campaign.active = int(events_state.get("campaign_active", -1))
