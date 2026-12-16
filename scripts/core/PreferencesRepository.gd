@@ -34,8 +34,20 @@ func get_locale(fallback: String = "en") -> String:
 func set_locale(code: String) -> bool:
 	if not SUPPORTED_LOCALES.has(code):
 		return false
+	return set_value("locale", code)
+
+
+func get_float(key: String, fallback: float) -> float:
+	var value: Variant = _values.get(key, fallback)
+	if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:
+		return clampf(float(value), 0.0, 1.0)
+	return fallback
+
+
+## Stores any preference key (written atomically like the locale).
+func set_value(key: String, value: Variant) -> bool:
 	var next: Dictionary = _values.duplicate(true)
-	next["locale"] = code
+	next[key] = value
 	var directory_error: Error = DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if directory_error != OK and directory_error != ERR_ALREADY_EXISTS:
 		return false

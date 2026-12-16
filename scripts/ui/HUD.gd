@@ -33,6 +33,7 @@ var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
 var slot_button: Button = null
 var help_panel: PanelContainer = null
+var sfx_source: SfxPlayer = null
 var ending_panel: PanelContainer = null
 var ending_title: Label = null
 var ending_text: Label = null
@@ -450,6 +451,24 @@ func _build_ui() -> void:
 	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	menu_column.add_child(load_button)
+	for channel: String in ["music", "effects"]:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = localization.translate("hud.volume." + channel, channel.capitalize())
+		label.custom_minimum_size = Vector2(64, 0)
+		label.add_theme_font_size_override("font_size", 12)
+		row.add_child(label)
+		var slider := HSlider.new()
+		slider.name = "Volume_" + channel
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.value = GameSettings.preferences.get_float(channel + "_level", 1.0)
+		slider.custom_minimum_size = Vector2(110, 18)
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.value_changed.connect(Callable(self, "_on_volume_changed").bind(channel))
+		row.add_child(slider)
+		menu_column.add_child(row)
 	var help_button := _make_button(localization.translate("hud.session.help", "Help [H]"), theme, false)
 	_bind_localized(help_button, "hud.session.help", "Help [H]")
 	help_button.pressed.connect(Callable(self, "_toggle_help"))
@@ -814,6 +833,21 @@ func _building_button_text(definition: BuildingDefinition) -> String:
 func _localized_resource(id: String) -> String:
 	var fallback: String = resource_manager.get_display_name(id) if resource_manager != null else id
 	return localization.translate("resource." + id, fallback)
+
+
+func _on_volume_changed(value: float, channel: String) -> void:
+	GameSettings.preferences.set_value(channel + "_level", value)
+	if sfx_source != null:
+		sfx_source.set_levels(
+			GameSettings.preferences.get_float("music_level", 1.0),
+			GameSettings.preferences.get_float("effects_level", 1.0)
+		)
+		if channel == "effects":
+			sfx_source.play("click")
+
+
+func set_sfx_player(player: SfxPlayer) -> void:
+	sfx_source = player
 
 
 func _toggle_help() -> void:

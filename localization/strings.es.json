@@ -219,6 +219,8 @@
     "objective.build_granary": "Construir un granero",
     "objective.build_bakery": "Construir una panadería",
     "objective.build_barracks": "Construir un cuartel",
-    "objective.build_tower": "Construir una torre de vigilancia"
+    "objective.build_tower": "Construir una torre de vigilancia",
+    "hud.volume.music": "Música",
+    "hud.volume.effects": "Efectos"
   }
 }

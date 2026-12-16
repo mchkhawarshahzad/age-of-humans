@@ -14,6 +14,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(sfx != null, "the session has a sound player")
 	if sfx == null:
 		return
+	sfx.set_levels(0.5, 0.25)
+	a.check(sfx.music_db < SfxPlayer.BASE_MUSIC_DB and sfx.volume_db < SfxPlayer.BASE_EFFECTS_DB, "lower slider levels lower the volumes")
+	sfx.set_levels(1.0, 1.0)
 	sfx.muted = true
 	var before: int = sfx.played
 	sfx.play("hit")

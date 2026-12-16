@@ -318,6 +318,7 @@ func _build_systems() -> void:
 	sfx.name = "Sfx"
 	add_child(sfx)
 	sfx.connect_game(military_system, projectile_system)
+	hud.set_sfx_player(sfx)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()

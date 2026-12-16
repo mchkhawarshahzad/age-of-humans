@@ -13,12 +13,33 @@ var volume_db: float = -9.0
 var played: int = 0
 var music_player: AudioStreamPlayer = null
 var music_db: float = -20.0
+var music_level: float = 1.0
+var effects_level: float = 1.0
+const BASE_MUSIC_DB: float = -20.0
+const BASE_EFFECTS_DB: float = -9.0
 var _players: Array[AudioStreamPlayer] = []
 var _last_played: Dictionary = {}
 var _clock: float = 0.0
 
 
+func set_levels(music: float, effects: float) -> void:
+	music_level = clampf(music, 0.0, 1.0)
+	effects_level = clampf(effects, 0.0, 1.0)
+	music_db = BASE_MUSIC_DB + _to_db(music_level)
+	volume_db = BASE_EFFECTS_DB + _to_db(effects_level)
+	if music_player != null:
+		music_player.volume_db = music_db
+
+
+static func _to_db(level: float) -> float:
+	return -60.0 if level <= 0.001 else 20.0 * log(level) / log(10.0)
+
+
 func _ready() -> void:
+	set_levels(
+		GameSettings.preferences.get_float("music_level", 1.0),
+		GameSettings.preferences.get_float("effects_level", 1.0)
+	)
 	for _i: int in range(POOL_SIZE):
 		var player := AudioStreamPlayer.new()
 		add_child(player)

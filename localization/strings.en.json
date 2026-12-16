@@ -219,6 +219,8 @@
     "objective.build_granary": "Build a Granary",
     "objective.build_bakery": "Build a Bakery",
     "objective.build_barracks": "Build a Barracks",
-    "objective.build_tower": "Build a Watch Tower"
+    "objective.build_tower": "Build a Watch Tower",
+    "hud.volume.music": "Music",
+    "hud.volume.effects": "Effects"
   }
 }
