@@ -9,6 +9,7 @@ extends Node
 signal soldier_trained(villager_id)
 signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
+signal keep_pillaged(resource_id, amount)
 
 const SOLDIER_PROFESSION: String = "soldier"
 const CIVILIAN_PROFESSION: String = "woodcutter"
@@ -28,6 +29,8 @@ const RAIDER_COOLDOWN: float = 1.5
 const RAIDER_SPEED: float = 55.0
 const RAIDER_AGGRO_RANGE: float = 160.0
 const RAID_DISTANCE: float = 520.0
+const LOOT_PER_HIT: int = 6
+const LOOT_RESOURCES: Array[String] = ["food", "wood", "stone", "iron", "gold"]
 
 var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
@@ -193,10 +196,12 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 
 
 ## Spawns a small band on a ring around the keep. Returns the ids created.
-func spawn_raid(count: int) -> Array[int]:
+func spawn_raid(count: int, direction: float = NAN) -> Array[int]:
 	var spawned: Array[int] = []
 	var center: Vector2 = _get_keep_position()
-	var base_angle: float = float(id_generator.get_next_id() % 8) * TAU / 8.0
+	var base_angle: float = direction
+	if is_nan(base_angle):
+		base_angle = float(id_generator.get_next_id() % 8) * TAU / 8.0
 	for i: int in range(maxi(0, count)):
 		var angle: float = base_angle + float(i) * 0.35
 		var spawn_id: int = spawn_raider(center + Vector2.from_angle(angle) * RAID_DISTANCE)
@@ -345,6 +350,27 @@ func _tick_enemies(step: float) -> void:
 			raider.position = _clamp_to_world(
 				raider.position + to_goal.normalized() * RAIDER_SPEED * step
 			)
+		elif victim_id < 0 and cooldown <= 0.0:
+			# Nobody stopped them: they loot the stores at the keep.
+			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
+			_pillage()
+
+
+func _pillage() -> void:
+	if resource_manager == null:
+		return
+	var best: String = ""
+	var best_amount: int = 0
+	for resource_id: String in LOOT_RESOURCES:
+		var amount: int = resource_manager.get_quantity(resource_id)
+		if amount > best_amount:
+			best_amount = amount
+			best = resource_id
+	if best.is_empty():
+		return
+	var taken: int = mini(LOOT_PER_HIT, best_amount)
+	if resource_manager.debit(best, taken, "pillage:%d" % Time.get_ticks_usec()):
+		keep_pillaged.emit(best, taken)
 
 
 func _nearest_enemy(origin: Vector2, radius: float) -> int:

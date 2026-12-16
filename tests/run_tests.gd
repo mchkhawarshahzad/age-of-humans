@@ -25,6 +25,7 @@ const TestStorageScript = preload("res://tests/unit/test_storage.gd")
 const TestThemeScript = preload("res://tests/unit/test_theme.gd")
 const TestBuildingLifeScript = preload("res://tests/unit/test_building_life.gd")
 const TestHaulingScript = preload("res://tests/unit/test_hauling.gd")
+const TestRaidsScript = preload("res://tests/unit/test_raids.gd")
 const TestPopularityScript = preload("res://tests/unit/test_popularity.gd")
 const TestTerrainWeatherScript = preload("res://tests/unit/test_terrain_weather.gd")
 const TestView3DScript = preload("res://tests/unit/test_view3d.gd")
@@ -80,6 +81,8 @@ func _run() -> void:
 	simulation.call("set_paused", true)
 	# Older tests expect goods to appear instantly; hauling has its own test.
 	session.hauling_system.instant = true
+	# Scheduled raids would disturb older scenario tests; test_raids switches them on.
+	session.raid_system.enabled = false
 	await TestDefinitionsScript.new().run(assertions, config)
 	await TestWorldScript.new().run(assertions, session)
 	await TestVisualAssetsScript.new().run(assertions, session)
@@ -118,6 +121,7 @@ func _run() -> void:
 	TestGrowthScript.new().run(assertions, session)
 	TestHaulingScript.new().run(assertions, session)
 	TestPopularityScript.new().run(assertions, session)
+	TestRaidsScript.new().run(assertions, session)
 	TestTerrainWeatherScript.new().run(assertions, session)
 	TestView3DScript.new().run(assertions, session)
 	TestLivestockScript.new().run(assertions, session)

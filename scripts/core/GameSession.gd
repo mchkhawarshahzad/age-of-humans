@@ -23,6 +23,7 @@ var workplace_system: WorkplaceSystem = null
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
+var raid_system: RaidSystem = null
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
@@ -251,6 +252,8 @@ func _build_systems() -> void:
 		grid
 	)
 	military_system.soldier_trained.connect(_on_soldier_trained)
+	raid_system = RaidSystem.new()
+	raid_system.setup(config, military_system, population_manager, resource_manager)
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	military_system.villager_killed.connect(_on_villager_killed)
 
@@ -337,6 +340,7 @@ func _connect_signals() -> void:
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
+	EventBus.day_passed.connect(raid_system.on_day_passed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
 
@@ -374,6 +378,7 @@ func start_new_game(seed_value: int) -> bool:
 		return false
 	workplace_system.reset_state()
 	growth_system.reset()
+	raid_system.reset()
 	weather_system.reset(seed_value)
 	popularity_system.reset()
 	var initial_camera: Dictionary = {
@@ -704,6 +709,7 @@ func serialize() -> Dictionary:
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
 		"military": military_system.serialize(),
+		"raids": raid_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"weather": weather_system.serialize(),
@@ -757,6 +763,11 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var raid_state: Variant = state.get("raids", {})
+	if typeof(raid_state) == TYPE_DICTIONARY:
+		raid_system.restore(raid_state)
+	else:
+		raid_system.reset()
 	var weather_state: Variant = state.get("weather", {})
 	weather_system.reset(world_manager.seed_value)
 	if typeof(weather_state) == TYPE_DICTIONARY:
