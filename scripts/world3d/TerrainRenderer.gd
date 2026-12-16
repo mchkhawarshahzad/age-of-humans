@@ -40,6 +40,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D detail : filter_linear_mipmap, repeat_enable;
 uniform float strength = 1.0;
+uniform float snow = 0.0;
 uniform float near_size = 3.0;
 uniform float far_size = 19.0;
 """ + SHORE_GLSL + """
@@ -82,6 +83,11 @@ void fragment() {
 	// Lake bed: sand sinking into blue-green silt.
 	vec3 bed = mix(sand * 0.85, vec3(0.10, 0.30, 0.38), smoothstep(0.0, 0.55, depth));
 	col = mix(col, bed, smoothstep(0.0, 0.04, depth));
+	// Winter: patchy snow on dry land, thinner under the trees and on yards.
+	float snow_cover = snow * smoothstep(0.02, -0.03, depth) * (1.0 - sand_mix * 0.85);
+	snow_cover *= clamp(1.0 - canopy * 0.55 - yard * 0.5 - rubble * 0.4, 0.0, 1.0);
+	snow_cover *= 0.45 + 0.75 * vnoise(p * 2.2) + 0.25 * vnoise(p * 9.0);
+	col = mix(col, vec3(0.88, 0.92, 0.97) * (0.94 + 0.08 * vnoise(p * 17.0)), clamp(snow_cover, 0.0, 0.8));
 	ALBEDO = col;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.05;
@@ -186,6 +192,11 @@ func _materials() -> void:
 
 ## Rebuilds the mask: R water, G trodden yards, B deposit rubble. Cheap enough to
 ## run whenever buildings or deposits change.
+func set_snow(amount: float) -> void:
+	if _ground_material != null:
+		_ground_material.set_shader_parameter("snow", clampf(amount, 0.0, 1.0))
+
+
 func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictionary, rubble_cells: Dictionary, forest_cells: Dictionary = {}) -> void:
 	var w: int = _grid_size.x
 	var h: int = _grid_size.y

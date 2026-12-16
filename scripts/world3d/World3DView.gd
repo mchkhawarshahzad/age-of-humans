@@ -21,6 +21,8 @@ var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
 var _deposit_marks: Node3D = null
 var _range_ring: MeshInstance3D = null
+var _snow: float = 0.0
+var _snow_target: float = 0.0
 var _marks_ore: String = ""
 var _marks_dirty: bool = false
 var _mark_material: StandardMaterial3D = null
@@ -169,6 +171,10 @@ func set_buildings(instances: Array[BuildingInstance]) -> void:
 
 func set_selected_building(building_id: int) -> void:
 	_selected_building_id = building_id
+
+
+func set_snow_target(amount: float) -> void:
+	_snow_target = clampf(amount, 0.0, 1.0)
 
 
 func set_tint(tint: Color) -> void:
@@ -411,6 +417,7 @@ func _rebuild_terrain() -> void:
 				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
 			)
 	_renderer.build(grid.size, cs, corner_colors)
+	_renderer.set_snow(_snow)
 	_rebuild_masks()
 	_rebuild_decor()
 
@@ -844,6 +851,10 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_update_sun()
+	if not is_equal_approx(_snow, _snow_target):
+		_snow = move_toward(_snow, _snow_target, delta * 0.25)
+		if _renderer != null:
+			_renderer.set_snow(_snow)
 	if _dirty_masks and not _dirty_terrain and _resource_cooldown <= 0.0:
 		_rebuild_masks()
 	if _dirty_terrain:
