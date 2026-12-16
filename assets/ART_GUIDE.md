@@ -56,6 +56,13 @@ import them; each file replaces its procedural stand-in:
 
 - `assets/models/<building id>.glb` — e.g. `house.glb`, `keep.glb`, `farm.glb`.
   Model origin at the ground centre of the footprint, 2 units per cell, front towards +Z.
-- Trees, people and rocks currently use the procedural models only.
+- `tree_oak.glb`, `tree_pine.glb`, `tree_birch.glb`, `tree_dead.glb` (or one `tree.glb` for
+  all kinds), `rock.glb`, `grass_tuft.glb` — the first mesh in the file is used, with its own
+  materials, and drawn as thousands of instances. Origin at the base; keep them low-poly
+  (a few hundred triangles) and 1 unit ≈ half a cell; trees ~4–6 units tall.
+- People: `villager.glb` for everyone, `villager_<profession>.glb` (e.g. `villager_farmer.glb`),
+  `soldier.glb`, `raider.glb`. About 1.8 units tall, feet at the origin, facing +Z. If the file has
+  an AnimationPlayer, clips named `idle`, `walk` and `work` are played automatically.
+  Selection ring and carried sack are still added by the game.
 
 Press F3 (or Menu → 3D View) to switch between the 3D and flat 2D views.

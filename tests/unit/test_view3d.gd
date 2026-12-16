@@ -12,7 +12,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	# Models.
 	for kind: String in Models3D.TREE_KINDS:
-		var mesh: ArrayMesh = Models3D.tree_mesh(kind)
+		var mesh: Mesh = Models3D.tree_mesh(kind)
 		a.check(mesh != null and mesh.get_surface_count() == 1, "%s tree has a mesh" % kind)
 	a.check(Models3D.rock_mesh().get_surface_count() == 1, "rock has a mesh")
 	for profession: String in ["woodcutter", "farmer", "builder", "soldier", "baker", "raider", "merchant"]:

@@ -2,7 +2,8 @@ class_name Models3D
 extends RefCounted
 
 ## Procedural low-poly models. Drop a glTF at res://assets/models/<id>.glb to
-## replace any of them (building ids, "villager", "tree_oak", ...).
+## replace any of them: building ids, "tree_oak/pine/birch/dead" (or "tree"),
+## "rock", "grass_tuft", "villager_<profession>" / "villager", "soldier", "raider".
 
 const CELL: float = 2.0
 const TREE_KINDS: Array[String] = ["oak", "pine", "birch", "dead"]
@@ -33,9 +34,52 @@ static func authored(id: String) -> Node3D:
 	return null
 
 
+## Mesh (with its own materials) of the first mesh inside an authored model, or
+## null. Used for trees, rocks and tufts, which are drawn as MultiMesh batches.
+static func authored_mesh(ids: Array) -> Mesh:
+	for id: Variant in ids:
+		var key: String = "glb_" + String(id)
+		if _mesh_cache.has(key):
+			if _mesh_cache[key] != null:
+				return _mesh_cache[key] as Mesh
+			continue
+		var model: Node3D = authored(String(id))
+		var found: Mesh = null
+		if model != null:
+			found = _first_mesh(model)
+			model.free()
+		_mesh_cache[key] = found
+		if found != null:
+			return found
+	return null
+
+
+static func _first_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return (node as MeshInstance3D).mesh
+	for child: Node in node.get_children():
+		var mesh: Mesh = _first_mesh(child)
+		if mesh != null:
+			return mesh
+	return null
+
+
+static func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child: Node in node.get_children():
+		var found: AnimationPlayer = _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
 # --- trees and rocks --------------------------------------------------------
 
-static func tree_mesh(kind: String) -> ArrayMesh:
+static func tree_mesh(kind: String) -> Mesh:
+	var custom: Mesh = authored_mesh(["tree_" + kind, "tree"])
+	if custom != null:
+		return custom
 	return cached("tree_" + kind, func() -> ArrayMesh: return _build_tree(kind))
 
 
@@ -69,7 +113,10 @@ static func _build_tree(kind: String) -> ArrayMesh:
 	return LowPoly.finish(st)
 
 
-static func rock_mesh() -> ArrayMesh:
+static func rock_mesh() -> Mesh:
+	var custom: Mesh = authored_mesh(["rock"])
+	if custom != null:
+		return custom
 	return cached("rock", func() -> ArrayMesh:
 		var st: SurfaceTool = LowPoly.begin()
 		LowPoly.sphere(st, Vector3(0, 0.45, 0), 0.9, Color("#9b9a90"), Vector3(1.1, 0.7, 0.95), 4, 7)
@@ -78,7 +125,10 @@ static func rock_mesh() -> ArrayMesh:
 		return LowPoly.finish(st))
 
 
-static func grass_tuft_mesh() -> ArrayMesh:
+static func grass_tuft_mesh() -> Mesh:
+	var custom: Mesh = authored_mesh(["grass_tuft"])
+	if custom != null:
+		return custom
 	return cached("tuft", func() -> ArrayMesh:
 		var st: SurfaceTool = LowPoly.begin()
 		for i: int in range(4):
@@ -161,7 +211,31 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	rig["body"] = body
 	rig["sack"] = sack
 	rig["ring"] = ring
+	_apply_authored_person(rig, profession)
 	return rig
+
+
+## Swaps the procedural figure for an authored model when one exists. The
+## procedural limbs stay as hidden pivots so posing code keeps working.
+static func _apply_authored_person(rig: Dictionary, profession: String) -> void:
+	var model: Node3D = null
+	for id: String in ["villager_" + profession, profession, "villager"]:
+		if profession == "raider" and id == "villager":
+			continue
+		model = authored(id)
+		if model != null:
+			break
+	if model == null:
+		return
+	var body: Node3D = rig["body"] as Node3D
+	for child: Node in body.get_children():
+		if child != rig["sack"]:
+			(child as Node3D).visible = false
+	body.add_child(model)
+	var player: AnimationPlayer = _find_animation_player(model)
+	if player != null:
+		rig["anim"] = player
+	rig["authored"] = true
 
 
 static func _limb(

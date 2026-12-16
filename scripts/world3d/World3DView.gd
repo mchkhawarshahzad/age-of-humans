@@ -647,6 +647,8 @@ func _pose_person(
 	body.position.y = absf(sin(float(rig["phase"]))) * 0.05 if moving else 0.0
 	(rig["leg_l"] as Node3D).rotation.x = swing
 	(rig["leg_r"] as Node3D).rotation.x = -swing
+	if rig.has("anim"):
+		_play_person_animation(rig["anim"] as AnimationPlayer, moving, activity)
 	var arm_l: Node3D = rig["arm_l"] as Node3D
 	var arm_r: Node3D = rig["arm_r"] as Node3D
 	if not moving and (activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING):
@@ -657,6 +659,16 @@ func _pose_person(
 	else:
 		arm_l.rotation.x = -swing * 0.8
 		arm_r.rotation.x = swing * 0.8
+
+
+## Plays "walk", "work" or "idle" clips from an authored model when present.
+func _play_person_animation(player: AnimationPlayer, moving: bool, activity: int) -> void:
+	var wanted: String = "walk" if moving else "idle"
+	if not moving and (activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING) \
+			and player.has_animation("work"):
+		wanted = "work"
+	if player.has_animation(wanted) and player.current_animation != wanted:
+		player.play(wanted)
 
 
 func _update_ghost() -> void:
