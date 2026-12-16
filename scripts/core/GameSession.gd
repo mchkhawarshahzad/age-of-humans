@@ -25,6 +25,7 @@ var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var ending_system: EndingSystem = null
+var sfx: SfxPlayer = null
 var defense_system: DefenseSystem = null
 var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
@@ -313,6 +314,10 @@ func _build_systems() -> void:
 	hud.set_weather_system(weather_system)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
 	view3d.projectile_system = projectile_system
+	sfx = SfxPlayer.new()
+	sfx.name = "Sfx"
+	add_child(sfx)
+	sfx.connect_game(military_system, projectile_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()

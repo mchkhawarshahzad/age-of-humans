@@ -1,0 +1,19 @@
+class_name TestAudio
+extends RefCounted
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Synthesised sound effects")
+	for name: String in SfxBank.NAMES:
+		var stream: AudioStreamWAV = SfxBank.get_stream(name)
+		a.check(stream != null and stream.data.size() > 400, "sound '%s' is generated" % name)
+	a.check(SfxBank.get_stream("thud") == SfxBank.get_stream("thud"), "sounds are cached")
+	var sfx: SfxPlayer = session.sfx
+	a.check(sfx != null, "the session has a sound player")
+	if sfx == null:
+		return
+	sfx.muted = true
+	var before: int = sfx.played
+	sfx.play("hit")
+	a.equal(sfx.played, before, "muted sound player stays silent")
+	sfx.muted = false

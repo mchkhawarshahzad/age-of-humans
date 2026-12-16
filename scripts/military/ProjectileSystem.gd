@@ -14,6 +14,9 @@ var arrows: Array[Dictionary] = []
 var _next_id: int = 1
 
 
+signal arrow_fired
+
+
 func setup(military: MilitarySystem, population: PopulationManager) -> void:
 	military_system = military
 	population_manager = population
@@ -33,6 +36,7 @@ func fire(from_position: Vector2, target_kind: String, target_id: int, damage: f
 		"total": maxf(1.0, from_position.distance_to(target)),
 	})
 	_next_id += 1
+	arrow_fired.emit()
 
 
 func on_simulation_tick(step: float) -> void:
