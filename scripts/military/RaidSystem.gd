@@ -119,7 +119,8 @@ func launch_wave() -> Array[int]:
 	wave += 1
 	var count: int = planned_size()
 	var direction: float = float((wave * 3 + count) % 8) * TAU / 8.0
-	var spawned: Array[int] = military_system.spawn_raid(count, direction)
+	var archers: int = count / 4 if wave >= 3 else 0
+	var spawned: Array[int] = military_system.spawn_raid(count, direction, archers)
 	for spawn_id: int in spawned:
 		if not _active_ids.has(spawn_id):
 			_active_ids.append(spawn_id)

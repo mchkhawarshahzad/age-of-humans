@@ -49,6 +49,10 @@ const WOLF_RANGE: float = 20.0
 const WOLF_COOLDOWN: float = 1.1
 const WOLF_SPEED: float = 92.0
 const WOLF_AGGRO_RANGE: float = 280.0
+const RAIDER_ARCHER_HEALTH: float = 42.0
+const RAIDER_ARCHER_DAMAGE: float = 4.0
+const RAIDER_ARCHER_RANGE: float = 170.0
+const RAIDER_ARCHER_COOLDOWN: float = 2.2
 const RAID_DISTANCE: float = 520.0
 const LOOT_PER_HIT: int = 6
 const SIEGE_DAMAGE: float = 14.0
@@ -224,7 +228,7 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
 	raider.kind = kind
-	var full: float = WOLF_HEALTH if kind == "wolf" else RAIDER_HEALTH
+	var full: float = WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
 	raider.max_health = full
 	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
@@ -248,7 +252,7 @@ func spawn_wolves(count: int, direction: float) -> Array[int]:
 
 
 ## Spawns a small band on a ring around the keep. Returns the ids created.
-func spawn_raid(count: int, direction: float = NAN) -> Array[int]:
+func spawn_raid(count: int, direction: float = NAN, archer_count: int = 0) -> Array[int]:
 	var spawned: Array[int] = []
 	var center: Vector2 = _get_keep_position()
 	var base_angle: float = direction
@@ -256,7 +260,8 @@ func spawn_raid(count: int, direction: float = NAN) -> Array[int]:
 		base_angle = float(id_generator.get_next_id() % 8) * TAU / 8.0
 	for i: int in range(maxi(0, count)):
 		var angle: float = base_angle + float(i) * 0.35
-		var spawn_id: int = spawn_raider(center + Vector2.from_angle(angle) * RAID_DISTANCE)
+		var kind: String = "raider_archer" if i >= count - archer_count and count > 1 else "raider"
+		var spawn_id: int = spawn_raider(center + Vector2.from_angle(angle) * RAID_DISTANCE, -1, -1.0, kind)
 		if spawn_id > 0:
 			spawned.append(spawn_id)
 	return spawned
@@ -432,9 +437,10 @@ func _tick_enemies(step: float) -> void:
 		if raider == null:
 			continue
 		var wolf: bool = raider.kind == "wolf"
-		var attack_range: float = WOLF_RANGE if wolf else RAIDER_RANGE
-		var attack_cooldown: float = WOLF_COOLDOWN if wolf else RAIDER_COOLDOWN
-		var attack_damage: float = WOLF_DAMAGE if wolf else RAIDER_DAMAGE
+		var shooter: bool = raider.kind == "raider_archer"
+		var attack_range: float = WOLF_RANGE if wolf else (RAIDER_ARCHER_RANGE if shooter else RAIDER_RANGE)
+		var attack_cooldown: float = WOLF_COOLDOWN if wolf else (RAIDER_ARCHER_COOLDOWN if shooter else RAIDER_COOLDOWN)
+		var attack_damage: float = WOLF_DAMAGE if wolf else (RAIDER_ARCHER_DAMAGE if shooter else RAIDER_DAMAGE)
 		var speed: float = WOLF_SPEED if wolf else RAIDER_SPEED
 		var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
 		_enemy_cooldowns[enemy_id] = cooldown
@@ -447,7 +453,10 @@ func _tick_enemies(step: float) -> void:
 			if cooldown <= 0.0:
 				_enemy_cooldowns[enemy_id] = attack_cooldown
 				attack_performed.emit("raider", enemy_id, goal)
-				damage_villager(victim_id, attack_damage)
+				if shooter and projectiles != null:
+					projectiles.fire(raider.position, "villager", victim_id, attack_damage)
+				else:
+					damage_villager(victim_id, attack_damage)
 			continue
 		if to_goal.length() > attack_range:
 			var advance: Vector2 = to_goal.normalized() * speed * step

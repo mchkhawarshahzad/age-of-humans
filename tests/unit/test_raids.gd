@@ -71,4 +71,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(stock_wolf_after >= stock_wolf_before - 1, "wolves do not loot the keep")
 	for id: Variant in military.enemies.keys():
 		military.kill_enemy(int(id))
+	# Later waves bring archers who shoot from a distance.
+	var band: Array[int] = military.spawn_raid(4, 0.0, 2)
+	var shooters: int = 0
+	for id: int in band:
+		if military.get_enemy(id).kind == "raider_archer":
+			shooters += 1
+	a.equal(shooters, 2, "a raid can include archers")
+	a.check(military.get_enemy(band[3]).max_health == MilitarySystem.RAIDER_ARCHER_HEALTH, "raider archers are frailer")
+	for id: Variant in military.enemies.keys():
+		military.kill_enemy(int(id))
 	raids.enabled = was_enabled
