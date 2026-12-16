@@ -291,6 +291,51 @@ func _ground_color_for(value: int) -> Color:
 	return definition.color
 
 
+const GROUND_SHADER: String = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D detail : filter_linear_mipmap, repeat_enable;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float strength = 1.0;
+uniform float near_size = 3.0;
+uniform float far_size = 19.0;
+varying vec3 world_pos;
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 uv = world_pos.xz;
+	vec3 far_tex = texture(detail, uv / far_size).rgb;
+	vec3 near_tex = texture(detail, uv / near_size + vec2(0.37, 0.11)).rgb;
+	vec3 grain = clamp(mix(far_tex, near_tex, 0.5) * 2.0, 0.45, 1.55);
+	ALBEDO = COLOR.rgb * tint.rgb * mix(vec3(1.0), grain, strength);
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.05;
+}
+"""
+const GROUND_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
+static var _ground_shader: Shader = null
+
+
+## Ground material: vertex colours multiplied by a tiling detail texture sampled
+## at two scales. Replace assets/terrain3d/ground_detail.png to restyle it.
+static func ground_material(tint: Color) -> ShaderMaterial:
+	if _ground_shader == null:
+		_ground_shader = Shader.new()
+		_ground_shader.code = GROUND_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = _ground_shader
+	material.set_shader_parameter("tint", tint)
+	var texture: Texture2D = null
+	if ResourceLoader.exists(GROUND_TEXTURE):
+		texture = load(GROUND_TEXTURE) as Texture2D
+	if texture != null:
+		material.set_shader_parameter("detail", texture)
+	else:
+		material.set_shader_parameter("strength", 0.0)
+	return material
+
+
 func _rebuild_terrain() -> void:
 	_dirty_terrain = false
 	if grid == null or _terrain.is_empty() or terrain_definitions.is_empty():
@@ -341,6 +386,7 @@ func _rebuild_terrain() -> void:
 	_ground = MeshInstance3D.new()
 	_ground.name = "Ground"
 	_ground.mesh = LowPoly.finish(st)
+	_ground.material_override = ground_material(Color.WHITE)
 	add_child(_ground)
 	# Surrounding ground so the map edge does not float in the void.
 	var rim := MeshInstance3D.new()
@@ -348,9 +394,7 @@ func _rebuild_terrain() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(1600.0, 1600.0)
 	rim.mesh = plane
-	var rim_material := StandardMaterial3D.new()
-	rim_material.albedo_color = Color("#46633b")
-	rim.material_override = rim_material
+	rim.material_override = ground_material(Color("#46633b"))
 	rim.position = Vector3(float(grid.size.x) * cs * 0.5, -0.06, float(grid.size.y) * cs * 0.5)
 	add_child(rim)
 	_rebuild_decor()

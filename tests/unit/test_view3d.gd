@@ -31,6 +31,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view._terrain = session.world_manager.terrain
 	view._rebuild_terrain()
 	a.check(view._ground != null and view._ground.mesh != null, "the ground mesh is built")
+	a.check(view._ground.material_override is ShaderMaterial, "the ground uses the textured shader material")
 	view._trees = session.world_manager.trees
 	view._stones = session.world_manager.stones
 	view._rebuild_resources()

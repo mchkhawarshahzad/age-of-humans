@@ -66,3 +66,11 @@ import them; each file replaces its procedural stand-in:
   Selection ring and carried sack are still added by the game.
 
 Press F3 (or Menu → 3D View) to switch between the 3D and flat 2D views.
+
+## 3D ground texture
+
+`assets/terrain3d/ground_detail.png` is a tileable, mid-grey detail texture multiplied with the
+terrain colours (it adds grain and soil patches without changing the hue). Regenerate it with
+`python3 tools/generate_ground_texture.py`, or replace it with your own seamless albedo — keep it
+mid-grey (average about 50%) so the terrain colours stay correct. It is sampled at two scales
+(about 1.5 and 9.5 cells) to hide repetition.
