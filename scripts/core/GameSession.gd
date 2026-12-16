@@ -27,6 +27,7 @@ var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
+var _stock_yesterday: Dictionary = {}
 ## When on, damaged buildings are repaired each dawn while 20 stone stays in reserve (toggle: U).
 var auto_repair: bool = false
 const AUTO_REPAIR_RESERVE: int = 20
@@ -422,6 +423,7 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	season_manager.season_changed.connect(_on_season_notice)
 	EventBus.command_toggle_auto_repair.connect(func() -> void:
 		auto_repair = not auto_repair
 		EventBus.notify("Auto-repair: ON." if auto_repair else "Auto-repair: OFF.", GameEnums.NotificationKind.INFO))
@@ -628,6 +630,26 @@ func _on_new_game() -> void:
 	_offer_granary()
 
 
+## Short seasonal advice, a harvest-time popularity lift, and a yearly summary.
+func _on_season_notice(season_id: String, year: int, _day: int) -> void:
+	if popularity_system == null or resource_manager == null:
+		return
+	match season_id:
+		"spring":
+			if year > 1:
+				EventBus.notify("Year %d begins. The village now holds %d villagers." % [year, population_manager.get_population_count()], GameEnums.NotificationKind.INFO)
+			else:
+				EventBus.notify("Spring has come. Plant crops and gather wood.", GameEnums.NotificationKind.INFO)
+		"summer":
+			EventBus.notify("Summer: long days. Store food before autumn ends.", GameEnums.NotificationKind.INFO)
+		"autumn":
+			popularity_system.popularity = clampf(popularity_system.popularity + 5.0, 0.0, 100.0)
+			popularity_system.changed.emit()
+			EventBus.notify("Harvest season! Villagers are cheerful (+5 popularity).", GameEnums.NotificationKind.SUCCESS)
+		"winter":
+			EventBus.notify("Winter is here: %d food and %d wood in store. Keep the fires burning." % [resource_manager.get_ration_total(), resource_manager.get_quantity("wood")], GameEnums.NotificationKind.WARNING)
+
+
 ## Numbers the milestone checks look at.
 func milestone_snapshot() -> Dictionary:
 	var finished: int = 0
@@ -657,6 +679,16 @@ func daily_report_text() -> String:
 
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	if not _stock_yesterday.is_empty():
+		var delta_text: String = "Since yesterday: wood %+d, stone %+d, gold %+d." % [
+			resource_manager.get_quantity("wood") - int(_stock_yesterday["wood"]),
+			resource_manager.get_quantity("stone") - int(_stock_yesterday["stone"]),
+			resource_manager.get_quantity("gold") - int(_stock_yesterday["gold"])]
+		EventBus.notify(delta_text, GameEnums.NotificationKind.INFO)
+	_stock_yesterday = {
+		"wood": resource_manager.get_quantity("wood"),
+		"stone": resource_manager.get_quantity("stone"),
+		"gold": resource_manager.get_quantity("gold")}
 	if achievements != null:
 		for line: String in achievements.evaluate(milestone_snapshot()):
 			EventBus.notify(line, GameEnums.NotificationKind.SUCCESS)

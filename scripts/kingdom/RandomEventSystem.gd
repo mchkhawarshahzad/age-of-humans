@@ -22,7 +22,7 @@ func setup(resources: ResourceManager, population: PopulationManager, buildings:
 
 
 func event_ids() -> Array[String]:
-	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest", "fever"]
+	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest", "fever", "caravan"]
 
 
 ## Daily hook. Returns the announcement text, or "" when nothing happened.
@@ -57,6 +57,10 @@ func trigger(event_id: String, day: int = 0) -> String:
 			var stolen: int = mini(gold_now, maxi(0, gold_now / 10))
 			if stolen > 0 and resource_manager.debit("gold", stolen, source):
 				text = "Thieves slipped into the village and stole %d gold." % stolen
+		"caravan":
+			var sold: Dictionary = _caravan_trade(source)
+			if not sold.is_empty():
+				text = "A caravan buys %d %s for %d gold." % [int(sold["amount"]), String(sold["resource"]), int(sold["gold"])]
 		"fever":
 			var sick: int = _fever()
 			if sick > 0:
@@ -79,6 +83,26 @@ func trigger(event_id: String, day: int = 0) -> String:
 		_last_event_day = day
 		last_event_id = event_id
 	return text
+
+
+## A caravan buys surplus wood, stone or iron (stock above 150) at 2 gold a
+## unit, taking up to 100. Returns {} when there is no surplus to sell.
+func _caravan_trade(source: String) -> Dictionary:
+	var best: String = ""
+	var best_amount: int = 0
+	for resource_id: String in ["wood", "stone", "iron"]:
+		var surplus: int = resource_manager.get_quantity(resource_id) - 150
+		if surplus > best_amount:
+			best = resource_id
+			best_amount = surplus
+	if best.is_empty():
+		return {}
+	var amount: int = mini(best_amount, 100)
+	var gold: int = amount * 2
+	if not resource_manager.debit(best, amount, source):
+		return {}
+	resource_manager.credit("gold", gold, source + ":gold")
+	return {"resource": best, "amount": amount, "gold": gold}
 
 
 ## Lowers the health of up to three random villagers by 25.

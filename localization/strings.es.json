@@ -2,6 +2,11 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "msg#.Year # begins. The village now holds # villagers.": "Comienza el año #. La aldea cuenta con # aldeanos.",
+    "msg#.Winter is here: # food and # wood in store. Keep the fires burning.": "Llega el invierno: # de comida y # de madera almacenadas. Mantén los fuegos encendidos.",
+    "msg.Spring has come. Plant crops and gather wood.": "Llegó la primavera. Planta cultivos y reúne madera.",
+    "msg.Summer: long days. Store food before autumn ends.": "Verano: días largos. Guarda comida antes de que acabe el otoño.",
+    "msg.Harvest season! Villagers are cheerful (+5 popularity).": "¡Temporada de cosecha! Los aldeanos están alegres (+5 de popularidad).",
     "msg#.Milestone: # villagers call this place home! +# gold.": "Hito: ¡# aldeanos llaman hogar a este lugar! +# de oro.",
     "msg#.Milestone: a settlement of # villagers! +# gold.": "Hito: ¡un asentamiento de # aldeanos! +# de oro.",
     "msg#.Milestone: a thriving town of # villagers! +# gold.": "Hito: ¡un pueblo próspero de # aldeanos! +# de oro.",
