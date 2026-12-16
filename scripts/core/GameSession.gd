@@ -483,6 +483,7 @@ func _connect_signals() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
 		EventBus.notify("Raid difficulty: %s." % RaidSystem.DIFFICULTY_NAMES[raid_system.difficulty], GameEnums.NotificationKind.INFO))
 	season_manager.season_changed.connect(_on_season_notice)
+	population_manager.population_changed.connect(func(_count: int) -> void: _check_campaign_goal())
 	military_system.enemy_killed.connect(func(_id: int) -> void:
 		enemies_defeated += 1
 		_check_campaign_goal()

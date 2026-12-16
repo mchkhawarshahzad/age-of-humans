@@ -545,13 +545,28 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(pending.size(), 2, "scenario one lists two goals")
 	a.check(not bool(pending[0]["done"]) and not session.ending_system.ended, "goals start unmet")
 	session.calendar_manager.clock.restore(40, 0.5)
-	while session.population_manager.get_population_count() < 20:
+	while session.population_manager.get_population_count() < 19:
 		session.population_manager.create_villager(-1, session.military_system.get_keep_position())
-	var done_lines: Array[Dictionary] = session.goal_lines()
-	a.check(bool(done_lines[0]["done"]) and bool(done_lines[1]["done"]), "both goal lines turn complete")
-	session._check_campaign_goal()
+	var almost: Array[Dictionary] = session.goal_lines()
+	a.check(bool(almost[1]["done"]) and not bool(almost[0]["done"]), "the day goal is met while the population goal is not")
+	a.check(not session.ending_system.ended, "no victory with 19 villagers")
+	session.population_manager.create_villager(-1, session.military_system.get_keep_position())
 	a.check(session.ending_system.ended and session.ending_system.victory, "meeting the goals declares victory")
 	a.equal(session.campaign.completed, 1, "the scenario counts as completed")
+	session.campaign.completed = 0
+	session.start_new_game(1)
+	session.raid_system.set_difficulty(1)
+	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
+	session.raid_system.next_raid_day = session.raid_system.first_raid_day
+
+	a.section("Immediate campaign victory")
+	session.campaign.completed = 0
+	session.start_campaign(0)
+	session.campaign.persist = false
+	session.calendar_manager.clock.restore(45, 0.5)
+	while session.population_manager.get_population_count() < 20:
+		session.population_manager.create_villager(-1, session.military_system.get_keep_position())
+	a.check(session.ending_system.ended and session.ending_system.victory, "reaching the population goal wins at once, without waiting for dawn")
 	session.campaign.completed = 0
 	session.start_new_game(1)
 	session.raid_system.set_difficulty(1)
