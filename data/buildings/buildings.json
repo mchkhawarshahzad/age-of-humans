@@ -422,12 +422,12 @@
     "display_name": "Gate",
     "category": "defense",
     "footprint": [
-      1,
+      4,
       1
     ],
     "costs": {
-      "wood": 25,
-      "stone": 6
+      "wood": 100,
+      "stone": 24
     },
     "construction_time": 4.0,
     "required_workers": 1,
@@ -437,8 +437,8 @@
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
-    "description": "Your villagers walk through it; raiders must smash it. Weaker than a wall. Convert wall segments into gates from the wall card.",
-    "max_health": 90.0,
+    "description": "A four-tile gate. It opens for your villagers and soldiers, shuts when raiders come, and can be held open or closed from its card. Raiders must smash it. Convert wall segments into a gate from the wall card.",
+    "max_health": 120.0,
     "passable": true
   },
   {

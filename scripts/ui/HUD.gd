@@ -81,6 +81,8 @@ var train_archer_button: Button = null
 var rally_button: Button = null
 var gate_button: Button = null
 var gate_pair_button: Button = null
+var gate_mode_box: HBoxContainer = null
+var gate_mode_buttons: Array[Button] = []
 var defense_system: DefenseSystem = null
 var unassign_button: Button = null
 var placement_panel: PanelContainer = null
@@ -652,7 +654,7 @@ func _build_ui() -> void:
 	gate_button = Button.new()
 	gate_button.name = "ConvertGateButton"
 	gate_button.theme = theme
-	gate_button.text = "Make gate"
+	gate_button.text = "Make 4-tile gate"
 	gate_button.visible = false
 	gate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, false))
@@ -665,6 +667,25 @@ func _build_ui() -> void:
 	gate_pair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_pair_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, true))
 	defense_buttons.add_child(gate_pair_button)
+	gate_mode_box = HBoxContainer.new()
+	gate_mode_box.name = "GateModeBox"
+	gate_mode_box.add_theme_constant_override("separation", 4)
+	gate_mode_box.visible = false
+	card_column.add_child(gate_mode_box)
+	for mode: int in range(3):
+		var mode_button := Button.new()
+		mode_button.name = "GateMode%d" % mode
+		mode_button.theme = theme
+		mode_button.text = ["Auto", "Hold open", "Hold closed"][mode]
+		mode_button.tooltip_text = [
+			"Opens for villagers and soldiers, shuts when raiders come.",
+			"Stays open, but shuts automatically when raiders come.",
+			"Stays shut for everyone until you change it.",
+		][mode]
+		mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mode_button.pressed.connect(func() -> void: EventBus.command_gate_mode.emit(_selected_building_id, mode))
+		gate_mode_box.add_child(mode_button)
+		gate_mode_buttons.append(mode_button)
 	repair_button = Button.new()
 	repair_button.name = "RepairButton"
 	repair_button.theme = theme
@@ -1705,6 +1726,12 @@ func _update_building_card() -> void:
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false
+	gate_mode_box.visible = instance.definition_id == "gate" and instance.is_complete()
+	if gate_mode_box.visible:
+		for mode_index: int in range(gate_mode_buttons.size()):
+			gate_mode_buttons[mode_index].disabled = instance.gate_mode == mode_index
+		var state_text: String = "open" if instance.gate_open else "closed"
+		building_hint_label.text += "\nThe gate is %s." % state_text
 	if defense_system != null and instance.is_complete() and defense_system.levels.has(instance.definition_id):
 		var upgrade_cost: Dictionary = defense_system.upgrade_cost(instance.definition_id)
 		upgrade_button.visible = true
@@ -1720,7 +1747,6 @@ func _update_building_card() -> void:
 			]
 			upgrade_button.disabled = false
 		gate_button.visible = instance.definition_id == "wall"
-		gate_pair_button.visible = instance.definition_id == "wall"
 	if defense_system != null and instance.is_complete():
 		var repair_stone: int = defense_system.repair_cost(instance)
 		repair_button.visible = repair_stone > 0

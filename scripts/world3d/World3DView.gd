@@ -35,6 +35,7 @@ var _trees: Dictionary = {}
 var _stones: Dictionary = {}
 var _buildings: Array[BuildingInstance] = []
 var _selected_building_id: int = -1
+var _rally_flag: Node3D = null
 var _dirty_terrain: bool = false
 var _water: MeshInstance3D = null
 var _dirty_resources: bool = false
@@ -817,7 +818,7 @@ func _rebuild_buildings() -> void:
 		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
 		if definition == null:
 			continue
-		var signature: String = "%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id)]
+		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), 1 if instance.gate_open else 0]
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty() and String(entry["signature"]) == signature:
 			continue
@@ -838,7 +839,7 @@ func defense_level(definition_id: String) -> int:
 
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
-	var built: Dictionary = Models3D.build_building(instance.definition_id, cells, defense_level(instance.definition_id), instance.rotation)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, cells, defense_level(instance.definition_id), instance.rotation, instance.gate_open)
 	var model: Node3D = built["root"] as Node3D
 	var holder := Node3D.new()
 	holder.name = "B%d" % instance.id
@@ -898,6 +899,7 @@ func _animate_buildings() -> void:
 			if working:
 				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
 				Models3D.animate_smoke(smoke, _time, dusty)
+	_update_rally_flag()
 	# Highlight the selected building.
 	var selected: Dictionary = _building_nodes.get(_selected_building_id, {})
 	if selected.is_empty():
@@ -915,6 +917,26 @@ func _animate_buildings() -> void:
 	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+## A red pennant marks the selected building's rally point.
+func _update_rally_flag() -> void:
+	if _rally_flag == null:
+		_rally_flag = Node3D.new()
+		_rally_flag.name = "RallyFlag"
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.cylinder(st, Vector3.ZERO, 0.06, 2.2, 5, Color("#5a4630"))
+		LowPoly.box(st, Vector3(0.38, 1.85, 0), Vector3(0.75, 0.5, 0.04), Color("#c0392b"))
+		_rally_flag.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
+		_rally_flag.visible = false
+		add_child(_rally_flag)
+	if military_system == null or not military_system.has_rally(_selected_building_id):
+		_rally_flag.visible = false
+		return
+	var point: Vector2 = military_system.rally_points[_selected_building_id]
+	_rally_flag.visible = true
+	_rally_flag.position = Vector3(point.x * S, 0.0, point.y * S)
+	_rally_flag.rotation.y = sin(_time * 2.0) * 0.12
 
 
 func _sync_people(delta: float) -> void:

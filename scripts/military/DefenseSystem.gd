@@ -44,6 +44,8 @@ func setup(
 
 func reset() -> void:
 	_cooldowns.clear()
+	_gate_solid.clear()
+	_gate_linger.clear()
 	levels = {"wall": 1, "gate": 1, "tower": 1}
 
 
@@ -111,42 +113,123 @@ func restore(state: Dictionary) -> void:
 		instance.health = minf(instance.health, building_manager.max_health_of(instance.definition_id))
 
 
-## Turns a wall into a gate (optionally its neighbour along the wall too).
-func convert_to_gates(wall_id: int, include_neighbour: bool) -> Dictionary:
+const GATE_LENGTH: int = 4
+const GATE_AUTO: int = 0
+const GATE_OPEN: int = 1
+const GATE_CLOSED: int = 2
+const GATE_NEAR_CELLS: float = 1.8
+const GATE_LINGER: float = 1.2
+
+var _gate_solid: Dictionary = {}
+var _gate_linger: Dictionary = {}
+
+
+## Turns the selected wall and its neighbours into one four-tile gate. The window
+## may take free grass beside the wall; `include_neighbour` is kept for old callers.
+func convert_to_gates(wall_id: int, _include_neighbour: bool = true) -> Dictionary:
 	var wall: BuildingInstance = building_manager.get_instance(wall_id)
 	if wall == null or wall.definition_id != "wall" or not wall.is_complete():
 		return {"ok": false, "reason": "Select a finished wall segment."}
-	var targets: Array[BuildingInstance] = [wall]
 	var axis: int = _wall_axis(wall.origin)
-	if include_neighbour:
-		var step: Vector2i = Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
-		var neighbour: BuildingInstance = building_manager.get_at_cell(wall.origin + step)
-		if neighbour == null or neighbour.definition_id != "wall" or not neighbour.is_complete():
-			neighbour = building_manager.get_at_cell(wall.origin - step)
-		if neighbour == null or neighbour.definition_id != "wall" or not neighbour.is_complete():
-			return {"ok": false, "reason": "No neighbouring wall segment to convert."}
-		targets.append(neighbour)
+	var step: Vector2i = Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
 	var gate_def: BuildingDefinition = building_manager.get_definition("gate")
-	var cost: Dictionary = {}
-	for resource_id: Variant in gate_def.costs.keys():
-		cost[String(resource_id)] = int(gate_def.costs[resource_id]) * targets.size()
-	if not resource_manager.can_afford(cost):
+	if not resource_manager.can_afford(gate_def.costs):
 		return {"ok": false, "reason": "A gate costs %s." % _cost_text(gate_def.costs)}
-	var transaction := ResourceTransaction.create("convert_gate:%d:%d" % [wall_id, Time.get_ticks_usec()], "Gate conversion")
-	for resource_id: Variant in cost.keys():
-		transaction.add_debit(String(resource_id), int(cost[resource_id]))
-	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
-		return {"ok": false, "reason": "Not enough resources."}
-	var converted: int = 0
-	for target: BuildingInstance in targets:
-		var origin: Vector2i = target.origin
-		building_manager.remove_building(target.id)
+	# Try the four windows of four cells that contain the selected wall, nearest first.
+	for shift: int in [0, 1, 2, 3]:
+		var start: Vector2i = wall.origin - step * shift
+		var removable: Array[int] = []
+		var fits: bool = true
+		for k: int in range(GATE_LENGTH):
+			var cell: Vector2i = start + step * k
+			var occupant: BuildingInstance = building_manager.get_at_cell(cell)
+			if occupant == null:
+				continue
+			if occupant.definition_id == "wall" and occupant.is_complete():
+				removable.append(occupant.id)
+			else:
+				fits = false
+				break
+		if not fits:
+			continue
+		var removed: Array[Dictionary] = []
+		for id: int in removable:
+			var old: BuildingInstance = building_manager.get_instance(id)
+			removed.append({"origin": old.origin, "health": old.health})
+			building_manager.remove_building(id)
+		if not bool(building_manager.validate_placement("gate", start, axis, true).get("ok", false)):
+			_restore_walls(removed)
+			continue
+		var transaction := ResourceTransaction.create("convert_gate:%d:%d" % [wall_id, Time.get_ticks_usec()], "Gate conversion")
+		for resource_id: Variant in gate_def.costs.keys():
+			transaction.add_debit(String(resource_id), int(gate_def.costs[resource_id]))
+		if not bool(resource_manager.try_apply(transaction).get("ok", false)):
+			_restore_walls(removed)
+			return {"ok": false, "reason": "Not enough resources."}
 		var gate: BuildingInstance = building_manager.add_building(
-			"gate", origin, axis, GameEnums.BuildingState.COMPLETE, true, 1.0
+			"gate", start, axis, GameEnums.BuildingState.COMPLETE, true, 1.0, -1, true
 		)
 		if gate != null:
-			converted += 1
-	return {"ok": converted > 0, "reason": "" if converted > 0 else "Could not place the gate.", "count": converted}
+			return {"ok": true, "reason": "", "count": 1, "id": gate.id}
+		_restore_walls(removed)
+	return {"ok": false, "reason": "A gate needs four clear tiles in a row along the wall."}
+
+
+func _restore_walls(removed: Array[Dictionary]) -> void:
+	for entry: Dictionary in removed:
+		var back: BuildingInstance = building_manager.add_building(
+			"wall", entry["origin"], 0, GameEnums.BuildingState.COMPLETE, true, 1.0
+		)
+		if back != null:
+			back.health = float(entry["health"])
+
+
+func set_gate_mode(gate_id: int, mode: int) -> bool:
+	var gate: BuildingInstance = building_manager.get_instance(gate_id)
+	if gate == null or gate.definition_id != "gate":
+		return false
+	gate.gate_mode = clampi(mode, GATE_AUTO, GATE_CLOSED)
+	return true
+
+
+## Opens, closes and seals gates. Raiders force every gate shut; otherwise an
+## automatic gate swings open for nearby villagers and soldiers.
+func update_gates(step: float) -> void:
+	var enemies_near: bool = military_system.get_enemy_count() > 0
+	var villagers: Array[Villager] = military_system.population_manager.get_all_nodes() if military_system.population_manager != null else []
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "gate" or not instance.is_complete():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition("gate")
+		var footprint: Vector2i = instance.get_footprint(definition)
+		var want_open: bool = false
+		if not enemies_near:
+			match instance.gate_mode:
+				GATE_OPEN:
+					want_open = true
+				GATE_AUTO:
+					want_open = _friend_near(instance, footprint, villagers)
+		if want_open:
+			_gate_linger[instance.id] = GATE_LINGER
+		elif instance.gate_open and not enemies_near and instance.gate_mode == GATE_AUTO:
+			var left: float = float(_gate_linger.get(instance.id, 0.0)) - step
+			_gate_linger[instance.id] = left
+			want_open = left > 0.0
+		instance.gate_open = want_open
+		# Only a gate held shut, or shut against raiders, blocks villagers too.
+		var solid: bool = instance.gate_mode == GATE_CLOSED or enemies_near
+		if bool(_gate_solid.get(instance.id, false)) != solid:
+			_gate_solid[instance.id] = solid
+			building_manager.navigation.mark_footprint(instance.origin, footprint, solid)
+
+
+func _friend_near(gate: BuildingInstance, footprint: Vector2i, villagers: Array[Villager]) -> bool:
+	var top_left: Vector2 = grid.cell_to_world_top_left(gate.origin)
+	var rect := Rect2(top_left, Vector2(footprint) * grid.cell_size).grow(grid.cell_size * GATE_NEAR_CELLS)
+	for node: Villager in villagers:
+		if rect.has_point(node.global_position):
+			return true
+	return false
 
 
 func _wall_axis(cell: Vector2i) -> int:
@@ -173,6 +256,7 @@ func _cost_text(costs: Dictionary) -> String:
 func on_simulation_tick(step: float) -> void:
 	if building_manager == null or military_system == null or step <= 0.0:
 		return
+	update_gates(step)
 	if military_system.get_enemy_count() == 0:
 		return
 	for instance: BuildingInstance in building_manager.get_all():

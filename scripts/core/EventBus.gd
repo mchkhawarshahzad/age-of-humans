@@ -45,6 +45,7 @@ signal research_completed(tech_id)
 signal command_train_villager
 signal command_train_soldier(building_id, archer)
 signal command_rally_mode(building_id)
+signal command_gate_mode(building_id, mode)
 signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_speed_selected(speed)

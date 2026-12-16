@@ -104,14 +104,37 @@ func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
 		if piece != null:
 			buildings.complete_building(piece.id)
 
-	# Walls can be converted into gates, one or two at a time.
+	# A wall converts into one four-tile gate that opens and closes by itself.
+	resources.credit("wood", mini(100, resources.get_space("wood")), "test:gate_wood")
+	resources.credit("stone", mini(24, resources.get_space("stone")), "test:gate_stone")
+	a.check(resources.get_quantity("wood") >= 100, "enough wood for a gate (storage permitting)")
 	var second: BuildingInstance = buildings.get_at_cell(start + Vector2i(1, 0))
 	var converted: Dictionary = defense.convert_to_gates(second.id, true)
-	a.check(bool(converted.get("ok", false)) and int(converted.get("count", 0)) == 2, "two walls convert into gates")
+	a.check(bool(converted.get("ok", false)), "a wall converts into a gate " + String(converted.get("reason", "")))
 	var gate_a: BuildingInstance = buildings.get_at_cell(start + Vector2i(1, 0))
 	a.check(gate_a != null and gate_a.definition_id == "gate" and gate_a.is_complete(), "the wall became a gate")
-	a.check(not session.navigation.astar.is_point_solid(start + Vector2i(1, 0)), "the gate is walkable")
+	a.check(buildings.get_at_cell(start + Vector2i(4, 0)) == gate_a, "the gate is four tiles wide")
+	a.check(buildings.get_at_cell(start + Vector2i(5, 0)).definition_id == "wall", "walls beyond the gate stay walls")
+	a.check(not session.navigation.astar.is_point_solid(start + Vector2i(1, 0)), "the gate is walkable by default")
+	defense.set_gate_mode(gate_a.id, DefenseSystem.GATE_CLOSED)
+	defense.update_gates(0.1)
+	a.check(session.navigation.astar.is_point_solid(start + Vector2i(2, 0)), "a gate held closed blocks walking")
+	a.check(not gate_a.gate_open, "a closed gate is shut")
+	defense.set_gate_mode(gate_a.id, DefenseSystem.GATE_OPEN)
+	defense.update_gates(0.1)
+	a.check(gate_a.gate_open and not session.navigation.astar.is_point_solid(start + Vector2i(2, 0)), "a gate held open lets people through")
+	session.military_system.spawn_raider(Vector2(10, 10))
+	defense.update_gates(0.1)
+	a.check(not gate_a.gate_open and session.navigation.astar.is_point_solid(start + Vector2i(2, 0)), "raiders shut even an open gate")
+	session.military_system.clear()
+	defense.set_gate_mode(gate_a.id, DefenseSystem.GATE_AUTO)
+	defense.update_gates(0.1)
+	a.check(not session.navigation.astar.is_point_solid(start + Vector2i(2, 0)), "an automatic gate is walkable once raiders are gone")
+	var gate_state: Dictionary = gate_a.serialize()
+	a.equal(int(gate_state["gate_mode"]), DefenseSystem.GATE_AUTO, "gate mode is saved")
 
+	resources.credit("stone", mini(110, resources.get_space("stone")), "test:upgrade_stone")
+	resources.credit("wood", mini(40, resources.get_space("wood")), "test:upgrade_wood")
 	# Upgrades apply to every piece of a kind at once.
 	var wall: BuildingInstance = buildings.get_at_cell(start)
 	var health_before: float = wall.health

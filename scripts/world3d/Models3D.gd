@@ -903,7 +903,7 @@ const ROOF_THATCH: Color = Color("#b9964f")
 
 
 ## Returns {"root": Node3D, "sails": Node3D or null, "smoke": Node3D or null}.
-static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0) -> Dictionary:
+static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
 	var width: float = float(cells.x) * CELL
 	var depth: float = float(cells.y) * CELL
 	var result: Dictionary = {"sails": null, "smoke": null}
@@ -972,7 +972,7 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		"tower":
 			_tower(st, width, depth, level)
 		"gate":
-			_gate(st, width, depth, level)
+			_gate(st, width, depth, level, open)
 		_:
 			_cottage(st, width, depth, Color("#c8b890"), Color("#7a5a3a"))
 	root.add_child(mesh_instance(LowPoly.finish(st)))
@@ -1428,7 +1428,7 @@ static func _tower(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
 	LowPoly.box(st, Vector3(0, 0.9, radius * 0.95), Vector3(0.9, 1.6, 0.12), Color("#4a3524"))
 
 
-static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
+static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: bool = false) -> void:
 	var stone: Color = _stone_for(level)
 	var trim: Color = _trim_for(level)
 	var length: float = maxf(w, d)
@@ -1439,9 +1439,19 @@ static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
 		LowPoly.box(st, Vector3(side * length * 0.38, 3.9, 0), Vector3(length * 0.27, 0.3, thick * 1.1), trim)
 	LowPoly.box(st, Vector3(0, 3.25, 0), Vector3(length * 0.98, 0.7, thick), trim)
 	var door: Color = [Color("#6b4a2e"), Color("#5a4a3a"), Color("#3a3f4a")][clampi(level, 1, 3) - 1]
-	LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(length * 0.5, 2.6, 0.18), door)
-	for i: int in range(3):
-		LowPoly.box(st, Vector3((float(i) - 1.0) * length * 0.16, 1.3, 0), Vector3(0.1, 2.6, 0.22), Color("#2a2018") if level < 3 else Color("#d4b25a"))
+	var bar: Color = Color("#2a2018") if level < 3 else Color("#d4b25a")
+	var span: float = length * 0.5
+	if not open:
+		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(span, 2.6, 0.18), door)
+		for i: int in range(5):
+			LowPoly.box(st, Vector3((float(i) - 2.0) * span * 0.22, 1.3, 0), Vector3(0.1, 2.6, 0.22), bar)
+		LowPoly.box(st, Vector3(0, 0.6, 0), Vector3(span, 0.12, 0.24), bar)
+		LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(span, 0.12, 0.24), bar)
+	else:
+		# Both leaves swung inward, standing at right angles to the wall.
+		for side: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(side * span * 0.5, 1.3, thick * 0.5 + span * 0.2), Vector3(0.18, 2.6, span * 0.4), door)
+		LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
 
 
 static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:

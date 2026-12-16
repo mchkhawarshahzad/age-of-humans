@@ -380,6 +380,10 @@ func _connect_signals() -> void:
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_train_soldier.connect(_on_train_soldier)
 	EventBus.command_rally_set.connect(_on_rally_set)
+	EventBus.command_gate_mode.connect(func(building_id: int, mode: int) -> void:
+		if defense_system.set_gate_mode(building_id, mode):
+			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
+		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
 	EventBus.day_passed.connect(raid_system.on_day_passed)
@@ -728,7 +732,7 @@ func _on_convert_gate(wall_id: int, include_neighbour: bool) -> void:
 	var result: Dictionary = defense_system.convert_to_gates(wall_id, include_neighbour)
 	if bool(result.get("ok", false)):
 		selection_controller.deselect_building()
-		EventBus.notify("Converted %d wall segment(s) into gates." % int(result.get("count", 1)), GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify("Wall converted into a four-tile gate.", GameEnums.NotificationKind.SUCCESS)
 	else:
 		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
