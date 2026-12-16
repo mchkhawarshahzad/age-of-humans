@@ -247,6 +247,14 @@
     "hud.trade.close": "Close [B]",
     "hud.trade.need_market": "Build a Market to trade.",
     "hud.trade.buy": "Buy",
-    "hud.trade.sell": "Sell"
+    "hud.trade.sell": "Sell",
+    "advisor.prefix": "Advisor",
+    "advisor.storage": "Build a Granary or Storage near the keep so workers have somewhere to carry goods.",
+    "advisor.homes": "My lord, your people sleep rough. Build more Houses to attract settlers.",
+    "advisor.food_low": "Food stocks are low. Staff a farm, hunter or bakery before the people starve.",
+    "advisor.tavern": "The people are restless. A Tavern or Chapel will raise their spirits.",
+    "advisor.unrest": "Popularity is dangerously low. Lower taxes, raise rations or build amenities.",
+    "advisor.defence": "Raiders will come soon. Build a Barracks, train soldiers and raise walls.",
+    "advisor.towers": "Strengthen the keep with towers and gates before the first raid."
   }
 }

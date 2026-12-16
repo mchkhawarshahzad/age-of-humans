@@ -247,6 +247,14 @@
     "hud.trade.close": "Cerrar [B]",
     "hud.trade.need_market": "Construye un mercado para comerciar.",
     "hud.trade.buy": "Comprar",
-    "hud.trade.sell": "Vender"
+    "hud.trade.sell": "Vender",
+    "advisor.prefix": "Consejero",
+    "advisor.storage": "Construye un Granero o Almacén cerca del castillo para que los trabajadores lleven los bienes.",
+    "advisor.homes": "Mi señor, su gente duerme a la intemperie. Construya más Casas para atraer colonos.",
+    "advisor.food_low": "Las reservas de comida son bajas. Ponga personal en una granja, cazador o panadería antes de que haya hambre.",
+    "advisor.tavern": "La gente está inquieta. Una Taberna o Capilla levantará su ánimo.",
+    "advisor.unrest": "La popularidad es peligrosamente baja. Baje los impuestos, suba las raciones o construya comodidades.",
+    "advisor.defence": "Los asaltantes llegarán pronto. Construya un Cuartel, entrene soldados y levante murallas.",
+    "advisor.towers": "Refuerce el castillo con torres y puertas antes de la primera incursión."
   }
 }

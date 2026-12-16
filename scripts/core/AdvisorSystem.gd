@@ -34,9 +34,32 @@ func on_day_passed(day: int, _season: Variant = null, _year: Variant = null) -> 
 		if said.has(id) or not bool(entry[1]):
 			continue
 		said[id] = true
-		EventBus.notify("Advisor: " + String(entry[2]), GameEnums.NotificationKind.INFO)
+		EventBus.notify(_prefix() + String(entry[2]), GameEnums.NotificationKind.INFO)
 		return id
 	return ""
+
+
+var _loc: LocalizationRepository = null
+
+
+func _ensure_loc() -> void:
+	if _loc != null:
+		return
+	_loc = LocalizationRepository.new()
+	_loc.setup(
+		GameSettings.preferences.get_locale(GameSettings.get_string("localization.locale", "en")),
+		GameSettings.get_string("localization.fallback_locale", "en")
+	)
+
+
+func _say(key: String, fallback: String) -> String:
+	_ensure_loc()
+	return _loc.translate("advisor." + key, fallback)
+
+
+func _prefix() -> String:
+	_ensure_loc()
+	return _loc.translate("advisor.prefix", "Advisor") + ": "
 
 
 func _count(definition_id: String) -> int:
@@ -52,17 +75,17 @@ func _rules(day: int) -> Array:
 	var food: int = resource_manager.get_ration_total()
 	return [
 		["storage", day >= 2 and _count("granary") + _count("storage") == 0,
-			"Build a Granary or Storage near the keep so workers have somewhere to carry goods."],
+			_say("storage", "Build a Granary or Storage near the keep so workers have somewhere to carry goods.")],
 		["homes", day >= 4 and people >= 6 and _count("house") < 2,
-			"My lord, your people sleep rough. Build more Houses to attract settlers."],
+			_say("homes", "My lord, your people sleep rough. Build more Houses to attract settlers.")],
 		["food_low", day >= 6 and food < 40,
-			"Food stocks are low. Staff a farm, hunter or bakery before the people starve."],
+			_say("food_low", "Food stocks are low. Staff a farm, hunter or bakery before the people starve.")],
 		["tavern", day >= 20 and people >= 12 and _count("tavern") == 0 and popularity_system.popularity < 60.0,
-			"The people are restless. A Tavern or Chapel will raise their spirits."],
+			_say("tavern", "The people are restless. A Tavern or Chapel will raise their spirits.")],
 		["unrest", day >= 10 and popularity_system.popularity < 30.0,
-			"Popularity is dangerously low. Lower taxes, raise rations or build amenities."],
+			_say("unrest", "Popularity is dangerously low. Lower taxes, raise rations or build amenities.")],
 		["defence", day >= 40 and _count("barracks") == 0,
-			"Raiders will come soon. Build a Barracks, train soldiers and raise walls."],
+			_say("defence", "Raiders will come soon. Build a Barracks, train soldiers and raise walls.")],
 		["towers", day >= 55 and _count("barracks") > 0 and raid_system.days_until_raid() > 0,
-			"Strengthen the keep with towers and gates before the first raid."],
+			_say("towers", "Strengthen the keep with towers and gates before the first raid.")],
 	]
