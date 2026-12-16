@@ -34,6 +34,8 @@ var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
 var garrison_system: GarrisonSystem = null
+## When on, the game pauses the moment villagers spot enemies (toggle: Y).
+var alert_pause: bool = false
 var _regrow_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
@@ -408,6 +410,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_toggle_alert_pause.connect(func() -> void:
+		alert_pause = not alert_pause
+		EventBus.notify("Auto-pause on enemy sighting: ON." if alert_pause else "Auto-pause on enemy sighting: OFF.", GameEnums.NotificationKind.INFO))
 	EventBus.command_auto_staff.connect(func() -> void:
 		var placed: int = workplace_system.auto_staff()
 		EventBus.notify("%d idle villager(s) sent to empty workplaces." % placed if placed > 0 else "No idle villagers or no workplace needs staff.", GameEnums.NotificationKind.SUCCESS if placed > 0 else GameEnums.NotificationKind.INFO))
@@ -878,6 +883,9 @@ func _on_enemies_spotted(kind: String, first_position: Vector2) -> void:
 	if garrison_system != null and not garrison_system.bell_active:
 		text += " Press K to ring the bell."
 	EventBus.notify(text, GameEnums.NotificationKind.WARNING)
+	if alert_pause:
+		SimulationManager.set_paused(true)
+		EventBus.notify("Game paused. Press P to resume.", GameEnums.NotificationKind.INFO)
 
 
 func _on_soldier_trained(_villager_id: int) -> void:
