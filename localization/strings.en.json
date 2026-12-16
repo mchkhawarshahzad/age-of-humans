@@ -316,6 +316,7 @@
     "msg.Raiders approach from the north-east!": "Raiders approach from the north-east!",
     "advisor.farms": "No one is producing food yet. Build a Farm, Hunting Lodge or Fishing Hut, then a Mill and Bakery.",
     "hud.food.demand": "Eating about {rate} per day; stores last {days} days.",
-    "msg.You have no soldiers.": "You have no soldiers."
+    "msg.You have no soldiers.": "You have no soldiers.",
+    "hud.train.tooltip": "Shift-click: train up to 5"
   }
 }

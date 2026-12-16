@@ -601,7 +601,12 @@ func _build_ui() -> void:
 	train_button.name = "TrainVillagerButton"
 	train_button.theme = theme
 	train_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	train_button.pressed.connect(func() -> void: EventBus.command_train_villager.emit())
+	train_button.pressed.connect(func() -> void:
+		if Input.is_key_pressed(KEY_SHIFT):
+			EventBus.command_train_villagers.emit(5)
+		else:
+			EventBus.command_train_villager.emit())
+	train_button.tooltip_text = localization.translate("hud.train.tooltip", "Shift-click: train up to 5")
 	card_buttons.add_child(train_button)
 	unassign_button = Button.new()
 	_bind_localized(unassign_button, "hud.building.unassign_workers", "Unassign Selected")

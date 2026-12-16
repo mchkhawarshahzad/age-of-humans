@@ -393,6 +393,7 @@ func _connect_signals() -> void:
 	EventBus.command_convert_gate.connect(_on_convert_gate)
 	EventBus.command_toggle_3d.connect(func() -> void: set_view_3d(not view3d.is_active()))
 	EventBus.command_train_villager.connect(_on_train_villager)
+	EventBus.command_train_villagers.connect(_on_train_villagers)
 	EventBus.command_train_soldier.connect(_on_train_soldier)
 	EventBus.command_rally_set.connect(_on_rally_set)
 	EventBus.command_gate_mode.connect(func(building_id: int, mode: int) -> void:
@@ -793,6 +794,12 @@ func _on_train_villager() -> bool:
 		military_system.send_to_rally(keep_id, newest)
 	hud.refresh()
 	return true
+
+
+func _on_train_villagers(count: int) -> void:
+	for _i: int in range(count):
+		if not _on_train_villager():
+			break
 
 
 func _on_train_soldier(building_id: int, archer: bool) -> void:

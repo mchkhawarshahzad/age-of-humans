@@ -43,6 +43,7 @@ signal command_toggle_trade
 signal command_trade(resource_id, selling)
 signal research_completed(tech_id)
 signal command_train_villager
+signal command_train_villagers(count)
 signal command_train_soldier(building_id, archer)
 signal command_rally_mode(building_id)
 signal deposit_selected(cell)
