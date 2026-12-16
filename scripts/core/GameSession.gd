@@ -25,6 +25,7 @@ var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
+var festival_system: FestivalSystem = null
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
 var research_system: ResearchSystem = null
@@ -274,8 +275,10 @@ func _build_systems() -> void:
 	defense_system = DefenseSystem.new()
 	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
+	festival_system = FestivalSystem.new()
 	random_events = RandomEventSystem.new()
 	random_events.setup(resource_manager, population_manager, building_manager)
+	festival_system.setup(resource_manager, population_manager, popularity_system)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
 	trade_system = TradeSystem.new()
@@ -413,6 +416,12 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_hold_festival.connect(func() -> void:
+		var result: Dictionary = festival_system.hold(calendar_manager.clock.total_days)
+		if bool(result["ok"]):
+			EventBus.notify("The villagers celebrate! Popularity and morale rise.", GameEnums.NotificationKind.SUCCESS)
+		else:
+			EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING))
 	EventBus.command_repair_all.connect(func() -> void:
 		var result: Dictionary = defense_system.repair_all()
 		if int(result["repaired"]) > 0:
@@ -624,7 +633,7 @@ func daily_report_text() -> String:
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
 	if day > 0 and random_events != null:
-		var event_text: String = random_events.on_day_passed(day)
+		var event_text: String = random_events.on_day_passed(calendar_manager.clock.total_days)
 		if not event_text.is_empty():
 			EventBus.notify(event_text, GameEnums.NotificationKind.INFO)
 	if day > 0 and population_manager != null:
@@ -990,6 +999,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1069,6 +1079,10 @@ func restore_state(state: Dictionary) -> bool:
 	var popularity_state: Variant = state.get("popularity", {})
 	if typeof(popularity_state) == TYPE_DICTIONARY:
 		popularity_system.restore(popularity_state)
+	var events_state: Variant = state.get("events", {})
+	if typeof(events_state) == TYPE_DICTIONARY:
+		random_events.restore(events_state.get("random", {}))
+		festival_system.restore(events_state.get("festival", {}))
 	var hauling_state: Variant = state.get("hauling", {})
 	if typeof(hauling_state) == TYPE_DICTIONARY:
 		hauling_system.restore(hauling_state)

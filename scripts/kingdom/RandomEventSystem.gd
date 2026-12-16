@@ -22,7 +22,7 @@ func setup(resources: ResourceManager, population: PopulationManager, buildings:
 
 
 func event_ids() -> Array[String]:
-	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer"]
+	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest"]
 
 
 ## Daily hook. Returns the announcement text, or "" when nothing happened.
@@ -57,6 +57,14 @@ func trigger(event_id: String, day: int = 0) -> String:
 			var stolen: int = mini(gold_now, maxi(0, gold_now / 10))
 			if stolen > 0 and resource_manager.debit("gold", stolen, source):
 				text = "Thieves slipped into the village and stole %d gold." % stolen
+		"storm":
+			var hit: int = _storm_damage()
+			if hit > 0:
+				text = "A storm battered the village: %d building(s) damaged. Press Z to repair." % hit
+		"bumper_harvest":
+			var apples: int = rng.randi_range(20, 45)
+			if resource_manager.credit("apples", apples, source):
+				text = "A bumper harvest of fruit: +%d apples." % apples
 		"wanderer":
 			var capacity: int = building_manager.get_total_housing_capacity()
 			if population_manager.get_population_count() < capacity:
@@ -67,6 +75,31 @@ func trigger(event_id: String, day: int = 0) -> String:
 		_last_event_day = day
 		last_event_id = event_id
 	return text
+
+
+## Knocks a quarter off up to three random finished buildings (not the keep).
+func _storm_damage() -> int:
+	var candidates: Array[BuildingInstance] = []
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.is_complete() and instance.definition_id != "keep":
+			candidates.append(instance)
+	var hit: int = 0
+	while hit < 3 and not candidates.is_empty():
+		var index: int = rng.randi() % candidates.size()
+		var target: BuildingInstance = candidates[index]
+		candidates.remove_at(index)
+		var max_health: float = building_manager.max_health_of(target.definition_id)
+		target.health = maxf(1.0, target.health - max_health * 0.25)
+		hit += 1
+	return hit
+
+
+func serialize() -> Dictionary:
+	return {"last_event_day": _last_event_day}
+
+
+func restore(state: Dictionary) -> void:
+	_last_event_day = int(state.get("last_event_day", -100))
 
 
 func _keep_world_position() -> Vector2:

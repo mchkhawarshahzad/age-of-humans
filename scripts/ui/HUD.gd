@@ -1978,11 +1978,36 @@ func set_drag_rect(rect: Rect2, active: bool) -> void:
 		drag_overlay.set_rect(rect, active)
 
 
+## Looks up "msg.<text>"; failing that, tries a number template where each run
+## of digits becomes "#" ("msg#.Repaired # building(s) for # stone.") and puts the
+## original numbers back into the translation.
+func _translate_message(text: String) -> String:
+	var direct: String = "msg." + text
+	if localization.has_key(direct):
+		return localization.translate(direct, text)
+	var digits := RegEx.new()
+	digits.compile("\\d+")
+	var numbers: Array[String] = []
+	for found: RegExMatch in digits.search_all(text):
+		numbers.append(found.get_string())
+	if numbers.is_empty():
+		return text
+	var template: String = "msg#." + digits.sub(text, "#", true)
+	if not localization.has_key(template):
+		return text
+	var result: String = localization.translate(template, text)
+	var parts: PackedStringArray = result.split("#")
+	var out: String = parts[0]
+	for i: int in range(1, parts.size()):
+		out += (numbers[i - 1] if i - 1 < numbers.size() else "#") + parts[i]
+	return out
+
+
 func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:
 	if notification_box == null:
 		return
 	if localization != null:
-		text = localization.translate("msg." + text, text)
+		text = _translate_message(text)
 	if notification_log != null:
 		notification_log.add(text, kind, _calendar_label())
 		_update_notification_history()
