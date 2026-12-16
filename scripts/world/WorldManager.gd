@@ -259,6 +259,24 @@ func get_snapshot() -> Dictionary:
 	}
 
 
+## Felled trees slowly grow back as saplings (a third of their wood). Returns
+## how many sprouted. Cells now under a building stay bare.
+func regrow_trees(chance: float, rng: RandomNumberGenerator) -> int:
+	var sprouted: int = 0
+	for key: Variant in trees.keys():
+		var node: ResourceNode = trees[key] as ResourceNode
+		if node == null or not node.is_depleted():
+			continue
+		if grid.is_occupied(node.cell) or rng.randf() >= chance:
+			continue
+		node.amount = maxi(1, node.initial_amount / 3)
+		node.harvest_count = 0
+		sprouted += 1
+	if sprouted > 0:
+		_refresh_views()
+	return sprouted
+
+
 func _refresh_views() -> void:
 	if view == null:
 		return

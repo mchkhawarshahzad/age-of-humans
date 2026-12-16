@@ -49,3 +49,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(world.harvest_stone(cell, 5), 1, "the last ore is mined")
 	a.check(world.get_stone_node(cell) == null, "an exhausted deposit disappears")
 	a.check(world.is_walkable_terrain(cell), "the ground is walkable again")
+
+
+	# Felled trees grow back as saplings.
+	var tree: ResourceNode = world.get_all_trees()[0]
+	world.harvest_tree(tree.cell, 9999)
+	a.check(tree.is_depleted(), "a felled tree is depleted")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	world.regrow_trees(1.0, rng)
+	a.check(not tree.is_depleted() and tree.amount < tree.initial_amount, "a stump regrows as a sapling")

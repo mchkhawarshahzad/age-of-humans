@@ -33,6 +33,7 @@ var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
+var _regrow_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
 var view3d: World3DView = null
@@ -394,6 +395,8 @@ func _connect_signals() -> void:
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
+	EventBus.day_passed.connect(func(_d: Variant = null, _s: Variant = null, _y: Variant = null) -> void:
+		world_manager.regrow_trees(0.02, _regrow_rng))
 	EventBus.day_passed.connect(raid_system.on_day_passed)
 	EventBus.day_passed.connect(ending_system.on_day_passed)
 	EventBus.day_passed.connect(research_system.on_day_passed)
