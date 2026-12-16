@@ -1885,6 +1885,9 @@ func _localized_placement_reason(status: Dictionary) -> String:
 		result = result.replace(
 			"{terrain}", localization.translate("terrain." + terrain_id, terrain_id)
 		)
+	if code == "deposit" and params.has("deposit"):
+		var ore_id: String = String(params["deposit"])
+		result = result.replace("{deposit}", localization.translate("deposit." + ore_id, ore_id))
 	return result
 
 

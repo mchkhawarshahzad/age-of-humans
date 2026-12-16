@@ -297,6 +297,10 @@
     "hud.gate_mode.1": "Hold open",
     "hud.gate_mode.2": "Hold closed",
     "hud.rally_move": "Move Rally Point",
-    "hud.rally_set": "Set Rally Point"
+    "hud.rally_set": "Set Rally Point",
+    "placement.reason.deposit": "Must be built beside a {deposit} deposit.",
+    "deposit.stone": "stone",
+    "deposit.iron": "iron ore",
+    "deposit.gold": "gold"
   }
 }

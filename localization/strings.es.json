@@ -297,6 +297,10 @@
     "hud.gate_mode.1": "Mantener abierta",
     "hud.gate_mode.2": "Mantener cerrada",
     "hud.rally_move": "Mover punto de reunión",
-    "hud.rally_set": "Fijar punto de reunión"
+    "hud.rally_set": "Fijar punto de reunión",
+    "placement.reason.deposit": "Debe construirse junto a un yacimiento de {deposit}.",
+    "deposit.stone": "piedra",
+    "deposit.iron": "hierro",
+    "deposit.gold": "oro"
   }
 }
