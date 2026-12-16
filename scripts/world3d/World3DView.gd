@@ -21,6 +21,10 @@ var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
 var _deposit_marks: Node3D = null
 var _range_ring: MeshInstance3D = null
+const RALLY_DASH_COUNT: int = 130
+var _rally_dashes: Node3D = null
+var _bird_flock: Birds = null
+var _bird_timer: float = 0.0
 var _snow: float = 0.0
 var _snow_target: float = 0.0
 var _marks_ore: String = ""
@@ -851,6 +855,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_update_sun()
+	_update_birds(delta)
 	if not is_equal_approx(_snow, _snow_target):
 		_snow = move_toward(_snow, _snow_target, delta * 0.25)
 		if _renderer != null:
@@ -890,6 +895,18 @@ func _update_sun() -> void:
 	var warm := Color(1.0, 0.78, 0.58)
 	var noon := Color(1.0, 0.95, 0.84)
 	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
+
+
+func _update_birds(delta: float) -> void:
+	if _bird_flock == null:
+		_bird_flock = Birds.new()
+		_bird_flock.name = "Birds"
+		add_child(_bird_flock)
+	_bird_timer -= delta
+	if _bird_timer <= 0.0:
+		_bird_timer = 2.0
+		_bird_flock.set_water(water_nearby())
+	_bird_flock.update(delta, Vector3(_view_center.x * S, 0.0, _view_center.y * S))
 
 
 func _animate_buildings() -> void:
@@ -970,11 +987,49 @@ func _update_rally_flag() -> void:
 		add_child(_rally_flag)
 	if military_system == null or not military_system.has_rally(_selected_building_id):
 		_rally_flag.visible = false
+		_update_rally_line(false, Vector3.ZERO, Vector3.ZERO)
 		return
 	var point: Vector2 = military_system.rally_points[_selected_building_id]
+	var source: BuildingInstance = building_manager.get_instance(_selected_building_id) if building_manager != null else null
+	if source != null:
+		var source_def: BuildingDefinition = definitions.get(source.definition_id, null) as BuildingDefinition
+		var span: Vector2 = Vector2(source_def.footprint) if source_def != null else Vector2.ONE
+		var from_world: Vector2 = grid.cell_to_world_top_left(source.origin) + span * grid.cell_size * 0.5
+		_update_rally_line(true, Vector3(from_world.x * S, 0.0, from_world.y * S), Vector3(point.x * S, 0.0, point.y * S))
 	_rally_flag.visible = true
 	_rally_flag.position = Vector3(point.x * S, 0.0, point.y * S)
 	_rally_flag.rotation.y = sin(_time * 2.0) * 0.12
+
+
+## Marching dashes from the selected building to its rally flag.
+func _update_rally_line(active: bool, from_point: Vector3, to_point: Vector3) -> void:
+	if _rally_dashes == null:
+		_rally_dashes = Node3D.new()
+		_rally_dashes.name = "RallyDashes"
+		add_child(_rally_dashes)
+		var box := BoxMesh.new()
+		box.size = Vector3(0.24, 0.05, 0.75)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.95, 0.35, 0.25)
+		for i: int in range(RALLY_DASH_COUNT):
+			var dash := MeshInstance3D.new()
+			dash.mesh = box
+			dash.material_override = material
+			dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dash.visible = false
+			_rally_dashes.add_child(dash)
+	var length: float = from_point.distance_to(to_point)
+	var direction: Vector3 = (to_point - from_point) / maxf(0.001, length)
+	var yaw: float = atan2(direction.x, direction.z)
+	var shift: float = fposmod(_time * 1.5, 1.0)
+	for i: int in range(RALLY_DASH_COUNT):
+		var dash: MeshInstance3D = _rally_dashes.get_child(i) as MeshInstance3D
+		var along: float = (float(i) + shift) * 1.3
+		dash.visible = active and along < length
+		if dash.visible:
+			dash.position = from_point + direction * along + Vector3(0.0, 0.16, 0.0)
+			dash.rotation.y = yaw
 
 
 func _sync_people(delta: float) -> void:
