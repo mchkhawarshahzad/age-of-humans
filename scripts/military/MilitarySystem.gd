@@ -63,6 +63,7 @@ var units_layer: Node2D = null
 var grid: GridManager = null
 
 var projectiles: ProjectileSystem = null
+var research: ResearchSystem = null
 ## Barracks recruit archers instead of spearmen while this is on.
 var recruit_archers: bool = false
 var archers: Dictionary = {}
@@ -387,12 +388,17 @@ func _tick_soldiers(step: float) -> void:
 			if archer:
 				_soldier_cooldowns[villager_id] = ARCHER_COOLDOWN
 				if projectiles != null:
-					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE)
+					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage"))
 				else:
-					damage_enemy(target_id, ARCHER_DAMAGE)
+					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage"))
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
-				damage_enemy(target_id, SOLDIER_DAMAGE)
+				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage"))
+
+
+## Damage multiplier from technologies (1.0 without research).
+func _research_bonus(kind: String) -> float:
+	return 1.0 + (research.bonus(kind) if research != null else 0.0)
 
 
 func _tick_villager_defence(step: float) -> void:
@@ -414,7 +420,7 @@ func _tick_villager_defence(step: float) -> void:
 			continue
 		_villager_cooldowns[id] = VILLAGER_COOLDOWN
 		attack_performed.emit("villager", id, raider.position)
-		damage_enemy(target_id, float(VILLAGER_WEAPON_DAMAGE.get(node.data.profession_id, VILLAGER_DEFAULT_DAMAGE)))
+		damage_enemy(target_id, float(VILLAGER_WEAPON_DAMAGE.get(node.data.profession_id, VILLAGER_DEFAULT_DAMAGE)) * _research_bonus("melee_damage"))
 
 
 func _tick_enemies(step: float) -> void:

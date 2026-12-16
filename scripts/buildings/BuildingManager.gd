@@ -228,6 +228,8 @@ func is_blocking_at(cell: Vector2i) -> BuildingInstance:
 ## Upgrade levels live in DefenseSystem; this callable maps definition id -> level.
 var level_lookup: Callable = Callable()
 var health_per_level: float = 0.6
+## Extra health fraction from technologies (set by the session).
+var health_bonus: float = 0.0
 
 
 func level_of(definition_id: String) -> int:
@@ -240,7 +242,7 @@ func max_health_of(definition_id: String) -> float:
 	var definition: BuildingDefinition = get_definition(definition_id)
 	if definition == null:
 		return 100.0
-	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1))
+	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1)) * (1.0 + health_bonus)
 
 
 func get_instance(building_id: int) -> BuildingInstance:

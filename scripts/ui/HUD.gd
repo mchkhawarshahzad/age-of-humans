@@ -33,6 +33,9 @@ var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
 var slot_button: Button = null
 var help_panel: PanelContainer = null
+var research_panel: PanelContainer = null
+var research_list: VBoxContainer = null
+var research_source: ResearchSystem = null
 var sfx_source: SfxPlayer = null
 var ending_panel: PanelContainer = null
 var ending_title: Label = null
@@ -469,6 +472,10 @@ func _build_ui() -> void:
 		slider.value_changed.connect(Callable(self, "_on_volume_changed").bind(channel))
 		row.add_child(slider)
 		menu_column.add_child(row)
+	var research_button := _make_button(localization.translate("hud.session.research", "Research [T]"), theme, false)
+	_bind_localized(research_button, "hud.session.research", "Research [T]")
+	research_button.pressed.connect(Callable(self, "_toggle_research"))
+	menu_column.add_child(research_button)
 	var help_button := _make_button(localization.translate("hud.session.help", "Help [H]"), theme, false)
 	_bind_localized(help_button, "hud.session.help", "Help [H]")
 	help_button.pressed.connect(Callable(self, "_toggle_help"))
@@ -850,6 +857,85 @@ func set_sfx_player(player: SfxPlayer) -> void:
 	sfx_source = player
 
 
+func set_research_system(system: ResearchSystem) -> void:
+	research_source = system
+	EventBus.research_completed.connect(func(_id: Variant) -> void: _refresh_research())
+	EventBus.day_passed.connect(func(_d: Variant, _s: Variant, _y: Variant) -> void: _refresh_research())
+	EventBus.resource_inventory_changed.connect(func(_snapshot: Variant) -> void: _refresh_research())
+
+
+func _toggle_research() -> void:
+	if research_panel == null:
+		research_panel = PanelContainer.new()
+		research_panel.name = "ResearchPanel"
+		research_panel.set_anchors_preset(Control.PRESET_CENTER)
+		research_panel.custom_minimum_size = Vector2(560, 440)
+		research_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		research_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 8)
+		research_panel.add_child(column)
+		var title := Label.new()
+		title.text = localization.translate("hud.research.title", "Research")
+		title.add_theme_font_size_override("font_size", 26)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(title)
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		column.add_child(scroll)
+		research_list = VBoxContainer.new()
+		research_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		research_list.add_theme_constant_override("separation", 8)
+		scroll.add_child(research_list)
+		var close := _make_button(localization.translate("hud.research.close", "Close [T]"), ThemeFactory.button_theme(), false)
+		close.pressed.connect(Callable(self, "_toggle_research"))
+		column.add_child(close)
+		root.add_child(research_panel)
+		research_panel.visible = false
+	research_panel.visible = not research_panel.visible
+	_refresh_research()
+
+
+func _refresh_research() -> void:
+	if research_panel == null or not research_panel.visible or research_source == null:
+		return
+	for child: Node in research_list.get_children():
+		child.queue_free()
+	var theme: Theme = ThemeFactory.button_theme()
+	for tech: Dictionary in research_source.technologies:
+		var id: String = String(tech["id"])
+		var row := VBoxContainer.new()
+		var name_label := Label.new()
+		name_label.text = localization.translate("tech.%s.name" % id, id)
+		name_label.add_theme_font_size_override("font_size", 16)
+		row.add_child(name_label)
+		var info := Label.new()
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_theme_font_size_override("font_size", 12)
+		var cost: Dictionary = tech.get("cost", {})
+		var parts: Array[String] = []
+		for resource_id: Variant in cost.keys():
+			parts.append("%d %s" % [int(cost[resource_id]), String(resource_id)])
+		info.text = "%s\n%s: %s, %d %s" % [
+			localization.translate("tech.%s.desc" % id, ""),
+			localization.translate("hud.research.cost", "Cost"), ", ".join(parts),
+			int(tech.get("days", 1)), localization.translate("hud.research.days", "days"),
+		]
+		row.add_child(info)
+		if research_source.is_done(id):
+			name_label.text += "  [x]"
+			name_label.add_theme_color_override("font_color", ThemeFactory.SUCCESS)
+		elif research_source.current_id == id:
+			name_label.text += "  (%d/%d %s)" % [research_source.days_done, int(tech.get("days", 1)), localization.translate("hud.research.days", "days")]
+		else:
+			var start := _make_button(localization.translate("hud.research.start", "Research"), theme, false)
+			start.disabled = not bool(research_source.can_start(id)["ok"])
+			start.pressed.connect(func() -> void: EventBus.command_research.emit(id); _refresh_research())
+			row.add_child(start)
+		research_list.add_child(row)
+
+
 func _toggle_help() -> void:
 	if help_panel == null:
 		help_panel = PanelContainer.new()
@@ -935,6 +1021,7 @@ func _on_ending_continue() -> void:
 
 
 func _connect_signals() -> void:
+	EventBus.command_toggle_research.connect(_toggle_research)
 	EventBus.command_toggle_help.connect(_toggle_help)
 	EventBus.game_ended.connect(_on_game_ended)
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)

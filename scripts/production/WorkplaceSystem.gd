@@ -12,6 +12,7 @@ signal workplace_progress(building_id, ratio)
 ## A production cycle finished and yielded goods (used for hunting visuals).
 signal cycle_completed(building_id, definition_id, amount)
 
+var research: ResearchSystem = null
 var definitions: Array[WorkplaceDefinition] = []
 var world_manager: WorldManager = null
 var population_manager: PopulationManager = null
@@ -472,6 +473,13 @@ func _is_hauled() -> bool:
 	return hauling != null and not hauling.instant
 
 
+## Yield per cycle, including technology bonuses.
+func _yield_of(definition: WorkplaceDefinition) -> int:
+	if research == null:
+		return definition.yield_amount
+	return maxi(1, int(round(float(definition.yield_amount) * (1.0 + research.bonus("yield", definition.output_id)))))
+
+
 func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
 	if definition.source_kind == "stone":
 		return _produce_from_stone(definition, building_id, cycle_count)
@@ -492,17 +500,17 @@ func _produce_from_inventory(
 			var spent: Dictionary = resource_manager.try_apply(transaction)
 			if not bool(spent.get("ok", false)):
 				return 0
-		stash(building_id, definition.yield_amount)
-		return definition.yield_amount
-	if not transaction.add_credit(definition.output_id, definition.yield_amount):
+		stash(building_id, _yield_of(definition))
+		return _yield_of(definition)
+	if not transaction.add_credit(definition.output_id, _yield_of(definition)):
 		return 0
 	var result: Dictionary = resource_manager.try_apply(transaction)
 	if not bool(result.get("ok", false)):
 		return 0
 	EventBus.resource_gained.emit(
-		definition.output_id, definition.yield_amount, definition.display_name
+		definition.output_id, _yield_of(definition), definition.display_name
 	)
-	return definition.yield_amount
+	return _yield_of(definition)
 
 
 func _produce_from_stone(
@@ -524,10 +532,10 @@ func _produce_from_stone(
 		if harvested <= 0:
 			continue
 		if _is_hauled():
-			stash(building_id, definition.yield_amount)
-			return definition.yield_amount
+			stash(building_id, _yield_of(definition))
+			return _yield_of(definition)
 		var transaction := ResourceTransaction.create(source_id, definition.display_name)
-		if not transaction.add_credit(definition.output_id, definition.yield_amount):
+		if not transaction.add_credit(definition.output_id, _yield_of(definition)):
 			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)
 			return 0
 		var result: Dictionary = resource_manager.try_apply(transaction)
@@ -535,7 +543,7 @@ func _produce_from_stone(
 			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)
 			return 0
 		EventBus.resource_gained.emit(
-			definition.output_id, definition.yield_amount, definition.display_name
+			definition.output_id, _yield_of(definition), definition.display_name
 		)
-		return definition.yield_amount
+		return _yield_of(definition)
 	return 0

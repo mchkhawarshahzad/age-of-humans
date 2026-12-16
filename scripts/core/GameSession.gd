@@ -26,6 +26,7 @@ var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
+var research_system: ResearchSystem = null
 var defense_system: DefenseSystem = null
 var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
@@ -269,6 +270,11 @@ func _build_systems() -> void:
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
+	research_system = ResearchSystem.new()
+	research_system.setup(resource_manager)
+	workplace_system.research = research_system
+	military_system.research = research_system
+	defense_system.research = research_system
 	ending_system = EndingSystem.new()
 	ending_system.setup(config, raid_system, population_manager, military_system)
 	military_system.enemy_killed.connect(_on_enemy_killed)
@@ -319,6 +325,7 @@ func _build_systems() -> void:
 	add_child(sfx)
 	sfx.connect_game(military_system, projectile_system)
 	hud.set_sfx_player(sfx)
+	hud.set_research_system(research_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -371,6 +378,9 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(growth_system.on_day_passed)
 	EventBus.day_passed.connect(raid_system.on_day_passed)
 	EventBus.day_passed.connect(ending_system.on_day_passed)
+	EventBus.day_passed.connect(research_system.on_day_passed)
+	EventBus.command_research.connect(_on_research_command)
+	EventBus.research_completed.connect(_on_research_completed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
 
@@ -411,6 +421,8 @@ func start_new_game(seed_value: int) -> bool:
 	workplace_system.reset_state()
 	growth_system.reset()
 	raid_system.reset()
+	research_system.reset()
+	building_manager.health_bonus = 0.0
 	ending_system.reset()
 	weather_system.reset(seed_value)
 	popularity_system.reset()
@@ -525,6 +537,32 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 	var every: int = maxi(0, GameSettings.get_int("save.autosave_days", 3))
 	if every > 0 and day > 0 and day % every == 0 and not autosave_suspended:
 		GameManager.autosave()
+
+
+func _on_research_command(tech_id: String) -> void:
+	var result: Dictionary = research_system.start(tech_id)
+	if bool(result["ok"]):
+		EventBus.notify("Research started.", GameEnums.NotificationKind.INFO)
+	else:
+		EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
+
+
+func _on_research_completed(_tech_id: String) -> void:
+	_apply_defense_bonus()
+	EventBus.notify("Research complete!", GameEnums.NotificationKind.SUCCESS)
+
+
+## Fortification raises the health of existing walls, gates and towers too.
+func _apply_defense_bonus() -> void:
+	var new_bonus: float = research_system.bonus("defense_health")
+	var old_bonus: float = building_manager.health_bonus
+	if is_equal_approx(new_bonus, old_bonus):
+		return
+	building_manager.health_bonus = new_bonus
+	for instance: BuildingInstance in building_manager.get_all():
+		if ["wall", "gate", "tower"].has(instance.definition_id):
+			instance.health *= (1.0 + new_bonus) / (1.0 + old_bonus)
+	building_manager._refresh_view()
 
 
 func _on_save_game() -> void:
@@ -784,6 +822,7 @@ func serialize() -> Dictionary:
 		"military": military_system.serialize(),
 		"raids": raid_system.serialize(),
 		"defense": defense_system.serialize(),
+		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"weather": weather_system.serialize(),
@@ -837,6 +876,12 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var research_state: Variant = state.get("research", {})
+	if typeof(research_state) == TYPE_DICTIONARY:
+		research_system.restore(research_state)
+	else:
+		research_system.reset()
+	building_manager.health_bonus = research_system.bonus("defense_health")
 	var defense_state: Variant = state.get("defense", {})
 	if typeof(defense_state) == TYPE_DICTIONARY:
 		defense_system.restore(defense_state)

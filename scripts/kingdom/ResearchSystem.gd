@@ -1,0 +1,125 @@
+class_name ResearchSystem
+extends RefCounted
+
+## A small technology tree. One technology is researched at a time; it takes a
+## number of days and its cost is paid when research starts. Effects are plain
+## multipliers read by the systems they affect.
+
+const DATA_PATH: String = "res://data/technologies/technologies.json"
+
+var resource_manager: ResourceManager = null
+var technologies: Array[Dictionary] = []
+var completed: Dictionary = {}
+var current_id: String = ""
+var days_done: int = 0
+
+
+func setup(resources: ResourceManager) -> void:
+	resource_manager = resources
+	technologies.clear()
+	var file: FileAccess = FileAccess.open(DATA_PATH, FileAccess.READ)
+	if file != null:
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		file.close()
+		if typeof(parsed) == TYPE_DICTIONARY:
+			for entry: Variant in (parsed as Dictionary).get("technologies", []):
+				if typeof(entry) == TYPE_DICTIONARY:
+					technologies.append(entry)
+	reset()
+
+
+func reset() -> void:
+	completed.clear()
+	current_id = ""
+	days_done = 0
+
+
+func get_tech(id: String) -> Dictionary:
+	for entry: Dictionary in technologies:
+		if String(entry.get("id", "")) == id:
+			return entry
+	return {}
+
+
+func is_done(id: String) -> bool:
+	return completed.has(id)
+
+
+func is_unlocked(id: String) -> bool:
+	for required: Variant in get_tech(id).get("requires", []):
+		if not is_done(String(required)):
+			return false
+	return true
+
+
+func can_start(id: String) -> Dictionary:
+	var tech: Dictionary = get_tech(id)
+	if tech.is_empty():
+		return {"ok": false, "reason": "Unknown technology."}
+	if is_done(id):
+		return {"ok": false, "reason": "Already researched."}
+	if current_id != "":
+		return {"ok": false, "reason": "Another technology is being researched."}
+	if not is_unlocked(id):
+		return {"ok": false, "reason": "Research its prerequisite first."}
+	if not resource_manager.can_afford(tech.get("cost", {})):
+		return {"ok": false, "reason": "Not enough resources."}
+	return {"ok": true, "reason": ""}
+
+
+func start(id: String) -> Dictionary:
+	var check: Dictionary = can_start(id)
+	if not bool(check["ok"]):
+		return check
+	var tech: Dictionary = get_tech(id)
+	var transaction := ResourceTransaction.create("research:%s:%d" % [id, Time.get_ticks_usec()], "Research " + id)
+	var cost: Dictionary = tech.get("cost", {})
+	for resource_id: Variant in cost.keys():
+		transaction.add_debit(String(resource_id), int(cost[resource_id]))
+	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
+		return {"ok": false, "reason": "Not enough resources."}
+	current_id = id
+	days_done = 0
+	return {"ok": true, "reason": ""}
+
+
+func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+	if current_id == "":
+		return
+	days_done += 1
+	if days_done >= int(get_tech(current_id).get("days", 1)):
+		var finished: String = current_id
+		completed[finished] = true
+		current_id = ""
+		days_done = 0
+		EventBus.research_completed.emit(finished)
+
+
+## Summed effect value of one kind (for "yield" the resource id must match).
+func bonus(kind: String, resource_id: String = "") -> float:
+	var total: float = 0.0
+	for id: Variant in completed.keys():
+		var effect: Dictionary = get_tech(String(id)).get("effect", {})
+		if String(effect.get("type", "")) != kind:
+			continue
+		if kind == "yield" and not (effect.get("resources", []) as Array).has(resource_id):
+			continue
+		total += float(effect.get("value", 0.0))
+	return total
+
+
+func serialize() -> Dictionary:
+	return {"completed": completed.keys(), "current": current_id, "days": days_done}
+
+
+func restore(state: Dictionary) -> void:
+	reset()
+	var done: Variant = state.get("completed", [])
+	if typeof(done) == TYPE_ARRAY:
+		for id: Variant in done:
+			if not get_tech(String(id)).is_empty():
+				completed[String(id)] = true
+	var current: String = String(state.get("current", ""))
+	if current != "" and not get_tech(current).is_empty() and not is_done(current):
+		current_id = current
+		days_done = maxi(0, int(state.get("days", 0)))

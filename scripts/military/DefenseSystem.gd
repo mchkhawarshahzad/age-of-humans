@@ -13,6 +13,7 @@ var resource_manager: ResourceManager = null
 var grid: GridManager = null
 var config: ConfigRepository = null
 var projectiles: ProjectileSystem = null
+var research: ResearchSystem = null
 var max_level: int = 3
 var health_per_level: float = 0.6
 var damage_per_level: float = 0.35
@@ -51,7 +52,8 @@ func level_of(definition_id: String) -> int:
 
 
 func damage_of(definition: BuildingDefinition) -> float:
-	return definition.attack_damage * (1.0 + damage_per_level * float(level_of(definition.id) - 1))
+	var bonus: float = research.bonus("ranged_damage") if research != null else 0.0
+	return definition.attack_damage * (1.0 + damage_per_level * float(level_of(definition.id) - 1)) * (1.0 + bonus)
 
 
 func range_of(definition: BuildingDefinition) -> float:

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "technologies": [
+    {
+      "id": "iron_tools",
+      "cost": {
+        "wood": 40,
+        "gold": 60
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "stone",
+          "iron",
+          "gold"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "crop_rotation",
+      "cost": {
+        "wood": 30,
+        "gold": 50
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "wheat",
+          "apples"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "husbandry",
+      "cost": {
+        "wood": 40,
+        "gold": 50
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "meat",
+          "fish"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "fortification",
+      "cost": {
+        "stone": 120,
+        "gold": 80
+      },
+      "days": 6,
+      "requires": [],
+      "effect": {
+        "type": "defense_health",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "archery",
+      "cost": {
+        "wood": 80,
+        "gold": 60
+      },
+      "days": 5,
+      "requires": [],
+      "effect": {
+        "type": "ranged_damage",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "steel_weapons",
+      "cost": {
+        "iron": 40,
+        "gold": 100
+      },
+      "days": 6,
+      "requires": [
+        "iron_tools"
+      ],
+      "effect": {
+        "type": "melee_damage",
+        "value": 0.25
+      }
+    }
+  ]
+}

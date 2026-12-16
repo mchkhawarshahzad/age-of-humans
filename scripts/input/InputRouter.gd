@@ -55,6 +55,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_rotate_building.emit()
 		KEY_H:
 			EventBus.command_toggle_help.emit()
+		KEY_T:
+			EventBus.command_toggle_research.emit()
 		KEY_ESCAPE:
 			EventBus.command_cancel.emit()
 		KEY_SPACE:
