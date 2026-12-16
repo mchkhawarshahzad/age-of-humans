@@ -75,6 +75,10 @@ void fragment() {
 	col = mix(col, vec3(0.55, 0.43, 0.29) * (0.85 + 0.25 * vnoise(p * 9.0)), yard * 0.85);
 	float rubble = clamp(m.b, 0.0, 1.0) * (0.6 + 0.4 * vnoise(p * 6.0));
 	col = mix(col, vec3(0.44, 0.40, 0.35) * (0.8 + 0.4 * vnoise(p * 11.0)), rubble * 0.9);
+	// Forest floor: darker, mossy ground with leaf litter under the canopy.
+	float canopy = clamp(m.a, 0.0, 1.0) * (0.7 + 0.3 * vnoise(p * 2.5));
+	vec3 floor_col = col * vec3(0.58, 0.7, 0.5) + vec3(0.05, 0.035, 0.015) * vnoise(p * 13.0);
+	col = mix(col, floor_col, canopy * 0.8 * (1.0 - sand_mix));
 	// Lake bed: sand sinking into blue-green silt.
 	vec3 bed = mix(sand * 0.85, vec3(0.10, 0.30, 0.38), smoothstep(0.0, 0.55, depth));
 	col = mix(col, bed, smoothstep(0.0, 0.04, depth));
@@ -182,7 +186,7 @@ func _materials() -> void:
 
 ## Rebuilds the mask: R water, G trodden yards, B deposit rubble. Cheap enough to
 ## run whenever buildings or deposits change.
-func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictionary, rubble_cells: Dictionary) -> void:
+func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictionary, rubble_cells: Dictionary, forest_cells: Dictionary = {}) -> void:
 	var w: int = _grid_size.x
 	var h: int = _grid_size.y
 	if w <= 0 or terrain.size() < w * h:
@@ -193,6 +197,8 @@ func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictio
 	water.resize(w * h)
 	yard.resize(w * h)
 	rubble.resize(w * h)
+	var forest := PackedFloat32Array()
+	forest.resize(w * h)
 	for y: int in range(h):
 		for x: int in range(w):
 			var i: int = y * w + x
@@ -200,16 +206,18 @@ func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictio
 			var key := Vector2i(x, y)
 			yard[i] = 1.0 if yard_cells.has(key) else 0.0
 			rubble[i] = 1.0 if rubble_cells.has(key) else 0.0
+			forest[i] = 1.0 if forest_cells.has(key) else 0.0
 	water = _blur(_blur(water, w, h), w, h)
 	yard = _blur(yard, w, h)
 	rubble = _blur(rubble, w, h)
+	forest = _blur(_blur(forest, w, h), w, h)
 	var bytes := PackedByteArray()
 	bytes.resize(w * h * 4)
 	for i: int in range(w * h):
 		bytes[i * 4] = int(clampf(water[i], 0.0, 1.0) * 255.0)
 		bytes[i * 4 + 1] = int(clampf(yard[i] * 1.4, 0.0, 1.0) * 255.0)
 		bytes[i * 4 + 2] = int(clampf(rubble[i] * 1.5, 0.0, 1.0) * 255.0)
-		bytes[i * 4 + 3] = 255
+		bytes[i * 4 + 3] = int(clampf(forest[i] * 1.8, 0.0, 1.0) * 255.0)
 	var image: Image = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes)
 	image.resize(w * MASK_SCALE, h * MASK_SCALE, Image.INTERPOLATE_CUBIC)
 	if _mask_texture == null:

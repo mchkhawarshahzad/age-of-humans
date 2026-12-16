@@ -150,6 +150,7 @@ func set_terrain(terrain: PackedByteArray, seed_value: int) -> void:
 
 func set_resources(trees: Dictionary, stones: Dictionary) -> void:
 	_trees = trees
+	_dirty_masks = true
 	_stones = stones
 	_dirty_resources = true
 	_dirty_masks = true
@@ -400,7 +401,12 @@ func _rebuild_masks() -> void:
 		var node: ResourceNode = _stones[key] as ResourceNode
 		if node != null and not node.is_depleted():
 			rubble[node.cell] = true
-	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble)
+	var woods: Dictionary = {}
+	for key: Variant in _trees.keys():
+		var tree: ResourceNode = _trees[key] as ResourceNode
+		if tree != null and not tree.is_depleted():
+			woods[tree.cell] = true
+	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble, woods)
 
 
 func _rebuild_decor() -> void:
@@ -742,7 +748,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
-	if _dirty_masks and not _dirty_terrain:
+	if _dirty_masks and not _dirty_terrain and _resource_cooldown <= 0.0:
 		_rebuild_masks()
 	if _dirty_terrain:
 		_rebuild_terrain()
