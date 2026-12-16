@@ -75,7 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_speed_selected.emit(1.0)
 		KEY_F2:
 			EventBus.command_speed_selected.emit(2.0)
-		KEY_F3:
+		KEY_F4:
 			EventBus.command_speed_selected.emit(4.0)
 		KEY_0, KEY_P:
 			EventBus.command_speed_selected.emit(0.0)

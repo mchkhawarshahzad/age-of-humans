@@ -81,7 +81,7 @@ The generated `build/age-of-humans.x86_64` embeds its PCK and is Git-ignored. It
 | Place a wall row | Pick the wall, then press, drag in a straight line and release; select a wall to turn it into a gate or upgrade all walls |
 | Notification history and language | **Menu** (top right) |
 | Cancel / deselect | `Esc` |
-| Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F3` 4×, or the top-left speed buttons |
+| Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F4` 4×, or the top-left speed buttons |
 | Save / load / new | `Ctrl+S` / `Ctrl+L` / `Ctrl+N`; pick the slot with the Slot button in the Menu (autosave every 3 days) |
 | Help | `H` |
 

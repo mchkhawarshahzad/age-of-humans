@@ -132,6 +132,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		return
 	a.equal(hud.locale_selector.item_count, 2, "English and Spanish are available")
 	var state_before: Dictionary = SaveSerializer.pack(session.serialize())
+	state_before.erase("saved_at")
 	var connection_count: int = EventBus.selection_changed.get_connections().size()
 	var member_ids: Array = session.population_manager.villagers.keys()
 	hud._on_selection_changed([member_ids[0], member_ids[1]], -1)
@@ -218,8 +219,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		connection_count,
 		"switching does not duplicate event connections"
 	)
+	var state_after: Dictionary = SaveSerializer.pack(session.serialize())
+	state_after.erase("saved_at")
 	a.equal(
-		SaveSerializer.pack(session.serialize()),
+		state_after,
 		state_before,
 		"language changes do not alter saved simulation state"
 	)
