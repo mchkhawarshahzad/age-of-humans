@@ -789,6 +789,7 @@ func _build_ui() -> void:
 	building_badges.building_manager = building_manager
 	building_badges.workplace_system = workplace_system
 	building_badges.garrison_system = garrison_system
+	building_badges.military_system = military_system
 	building_badges.localization = localization
 	root.add_child(building_badges)
 	_on_tool_changed(GameEnums.Tool.SELECT)
@@ -1755,6 +1756,8 @@ func set_garrison_system(system: GarrisonSystem) -> void:
 
 func set_military_system(system: MilitarySystem) -> void:
 	military_system = system
+	if building_badges != null:
+		building_badges.military_system = system
 	if minimap != null:
 		minimap.military_system = system
 

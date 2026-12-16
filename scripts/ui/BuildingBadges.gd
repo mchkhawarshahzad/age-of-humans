@@ -16,6 +16,7 @@ var grid: GridManager = null
 var building_manager: BuildingManager = null
 var workplace_system: WorkplaceSystem = null
 var garrison_system: GarrisonSystem = null
+var military_system: MilitarySystem = null
 var localization: LocalizationRepository = null
 var _timer: float = 0.0
 var _warnings: Array[Dictionary] = []  # {id, text}
@@ -119,6 +120,43 @@ func _draw() -> void:
 			_hover_at = top
 	if not _hover_text.is_empty():
 		_draw_tooltip(_hover_text, _hover_at)
+	_draw_enemy_arrows()
+
+
+## Red arrows on the screen edge point at enemies that are out of view.
+func _draw_enemy_arrows() -> void:
+	if military_system == null or military_system.get_enemy_count() == 0:
+		return
+	var centre: Vector2 = size * 0.5
+	var inner: Rect2 = Rect2(Vector2(60.0, 90.0), size - Vector2(120.0, 190.0))
+	var drawn: Array[Vector2] = []
+	for id: Variant in military_system.enemies.keys():
+		var raider: Raider = military_system.enemies[id] as Raider
+		if raider == null:
+			continue
+		var screen: Vector2 = camera_controller.world_to_screen(raider.global_position)
+		if inner.grow(60.0).has_point(screen):
+			continue
+		var direction: Vector2 = (screen - centre).normalized()
+		var edge: Vector2 = centre + direction * 10000.0
+		var t: float = minf(
+			(inner.size.x * 0.5) / maxf(0.001, absf(direction.x)),
+			(inner.size.y * 0.5) / maxf(0.001, absf(direction.y))
+		)
+		edge = centre + direction * t
+		var too_close: bool = false
+		for other: Vector2 in drawn:
+			if other.distance_to(edge) < 26.0:
+				too_close = true
+				break
+		if too_close:
+			continue
+		drawn.append(edge)
+		var side: Vector2 = direction.orthogonal()
+		var tip: Vector2 = edge + direction * 14.0
+		var tri := PackedVector2Array([tip, edge + side * 9.0, edge - side * 9.0])
+		draw_colored_polygon(tri, Color(0.85, 0.16, 0.14, 0.9))
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color("#2a0807"), 1.5)
 
 
 func _draw_warning(at: Vector2) -> void:
