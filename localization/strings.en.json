@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "hud.ending.extra": "Raiders defeated: {kills}   Villagers lost: {lost}   Milestones: {milestones}/{milestones_total}   Rank: {title}",
     "hud.session.home": "Main Menu [F10]",
     "menu.restart": "Restart Scenario",
     "msg#.# soldiers fall back to the keep.": "# soldiers fall back to the keep.",

@@ -16,6 +16,8 @@ var ended: bool = false
 var victory: bool = false
 var dismissed: bool = false
 var days: int = 0
+## Optional callable returning extra end-screen statistics.
+var extra_provider: Callable = Callable()
 
 
 func setup(config: ConfigRepository, raids: RaidSystem, population: PopulationManager, military: MilitarySystem) -> void:
@@ -35,13 +37,16 @@ func reset() -> void:
 
 
 func progress() -> Dictionary:
-	return {
+	var extra: Dictionary = extra_provider.call() if extra_provider.is_valid() else {}
+	var base: Dictionary = {
 		"population": population_manager.get_population_count() if population_manager != null else 0,
 		"population_goal": victory_population,
 		"waves": raid_system.wave if raid_system != null else 0,
 		"waves_goal": victory_waves,
 		"days": days,
 	}
+	base.merge(extra, true)
+	return base
 
 
 func on_day_passed(_day: int, _season_id: String, _year: int) -> void:

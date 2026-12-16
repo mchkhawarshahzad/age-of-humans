@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "hud.ending.extra": "Asaltantes derrotados: {kills}   Aldeanos perdidos: {lost}   Hitos: {milestones}/{milestones_total}   Rango: {title}",
     "hud.session.home": "Menú principal [F10]",
     "menu.restart": "Reiniciar escenario",
     "msg#.# soldiers fall back to the keep.": "# soldados vuelven a la fortaleza.",

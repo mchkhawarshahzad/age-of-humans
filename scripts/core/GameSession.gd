@@ -322,6 +322,7 @@ func _build_systems() -> void:
 	defense_system.research = research_system
 	ending_system = EndingSystem.new()
 	ending_system.setup(config, raid_system, population_manager, military_system)
+	ending_system.extra_provider = Callable(self, "ending_extras")
 	rival_lord = RivalLord.new()
 	rival_lord.setup(military_system, ending_system)
 	military_system.enemy_killed.connect(_on_enemy_killed)
@@ -839,6 +840,17 @@ func assault_rival() -> int:
 	var ordered: int = military_system.order_attack(soldiers, rival_lord.fort_id)
 	EventBus.notify("%d soldiers march on the rival fortress!" % ordered, GameEnums.NotificationKind.SUCCESS)
 	return ordered
+
+
+## Extra lines for the victory and defeat screen.
+func ending_extras() -> Dictionary:
+	return {
+		"kills": enemies_defeated,
+		"lost": villagers_lost,
+		"milestones": achievements.unlocked_count(),
+		"milestones_total": AchievementSystem.MILESTONES.size(),
+		"title": settlement_rank.title(),
+	}
 
 
 func campaign_status_text() -> String:

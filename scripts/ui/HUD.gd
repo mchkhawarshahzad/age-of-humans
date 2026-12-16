@@ -1211,7 +1211,9 @@ func _on_game_ended(won: bool, progress: Dictionary) -> void:
 	var summary: String = localization.translate("hud.ending.stats", "Days: {days}   Villagers: {population}   Raid waves faced: {waves}")
 	summary = summary.format({"days": progress.get("days", 0), "population": progress.get("population", 0), "waves": progress.get("waves", 0)})
 	var message: String = localization.translate("hud.ending.won_text", "Your people thrive and the raiders have been beaten back.") if won else localization.translate("hud.ending.lost_text", "The last villager is gone. The settlement has fallen.")
-	ending_text.text = message + "\n\n" + summary
+	var extra_line: String = localization.translate("hud.ending.extra", "Raiders defeated: {kills}   Villagers lost: {lost}   Milestones: {milestones}/{milestones_total}   Rank: {title}")
+	extra_line = extra_line.format({"kills": progress.get("kills", 0), "lost": progress.get("lost", 0), "milestones": progress.get("milestones", 0), "milestones_total": progress.get("milestones_total", 0), "title": progress.get("title", "")})
+	ending_text.text = message + "\n\n" + summary + "\n" + extra_line
 	ending_continue.visible = won
 	ending_panel.visible = true
 	EventBus.command_speed_selected.emit(0.0)

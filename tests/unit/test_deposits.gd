@@ -412,3 +412,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	EventBus.command_open_main_menu.emit()
 	a.check(session.main_menu.is_open(), "the HUD can open the main menu")
 	session.main_menu.close()
+
+	a.section("Ending statistics")
+	session.enemies_defeated = 7
+	var end_progress: Dictionary = session.ending_system.progress()
+	a.equal(int(end_progress.get("kills", -1)), 7, "end screen reports raiders defeated")
+	a.check(end_progress.has("title") and end_progress.has("milestones_total"), "end screen reports rank and milestones")
+	session.enemies_defeated = 0
