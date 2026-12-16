@@ -77,6 +77,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_hold_festival.emit()
 		KEY_U:
 			EventBus.command_toggle_auto_repair.emit()
+		KEY_F5:
+			EventBus.command_cycle_difficulty.emit()
 		KEY_J:
 			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:

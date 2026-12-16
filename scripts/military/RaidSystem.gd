@@ -26,6 +26,11 @@ var wolves_chance: float = 0.12
 var wolves_min_size: int = 2
 var wolves_max_size: int = 4
 
+## 0 easy, 1 normal, 2 hard: scales raid size and the bounty.
+const DIFFICULTY_NAMES: Array[String] = ["Easy", "Normal", "Hard"]
+const SIZE_FACTOR: Array[float] = [0.75, 1.0, 1.5]
+const BOUNTY_FACTOR: Array[float] = [1.25, 1.0, 0.8]
+var difficulty: int = 1
 var wave: int = 0
 var next_raid_day: int = 30
 var _days: int = 0
@@ -62,6 +67,10 @@ func setup(
 	reset()
 
 
+func set_difficulty(value: int) -> void:
+	difficulty = clampi(value, 0, DIFFICULTY_NAMES.size() - 1)
+
+
 func reset() -> void:
 	wave = 0
 	_days = 0
@@ -74,7 +83,7 @@ func reset() -> void:
 func planned_size() -> int:
 	var villagers: int = population_manager.get_population_count() if population_manager != null else 0
 	var size: int = base_size + wave * growth_per_wave + villagers / villagers_per_extra_raider
-	return clampi(size, 1, max_size)
+	return clampi(int(round(float(size) * SIZE_FACTOR[difficulty])), 1, max_size)
 
 
 func days_until_raid() -> int:
@@ -137,7 +146,7 @@ func _on_enemy_killed(enemy_id: int) -> void:
 		return
 	_active_ids.erase(enemy_id)
 	if _active_ids.is_empty() and wave > 0:
-		var bounty: int = bounty_per_wave * wave
+		var bounty: int = int(round(float(bounty_per_wave * wave) * BOUNTY_FACTOR[difficulty]))
 		resource_manager.credit("gold", bounty, "raid_bounty:%d:%d" % [wave, Time.get_ticks_usec()])
 		EventBus.notify(
 			"Wave %d repelled! The crown pays a bounty of %d gold." % [wave, bounty],
@@ -156,11 +165,13 @@ func _on_pillaged(resource_id: String, amount: int) -> void:
 
 
 func serialize() -> Dictionary:
-	return {"wave": wave, "days": _days, "next_raid_day": next_raid_day, "active": _active_ids.duplicate()}
+	return {"difficulty": difficulty, "wave": wave, "days": _days, "next_raid_day": next_raid_day, "active": _active_ids.duplicate()}
 
 
 func restore(state: Dictionary) -> void:
+	var saved_difficulty: int = int(state.get("difficulty", difficulty))
 	reset()
+	set_difficulty(saved_difficulty)
 	wave = int(state.get("wave", 0))
 	_days = int(state.get("days", 0))
 	next_raid_day = int(state.get("next_raid_day", first_raid_day))

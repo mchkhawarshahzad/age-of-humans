@@ -430,6 +430,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_cycle_difficulty.connect(func() -> void:
+		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
+		EventBus.notify("Raid difficulty: %s." % RaidSystem.DIFFICULTY_NAMES[raid_system.difficulty], GameEnums.NotificationKind.INFO))
 	season_manager.season_changed.connect(_on_season_notice)
 	military_system.enemy_killed.connect(func(_id: int) -> void: enemies_defeated += 1)
 	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)

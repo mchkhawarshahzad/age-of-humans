@@ -195,3 +195,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.popularity_system.popularity = 10.0
 	a.check(not session.welcomes_settlers(6), "unhappy villages attract no settlers")
 	session.popularity_system.popularity = keep_pop
+
+	a.section("Raid difficulty")
+	var raids: RaidSystem = session.raid_system
+	var old_difficulty: int = raids.difficulty
+	raids.set_difficulty(1)
+	var normal_size: int = raids.planned_size()
+	raids.set_difficulty(2)
+	a.check(raids.planned_size() >= normal_size, "hard raids are at least as large as normal")
+	raids.set_difficulty(0)
+	a.check(raids.planned_size() <= normal_size, "easy raids are no larger than normal")
+	raids.set_difficulty(99)
+	a.equal(raids.difficulty, 2, "difficulty is clamped")
+	var diff_state: Dictionary = raids.serialize()
+	raids.set_difficulty(0)
+	raids.restore(diff_state)
+	a.equal(raids.difficulty, 2, "difficulty survives save and load")
+	raids.set_difficulty(old_difficulty)
