@@ -94,10 +94,18 @@ func repair_fort() -> void:
 	fort.queue_redraw()
 
 
+## Archers in an attack of `count`: none at first, a quarter later, and half
+## in every third attack (the rival's elite assaults).
+func archers_for_attack(count: int) -> int:
+	if attacks_launched < 1:
+		return 0
+	return count / 2 if attacks_launched % 3 == 2 else count / 4
+
+
 ## Sends an army from the fortress toward the player's keep. Returns the ids.
 func launch_attack() -> Array[int]:
 	var count: int = planned_army()
-	var archers: int = count / 4 if attacks_launched >= 1 else 0
+	var archers: int = archers_for_attack(count)
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, count, toward_keep.angle(), archers)
 	attacks_launched += 1

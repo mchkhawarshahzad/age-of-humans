@@ -398,3 +398,12 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.recall_soldiers(), 1, "recall reaches the soldier")
 	a.check(not session.military_system.orders.has(recruit_id), "recall cancels attack orders")
 	session.start_new_game(1)
+
+	a.section("Rival escalation")
+	var lord := RivalLord.new()
+	lord.attacks_launched = 0
+	a.equal(lord.archers_for_attack(12), 0, "the first attack has no archers")
+	lord.attacks_launched = 1
+	a.equal(lord.archers_for_attack(12), 3, "later attacks have a quarter archers")
+	lord.attacks_launched = 2
+	a.equal(lord.archers_for_attack(12), 6, "every third attack is half archers")
