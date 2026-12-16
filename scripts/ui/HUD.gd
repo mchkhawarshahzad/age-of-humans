@@ -1843,6 +1843,8 @@ func set_drag_rect(rect: Rect2, active: bool) -> void:
 func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:
 	if notification_box == null:
 		return
+	if localization != null:
+		text = localization.translate("msg." + text, text)
 	if notification_log != null:
 		notification_log.add(text, kind, _calendar_label())
 		_update_notification_history()
