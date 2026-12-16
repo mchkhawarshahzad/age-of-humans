@@ -2,6 +2,7 @@
   {
     "id": "keep",
     "garrison_capacity": 20,
+    "max_health": 600.0,
     "attack_range": 300.0,
     "attack_damage": 7.0,
     "attack_cooldown": 1.5,
@@ -311,6 +312,7 @@
   {
     "id": "barracks",
     "garrison_capacity": 12,
+    "max_health": 250.0,
     "display_name": "Barracks",
     "category": "defense",
     "footprint": [
