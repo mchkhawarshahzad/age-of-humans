@@ -60,6 +60,8 @@ func _start_music() -> void:
 
 
 var _next_bird: float = 8.0
+var _next_wave: float = 5.0
+var _next_wind: float = 12.0
 
 
 func _process(delta: float) -> void:
@@ -68,6 +70,12 @@ func _process(delta: float) -> void:
 	if _clock >= _next_bird:
 		_next_bird = _clock + randf_range(7.0, 20.0)
 		play("bird" if randf() < 0.5 else "bird2", -8.0)
+	if _clock >= _next_wave:
+		_next_wave = _clock + randf_range(4.0, 8.0)
+		play("wave", -14.0)
+	if _clock >= _next_wind:
+		_next_wind = _clock + randf_range(14.0, 30.0)
+		play("wind", -16.0)
 
 
 func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> void:
