@@ -1,0 +1,68 @@
+class_name AdvisorSystem
+extends Node
+
+## A Stronghold-style advisor: once per settlement it points out the next sensible
+## step (storage, homes, food, taverns, defences) as a notification.
+
+var building_manager: BuildingManager = null
+var resource_manager: ResourceManager = null
+var popularity_system: PopularitySystem = null
+var population_manager: PopulationManager = null
+var raid_system: RaidSystem = null
+var said: Dictionary = {}
+
+
+func setup(
+	buildings: BuildingManager, resources: ResourceManager,
+	popularity: PopularitySystem, raids: RaidSystem, population: PopulationManager
+) -> void:
+	building_manager = buildings
+	resource_manager = resources
+	popularity_system = popularity
+	population_manager = population
+	raid_system = raids
+
+
+func reset() -> void:
+	said.clear()
+
+
+## Returns the advice id raised today ("" when none), for tests.
+func on_day_passed(day: int, _season: Variant = null, _year: Variant = null) -> String:
+	for entry: Array in _rules(day):
+		var id: String = String(entry[0])
+		if said.has(id) or not bool(entry[1]):
+			continue
+		said[id] = true
+		EventBus.notify("Advisor: " + String(entry[2]), GameEnums.NotificationKind.INFO)
+		return id
+	return ""
+
+
+func _count(definition_id: String) -> int:
+	var total: int = 0
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == definition_id and instance.is_complete():
+			total += 1
+	return total
+
+
+func _rules(day: int) -> Array:
+	var people: int = population_manager.get_population_count()
+	var food: int = resource_manager.get_ration_total()
+	return [
+		["storage", day >= 2 and _count("granary") + _count("storage") == 0,
+			"Build a Granary or Storage near the keep so workers have somewhere to carry goods."],
+		["homes", day >= 4 and people >= 6 and _count("house") < 2,
+			"My lord, your people sleep rough. Build more Houses to attract settlers."],
+		["food_low", day >= 6 and food < 40,
+			"Food stocks are low. Staff a farm, hunter or bakery before the people starve."],
+		["tavern", day >= 20 and people >= 12 and _count("tavern") == 0 and popularity_system.popularity < 60.0,
+			"The people are restless. A Tavern or Chapel will raise their spirits."],
+		["unrest", day >= 10 and popularity_system.popularity < 30.0,
+			"Popularity is dangerously low. Lower taxes, raise rations or build amenities."],
+		["defence", day >= 40 and _count("barracks") == 0,
+			"Raiders will come soon. Build a Barracks, train soldiers and raise walls."],
+		["towers", day >= 55 and _count("barracks") > 0 and raid_system.days_until_raid() > 0,
+			"Strengthen the keep with towers and gates before the first raid."],
+	]

@@ -32,6 +32,7 @@ var defense_system: DefenseSystem = null
 var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
+var advisor_system: AdvisorSystem = null
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
 var view3d: World3DView = null
@@ -387,6 +388,11 @@ func _connect_signals() -> void:
 	EventBus.research_completed.connect(_on_research_completed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
+	advisor_system = AdvisorSystem.new()
+	advisor_system.name = "AdvisorSystem"
+	add_child(advisor_system)
+	advisor_system.setup(building_manager, resource_manager, popularity_system, raid_system, population_manager)
+	EventBus.day_passed.connect(func(day: int, season: Variant, year: Variant) -> void: advisor_system.on_day_passed(day, season, year))
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -430,6 +436,7 @@ func start_new_game(seed_value: int) -> bool:
 	ending_system.reset()
 	weather_system.reset(seed_value)
 	popularity_system.reset()
+	advisor_system.reset()
 	var initial_camera: Dictionary = {
 		"position": [grid.cell_to_world(spawn_origin).x, grid.cell_to_world(spawn_origin).y],
 		"orientation": 0,
