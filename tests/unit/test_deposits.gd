@@ -307,3 +307,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(not rival.active and session.ending_system.ended and session.ending_system.victory, "destroying the fortress wins the game")
 	session.start_new_game(1)
 	a.check(not rival.active and session.raid_system.enabled and not session.ending_system.rival_mode, "a normal new game clears rival mode")
+
+	a.section("Fort defences")
+	session.start_rival_game(4243, 1)
+	var fort_node: Raider = session.military_system.get_enemy(session.rival_lord.fort_id)
+	a.equal(session.military_system.get_enemy_count(), 0, "the fortress is not counted as an attacker")
+	var hp_before: float = -1.0
+	var victim_id: int = session.population_manager.create_villager(-1, fort_node.position + Vector2(100, 0))
+	a.check(victim_id >= 0, "a test villager was created near the fortress")
+	if victim_id >= 0:
+		var victim_node: Villager = session.population_manager.get_villager_node(victim_id)
+		victim_node.global_position = fort_node.position + Vector2(100, 0)
+		hp_before = session.population_manager.get_villager_data(victim_id).health
+		session.military_system._tick_fort(session.rival_lord.fort_id, fort_node, 0.1)
+		session.projectile_system.on_simulation_tick(3.0)
+		a.check(session.population_manager.get_villager_data(victim_id).health < hp_before or session.projectile_system.arrows.size() > 0, "the fortress shoots intruders")
+	session.start_new_game(1)

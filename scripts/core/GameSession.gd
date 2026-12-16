@@ -458,7 +458,10 @@ func _connect_signals() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
 		EventBus.notify("Raid difficulty: %s." % RaidSystem.DIFFICULTY_NAMES[raid_system.difficulty], GameEnums.NotificationKind.INFO))
 	season_manager.season_changed.connect(_on_season_notice)
-	military_system.enemy_killed.connect(func(_id: int) -> void: enemies_defeated += 1)
+	military_system.enemy_killed.connect(func(_id: int) -> void:
+		enemies_defeated += 1
+		if rival_lord.active and _id != rival_lord.fort_id:
+			resource_manager.credit("gold", 3, "rival_kill:%d" % _id, "Rival soldier slain"))
 	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)
 	calendar_manager.day_passed.connect(healing_system.on_day_passed)
 	calendar_manager.day_passed.connect(rival_lord.on_day_passed)

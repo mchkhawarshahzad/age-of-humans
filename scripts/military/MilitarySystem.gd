@@ -62,6 +62,9 @@ const RAIDER_ARCHER_COOLDOWN: float = 2.2
 ## Raiders and wolves appear this far from the keep (about 47 cells) and walk in.
 const RAID_DISTANCE: float = 1500.0
 const FORT_HEALTH: float = 1500.0
+const FORT_RANGE: float = 260.0
+const FORT_COOLDOWN: float = 1.6
+const FORT_DAMAGE: float = 7.0
 ## An "enemies close" alert fires when the nearest enemy comes within this distance.
 const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
@@ -246,8 +249,13 @@ func clear_orders(villager_ids: Array) -> void:
 # --- Enemies ---------------------------------------------------------------
 
 
+## Attackers on the map; a rival fortress is not counted.
 func get_enemy_count() -> int:
-	return enemies.size()
+	var total: int = 0
+	for raider: Variant in enemies.values():
+		if raider != null and (raider as Raider).kind != "fort":
+			total += 1
+	return total
 
 
 func get_enemy(enemy_id: int) -> Raider:
@@ -553,6 +561,7 @@ func _tick_enemies(step: float) -> void:
 		if raider == null:
 			continue
 		if raider.kind == "fort":
+			_tick_fort(enemy_id, raider, step)
 			continue
 		var wolf: bool = raider.kind == "wolf"
 		var shooter: bool = raider.kind == "raider_archer"
@@ -658,6 +667,24 @@ func _pillage() -> void:
 
 func _nearest_enemy(origin: Vector2, radius: float) -> int:
 	return get_enemy_at(origin, radius)
+
+
+## The fortress shoots at any villager or soldier that comes within bow range.
+func _tick_fort(enemy_id: int, fort: Raider, step: float) -> void:
+	var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
+	_enemy_cooldowns[enemy_id] = cooldown
+	if cooldown > 0.0:
+		return
+	var target_id: int = _nearest_villager(fort.position, FORT_RANGE)
+	if target_id < 0:
+		return
+	_enemy_cooldowns[enemy_id] = FORT_COOLDOWN
+	var target: Villager = population_manager.get_villager_node(target_id)
+	attack_performed.emit("raider", enemy_id, target.global_position)
+	if projectiles != null:
+		projectiles.fire(fort.position, "villager", target_id, FORT_DAMAGE)
+	else:
+		damage_villager(target_id, FORT_DAMAGE)
 
 
 func _nearest_villager(origin: Vector2, radius: float) -> int:
