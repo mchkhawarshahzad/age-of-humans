@@ -524,3 +524,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.garrison_system.ring_bell()
 	EventBus.command_toggle_auto_bell.emit()
 	a.check(not session.auto_bell, "L turns the lookouts off again")
+
+	a.section("Rival scouts")
+	session.start_rival_game(4249, 2)
+	var scouts_before: int = session.military_system.get_enemy_count()
+	var scouts: Array[int] = session.rival_lord.send_scouts()
+	a.equal(scouts.size(), 3, "hard scouting parties have three raiders")
+	a.equal(session.military_system.get_enemy_count(), scouts_before + 3, "scouts appear on the map")
+	for day: int in range(RivalLord.SCOUT_EVERY_DAYS):
+		session.rival_lord.on_day_passed()
+	a.check(session.military_system.get_enemy_count() > scouts_before + 3, "the daily tick sends scouts every few days")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

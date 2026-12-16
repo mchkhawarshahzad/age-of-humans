@@ -9,6 +9,8 @@ const FORT_RANGE_FROM_KEEP: float = 1900.0
 const ATTACK_INTERVAL_DAYS: Array[int] = [14, 11, 8]
 const INCOME_PER_DAY: Array[float] = [0.6, 0.9, 1.3]
 const MAX_ARMY: int = 20
+## Every few days the rival probes with a small scouting party.
+const SCOUT_EVERY_DAYS: int = 5
 ## Daily repairs: the fortress heals 3% of its health unless besieged.
 const DAILY_REPAIR_FRACTION: float = 0.03
 
@@ -75,6 +77,8 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	repair_fort()
 	if days >= next_attack_day:
 		launch_attack()
+	elif days % SCOUT_EVERY_DAYS == 0 and days < next_attack_day - 1:
+		send_scouts()
 
 
 ## Health of the fortress as 0..1 (0 when it is gone).
@@ -92,6 +96,14 @@ func repair_fort() -> void:
 		return
 	fort.health = minf(fort.max_health, fort.health + fort.max_health * DAILY_REPAIR_FRACTION)
 	fort.queue_redraw()
+
+
+## One or two raiders that probe the defences (more on harder levels).
+func send_scouts() -> Array[int]:
+	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
+	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, 1 + difficulty, toward_keep.angle(), 0)
+	EventBus.notify("Rival scouts have been seen approaching.", GameEnums.NotificationKind.WARNING)
+	return spawned
 
 
 ## Archers in an attack of `count`: none at first, a quarter later, and half

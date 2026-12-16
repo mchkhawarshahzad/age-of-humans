@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "msg.Rival scouts have been seen approaching.": "Se ha visto acercarse a exploradores rivales.",
     "msg.Lookouts: ON. The bell rings itself when enemies come close.": "Vigías: ACTIVADOS. La campana suena sola cuando se acercan enemigos.",
     "msg.Lookouts: OFF.": "Vigías: DESACTIVADOS.",
     "msg.The lookouts ring the bell! Villagers take shelter.": "¡Los vigías tocan la campana! Los aldeanos se refugian.",

@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "msg.Rival scouts have been seen approaching.": "Rival scouts have been seen approaching.",
     "msg.Lookouts: ON. The bell rings itself when enemies come close.": "Lookouts: ON. The bell rings itself when enemies come close.",
     "msg.Lookouts: OFF.": "Lookouts: OFF.",
     "msg.The lookouts ring the bell! Villagers take shelter.": "The lookouts ring the bell! Villagers take shelter.",
