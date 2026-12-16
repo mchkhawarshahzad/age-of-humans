@@ -150,6 +150,7 @@ func add_building(
 	instance.health = max_health_of(definition_id)
 	if not grid.occupy_footprint(origin, footprint, instance.id):
 		return null
+	world_manager.clear_saplings(origin, footprint)
 	if not definition.passable:
 		navigation.mark_footprint(origin, footprint, true)
 	_create_obstacle(instance, footprint)

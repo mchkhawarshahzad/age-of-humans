@@ -122,7 +122,21 @@ func has_resource_node(cell: Vector2i) -> bool:
 	var key: String = grid.cell_key(cell)
 	# A felled tree leaves only a stump, which never blocks building.
 	var tree: ResourceNode = trees.get(key, null) as ResourceNode
-	return (tree != null and not tree.is_depleted()) or stones.has(key)
+	return (tree != null and not tree.is_depleted() and not tree.sapling) or stones.has(key)
+
+
+## Building over young trees uproots them.
+func clear_saplings(origin: Vector2i, footprint: Vector2i) -> void:
+	var cleared: bool = false
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var tree: ResourceNode = get_tree_node(origin + Vector2i(x, y))
+			if tree != null and tree.sapling:
+				tree.amount = 0
+				tree.sapling = false
+				cleared = true
+	if cleared:
+		_refresh_views()
 
 
 func has_tree(cell: Vector2i) -> bool:
@@ -276,6 +290,7 @@ func regrow_trees(chance: float, rng: RandomNumberGenerator) -> int:
 			continue
 		node.amount = maxi(1, node.initial_amount / 3)
 		node.harvest_count = 0
+		node.sapling = true
 		sprouted += 1
 	if sprouted > 0:
 		_refresh_views()

@@ -62,7 +62,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	world.regrow_trees(1.0, rng)
-	a.check(world.has_resource_node(tree.cell), "a regrown sapling blocks building again")
+	a.check(not world.has_resource_node(tree.cell), "a young sapling does not block building")
+	world.clear_saplings(tree.cell, Vector2i.ONE)
+	a.check(tree.is_depleted() and not tree.sapling, "building uproots a sapling")
+	world.regrow_trees(1.0, rng)
 	a.check(not tree.is_depleted() and tree.amount < tree.initial_amount, "a stump regrows as a sapling")
 	var state: Dictionary = world.serialize()
 	world.restore(state)
