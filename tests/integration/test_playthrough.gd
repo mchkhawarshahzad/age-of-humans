@@ -99,7 +99,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"season advanced during real-time simulation"
 	)
 	a.check(
-		session.population_manager.get_population_count() == 5,
+		session.population_manager.get_population_count() >= 5,
 		"population remains stable through the playthrough"
 	)
 

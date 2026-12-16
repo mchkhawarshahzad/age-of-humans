@@ -46,6 +46,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	# Immigration needs free beds and plenty of rations.
 	resources.credit("food", 500, "test:feast")
+	var extra: Vector2i = _find_free_cell(session, "house")
+	if extra.x >= 0:
+		session.building_manager.add_building(
+			"house", extra, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+	if session.popularity_system != null:
+		session.popularity_system.popularity = 60.0
 	var count: int = population.get_population_count()
 	for d: int in range(growth.immigration_interval_days):
 		growth.on_day_passed(d, "spring", 1)

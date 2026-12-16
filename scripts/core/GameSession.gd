@@ -599,7 +599,7 @@ func _on_demolish(building_id: int) -> bool:
 		for resource_id: Variant in definition.costs.keys():
 			var refund: int = int(definition.costs[resource_id]) / 2
 			if refund > 0:
-				resource_manager.credit(String(resource_id), refund, "demolish:%d" % building_id)
+				resource_manager.credit(String(resource_id), refund, "demolish:%d:%s" % [building_id, String(resource_id)])
 	building_manager.remove_building(building_id)
 	selection_controller.deselect_building()
 	construction_manager.reconcile_assignments()

@@ -5,7 +5,7 @@ extends RefCounted
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Building-linked production chains")
 	var definitions: Array[WorkplaceDefinition] = DefinitionRepository.load_workplaces()
-	a.equal(definitions.size(), 7, "seven static workplace definitions load")
+	a.equal(definitions.size(), 10, "ten static workplace definitions load")
 	for definition: WorkplaceDefinition in definitions:
 		a.check(definition.is_valid(), "workplace definition valid: " + definition.id)
 	a.check(session.workplace_system != null, "session owns a workplace system")
