@@ -697,19 +697,33 @@ func _rebuild_resources() -> void:
 
 func _tree_kind(cell: Vector2i) -> String:
 	var roll: float = _hash01(cell.x, cell.y, 43)
+	# Regional groves: pine woods, oak woods and mixed stands, as in Stronghold.
+	var region: float = sin(float(cell.x) * 0.07 + 0.8) * cos(float(cell.y) * 0.06 + sin(float(cell.x) * 0.03) * 2.0)
+	if roll > 0.96:
+		return "dead"
+	if roll > 0.92:
+		return "twisted"
+	if region > 0.2:
+		if roll < 0.4:
+			return "pine"
+		if roll < 0.75:
+			return "pine2"
+		return "birch" if roll < 0.85 else "oak"
+	if region < -0.2:
+		if roll < 0.4:
+			return "oak"
+		if roll < 0.75:
+			return "oak2"
+		return "birch" if roll < 0.88 else "pine"
 	if roll < 0.2:
 		return "oak"
-	if roll < 0.34:
+	if roll < 0.4:
 		return "oak2"
-	if roll < 0.46:
+	if roll < 0.55:
 		return "birch"
-	if roll < 0.62:
+	if roll < 0.75:
 		return "pine"
-	if roll < 0.76:
-		return "pine2"
-	if roll < 0.9:
-		return "twisted"
-	return "dead"
+	return "pine2"
 
 
 ## Worn earth around every building footprint, like Stronghold's trodden
