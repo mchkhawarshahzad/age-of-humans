@@ -117,7 +117,7 @@ func _add_animal(species: String, at: Vector2, herd: Dictionary) -> bool:
 	if bool(herd.get("water", false)):
 		model.position.y = -0.1
 	else:
-		Models3D.play_any(model, ["eat", "idle"])
+		Models3D.play_any(model, ["eating", "idle"])
 	return true
 
 
@@ -207,4 +207,4 @@ func _set_state(animal: Dictionary, node: Node3D, state: String) -> void:
 	if String(animal["state"]) == state:
 		return
 	animal["state"] = state
-	Models3D.play_any(node, ["walk"] if state == "walk" else ["eat", "idle"])
+	Models3D.play_any(node, ["walk"] if state == "walk" else ["eating", "idle"])

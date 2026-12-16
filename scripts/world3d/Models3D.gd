@@ -203,16 +203,21 @@ static func play_any(model: Node, wanted: Array) -> void:
 	if player == null:
 		return
 	var names: PackedStringArray = player.get_animation_list()
+	# Whole-word matches first: "eat" must not select "Death".
 	for keyword: String in wanted:
-		for clip: String in names:
-			if clip.to_lower().contains(keyword):
+		for mode: int in range(2):
+			for clip: String in names:
+				var short: String = clip.get_slice("|", clip.get_slice_count("|") - 1).to_lower()
+				var hit: bool = short == keyword if mode == 0 else short.begins_with(keyword)
+				if not hit:
+					continue
 				var animation: Animation = player.get_animation(clip)
 				if animation != null:
 					animation.loop_mode = Animation.LOOP_LINEAR
 				player.play(clip)
 				return
 	for clip: String in names:
-		if clip != "RESET":
+		if clip != "RESET" and not clip.to_lower().contains("death"):
 			player.play(clip)
 			return
 

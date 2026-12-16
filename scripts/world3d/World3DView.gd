@@ -41,6 +41,7 @@ var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
 var _ground: MeshInstance3D = null
+var _rim_nodes: Array[Node] = []
 var _decor_root: Node3D = null
 var _ambient: AmbientLife = null
 var _resource_root: Node3D = null
@@ -362,22 +363,46 @@ void fragment() {
 const WATER_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
-uniform vec4 shallow : source_color = vec4(0.16, 0.42, 0.52, 1.0);
-uniform vec4 deep : source_color = vec4(0.05, 0.2, 0.34, 1.0);
+uniform vec4 shallow : source_color = vec4(0.20, 0.55, 0.64, 1.0);
+uniform vec4 deep : source_color = vec4(0.03, 0.20, 0.38, 1.0);
 varying vec3 world_pos;
+// Sum of travelling waves; returns height and writes the slope.
+float waves(vec2 p, float t, out vec2 slope) {
+	vec2 d1 = vec2(1.0, 0.3);
+	vec2 d2 = vec2(-0.4, 1.0);
+	vec2 d3 = vec2(0.8, -0.9);
+	float a1 = p.x * d1.x + p.y * d1.y;
+	float a2 = p.x * d2.x + p.y * d2.y;
+	float a3 = p.x * d3.x + p.y * d3.y;
+	float h = 0.5 * sin(a1 * 1.3 + t * 1.2) + 0.3 * sin(a2 * 2.1 + t * 1.7) + 0.2 * sin(a3 * 3.4 + t * 2.3);
+	slope = 0.5 * 1.3 * cos(a1 * 1.3 + t * 1.2) * d1 + 0.3 * 2.1 * cos(a2 * 2.1 + t * 1.7) * d2 + 0.2 * 3.4 * cos(a3 * 3.4 + t * 2.3) * d3;
+	return h;
+}
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 sl;
+	VERTEX.y += waves(world_pos.xz, TIME, sl) * 0.06 * (1.0 - COLOR.r);
 }
 void fragment() {
 	vec2 p = world_pos.xz;
-	float w1 = sin(p.x * 1.7 + TIME * 1.3) * sin(p.y * 1.3 - TIME * 1.1);
-	float w2 = sin((p.x + p.y) * 2.9 + TIME * 2.1);
-	float ripple = 0.5 + 0.25 * w1 + 0.12 * w2;
-	ALBEDO = mix(deep.rgb, shallow.rgb, clamp(ripple, 0.0, 1.0));
-	ALPHA = 0.9;
-	ROUGHNESS = 0.08;
-	METALLIC = 0.15;
-	SPECULAR = 0.9;
+	vec2 slope;
+	float h = waves(p, TIME, slope);
+	vec3 n = normalize(vec3(-slope.x * 0.18, 1.0, -slope.y * 0.18));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	float body = clamp(0.5 + 0.35 * h, 0.0, 1.0);
+	vec3 col = mix(deep.rgb, shallow.rgb, body);
+	// Shore: COLOR.r is 1 at the bank and 0 in open water. Foam laps in and out.
+	float shore = COLOR.r;
+	float lap = 0.5 + 0.5 * sin(TIME * 1.5 + p.x * 0.7 + p.y * 0.5);
+	float edge = smoothstep(0.75 - 0.3 * lap, 1.0, shore);
+	float sparkle = 0.5 + 0.5 * sin(p.x * 3.0 + TIME * 1.4) * sin(p.y * 2.6 - TIME * 1.1);
+	col = mix(col, shallow.rgb * 1.25, shore * 0.5);
+	col = mix(col, vec3(0.93, 0.97, 1.0), edge * (0.7 + 0.2 * sparkle));
+	ALBEDO = col;
+	ALPHA = mix(0.88, 0.97, edge);
+	ROUGHNESS = 0.06;
+	METALLIC = 0.1;
+	SPECULAR = 0.95;
 }
 """
 static var _water_shader: Shader = null
@@ -500,8 +525,12 @@ func _rebuild_terrain() -> void:
 				var wb := Vector3(x0 + cs, 0.0, z0)
 				var wc := Vector3(x0 + cs, 0.0, z0 + cs)
 				var wd := Vector3(x0, 0.0, z0 + cs)
-				LowPoly.tri_colors(water_st, wa, wb, wc, Color.WHITE, Color.WHITE, Color.WHITE)
-				LowPoly.tri_colors(water_st, wa, wc, wd, Color.WHITE, Color.WHITE, Color.WHITE)
+				var fa := Color(1.0 if depths[y * (width + 1) + x] > -0.5 else 0.0, 0, 0, 1)
+				var fb := Color(1.0 if depths[y * (width + 1) + x + 1] > -0.5 else 0.0, 0, 0, 1)
+				var fc := Color(1.0 if depths[(y + 1) * (width + 1) + x + 1] > -0.5 else 0.0, 0, 0, 1)
+				var fd := Color(1.0 if depths[(y + 1) * (width + 1) + x] > -0.5 else 0.0, 0, 0, 1)
+				LowPoly.tri_colors(water_st, wa, wb, wc, fa, fb, fc)
+				LowPoly.tri_colors(water_st, wa, wc, wd, fa, fc, fd)
 			var ca: Color = corner_colors[y * (width + 1) + x]
 			var cb: Color = corner_colors[y * (width + 1) + x + 1]
 			var cc: Color = corner_colors[(y + 1) * (width + 1) + x + 1]
@@ -528,14 +557,26 @@ func _rebuild_terrain() -> void:
 	_ground.material_override = ground_material(Color.WHITE)
 	add_child(_ground)
 	# Surrounding ground so the map edge does not float in the void.
-	var rim := MeshInstance3D.new()
-	rim.name = "Rim"
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1600.0, 1600.0)
-	rim.mesh = plane
-	rim.material_override = ground_material(Color("#46633b"))
-	rim.position = Vector3(float(grid.size.x) * cs * 0.5, -0.06, float(grid.size.y) * cs * 0.5)
-	add_child(rim)
+	var map_w: float = float(grid.size.x) * cs
+	var map_h: float = float(grid.size.y) * cs
+	var reach: float = 800.0
+	var strips: Array[Rect2] = [
+		Rect2(-reach, -reach, map_w + reach * 2.0, reach), Rect2(-reach, map_h, map_w + reach * 2.0, reach),
+		Rect2(-reach, 0.0, reach, map_h), Rect2(map_w, 0.0, reach, map_h),
+	]
+	for old_rim: Node in _rim_nodes:
+		old_rim.queue_free()
+	_rim_nodes.clear()
+	for strip: Rect2 in strips:
+		var rim := MeshInstance3D.new()
+		rim.name = "Rim"
+		var plane := PlaneMesh.new()
+		plane.size = strip.size
+		rim.mesh = plane
+		rim.material_override = ground_material(Color("#46633b"))
+		rim.position = Vector3(strip.position.x + strip.size.x * 0.5, -0.06, strip.position.y + strip.size.y * 0.5)
+		add_child(rim)
+		_rim_nodes.append(rim)
 	_rebuild_decor()
 
 
