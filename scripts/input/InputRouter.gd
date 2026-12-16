@@ -85,6 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_show_status.emit()
 		KEY_O:
 			EventBus.command_assault_rival.emit()
+		KEY_I:
+			EventBus.command_recall_soldiers.emit()
 		KEY_J:
 			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:

@@ -450,6 +450,7 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_recall_soldiers.connect(func() -> void: recall_soldiers())
 	EventBus.command_assault_rival.connect(func() -> void: assault_rival())
 	EventBus.command_show_status.connect(func() -> void:
 		EventBus.notify(status_text(), GameEnums.NotificationKind.INFO)
@@ -810,6 +811,18 @@ func worn_defences() -> int:
 
 
 ## Extra status line while a rival lord exists.
+## Cancels all attack orders and sends every soldier back to the keep.
+func recall_soldiers() -> int:
+	var soldiers: Array[int] = military_system.get_soldier_ids()
+	if soldiers.is_empty():
+		EventBus.notify("Train soldiers first: you have none to send.", GameEnums.NotificationKind.WARNING)
+		return 0
+	military_system.clear_orders(soldiers)
+	population_manager.command_move(soldiers, military_system.get_keep_position() + Vector2(0, 90))
+	EventBus.notify("%d soldiers fall back to the keep." % soldiers.size(), GameEnums.NotificationKind.INFO)
+	return soldiers.size()
+
+
 ## Orders every soldier to attack the rival fortress. Returns how many obey.
 func assault_rival() -> int:
 	if not rival_lord.fort_alive():

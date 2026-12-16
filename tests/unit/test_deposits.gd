@@ -388,3 +388,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.rival_lord.repair_fort()
 	a.approx(wall.health, repaired_hp, 0.001, "no repairs while soldiers besiege it")
 	session.start_new_game(1)
+
+	a.section("Recall soldiers")
+	session.start_rival_game(4247, 1)
+	var recruit_id: int = session.population_manager.create_villager(-1, session.rival_lord.fort_position + Vector2(300, 0))
+	session.population_manager.get_villager_data(recruit_id).profession_id = "soldier"
+	session.assault_rival()
+	a.check(session.military_system.orders.has(recruit_id), "the soldier has an attack order")
+	a.equal(session.recall_soldiers(), 1, "recall reaches the soldier")
+	a.check(not session.military_system.orders.has(recruit_id), "recall cancels attack orders")
+	session.start_new_game(1)
