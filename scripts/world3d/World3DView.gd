@@ -19,6 +19,10 @@ const BUILDING_HEIGHTS: Dictionary = {
 var camera: Camera3D = null
 var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
+var _deposit_marks: Node3D = null
+var _marks_ore: String = ""
+var _marks_dirty: bool = false
+var _mark_material: StandardMaterial3D = null
 var world_environment: WorldEnvironment = null
 var grid: GridManager = null
 var definitions: Dictionary = {}
@@ -317,6 +321,11 @@ func _build_environment() -> void:
 
 
 func _build_overlays() -> void:
+	_mark_material = StandardMaterial3D.new()
+	_mark_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mark_material.albedo_color = Color(1.0, 0.85, 0.2, 0.5)
+	_mark_material.no_depth_test = false
 	_ghost = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
@@ -585,6 +594,7 @@ func _add_multimesh(
 
 func _rebuild_resources() -> void:
 	_dirty_resources = false
+	_marks_dirty = true
 	for child: Node in _resource_root.get_children():
 		child.queue_free()
 	if grid == null:
@@ -1376,7 +1386,40 @@ func _sync_arrows(delta: float) -> void:
 			_arrow_nodes.erase(id)
 
 
+## While placing a quarry or mine, a pulsing ring marks every matching deposit.
+func _update_deposit_marks(active_id: String) -> void:
+	var wanted: String = ""
+	if not active_id.is_empty():
+		var def: BuildingDefinition = definitions.get(active_id, null) as BuildingDefinition
+		if def != null:
+			wanted = def.requires_deposit
+	if _marks_ore != wanted or (not wanted.is_empty() and _marks_dirty):
+		_marks_ore = wanted
+		_marks_dirty = false
+		if _deposit_marks != null:
+			_deposit_marks.queue_free()
+			_deposit_marks = null
+		if not wanted.is_empty() and world_manager != null:
+			_deposit_marks = Node3D.new()
+			add_child(_deposit_marks)
+			for node: ResourceNode in world_manager.get_all_stones():
+				if node.resource_id != wanted or node.is_depleted():
+					continue
+				var ring := MeshInstance3D.new()
+				var disc := CylinderMesh.new()
+				disc.top_radius = 2.6
+				disc.bottom_radius = 2.6
+				disc.height = 0.04
+				ring.mesh = disc
+				ring.material_override = _mark_material
+				ring.position = Vector3((float(node.cell.x) + 0.5) * grid.cell_size * S, 0.14, (float(node.cell.y) + 0.5) * grid.cell_size * S)
+				_deposit_marks.add_child(ring)
+	if _deposit_marks != null:
+		_mark_material.albedo_color.a = 0.5 + 0.25 * sin(_time * 4.0)
+
+
 func _update_ghost() -> void:
+	_update_deposit_marks("" if placement_manager == null else placement_manager.active_definition_id)
 	if placement_manager == null or placement_manager.active_definition_id.is_empty():
 		_ghost.visible = false
 		return
