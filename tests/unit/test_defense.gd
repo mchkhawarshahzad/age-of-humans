@@ -78,9 +78,9 @@ func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
 	var defense: DefenseSystem = session.defense_system
 	var resources: ResourceManager = session.resource_manager
 	var placement: PlacementManager = session.placement_manager
-	resources.credit("wood", 400, "test:wall_wood")
-	resources.credit("stone", 400, "test:wall_stone")
-	resources.credit("iron", 100, "test:wall_iron")
+	resources.credit("wood", 10, "test:wall_wood")
+	resources.credit("stone", 110, "test:wall_stone")
+	resources.credit("iron", 15, "test:wall_iron")
 
 	# A dragged line places a whole row of walls.
 	var start: Vector2i = _find_free_run(session, 6)
