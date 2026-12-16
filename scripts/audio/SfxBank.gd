@@ -7,13 +7,70 @@ extends RefCounted
 const RATE: int = 22050
 static var _cache: Dictionary = {}
 
-const NAMES: Array[String] = ["thud", "swing", "hit", "arrow", "kill", "horn", "win", "lose", "click", "coin"]
+const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "horn", "win", "lose", "click", "coin"]
 
 
 static func get_stream(name: String) -> AudioStreamWAV:
 	if not _cache.has(name):
 		_cache[name] = _make(_synth(name))
 	return _cache[name] as AudioStreamWAV
+
+
+const MUSIC_RATE: int = 11025
+const MUSIC_SECONDS: float = 32.0
+
+
+## A calm looping tune: slow pad chords (Am, F, C, G) under a sparse pentatonic melody.
+static func music() -> AudioStreamWAV:
+	if _cache.has("music"):
+		return _cache["music"] as AudioStreamWAV
+	var count: int = int(MUSIC_SECONDS * float(MUSIC_RATE))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var chords: Array = [
+		[110.0, 164.8, 220.0, 261.6], [87.3, 130.8, 174.6, 220.0],
+		[130.8, 196.0, 261.6, 329.6], [98.0, 146.8, 196.0, 246.9],
+	]
+	var chord_length: float = MUSIC_SECONDS / 8.0
+	for c: int in range(8):
+		var chord: Array = chords[c % 4]
+		var start: float = float(c) * chord_length
+		for note: float in chord:
+			_music_note(samples, start, chord_length + 0.8, note, 0.07, 1.2, 1.4)
+	var scale: Array = [220.0, 261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var step: float = 0.0
+	while step < MUSIC_SECONDS - 2.0:
+		if rng.randf() < 0.55:
+			_music_note(samples, step, 1.6, scale[rng.randi() % scale.size()], 0.1, 0.02, 1.4)
+		step += 0.75
+	var stream := _make_rate(samples, MUSIC_RATE)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = count
+	_cache["music"] = stream
+	return stream
+
+
+static func _music_note(samples: PackedFloat32Array, start: float, length: float, frequency: float, volume: float, attack: float, decay: float) -> void:
+	var first: int = int(start * float(MUSIC_RATE))
+	var total: int = int(length * float(MUSIC_RATE))
+	var fade: float = 0.6
+	for i: int in range(total):
+		var index: int = (first + i) % samples.size()
+		var t: float = float(i) / float(MUSIC_RATE)
+		var rise: float = clampf(t / maxf(0.001, attack), 0.0, 1.0)
+		var tail: float = clampf((length - t) / fade, 0.0, 1.0)
+		var level: float = rise * tail * exp(-decay * t / length * 0.5)
+		var value: float = sin(TAU * frequency * t) + 0.3 * sin(TAU * frequency * 2.0 * t)
+		samples[index] += value * volume * level
+
+
+static func _make_rate(samples: PackedFloat32Array, rate: int) -> AudioStreamWAV:
+	var stream: AudioStreamWAV = _make(samples)
+	stream.mix_rate = rate
+	return stream
 
 
 static func _make(samples: PackedFloat32Array) -> AudioStreamWAV:
@@ -77,6 +134,10 @@ static func _noise(samples: PackedFloat32Array, start: float, length: float, vol
 static func _synth(name: String) -> PackedFloat32Array:
 	var s: PackedFloat32Array
 	match name:
+		"chop":
+			s = _buffer(0.16)
+			_tone(s, 0.0, 0.1, 240.0, 120.0, 0.5)
+			_noise(s, 0.0, 0.04, 0.5, 0.7, 61)
 		"thud":
 			s = _buffer(0.3)
 			_tone(s, 0.0, 0.28, 95.0, 48.0, 0.9)

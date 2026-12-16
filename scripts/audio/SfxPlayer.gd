@@ -11,6 +11,8 @@ const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.
 var muted: bool = false
 var volume_db: float = -9.0
 var played: int = 0
+var music_player: AudioStreamPlayer = null
+var music_db: float = -20.0
 var _players: Array[AudioStreamPlayer] = []
 var _last_played: Dictionary = {}
 var _clock: float = 0.0
@@ -21,8 +23,19 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = music_db
+	add_child(music_player)
+	# Building the tune takes a moment, so wait until the first frame is drawn.
+	_start_music.call_deferred()
 	set_process(true)
 	set_process_unhandled_input(true)
+
+
+func _start_music() -> void:
+	music_player.stream = SfxBank.music()
+	if not muted:
+		music_player.play()
 
 
 func _process(delta: float) -> void:
@@ -33,7 +46,9 @@ func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> vo
 	EventBus.building_completed.connect(func(_id: Variant) -> void: play("thud"))
 	EventBus.resource_gained.connect(func(id: Variant, _amount: Variant, _reason: Variant) -> void:
 		if String(id) == "gold":
-			play("coin"))
+			play("coin")
+		elif String(id) == "wood":
+			play("chop"))
 	EventBus.notification.connect(_on_notification)
 	EventBus.game_ended.connect(func(won: bool, _progress: Variant) -> void: play("win" if won else "lose"))
 	EventBus.command_save_game.connect(func() -> void: play("click"))
@@ -70,4 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key_event: InputEventKey = event as InputEventKey
 		if key_event.pressed and not key_event.echo and key_event.keycode == KEY_M and not key_event.ctrl_pressed:
 			muted = not muted
+			if muted:
+				music_player.stop()
+			else:
+				music_player.play()
 			EventBus.notify("Sound off." if muted else "Sound on.", GameEnums.NotificationKind.INFO)

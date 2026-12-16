@@ -7,6 +7,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for name: String in SfxBank.NAMES:
 		var stream: AudioStreamWAV = SfxBank.get_stream(name)
 		a.check(stream != null and stream.data.size() > 400, "sound '%s' is generated" % name)
+	var tune: AudioStreamWAV = SfxBank.music()
+	a.check(tune != null and tune.loop_mode == AudioStreamWAV.LOOP_FORWARD and tune.data.size() > 100000, "the music loop is generated")
 	a.check(SfxBank.get_stream("thud") == SfxBank.get_stream("thud"), "sounds are cached")
 	var sfx: SfxPlayer = session.sfx
 	a.check(sfx != null, "the session has a sound player")
