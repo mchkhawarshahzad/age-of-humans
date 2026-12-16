@@ -44,6 +44,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		resources.debit("food", food_now, "test:drain")
 	a.check(not bool(growth.can_train().get("ok", true)), "no food, no training")
 
+	# Bread alone pays for a villager (the top bar counts every ration).
+	for stock: String in ["bread", "meat", "fish", "apples"]:
+		var held: int = resources.get_quantity(stock)
+		if held > 0:
+			resources.debit(stock, held, "test:clear_" + stock)
+	resources.credit("bread", 20, "test:bread")
+	a.check(bool(growth.can_train().get("ok", false)), "bread alone allows training")
+	var rations_before: int = resources.get_ration_total()
+	a.check(bool(growth.train_villager().get("ok", false)), "villager trained from bread")
+	a.equal(rations_before - resources.get_ration_total() >= growth.train_food_cost, true, "training spends at least its cost in rations")
+	var leftover: int = resources.get_quantity("bread")
+	if leftover > 0:
+		resources.debit("bread", leftover, "test:clear_bread2")
+
 	# Immigration needs free beds and plenty of rations.
 	resources.credit("food", 250, "test:feast")
 	var extra: Vector2i = _find_free_cell(session, "house")

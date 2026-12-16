@@ -109,6 +109,28 @@ func get_ration_total() -> int:
 	return total
 
 
+## Spends `rations` worth of food, cheapest foods first (so bread is kept).
+## Returns false, spending nothing, when the stores hold fewer rations.
+func debit_rations(rations: int, source_id: String) -> bool:
+	if rations <= 0:
+		return true
+	if get_ration_total() < rations:
+		return false
+	var remaining: int = rations
+	var order: Array[String] = ["food", "apples", "fish", "meat", "bread"]
+	for resource_id: String in order:
+		if remaining <= 0:
+			break
+		var value: int = int(RATION_VALUES.get(resource_id, 1))
+		var units: int = mini(get_quantity(resource_id), int(ceil(float(remaining) / float(value))))
+		if units <= 0:
+			continue
+		if not debit(resource_id, units, "%s:%s" % [source_id, resource_id]):
+			return false
+		remaining -= units * value
+	return true
+
+
 func get_definition(resource_id: String) -> ResourceDefinition:
 	var definition: Variant = definitions.get(resource_id, null)
 	return definition as ResourceDefinition
