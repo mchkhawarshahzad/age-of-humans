@@ -105,7 +105,104 @@ func generate(seed_value: int) -> Dictionary:
 					near_start = true
 			if not near_start:
 				_paint_patch(terrain, trees, stones, center, radius, int(plan[0]))
+	# Rivers and mountain ranges come last, from their own random stream, so the
+	# forests and deposits for a seed stay as they were.
+	var geo := RandomNumberGenerator.new()
+	geo.seed = seed_value ^ 0x5EED5
+	var anchors: Array[Vector2i] = [keep_origin, spawn_origin]
+	for _r: int in range(maxi(0, config.get_int("world.rivers", 1))):
+		_carve_river(terrain, trees, stones, geo, anchors)
+	for _m: int in range(maxi(0, config.get_int("world.mountain_ranges", 3))):
+		_raise_mountains(terrain, trees, stones, geo, anchors)
 	return {"terrain": terrain, "trees": trees, "stones": stones}
+
+
+## A winding river from one map edge to the opposite one. Short fords stay
+## walkable so the land is never cut in two.
+func _carve_river(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary,
+	geo: RandomNumberGenerator, anchors: Array[Vector2i]
+) -> void:
+	for _attempt: int in range(24):
+		var vertical: bool = geo.randf() < 0.5
+		var length: int = size.y if vertical else size.x
+		var span: int = size.x if vertical else size.y
+		var lateral: float = geo.randf_range(14.0, float(span) - 14.0)
+		var amplitude: float = geo.randf_range(5.0, 11.0)
+		var frequency: float = geo.randf_range(0.04, 0.085)
+		var phase: float = geo.randf() * TAU
+		var path: Array[Vector2i] = []
+		var clear: bool = true
+		for step: int in range(length):
+			var offset: float = lateral + amplitude * sin(float(step) * frequency + phase) + 3.0 * sin(float(step) * frequency * 2.7 + phase * 1.7)
+			var cell: Vector2i = Vector2i(int(round(offset)), step) if vertical else Vector2i(step, int(round(offset)))
+			path.append(cell)
+			for anchor: Vector2i in anchors:
+				if Vector2(cell).distance_to(Vector2(anchor)) < 17.0:
+					clear = false
+		if not clear:
+			continue
+		var ford_offset: int = geo.randi_range(0, 30)
+		for step: int in range(path.size()):
+			if (step + ford_offset) % 38 < 4:
+				continue
+			var width: int = 2 + int(step / 9) % 2
+			for w: int in range(-width / 2, width / 2 + 1):
+				var cell: Vector2i = path[step] + (Vector2i(w, 0) if vertical else Vector2i(0, w))
+				_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.WATER)
+		return
+
+
+## A mountain range: a ridge of impassable peaks with rocky foothills around it.
+func _raise_mountains(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary,
+	geo: RandomNumberGenerator, anchors: Array[Vector2i]
+) -> void:
+	for _attempt: int in range(24):
+		var start := Vector2(geo.randf_range(10.0, float(size.x) - 10.0), geo.randf_range(10.0, float(size.y) - 10.0))
+		var heading: float = geo.randf() * TAU
+		var points: Array[Vector2] = []
+		var position: Vector2 = start
+		var clear: bool = true
+		for _i: int in range(geo.randi_range(14, 26)):
+			points.append(position)
+			heading += geo.randf_range(-0.35, 0.35)
+			position += Vector2.from_angle(heading) * 1.8
+			position = Vector2(clampf(position.x, 4.0, float(size.x) - 5.0), clampf(position.y, 4.0, float(size.y) - 5.0))
+		for point: Vector2 in points:
+			for anchor: Vector2i in anchors:
+				if point.distance_to(Vector2(anchor)) < 24.0:
+					clear = false
+		if not clear:
+			continue
+		for point: Vector2 in points:
+			var radius: float = geo.randf_range(1.6, 3.0)
+			var reach: int = int(radius) + 3
+			for y: int in range(int(point.y) - reach, int(point.y) + reach + 1):
+				for x: int in range(int(point.x) - reach, int(point.x) + reach + 1):
+					var cell := Vector2i(x, y)
+					if not _inside(cell):
+						continue
+					var distance: float = Vector2(cell).distance_to(point)
+					var current: int = terrain[_index(cell)]
+					if current == GameEnums.Terrain.WATER:
+						continue
+					if distance <= radius:
+						_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.MOUNTAIN)
+					elif distance <= radius + 2.0 and current == GameEnums.Terrain.GRASS:
+						terrain[_index(cell)] = GameEnums.Terrain.HILLS
+		return
+
+
+func _set_cell(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary, cell: Vector2i, kind: int
+) -> void:
+	if not _inside(cell):
+		return
+	terrain[_index(cell)] = kind
+	var key: String = _key(cell)
+	trees.erase(key)
+	stones.erase(key)
 
 
 ## Turns plain, empty grass inside a rough circle into another ground type.

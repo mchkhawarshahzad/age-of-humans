@@ -431,6 +431,7 @@ func _rebuild_decor() -> void:
 	var tufts: Array[Transform3D] = []
 	var tuft_colors: Array[Color] = []
 	var rocks: Array[Transform3D] = []
+	var peaks: Array[Transform3D] = []
 	var cs: float = grid.cell_size * S
 	for y: int in range(grid.size.y):
 		for x: int in range(grid.size.x):
@@ -448,6 +449,8 @@ func _rebuild_decor() -> void:
 					if roll < 0.5:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (1.2 + roll)), center + jitter))
 						tuft_colors.append(Color(0.75, 0.85, 1.0))
+				GameEnums.Terrain.MOUNTAIN:
+					peaks.append(Transform3D(yaw.scaled(Vector3.ONE * (0.85 + roll * 0.9)), center + jitter * 0.5))
 				GameEnums.Terrain.HILLS:
 					if roll < 0.3:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * 0.6), center + jitter))
@@ -457,6 +460,10 @@ func _rebuild_decor() -> void:
 				_:
 					pass
 	_add_multimesh(_decor_root, Models3D.grass_tuft_mesh(), tufts, tuft_colors)
+	var peak_colors: Array[Color] = []
+	for _p: int in range(peaks.size()):
+		peak_colors.append(Color.WHITE)
+	_add_multimesh(_decor_root, Models3D.peak_mesh(), peaks, peak_colors)
 	var rock_colors: Array[Color] = []
 	for _i: int in range(rocks.size()):
 		rock_colors.append(Color.WHITE)

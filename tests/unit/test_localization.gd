@@ -72,7 +72,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 	session.hud._update_top_bar()
 	a.check(
-		session.hud.top_labels["population"].text.begins_with("Population"),
+		session.hud.top_labels["population"].tooltip_text.begins_with("Population"),
 		"HUD uses localized population label"
 	)
 	a.check(
@@ -92,7 +92,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.hud._update_top_bar()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
 		a.check(
-			session.hud.top_labels[key].text.begins_with("Localized " + key),
+			session.hud.top_labels[key].tooltip_text.begins_with("Localized " + key),
 			"%s counter uses active catalog on refresh" % key
 		)
 	SimulationManager.set_paused(true)
@@ -187,7 +187,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		hud.command_buttons["stop"].text.begins_with("Detener"),
 		"tool button updates without rebuilding"
 	)
-	a.check(hud.top_labels["wood"].text.begins_with("Madera"), "live resource counter updates")
+	a.check(hud.top_labels["wood"].tooltip_text.begins_with("Madera"), "live resource counter updates")
 	a.check(
 		hud.build_buttons["house"].tooltip_text.contains("Casa pequeña"),
 		"build menu localizes building name"

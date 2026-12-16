@@ -14,6 +14,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(int(counts.get(GameEnums.Terrain.FERTILE, 0)) > 0, "the map has fertile meadows")
 	a.check(int(counts.get(GameEnums.Terrain.HILLS, 0)) > 0, "the map has rocky hills")
 	a.check(int(counts.get(GameEnums.Terrain.MARSH, 0)) > 0, "the map has marshes")
+	a.check(int(counts.get(GameEnums.Terrain.WATER, 0)) > 20, "the map has a river")
+	a.check(int(counts.get(GameEnums.Terrain.MOUNTAIN, 0)) > 20, "the map has mountains")
+	var keep_cell: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	a.check(world.is_walkable_terrain(keep_cell), "the keep stands on open ground")
 
 	var fertile: TerrainDefinition = _definition(world, "fertile")
 	var hills: TerrainDefinition = _definition(world, "hills")

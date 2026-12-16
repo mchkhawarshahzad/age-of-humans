@@ -125,6 +125,20 @@ static func rock_mesh() -> Mesh:
 		return LowPoly.finish(st))
 
 
+## Craggy mountain peak, one per mountain cell; neighbours overlap into a ridge.
+static func peak_mesh() -> Mesh:
+	var custom: Mesh = authored_mesh(["mountain"])
+	if custom != null:
+		return custom
+	return cached("peak", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.cone(st, Vector3.ZERO, 1.7, 4.6, 7, Color("#76736c"))
+		LowPoly.cone(st, Vector3(0.5, 0, 0.3), 1.1, 3.1, 6, Color("#8a877f"))
+		LowPoly.cone(st, Vector3(-0.6, 0, -0.4), 0.9, 2.5, 5, Color("#65625c"))
+		LowPoly.cone(st, Vector3(0, 3.4, 0), 0.62, 1.25, 7, Color("#eef1f4"))
+		return LowPoly.finish(st))
+
+
 static func grass_tuft_mesh() -> Mesh:
 	var custom: Mesh = authored_mesh(["grass_tuft"])
 	if custom != null:

@@ -102,7 +102,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var hud: HUD = session.hud
 	hud._update_top_bar()
 	a.check(String(hud.top_labels["wood"].tooltip_text).contains("/"), "resource tooltips show capacity")
-	a.equal(String(hud.top_labels["gold"].tooltip_text), "", "gold has no capacity tooltip")
+	a.check(not String(hud.top_labels["gold"].tooltip_text).contains("/"), "gold has no capacity tooltip")
 	hud.notification_log.clear()
 	hud._storage_warned.clear()
 	hud._on_storage_full("food")

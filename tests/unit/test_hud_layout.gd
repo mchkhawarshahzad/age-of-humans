@@ -15,8 +15,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		var bottom_rect: Rect2 = hud.bottom_bar.get_global_rect()
 		var minimap_rect: Rect2 = hud.minimap.get_global_rect()
 		a.check(
-			not minimap_rect.intersects(bottom_rect),
-			"%s: minimap does not overlap the build bar" % viewport_size
+			not minimap_rect.intersects(hud.build_menu.get_global_rect()),
+			"%s: minimap does not overlap the build menu" % viewport_size
 		)
 		a.check(
 			not top_rect.intersects(bottom_rect), "%s: top and bottom bars do not overlap" % viewport_size

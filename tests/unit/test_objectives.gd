@@ -196,8 +196,8 @@ func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
 		a.check(map_rect.position.y > viewport_size.y * 0.5, "%s: minimap is in the lower half" % viewport_size)
 		a.check(backdrop.encloses(map_rect), "%s: backdrop frames the minimap" % viewport_size)
 		a.check(
-			not hud.bottom_bar.get_global_rect().intersects(map_rect),
-			"%s: toolbar does not overlap the minimap" % viewport_size
+			hud.minimap_panel.is_ancestor_of(hud.minimap) and hud.bottom_bar.is_ancestor_of(hud.minimap_panel),
+			"%s: minimap sits in its own bottom-left section" % viewport_size
 		)
 		a.check(hud.info_panel.size.y > 0, "%s: info panel stays visible" % viewport_size)
 		a.check(
@@ -222,8 +222,8 @@ func run_top_and_bottom(a: TestAssertions, session: GameSession) -> void:
 	for speed: float in [0.0, 1.0, 2.0, 4.0]:
 		a.check(hud.speed_buttons.has(speed), "speed %s button exists" % speed)
 		a.check(
-			hud.top_bar.is_ancestor_of(hud.speed_buttons[speed]),
-			"speed %s button is in the top bar" % speed
+			hud.minimap_panel.is_ancestor_of(hud.speed_buttons[speed]),
+			"speed %s button is above the minimap" % speed
 		)
 	a.check(hud.top_bar.is_ancestor_of(hud.banner_label), "top bar shows the banner")
 	a.check(hud.menu_panel != null and not hud.menu_panel.visible, "session menu starts closed")

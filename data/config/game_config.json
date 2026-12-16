@@ -25,6 +25,8 @@
     "stone_density": 0.012,
     "water_density": 0.0,
     "forest_cluster_passes": 2,
+    "rivers": 1,
+    "mountain_ranges": 3,
     "keep_origin": [
       62,
       62
@@ -72,8 +74,8 @@
   },
   "raids": {
     "enabled": true,
-    "first_raid_day": 12,
-    "interval_days": 8,
+    "first_raid_day": 30,
+    "interval_days": 14,
     "base_size": 2,
     "growth_per_wave": 1,
     "villagers_per_extra_raider": 6,

@@ -11,6 +11,7 @@ enum Terrain {
 	FERTILE = 4,
 	HILLS = 5,
 	MARSH = 6,
+	MOUNTAIN = 7,
 }
 
 enum Tool {

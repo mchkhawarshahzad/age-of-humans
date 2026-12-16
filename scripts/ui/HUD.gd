@@ -36,9 +36,10 @@ var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
-const TOP_H: float = 52.0
-const BOTTOM_H: float = 150.0
-const LEFT_W: float = 224.0
+const TOP_H: float = 64.0
+const BOTTOM_H: float = 188.0
+const LEFT_W: float = 236.0
+const SECTION_GAP: int = 8
 const STORAGE_WARN_MS: int = 20000
 var _storage_warned: Dictionary = {}
 var info_panel: PanelContainer = null
@@ -129,69 +130,25 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
-	top_bar = _make_panel("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, TOP_H)
+	top_bar = _make_frame("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, TOP_H)
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 8)
+	top_row.add_theme_constant_override("separation", SECTION_GAP)
 	top_bar.add_child(top_row)
-	# Speed controls sit at the top-left, as in the reference layout.
-	var speed_box := HBoxContainer.new()
-	speed_box.name = "SpeedBox"
-	speed_box.add_theme_constant_override("separation", 3)
-	top_row.add_child(speed_box)
-	# speed, localization key, English fallback, button glyph
-	var speeds: Array = [
-		[0.0, "hud.speed.pause", "Pause", "II"],
-		[1.0, "hud.speed.normal", "Normal speed", ">"],
-		[2.0, "hud.speed.fast", "Fast", ">>"],
-		[4.0, "hud.speed.very_fast", "Very fast", ">>>"],
-	]
-	for entry: Array in speeds:
-		var speed_value: float = float(entry[0])
-		var speed_button := _make_button(String(entry[3]), theme, true)
-		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
-		speed_button.custom_minimum_size = Vector2(46, 30)
-		speed_button.add_theme_font_size_override("font_size", 13)
-		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
-		speed_buttons[speed_value] = speed_button
-		speed_box.add_child(speed_button)
-	# Resource cells: icon, then the name over its value, like the reference.
-	for key: String in ICON_KEYS_ORDER:
-		var label := Label.new()
-		label.name = "Top_" + key
-		label.text = localization.translate("hud.top." + key, key.capitalize())
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.add_theme_font_size_override("font_size", 13)
-		label.add_theme_constant_override("line_spacing", -2)
-		label.add_theme_color_override("font_color", ThemeFactory.INK)
-		label.clip_text = true
-		label.mouse_filter = Control.MOUSE_FILTER_PASS
-		top_labels[key] = label
-		var cell := HBoxContainer.new()
-		cell.name = "TopCell_" + key
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.add_theme_constant_override("separation", 5)
-		var icon := ResourceIcon.new(key)
-		icon.name = "TopIcon_" + key
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		top_icons[key] = icon
-		cell.add_child(icon)
-		cell.add_child(label)
-		top_row.add_child(cell)
-	# Centre: the game title over the calendar date.
+
+	# Left section: game title over the calendar date.
+	var title_panel: PanelContainer = _section_panel("TitleSection", Vector2(230, 0))
+	top_row.add_child(title_panel)
 	var title_box := VBoxContainer.new()
 	title_box.name = "TitleBox"
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.custom_minimum_size = Vector2(150, 0)
+	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_box.add_theme_constant_override("separation", -2)
-	top_row.add_child(title_box)
+	title_panel.add_child(title_box)
 	banner_label = Label.new()
 	banner_label.name = "TopBanner"
 	_bind_localized(banner_label, "hud.banner", "AGE OF HUMANS")
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_label.clip_text = true
-	banner_label.add_theme_font_size_override("font_size", 18)
+	banner_label.add_theme_font_size_override("font_size", 19)
 	banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	banner_label.add_theme_font_override("font", ThemeFactory.serif_font())
 	title_box.add_child(banner_label)
@@ -199,43 +156,88 @@ func _build_ui() -> void:
 	calendar_label.name = "Top_calendar"
 	calendar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	calendar_label.clip_text = true
+	calendar_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	calendar_label.add_theme_font_size_override("font_size", 11)
 	calendar_label.add_theme_color_override("font_color", Color("#bda981"))
 	top_labels["calendar"] = calendar_label
 	title_box.add_child(calendar_label)
+
+	# Centre section: resources as icon plus count. Names appear on hover.
+	var resource_panel: PanelContainer = _section_panel("ResourceSection", Vector2.ZERO)
+	resource_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(resource_panel)
+	var top_row_resources := HBoxContainer.new()
+	top_row_resources.name = "ResourceRow"
+	top_row_resources.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_row_resources.add_theme_constant_override("separation", 22)
+	resource_panel.add_child(top_row_resources)
+	for key: String in ICON_KEYS_ORDER:
+		var label := Label.new()
+		label.name = "Top_" + key
+		label.text = "0"
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.custom_minimum_size = Vector2(52, 0)
+		label.add_theme_font_size_override("font_size", 16)
+		label.add_theme_color_override("font_color", ThemeFactory.INK)
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		top_labels[key] = label
+		var cell := HBoxContainer.new()
+		cell.name = "TopCell_" + key
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.add_theme_constant_override("separation", 6)
+		var icon := ResourceIcon.new(key)
+		icon.name = "TopIcon_" + key
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top_icons[key] = icon
+		cell.add_child(icon)
+		cell.add_child(label)
+		top_row_resources.add_child(cell)
+
+	# Right section: popularity, idle villagers and the menu.
+	var menu_section: PanelContainer = _section_panel("MenuSection", Vector2.ZERO)
+	top_row.add_child(menu_section)
+	var menu_row := HBoxContainer.new()
+	menu_row.add_theme_constant_override("separation", 6)
+	menu_section.add_child(menu_row)
 	popularity_button = _make_button("", theme, true)
 	popularity_button.name = "PopularityButton"
-	popularity_button.custom_minimum_size = Vector2(112, 30)
+	popularity_button.custom_minimum_size = Vector2(118, 30)
 	popularity_button.text = "Popularity: 50"
 	popularity_button.toggled.connect(Callable(self, "_on_popularity_toggled"))
-	top_row.add_child(popularity_button)
+	menu_row.add_child(popularity_button)
 	idle_button = _make_button("", theme, false)
 	idle_button.name = "IdleButton"
 	idle_button.custom_minimum_size = Vector2(84, 30)
 	idle_button.text = "Idle: 0"
 	idle_button.pressed.connect(func() -> void: EventBus.command_select_idle.emit())
-	top_row.add_child(idle_button)
+	menu_row.add_child(idle_button)
 	menu_button = _make_button("", theme, true)
 	_bind_localized(menu_button, "hud.menu", "Menu")
 	menu_button.name = "MenuButton"
 	menu_button.custom_minimum_size = Vector2(64, 30)
 	menu_button.toggled.connect(Callable(self, "_on_menu_toggled"))
-	top_row.add_child(menu_button)
+	menu_row.add_child(menu_button)
 
-	bottom_bar = _make_panel(
-		"BottomToolbar", Control.PRESET_BOTTOM_WIDE, LEFT_W, -BOTTOM_H, 0.0, 0.0
-	)
+	bottom_bar = _make_frame("BottomToolbar", Control.PRESET_BOTTOM_WIDE, 0.0, -BOTTOM_H, 0.0, 0.0)
 	var bottom_row := HBoxContainer.new()
-	bottom_row.add_theme_constant_override("separation", 8)
+	bottom_row.add_theme_constant_override("separation", SECTION_GAP)
 	bottom_bar.add_child(bottom_row)
+
+	# Left section: play speed over the minimap.
+	minimap_panel = _section_panel("MinimapPanel", Vector2(LEFT_W, 0))
+	bottom_row.add_child(minimap_panel)
+	var left_column := VBoxContainer.new()
+	left_column.add_theme_constant_override("separation", 6)
+	minimap_panel.add_child(left_column)
 
 	# Selected-unit info: big portrait plus the detail rows (they scroll rather
 	# than growing the bar on short windows).
 	info_panel = PanelContainer.new()
 	info_panel.name = "InfoPanel"
-	info_panel.custom_minimum_size = Vector2(320, 0)
-	info_panel.add_theme_stylebox_override("panel", ThemeFactory.dark_panel_style())
-	bottom_row.add_child(info_panel)
+	info_panel.custom_minimum_size = Vector2(340, 0)
+	info_panel.add_theme_stylebox_override("panel", ThemeFactory.panel_style())
+	info_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var info_row := HBoxContainer.new()
 	info_row.add_theme_constant_override("separation", 8)
 	info_panel.add_child(info_row)
@@ -293,7 +295,11 @@ func _build_ui() -> void:
 	build_area.name = "BuildArea"
 	build_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_area.add_theme_constant_override("separation", 4)
-	bottom_row.add_child(build_area)
+	var build_section: PanelContainer = _section_panel("BuildSection", Vector2.ZERO)
+	build_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_row.add_child(build_section)
+	build_section.add_child(build_area)
+	bottom_row.add_child(info_panel)
 	var tab_row := HBoxContainer.new()
 	tab_row.name = "BuildTabs"
 	tab_row.add_theme_constant_override("separation", 3)
@@ -325,19 +331,33 @@ func _build_ui() -> void:
 	build_scroll.add_child(build_menu)
 	build_area.add_child(build_scroll)
 
-	# Bottom-left corner, level with the bottom bar, like the reference layout.
-	minimap_panel = _make_panel(
-		"MinimapPanel", Control.PRESET_BOTTOM_LEFT, 0.0, -BOTTOM_H, LEFT_W, 0.0
-	)
+	var speed_box := HBoxContainer.new()
+	speed_box.name = "SpeedBox"
+	speed_box.add_theme_constant_override("separation", 3)
+	# speed, localization key, English fallback, button glyph
+	var speeds: Array = [
+		[0.0, "hud.speed.pause", "Pause", "II"],
+		[1.0, "hud.speed.normal", "Normal speed", ">"],
+		[2.0, "hud.speed.fast", "Fast", ">>"],
+		[4.0, "hud.speed.very_fast", "Very fast", ">>>"],
+	]
+	for entry: Array in speeds:
+		var speed_value: float = float(entry[0])
+		var speed_button := _make_button(String(entry[3]), theme, true)
+		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
+		speed_button.custom_minimum_size = Vector2(46, 30)
+		speed_button.add_theme_font_size_override("font_size", 13)
+		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
+		speed_buttons[speed_value] = speed_button
+		speed_box.add_child(speed_button)
+	left_column.add_child(speed_box)
 	minimap = Minimap.new()
 	minimap.name = "Minimap"
-	minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	minimap.offset_left = 12.0
-	minimap.offset_top = -BOTTOM_H + 8.0
-	minimap.offset_right = LEFT_W - 12.0
-	minimap.offset_bottom = -8.0
+	minimap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minimap.custom_minimum_size = Vector2(0, 80)
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
-	root.add_child(minimap)
+	left_column.add_child(minimap)
 
 	# Objectives and toast notifications stack in one column at the top right.
 	top_right_column = VBoxContainer.new()
@@ -582,6 +602,38 @@ func _on_locale_selected(index: int) -> void:
 			)
 
 
+## Transparent full-width strip that only lays out separate section panels.
+func _make_frame(
+	frame_name: String, preset: int, left: float, top: float, right: float, bottom: float
+) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.name = frame_name
+	frame.set_anchors_preset(preset)
+	frame.offset_left = left
+	frame.offset_top = top
+	frame.offset_right = right
+	frame.offset_bottom = bottom
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_left = 8.0
+	empty.content_margin_right = 8.0
+	empty.content_margin_top = 6.0
+	empty.content_margin_bottom = 6.0
+	frame.add_theme_stylebox_override("panel", empty)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(frame)
+	return frame
+
+
+## One bordered section of the top or bottom strip.
+func _section_panel(panel_name: String, min_size: Vector2) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = panel_name
+	panel.custom_minimum_size = min_size
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override("panel", ThemeFactory.panel_style())
+	return panel
+
+
 func _make_panel(
 	panel_name: String, preset: int, left: float, top: float, right: float, bottom: float
 ) -> PanelContainer:
@@ -739,38 +791,35 @@ func _update_top_bar() -> void:
 		var font_size: int = calendar_label.get_theme_font_size("font_size")
 		if calendar_label.size.x <= 0.0 or font.get_string_size(with_weather, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= calendar_label.size.x:
 			calendar_label.text = with_weather
-	top_labels["population"].text = (
-		"%s\n%d / %d"
-		% [
-			localization.translate("hud.top.population", "Population"),
-			population_manager.get_population_count(),
-			building_manager.get_total_housing_capacity()
-		]
-	)
+	var capacity_text: String = "%d / %d" % [
+		population_manager.get_population_count(), building_manager.get_total_housing_capacity()
+	]
+	top_labels["population"].text = capacity_text
+	_set_resource_tooltip("population", localization.translate("hud.top.population", "Population") + ": " + capacity_text)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
 		# Food shows total daily rations (raw food plus bread at its ration value).
 		var shown: int = (
 			resource_manager.get_ration_total() if key == "food" else int(inventory.get(key, 0))
 		)
-		top_labels[key].text = (
-			"%s\n%d" % [localization.translate("hud.top." + key, key.capitalize()), shown]
-		)
+		top_labels[key].text = str(shown)
+		var title: String = localization.translate("hud.top." + key, key.capitalize())
 		var group: String = ResourceManager.storage_group_of(key)
 		var capacity: int = resource_manager.get_group_capacity(group)
 		var label: Label = top_labels[key] as Label
 		if capacity < 0:
-			label.tooltip_text = ""
+			_set_resource_tooltip(key, title)
 			label.add_theme_color_override("font_color", ThemeFactory.INK)
 		else:
 			var stored: int = resource_manager.get_group_total(group)
-			label.tooltip_text = (
+			var storage_text: String = (
 				localization
 				. translate("hud.storage.tooltip", "{group} storage: {stored} / {capacity}")
 				. replace("{group}", localization.translate("storage.group." + group, group))
 				. replace("{stored}", str(stored))
 				. replace("{capacity}", str(capacity))
 			)
+			_set_resource_tooltip(key, title + "\n" + storage_text)
 			label.add_theme_color_override(
 				"font_color", ThemeFactory.DANGER if stored >= capacity else ThemeFactory.INK
 			)
@@ -778,6 +827,15 @@ func _update_top_bar() -> void:
 		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]
 	)
 	_update_speed_buttons()
+
+
+func _set_resource_tooltip(key: String, text: String) -> void:
+	var label: Label = top_labels[key] as Label
+	label.tooltip_text = text
+	var cell: Control = label.get_parent() as Control
+	if cell != null:
+		cell.tooltip_text = text
+	(top_icons[key] as Control).tooltip_text = text
 
 
 func _set_health_bar(value: float, show_bar: bool) -> void:
