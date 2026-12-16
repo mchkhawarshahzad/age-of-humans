@@ -429,7 +429,16 @@ func rank_of(soldier_id: int) -> int:
 
 
 func damage_multiplier_of(soldier_id: int) -> float:
-	return [1.0, 1.25, 1.5][rank_of(soldier_id)]
+	return [1.0, 1.25, 1.5][rank_of(soldier_id)] * weapon_bonus()
+
+
+## Finished smithies forge better weapons: +10% damage each, up to two.
+func weapon_bonus() -> float:
+	var smithies: int = 0
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "smithy" and instance.is_complete():
+			smithies += 1
+	return 1.0 + 0.1 * float(mini(smithies, 2))
 
 
 func _credit_kill(soldier_id: int) -> void:

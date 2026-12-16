@@ -495,3 +495,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.equal(session.auto_recruit(), 0, "no more training once the target is met")
 	session.soldier_target = 0
 	session.start_new_game(1)
+
+	a.section("Smithy weapons")
+	session.start_new_game(7173)
+	a.approx(session.military_system.weapon_bonus(), 1.0, 0.001, "no smithy, no weapon bonus")
+	var smithy_cell := Vector2i(-1, -1)
+	var smithy_origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(2, 28):
+		for y: int in range(smithy_origin.y - radius, smithy_origin.y + radius + 1):
+			for x: int in range(smithy_origin.x - radius, smithy_origin.x + radius + 1):
+				var spot := Vector2i(x, y)
+				if smithy_cell.x < 0 and bool(session.building_manager.validate_placement("smithy", spot, 0).get("ok", false)):
+					smithy_cell = spot
+	if smithy_cell.x >= 0:
+		session.building_manager.add_building("smithy", smithy_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		a.approx(session.military_system.weapon_bonus(), 1.1, 0.001, "one smithy adds 10% damage")
+	session.start_new_game(1)
