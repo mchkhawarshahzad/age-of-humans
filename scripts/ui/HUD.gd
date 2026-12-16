@@ -759,7 +759,17 @@ func _build_ui() -> void:
 	placement_status_label.text = ""
 	placement_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	placement_status_label.add_theme_font_size_override("font_size", 12)
-	placement_panel.add_child(placement_status_label)
+	placement_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var placement_row := HBoxContainer.new()
+	placement_row.add_theme_constant_override("separation", 8)
+	placement_panel.add_child(placement_row)
+	placement_row.add_child(placement_status_label)
+	var rotate_button := Button.new()
+	rotate_button.focus_mode = Control.FOCUS_NONE
+	rotate_button.tooltip_text = "Turn the building a quarter turn (R)"
+	_bind_localized(rotate_button, "hud.placement.rotate", "Rotate [R]")
+	rotate_button.pressed.connect(func() -> void: EventBus.command_rotate_building.emit())
+	placement_row.add_child(rotate_button)
 
 	drag_overlay = DragSelectionOverlay.new()
 	drag_overlay.name = "DragSelectionOverlay"

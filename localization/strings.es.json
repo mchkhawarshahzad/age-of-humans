@@ -121,6 +121,7 @@
     "hud.building.complete": "Completado",
     "hud.building.in_progress": "En construcción",
     "hud.building.details": "{name}\nEstado: {state}\nProgreso: {progress}%\nConstructores: {workers}",
+    "hud.placement.rotate": "Girar [R]",
     "hud.placement.choose": "Elige un edificio y haz clic izquierdo en un terreno válido.",
     "hud.placement.valid": "Válido",
     "hud.placement.invalid": "No válido: {reason}",

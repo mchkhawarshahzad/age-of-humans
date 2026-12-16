@@ -121,6 +121,7 @@
     "hud.building.complete": "Complete",
     "hud.building.in_progress": "Under construction",
     "hud.building.details": "{name}\nState: {state}\nProgress: {progress}%\nBuilders: {workers}",
+    "hud.placement.rotate": "Rotate [R]",
     "hud.placement.choose": "Choose a building, then left-click a valid grass tile.",
     "hud.placement.valid": "Valid",
     "hud.placement.invalid": "Invalid: {reason}",
