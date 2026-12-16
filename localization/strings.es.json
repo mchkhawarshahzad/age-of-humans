@@ -2,7 +2,9 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
-    "msg#.Year # begins. The village now holds # villagers.": "Comienza el año #. La aldea cuenta con # aldeanos.",
+    "msg#.Year # begins. The village now holds # villagers (# raiders defeated, # villagers lost).": "Comienza el año #. La aldea cuenta con # aldeanos (# asaltantes derrotados, # aldeanos perdidos).",
+    "msg#.Milestone: ten raiders defeated. +# gold.": "Hito: diez asaltantes derrotados. +# de oro.",
+    "msg#.Milestone: fifty raiders defeated. Songs are sung of your defenders. +# gold.": "Hito: cincuenta asaltantes derrotados. Se cantan canciones sobre tus defensores. +# de oro.",
     "msg#.Winter is here: # food and # wood in store. Keep the fires burning.": "Llega el invierno: # de comida y # de madera almacenadas. Mantén los fuegos encendidos.",
     "msg.Spring has come. Plant crops and gather wood.": "Llegó la primavera. Planta cultivos y reúne madera.",
     "msg.Summer: long days. Store food before autumn ends.": "Verano: días largos. Guarda comida antes de que acabe el otoño.",

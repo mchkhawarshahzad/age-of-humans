@@ -27,6 +27,10 @@ var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
+var healing_system: HealingSystem = null
+## Lifetime tallies for reports and milestones.
+var enemies_defeated: int = 0
+var villagers_lost: int = 0
 var _stock_yesterday: Dictionary = {}
 ## When on, damaged buildings are repaired each dawn while 20 stone stays in reserve (toggle: U).
 var auto_repair: bool = false
@@ -281,6 +285,8 @@ func _build_systems() -> void:
 	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	population_manager.rank_provider = Callable(military_system, "rank_of")
+	healing_system = HealingSystem.new()
+	healing_system.setup(population_manager, building_manager)
 	achievements = AchievementSystem.new()
 	achievements.setup(resource_manager)
 	festival_system = FestivalSystem.new()
@@ -425,6 +431,9 @@ func _connect_signals() -> void:
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
 	season_manager.season_changed.connect(_on_season_notice)
+	military_system.enemy_killed.connect(func(_id: int) -> void: enemies_defeated += 1)
+	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)
+	calendar_manager.day_passed.connect(healing_system.on_day_passed)
 	EventBus.command_toggle_auto_repair.connect(func() -> void:
 		auto_repair = not auto_repair
 		EventBus.notify("Auto-repair: ON." if auto_repair else "Auto-repair: OFF.", GameEnums.NotificationKind.INFO))
@@ -638,7 +647,7 @@ func _on_season_notice(season_id: String, year: int, _day: int) -> void:
 	match season_id:
 		"spring":
 			if year > 1:
-				EventBus.notify("Year %d begins. The village now holds %d villagers." % [year, population_manager.get_population_count()], GameEnums.NotificationKind.INFO)
+				EventBus.notify("Year %d begins. The village now holds %d villagers (%d raiders defeated, %d villagers lost)." % [year, population_manager.get_population_count(), enemies_defeated, villagers_lost], GameEnums.NotificationKind.INFO)
 			else:
 				EventBus.notify("Spring has come. Plant crops and gather wood.", GameEnums.NotificationKind.INFO)
 		"summer":
@@ -664,6 +673,7 @@ func milestone_snapshot() -> Dictionary:
 		"wave": raid_system.wave,
 		"gold": resource_manager.get_quantity("gold"),
 		"days": calendar_manager.clock.total_days,
+		"kills": enemies_defeated,
 	}
 
 
@@ -1064,7 +1074,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1149,6 +1159,10 @@ func restore_state(state: Dictionary) -> bool:
 		random_events.restore(events_state.get("random", {}))
 		festival_system.restore(events_state.get("festival", {}))
 		achievements.restore(events_state.get("achievements", {}))
+		var tally: Variant = events_state.get("tally", {})
+		if typeof(tally) == TYPE_DICTIONARY:
+			enemies_defeated = int((tally as Dictionary).get("enemies", 0))
+			villagers_lost = int((tally as Dictionary).get("lost", 0))
 	var hauling_state: Variant = state.get("hauling", {})
 	if typeof(hauling_state) == TYPE_DICTIONARY:
 		hauling_system.restore(hauling_state)

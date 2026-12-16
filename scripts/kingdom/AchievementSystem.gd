@@ -13,6 +13,8 @@ const MILESTONES: Array[Dictionary] = [
 	{"id": "wave_1", "text": "Milestone: the first raid has been survived.", "reward": 40, "stat": "wave", "goal": 1},
 	{"id": "wave_5", "text": "Milestone: five raids repelled. The raiders fear you.", "reward": 100, "stat": "wave", "goal": 5},
 	{"id": "gold_500", "text": "Milestone: 500 gold in the treasury.", "reward": 50, "stat": "gold", "goal": 500},
+	{"id": "kills_10", "text": "Milestone: ten raiders defeated.", "reward": 30, "stat": "kills", "goal": 10},
+	{"id": "kills_50", "text": "Milestone: fifty raiders defeated. Songs are sung of your defenders.", "reward": 120, "stat": "kills", "goal": 50},
 	{"id": "day_100", "text": "Milestone: one hundred days of survival.", "reward": 60, "stat": "days", "goal": 100},
 ]
 

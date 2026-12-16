@@ -139,12 +139,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Caravan and seasons")
 	var caravan_events := RandomEventSystem.new()
 	caravan_events.setup(session.resource_manager, session.population_manager, session.building_manager)
-	session.resource_manager.credit("stone", mini(400, session.resource_manager.get_space("stone")), "test:caravan")
+	for other: String in ["stone", "iron"]:
+		session.resource_manager.debit(other, session.resource_manager.get_quantity(other), "test:clear_" + other)
 	session.resource_manager.credit("wood", mini(400, session.resource_manager.get_space("wood")), "test:caravan2")
+	a.check(session.resource_manager.get_quantity("wood") > 150, "caravan test has surplus wood to sell")
 	var wood_pre: int = session.resource_manager.get_quantity("wood")
 	var gold_pre: int = session.resource_manager.get_quantity("gold")
 	a.check(caravan_events.trigger("caravan", 9).begins_with("A caravan"), "a caravan buys surplus goods")
-	a.check(session.resource_manager.get_quantity("wood") < wood_pre or session.resource_manager.get_quantity("stone") < 1000, "the caravan takes the stock")
+	a.check(session.resource_manager.get_quantity("wood") < wood_pre, "the caravan takes the stock")
 	a.check(session.resource_manager.get_quantity("gold") > gold_pre, "the caravan pays gold")
 	session._on_season_notice("autumn", 1, 1)
 	a.check(session.popularity_system.popularity >= 5.0, "autumn lifts popularity")
@@ -173,3 +175,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		session.military_system.soldier_kills[any_soldier[0]] = MilitarySystem.ELITE_KILLS
 		a.check(String(session.population_manager.get_villager_info(any_soldier[0]).get("profession", "")).ends_with("(Elite)"), "elite soldiers are labelled")
 		session.military_system.soldier_kills.clear()
+
+	a.section("Healing and tallies")
+	var healer := HealingSystem.new()
+	healer.setup(session.population_manager, session.building_manager)
+	a.check(healer.count_complete("chapel") <= HealingSystem.MAX_STACK, "healing stacks are capped")
+	a.check(healer.on_day_passed() >= 0, "healing runs without errors")
+	session.enemies_defeated = 12
+	a.check(session.milestone_snapshot()["kills"] == 12, "snapshot reports enemies defeated")
