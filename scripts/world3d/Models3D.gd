@@ -368,6 +368,16 @@ static func scenery_mesh(kind: String) -> Mesh:
 			return nature_mesh("Pebble_Round_3", 0.7, true)
 		"boulder":
 			return nature_mesh("Rock_Medium_3", 1.5, true)
+		"reeds":
+			return nature_mesh("Grass_Common_Tall", 1.3)
+		"lily":
+			return cached("lily", func() -> ArrayMesh:
+				var st: SurfaceTool = LowPoly.begin()
+				LowPoly.cylinder(st, Vector3.ZERO, 0.42, 0.025, 9, Color("#4f9a3c"))
+				LowPoly.cylinder(st, Vector3(0.55, 0.0, 0.2), 0.3, 0.025, 8, Color("#438a35"))
+				LowPoly.cylinder(st, Vector3(-0.4, 0.0, 0.5), 0.26, 0.025, 8, Color("#5aa844"))
+				LowPoly.sphere(st, Vector3(0.1, 0.05, -0.1), 0.09, Color("#f4d9e6"), Vector3.ONE, 3, 5)
+				return LowPoly.finish(st))
 	return null
 
 

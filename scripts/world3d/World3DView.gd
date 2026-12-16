@@ -409,6 +409,19 @@ func _rebuild_masks() -> void:
 	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble, woods)
 
 
+## True when an orthogonal neighbour is on the other side of the shore
+## (water next to land, or land next to water).
+func _touches_other(x: int, y: int, is_water: bool) -> bool:
+	for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var cell := Vector2i(x + step.x, y + step.y)
+		if not grid.is_inside(cell):
+			continue
+		var other_water: bool = int(_terrain[grid.index(cell)]) == GameEnums.Terrain.WATER
+		if other_water != is_water:
+			return true
+	return false
+
+
 func _rebuild_decor() -> void:
 	if _ambient != null:
 		_ambient.populate(_terrain, grid, _terrain_seed)
@@ -428,6 +441,15 @@ func _rebuild_decor() -> void:
 			var center := Vector3((float(x) + 0.5) * cs, 0.0, (float(y) + 0.5) * cs)
 			var jitter := Vector3((_hash01(x, y, 5) - 0.5) * cs * 0.8, 0.0, (_hash01(x, y, 7) - 0.5) * cs * 0.8)
 			var yaw := Basis(Vector3.UP, _hash01(x, y, 13) * TAU)
+			var shore_neighbour: bool = _touches_other(x, y, kind == GameEnums.Terrain.WATER)
+			if kind == GameEnums.Terrain.WATER and shore_neighbour and roll < 0.45:
+				if not scenery.has("lily"):
+					scenery["lily"] = [] as Array[Transform3D]
+				(scenery["lily"] as Array[Transform3D]).append(Transform3D(yaw, center + jitter + Vector3(0, -0.1, 0)))
+			elif kind != GameEnums.Terrain.WATER and shore_neighbour and roll < 0.55 and kind != GameEnums.Terrain.MOUNTAIN:
+				if not scenery.has("reeds"):
+					scenery["reeds"] = [] as Array[Transform3D]
+				(scenery["reeds"] as Array[Transform3D]).append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 0.7)), center + jitter))
 			match kind:
 				GameEnums.Terrain.GRASS, GameEnums.Terrain.FERTILE:
 					if roll < 0.22:
