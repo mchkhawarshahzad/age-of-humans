@@ -79,6 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_toggle_auto_repair.emit()
 		KEY_F5:
 			EventBus.command_cycle_difficulty.emit()
+		KEY_F6, KEY_F7, KEY_F8:
+			EventBus.command_camera_bookmark.emit(code - KEY_F6, key_event.shift_pressed)
 		KEY_J:
 			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:

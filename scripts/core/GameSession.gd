@@ -28,6 +28,8 @@ var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
 var healing_system: HealingSystem = null
+## Three camera bookmarks (Shift+F6/F7/F8 saves, F6/F7/F8 jumps); Vector2.INF = empty.
+var camera_bookmarks: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
 ## Lifetime tallies for reports and milestones.
 var enemies_defeated: int = 0
 var villagers_lost: int = 0
@@ -430,6 +432,7 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
 	EventBus.command_cycle_difficulty.connect(func() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
 		EventBus.notify("Raid difficulty: %s." % RaidSystem.DIFFICULTY_NAMES[raid_system.difficulty], GameEnums.NotificationKind.INFO))
@@ -987,6 +990,35 @@ func _on_rally_set(building_id: int, world_position: Vector2) -> void:
 
 
 ## Jumps to the next free villager, cycling through all of them.
+func _bookmarks_to_array() -> Array:
+	var result: Array = []
+	for point: Vector2 in camera_bookmarks:
+		result.append([point.x, point.y] if point.is_finite() else [])
+	return result
+
+
+func _bookmarks_from_array(raw: Variant) -> void:
+	camera_bookmarks = [Vector2.INF, Vector2.INF, Vector2.INF]
+	if typeof(raw) != TYPE_ARRAY:
+		return
+	for i: int in range(mini((raw as Array).size(), camera_bookmarks.size())):
+		var entry: Variant = (raw as Array)[i]
+		if typeof(entry) == TYPE_ARRAY and (entry as Array).size() == 2:
+			camera_bookmarks[i] = Vector2(float(entry[0]), float(entry[1]))
+
+
+func _on_camera_bookmark(slot: int, save: bool) -> void:
+	if slot < 0 or slot >= camera_bookmarks.size():
+		return
+	if save:
+		camera_bookmarks[slot] = camera_controller.position
+		EventBus.notify("View %d saved." % (slot + 1), GameEnums.NotificationKind.INFO)
+	elif camera_bookmarks[slot].is_finite():
+		camera_controller.center_on(camera_bookmarks[slot])
+	else:
+		EventBus.notify("No view saved in slot %d (Shift+F%d saves one)." % [slot + 1, slot + 6], GameEnums.NotificationKind.INFO)
+
+
 func _on_select_idle() -> int:
 	var idle: Array[int] = population_manager.get_idle_ids()
 	if idle.is_empty():
@@ -1094,7 +1126,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1179,6 +1211,11 @@ func restore_state(state: Dictionary) -> bool:
 		random_events.restore(events_state.get("random", {}))
 		festival_system.restore(events_state.get("festival", {}))
 		achievements.restore(events_state.get("achievements", {}))
+		var toggles: Variant = events_state.get("toggles", {})
+		if typeof(toggles) == TYPE_DICTIONARY:
+			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
+			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
+		_bookmarks_from_array(events_state.get("bookmarks", []))
 		var tally: Variant = events_state.get("tally", {})
 		if typeof(tally) == TYPE_DICTIONARY:
 			enemies_defeated = int((tally as Dictionary).get("enemies", 0))

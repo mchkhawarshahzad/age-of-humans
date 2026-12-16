@@ -212,3 +212,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	raids.restore(diff_state)
 	a.equal(raids.difficulty, 2, "difficulty survives save and load")
 	raids.set_difficulty(old_difficulty)
+
+	a.section("Bookmarks and saved toggles")
+	session.camera_bookmarks = [Vector2.INF, Vector2.INF, Vector2.INF]
+	session._on_camera_bookmark(1, true)
+	a.check(session.camera_bookmarks[1].is_finite(), "Shift+F7 saves a view")
+	var bm_array: Array = session._bookmarks_to_array()
+	session.camera_bookmarks = [Vector2.INF, Vector2.INF, Vector2.INF]
+	session._bookmarks_from_array(bm_array)
+	a.check(session.camera_bookmarks[1].is_finite() and not session.camera_bookmarks[0].is_finite(), "bookmarks survive save and load")
+	session._on_camera_bookmark(1, false)
+	session._on_camera_bookmark(9, false)
+	session.alert_pause = true
+	session.auto_repair = true
+	var toggled: Dictionary = session.serialize()
+	session.alert_pause = false
+	session.auto_repair = false
+	a.check(toggled["events"]["toggles"]["alert_pause"] and toggled["events"]["toggles"]["auto_repair"], "toggles are written to the save")
