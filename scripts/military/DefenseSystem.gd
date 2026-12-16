@@ -20,6 +20,7 @@ var damage_per_level: float = 0.35
 var range_per_level: float = 0.1
 var levels: Dictionary = {"wall": 1, "gate": 1, "tower": 1}
 var _cooldowns: Dictionary = {}
+var garrison_system: GarrisonSystem = null
 
 
 func setup(
@@ -276,7 +277,9 @@ func on_simulation_tick(step: float) -> void:
 		var raider: Raider = military_system.get_enemy(target_id)
 		if raider == null:
 			continue
-		_cooldowns[instance.id] = definition.attack_cooldown
+		# Villagers sheltering inside help man the walls: 12% faster fire each.
+		var crew: int = garrison_system.count_in(instance.id) if garrison_system != null else 0
+		_cooldowns[instance.id] = definition.attack_cooldown / (1.0 + 0.12 * float(crew))
 		shot_fired.emit(center, raider.position)
 		if projectiles != null:
 			projectiles.fire(center, "enemy", target_id, damage_of(definition))

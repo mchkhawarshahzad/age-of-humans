@@ -418,6 +418,7 @@ func _connect_signals() -> void:
 	add_child(garrison_system)
 	garrison_system.setup(building_manager, population_manager, hauling_system, grid)
 	hud.set_garrison_system(garrison_system)
+	defense_system.garrison_system = garrison_system
 	EventBus.command_ring_bell.connect(garrison_system.ring_bell)
 	EventBus.command_garrison_release.connect(func(building_id: int, count: int) -> void:
 		garrison_system.release(building_id, count)
@@ -862,6 +863,8 @@ func _on_spawn_raiders() -> void:
 			var sector: int = int(round(offset.angle() / (PI / 4.0))) & 7
 			from_text = "Raiders approach from the %s!" % names[sector]
 		EventBus.notify(from_text, GameEnums.NotificationKind.WARNING)
+		if garrison_system != null and not garrison_system.bell_active:
+			EventBus.notify("Press K to ring the bell and shelter your villagers.", GameEnums.NotificationKind.INFO)
 
 
 func _on_soldier_trained(_villager_id: int) -> void:

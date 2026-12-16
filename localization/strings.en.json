@@ -325,6 +325,7 @@
     "msg.The bell rings: villagers take shelter.": "The bell rings: villagers take shelter.",
     "msg.The bell rings again: villagers return to work.": "The bell rings again: villagers return to work.",
     "msg.No shelter with room: build towers or enlarge the keep.": "No shelter with room: build towers or enlarge the keep.",
-    "msg.No room inside, or only soldiers selected.": "No room inside, or only soldiers selected."
+    "msg.No room inside, or only soldiers selected.": "No room inside, or only soldiers selected.",
+    "msg.Press K to ring the bell and shelter your villagers.": "Press K to ring the bell and shelter your villagers."
   }
 }
