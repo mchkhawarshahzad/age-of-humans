@@ -589,6 +589,7 @@ func _rebuild_decor() -> void:
 	var tuft_colors: Array[Color] = []
 	var rocks: Array[Transform3D] = []
 	var peaks: Array[Transform3D] = []
+	var peak_variants: Array[int] = []
 	var scenery: Dictionary = {}
 	var cs: float = grid.cell_size * S
 	for y: int in range(grid.size.y):
@@ -615,8 +616,15 @@ func _rebuild_decor() -> void:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (1.2 + roll)), center + jitter))
 						tuft_colors.append(Color(0.75, 0.85, 1.0))
 				GameEnums.Terrain.MOUNTAIN:
-					var spread: float = 0.8 + roll * 0.6
-					peaks.append(Transform3D(yaw.scaled(Vector3(spread, spread * (0.75 + _hash01(x, y, 17) * 0.7), spread)), center + jitter * 0.5))
+					# Craggy rock massif: overlapping boulders of three shapes, stretched
+					# tall, tilted and sunk into the ground (cones read as toy tents).
+					var variant: int = 1 + int(_hash01(x, y, 61) * 2.999)
+					var width_scale: float = 1.6 + roll * 1.3
+					var tall: float = 1.3 + _hash01(x, y, 17) * 1.5
+					var tilt := Basis.from_euler(Vector3((_hash01(x, y, 67) - 0.5) * 0.5, 0.0, (_hash01(x, y, 71) - 0.5) * 0.5))
+					var massif := Basis(Vector3.UP, _hash01(x, y, 13) * TAU) * tilt
+					peaks.append(Transform3D(massif.scaled(Vector3(width_scale, width_scale * tall, width_scale)), center + jitter * 0.6 + Vector3(0, -0.35, 0)))
+					peak_variants.append(variant)
 				GameEnums.Terrain.HILLS:
 					if roll < 0.3:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * 0.6), center + jitter))
@@ -634,10 +642,16 @@ func _rebuild_decor() -> void:
 			white.resize(placed.size())
 			white.fill(Color.WHITE)
 			_add_multimesh(_decor_root, scenery_mesh, placed, white, 80.0, false)
-	var peak_colors: Array[Color] = []
-	for _p: int in range(peaks.size()):
-		peak_colors.append(Color.WHITE)
-	_add_multimesh(_decor_root, Models3D.peak_mesh(), peaks, peak_colors)
+	for variant: int in range(1, 4):
+		var group: Array[Transform3D] = []
+		for k: int in range(peaks.size()):
+			if peak_variants[k] == variant:
+				group.append(peaks[k])
+		var variant_colors: Array[Color] = []
+		variant_colors.resize(group.size())
+		variant_colors.fill(Color.WHITE)
+		var rock: Mesh = Models3D.nature_mesh("Rock_Medium_%d" % variant, 1.7, true)
+		_add_multimesh(_decor_root, rock if rock != null else Models3D.peak_mesh(), group, variant_colors)
 	var rock_colors: Array[Color] = []
 	for _i: int in range(rocks.size()):
 		rock_colors.append(Color.WHITE)
