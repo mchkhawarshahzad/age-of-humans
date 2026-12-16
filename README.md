@@ -10,10 +10,12 @@ An original, single-player medieval colony and defence RTS for Linux, written in
 - **Economy:** woodcutting, quarry, iron and gold mines; wheat farm → mill → bakery; sheep pens, cattle pastures, orchards, fishing huts (on a shore) and hunting lodges; smithy and market. Villagers haul goods (wood to the nearest woodcutter camp, then a storehouse, then the keep; stone and iron to a storehouse, else the keep; food to granaries). Storage groups are capped.
 - **People:** housing and growth, popularity, taxes and per-food rations (granary and keep cards), professions with visible tools.
 - **Defence and combat:** scheduled raid waves, winter wolf packs, barracks (spearmen or archers), walls (drag a row), gates, watch towers with three upgrade levels, flying arrows, combat poses, corpses, hover and selection health bars; villagers fight back with their trade tools.
+- **Kingdom:** research tree (`T`), market trading for gold (`B`), taverns and chapels that raise popularity, raider archers from wave 3.
 - **Game flow:** objectives panel, victory (40 villagers and 3 raid waves faced, no raiders left) and defeat (no villagers), three save slots plus autosave, in-game help (`H`).
-- **3D art:** textured ground, animated water, authored-model slots (`.glb/.gltf/.fbx/.obj/.blend`), animals, boats and mega-kit houses with automatic scale fitting.
+- **Sound:** synthesised effects, a music loop and birdsong; volume sliders in the Menu, `M` to mute.
+- **3D art:** textured trees, bushes, flowers and rocks from the nature pack, animated villagers and raiders (walk, run, work, fight, die), fish and dolphins in lakes, textured ground, animated water, authored-model slots (`.glb/.gltf/.fbx/.obj/.blend`), animals, boats and mega-kit houses with automatic scale fitting.
 
-**Not yet:** multiplayer, technology tree, campaign, final audio and hand-painted art, sieges by raiders on the keep itself, a save browser. Balance numbers (raids, defence, upgrades, victory goals) are first guesses awaiting play-testing. See `documentation/ROADMAP.md`.
+**Not yet:** multiplayer, campaign, final audio and hand-painted art, sieges by raiders on the keep itself. Balance numbers (raids, defence, upgrades, victory goals) are first guesses awaiting play-testing. See `documentation/ROADMAP.md`.
 
 ## Requirements
 

@@ -18,7 +18,8 @@
 | 12 | Food chain and livestock: farms, mill, bakery, sheep, cattle, orchard, fishing, hunting; rations and taxes; popularity | **Implemented** (balance untested) |
 | 13 | Defence and combat: raid waves, wolves, walls/gates/towers with upgrades, archers, arrows, corpses, health bars, villager self-defence | **Implemented** (balance untested) |
 | 14 | Game flow: objectives, victory/defeat, save slots and autosave, in-game help | **Implemented** |
-| 15 | Next | Balance pass from play-testing, first-run tutorial, save browser, audio, hand-painted art, technology tree |
+| 15 | Kingdom and polish: research tree, market trading, taverns and chapels, synthesised sound and music, raider archers, animated characters, nature-pack scenery, 3D performance work (LODs, chunked culling) | **Implemented** (balance untested) |
+| 16 | Next | Balance pass from play-testing, first-run tutorial, hand-painted art, campaign |
 
 ## Completed in Prototype 0.1
 
