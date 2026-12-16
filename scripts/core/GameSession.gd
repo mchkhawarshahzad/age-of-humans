@@ -29,6 +29,7 @@ var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
 var healing_system: HealingSystem = null
 var stats_history := StatsHistory.new()
+var settlement_rank := SettlementRank.new()
 ## Three camera bookmarks (Shift+F6/F7/F8 saves, F6/F7/F8 jumps); Vector2.INF = empty.
 var camera_bookmarks: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
 ## Lifetime tallies for reports and milestones.
@@ -712,7 +713,7 @@ func status_text() -> String:
 	for id: int in soldiers:
 		if military_system.rank_of(id) > 0:
 			veterans += 1
-	return "Status: %d villagers, %d soldiers (%d veterans), next raid in %d days, %d raiders defeated." % [
+	return "Status (" + settlement_rank.title() + "): %d villagers, %d soldiers (%d veterans), next raid in %d days, %d raiders defeated." % [
 		population_manager.get_population_count(), soldiers.size(), veterans,
 		raid_system.days_until_raid(), enemies_defeated]
 
@@ -748,6 +749,10 @@ func daily_report_text() -> String:
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
 	_record_and_warn()
+	var promoted: Dictionary = settlement_rank.update(population_manager.get_population_count())
+	if not promoted.is_empty():
+		resource_manager.credit("gold", int(promoted["gold"]), "rank:%s" % promoted["title"], "Settlement rank")
+		EventBus.notify("Your settlement is now a %s! The crown grants %d gold." % [String(promoted["title"]).to_lower(), int(promoted["gold"])], GameEnums.NotificationKind.SUCCESS)
 	if not _stock_yesterday.is_empty():
 		var delta_text: String = "Since yesterday: wood %+d, stone %+d, gold %+d." % [
 			resource_manager.get_quantity("wood") - int(_stock_yesterday["wood"]),
@@ -1165,7 +1170,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1256,6 +1261,7 @@ func restore_state(state: Dictionary) -> bool:
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
 		_bookmarks_from_array(events_state.get("bookmarks", []))
 		stats_history.restore(events_state.get("history", []))
+		settlement_rank.restore(events_state.get("rank", {}))
 		var tally: Variant = events_state.get("tally", {})
 		if typeof(tally) == TYPE_DICTIONARY:
 			enemies_defeated = int((tally as Dictionary).get("enemies", 0))
