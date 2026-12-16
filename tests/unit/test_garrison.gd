@@ -53,3 +53,28 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	garrison.restore(state)
 	a.check(garrison.is_garrisoned(first), "residents are restored from a save")
 	a.check(not population.get_villager_node(first).visible, "restored residents stay hidden")
+
+	# Capacities, extra arrows and evacuation.
+	a.equal(garrison.capacity_of(keep_id), 20, "the keep shelters 20")
+	var shots: Array = []
+	session.defense_system.shot_fired.connect(func(_from: Vector2, _to: Vector2) -> void: shots.append(1))
+	var keep_instance: BuildingInstance = session.building_manager.get_instance(keep_id)
+	var keep_centre: Vector2 = session.defense_system.tower_position(keep_instance, session.building_manager.get_definition("keep"))
+	session.military_system.spawn_raider(keep_centre + Vector2(120, 0))
+	session.defense_system.on_simulation_tick(0.1)
+	var plain: int = shots.size()
+	a.check(plain >= 1, "the keep fires at enemies in range")
+	# Add residents and wait out the cooldown.
+	shots.clear()
+	garrison.release(keep_id, -1)
+	for id: int in population.get_idle_ids().slice(0, 3):
+		garrison.send_to([id], keep_id)
+	for _i: int in range(400):
+		garrison.on_simulation_tick(0.1)
+	var crew: int = garrison.count_in(keep_id)
+	for _i: int in range(40):
+		session.defense_system.on_simulation_tick(0.1)
+	a.check(crew >= 1 and shots.size() >= plain + crew, "each sheltering villager adds an arrow")
+	keep_instance.health = 5.0
+	garrison.on_simulation_tick(0.1)
+	a.equal(garrison.count_in(keep_id), 0, "residents flee a badly damaged shelter")

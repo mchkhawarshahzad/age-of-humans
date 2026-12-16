@@ -388,6 +388,7 @@ func _connect_signals() -> void:
 	EventBus.command_stop.connect(_on_stop)
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
+	military_system.enemies_spotted.connect(_on_enemies_spotted)
 	EventBus.command_demolish.connect(_on_demolish)
 	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)
@@ -852,19 +853,21 @@ func _on_select_idle() -> int:
 
 
 func _on_spawn_raiders() -> void:
-	var spawned: Array[int] = military_system.spawn_raid(3)
-	if not spawned.is_empty():
-		var from_text: String = "Raiders approach the settlement!"
-		var raider: Raider = military_system.get_enemy(spawned[0])
-		if raider != null:
-			var keep: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
-			var offset: Vector2 = raider.position - grid.cell_to_world(keep)
-			var names: Array[String] = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
-			var sector: int = int(round(offset.angle() / (PI / 4.0))) & 7
-			from_text = "Raiders approach from the %s!" % names[sector]
-		EventBus.notify(from_text, GameEnums.NotificationKind.WARNING)
-		if garrison_system != null and not garrison_system.bell_active:
-			EventBus.notify("Press K to ring the bell and shelter your villagers.", GameEnums.NotificationKind.INFO)
+	military_system.spawn_raid(3)
+
+
+## Villagers spot enemies: announce the kind and compass direction, and remind
+## the player of the bell.
+func _on_enemies_spotted(kind: String, first_position: Vector2) -> void:
+	var keep: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	var offset: Vector2 = first_position - grid.cell_to_world(keep)
+	var names: Array[String] = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	var sector: int = int(round(offset.angle() / (PI / 4.0))) & 7
+	var what: String = "Wolves" if kind == "wolves" else "Raiders"
+	var text: String = "Enemy detected by villagers! %s approach from the %s." % [what, names[sector]]
+	if garrison_system != null and not garrison_system.bell_active:
+		text += " Press K to ring the bell."
+	EventBus.notify(text, GameEnums.NotificationKind.WARNING)
 
 
 func _on_soldier_trained(_villager_id: int) -> void:

@@ -8,6 +8,8 @@ extends Node
 
 var _last_attack_alert: int = -100000
 
+## A group of enemies appeared: kind is "raiders" or "wolves"; first_position is where.
+signal enemies_spotted(kind, first_position)
 signal soldier_trained(villager_id)
 signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
@@ -283,6 +285,8 @@ func spawn_wolves(count: int, direction: float) -> Array[int]:
 		var spawn_id: int = spawn_raider(centre + Vector2.from_angle(angle) * RAID_DISTANCE, -1, -1.0, "wolf")
 		if spawn_id > 0:
 			spawned.append(spawn_id)
+	if not spawned.is_empty() and get_enemy(spawned[0]) != null:
+		enemies_spotted.emit("wolves", get_enemy(spawned[0]).position)
 	return spawned
 
 
@@ -299,6 +303,8 @@ func spawn_raid(count: int, direction: float = NAN, archer_count: int = 0) -> Ar
 		var spawn_id: int = spawn_raider(center + Vector2.from_angle(angle) * RAID_DISTANCE, -1, -1.0, kind)
 		if spawn_id > 0:
 			spawned.append(spawn_id)
+	if not spawned.is_empty() and get_enemy(spawned[0]) != null:
+		enemies_spotted.emit("raiders", get_enemy(spawned[0]).position)
 	return spawned
 
 

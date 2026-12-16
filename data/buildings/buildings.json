@@ -1,7 +1,10 @@
 [
   {
     "id": "keep",
-    "garrison_capacity": 25,
+    "garrison_capacity": 20,
+    "attack_range": 300.0,
+    "attack_damage": 7.0,
+    "attack_cooldown": 1.5,
     "display_name": "Small Keep",
     "category": "civic",
     "footprint": [
@@ -398,7 +401,7 @@
   },
   {
     "id": "tower",
-    "garrison_capacity": 6,
+    "garrison_capacity": 5,
     "display_name": "Watch Tower",
     "category": "defense",
     "footprint": [

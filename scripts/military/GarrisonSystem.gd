@@ -13,6 +13,8 @@ signal bell_changed(active)
 ## Seconds a villager may take to reach shelter before being let in anyway.
 const ARRIVE_TIMEOUT: float = 30.0
 const ENTER_DISTANCE_CELLS: float = 1.6
+## Residents flee when the building is down to this share of its health (85% damaged).
+const EVACUATE_HEALTH: float = 0.15
 
 var building_manager: BuildingManager = null
 var population_manager: PopulationManager = null
@@ -275,6 +277,13 @@ func on_simulation_tick(step: float) -> void:
 		if data != null and data.activity == GameEnums.Activity.IDLE:
 			# The walk ended (blocked path?): try again.
 			population_manager.start_walking_task(int(id), VillagerTask.move(int(id), _door(instance)))
+	# A shelter that has taken heavy damage turns everyone out.
+	for building_id: Variant in garrisons.keys():
+		var hurt: BuildingInstance = building_manager.get_instance(int(building_id))
+		if hurt != null and hurt.health <= building_manager.max_health_of(hurt.definition_id) * EVACUATE_HEALTH:
+			var left: int = release(int(building_id), -1)
+			if left > 0:
+				EventBus.notify("The shelter is about to fall: villagers flee outside!", GameEnums.NotificationKind.ERROR)
 	# Drop residents who have died.
 	for building_id: Variant in garrisons.keys():
 		var inside: Array = garrisons[building_id]

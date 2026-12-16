@@ -271,20 +271,41 @@ func on_simulation_tick(step: float) -> void:
 		if cooldown > 0.0:
 			continue
 		var center: Vector2 = tower_position(instance, definition)
-		var target_id: int = military_system.get_enemy_at(center, range_of(definition))
-		if target_id < 0:
+		var reach: float = range_of(definition)
+		var targets: Array[int] = _targets_in_range(center, reach)
+		if targets.is_empty():
 			continue
-		var raider: Raider = military_system.get_enemy(target_id)
+		# Villagers sheltering inside add one extra arrow each, as in classic RTS
+		# garrisons; arrows are spread over the nearest enemies.
+		var crew: int = garrison_system.count_in(instance.id) if garrison_system != null else 0
+		_cooldowns[instance.id] = definition.attack_cooldown
+		for arrow_index: int in range(1 + crew):
+			var target_id: int = targets[arrow_index % targets.size()]
+			var raider: Raider = military_system.get_enemy(target_id)
+			if raider == null:
+				continue
+			shot_fired.emit(center, raider.position)
+			if projectiles != null:
+				projectiles.fire(center, "enemy", target_id, damage_of(definition))
+			else:
+				military_system.damage_enemy(target_id, damage_of(definition))
+
+
+## Enemy ids within `reach` of a point, nearest first.
+func _targets_in_range(centre: Vector2, reach: float) -> Array[int]:
+	var found: Array = []
+	for id: Variant in military_system.enemies.keys():
+		var raider: Raider = military_system.enemies[id] as Raider
 		if raider == null:
 			continue
-		# Villagers sheltering inside help man the walls: 12% faster fire each.
-		var crew: int = garrison_system.count_in(instance.id) if garrison_system != null else 0
-		_cooldowns[instance.id] = definition.attack_cooldown / (1.0 + 0.12 * float(crew))
-		shot_fired.emit(center, raider.position)
-		if projectiles != null:
-			projectiles.fire(center, "enemy", target_id, damage_of(definition))
-		else:
-			military_system.damage_enemy(target_id, damage_of(definition))
+		var distance: float = raider.position.distance_to(centre)
+		if distance <= reach:
+			found.append([distance, int(id)])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var result: Array[int] = []
+	for entry: Array in found:
+		result.append(int(entry[1]))
+	return result
 
 
 func tower_position(instance: BuildingInstance, definition: BuildingDefinition) -> Vector2:
