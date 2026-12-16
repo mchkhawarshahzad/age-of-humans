@@ -43,6 +43,9 @@ signal command_toggle_trade
 signal command_trade(resource_id, selling)
 signal research_completed(tech_id)
 signal command_train_villager
+signal command_train_soldier(building_id, archer)
+signal command_rally_mode(building_id)
+signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_speed_selected(speed)
 signal command_new_game

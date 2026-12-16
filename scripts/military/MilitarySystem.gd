@@ -71,6 +71,8 @@ var research: ResearchSystem = null
 ## Barracks recruit archers instead of spearmen while this is on.
 var recruit_archers: bool = false
 var archers: Dictionary = {}
+## Where new recruits and villagers gather, per building id (world position).
+var rally_points: Dictionary = {}
 var enemies: Dictionary = {}
 var orders: Dictionary = {}
 var _soldier_cooldowns: Dictionary = {}
@@ -152,7 +154,38 @@ func train(barracks_id: int, villager_id: int) -> Dictionary:
 		archers.erase(villager_id)
 	_refresh_node(villager_id)
 	soldier_trained.emit(villager_id)
+	send_to_rally(barracks_id, villager_id)
 	return {"ok": true, "reason": ""}
+
+
+func set_rally(building_id: int, world_position: Vector2) -> void:
+	rally_points[building_id] = world_position
+
+
+func clear_rally(building_id: int) -> void:
+	rally_points.erase(building_id)
+
+
+func has_rally(building_id: int) -> bool:
+	return rally_points.has(building_id)
+
+
+## Sends a freshly created person to the building's rally point, if one is set.
+func send_to_rally(building_id: int, villager_id: int) -> void:
+	if rally_points.has(building_id):
+		population_manager.command_move([villager_id], rally_points[building_id])
+
+
+## One-click recruiting: the nearest free villager becomes a soldier.
+func train_from_idle(barracks_id: int, archer: bool) -> Dictionary:
+	var idle: Array[int] = population_manager.get_idle_ids()
+	if idle.is_empty():
+		return {"ok": false, "reason": "No idle villager to train. Free one up first."}
+	var previous: bool = recruit_archers
+	recruit_archers = archer
+	var result: Dictionary = train(barracks_id, idle[0])
+	recruit_archers = previous
+	return result
 
 
 ## Soldiers return to civilian life as woodcutters.
@@ -283,6 +316,7 @@ func clear() -> void:
 	enemies.clear()
 	orders.clear()
 	archers.clear()
+	rally_points.clear()
 	_soldier_cooldowns.clear()
 	_enemy_cooldowns.clear()
 	_chase_destinations.clear()
@@ -586,11 +620,21 @@ func serialize() -> Dictionary:
 	var archer_ids: Array = []
 	for archer_id: Variant in archers.keys():
 		archer_ids.append(int(archer_id))
-	return {"enemies": saved, "archers": archer_ids}
+	var rally: Dictionary = {}
+	for building_id: Variant in rally_points.keys():
+		var point: Vector2 = rally_points[building_id]
+		rally[str(building_id)] = [point.x, point.y]
+	return {"enemies": saved, "archers": archer_ids, "rally": rally}
 
 
 func restore(state: Dictionary) -> bool:
 	clear()
+	var saved_rally: Variant = state.get("rally", {})
+	if typeof(saved_rally) == TYPE_DICTIONARY:
+		for key: Variant in (saved_rally as Dictionary).keys():
+			var pair: Variant = (saved_rally as Dictionary)[key]
+			if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
+				rally_points[int(key)] = Vector2(float(pair[0]), float(pair[1]))
 	var saved_archers: Variant = state.get("archers", [])
 	if typeof(saved_archers) == TYPE_ARRAY:
 		for archer_id: Variant in saved_archers:

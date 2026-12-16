@@ -54,6 +54,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	if session.popularity_system != null:
 		session.popularity_system.popularity = 60.0
 	var count: int = population.get_population_count()
+	growth.auto_immigration = false
+	for d: int in range(growth.immigration_interval_days):
+		growth.on_day_passed(d, "spring", 1)
+	a.equal(population.get_population_count(), count, "no settlers arrive uninvited by default")
+	growth.auto_immigration = true
 	for d: int in range(growth.immigration_interval_days):
 		growth.on_day_passed(d, "spring", 1)
 	a.equal(population.get_population_count(), count + 1, "a settler arrives when fed and housed")

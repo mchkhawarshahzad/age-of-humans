@@ -58,6 +58,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	resources.credit("food", 500, "test:feast")
 	var growth: GrowthSystem = session.growth_system
 	growth.reset()
+	growth.auto_immigration = true
 	pop.popularity = 20.0
 	var before_count: int = population.get_population_count()
 	for d: int in range(growth.immigration_interval_days + 1):

@@ -19,6 +19,8 @@ var selected_building_id: int = -1
 var _drag_start: Vector2 = Vector2.ZERO
 var _drag_current: Vector2 = Vector2.ZERO
 var _dragging: bool = false
+## While >= 0 the next ground click sets that building's rally point.
+var rally_building_id: int = -1
 
 
 func setup(
@@ -38,6 +40,10 @@ func setup(
 	world_view = view
 	hud = heads_up_display
 	set_process_unhandled_input(true)
+	EventBus.command_rally_mode.connect(func(building_id: int) -> void:
+		rally_building_id = building_id
+		EventBus.notify("Click the ground to set the rally point (Esc cancels).", GameEnums.NotificationKind.INFO))
+	EventBus.command_cancel.connect(func() -> void: rally_building_id = -1)
 
 
 func set_tool(new_tool: int) -> void:
@@ -180,6 +186,11 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 	var world_position: Vector2 = camera_controller.pick_world(screen_position)
 	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
+	if rally_building_id >= 0:
+		var target_building: int = rally_building_id
+		rally_building_id = -1
+		EventBus.command_rally_set.emit(target_building, grid.cell_to_world(cell))
+		return
 	if tool == GameEnums.Tool.MOVE and not selected_villagers.is_empty():
 		population_manager.command_move(selected_villagers.duplicate(), world_position)
 		return

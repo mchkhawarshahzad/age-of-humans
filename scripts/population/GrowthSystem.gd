@@ -15,6 +15,8 @@ var rations_per_villager: int = 5
 var _days_since_arrival: int = 0
 var popularity: PopularitySystem = null
 var min_popularity: float = 40.0
+## Settlers walking in uninvited eat the food supply; off unless the player opts in.
+var auto_immigration: bool = false
 
 
 func setup(
@@ -33,6 +35,7 @@ func setup(
 	immigration_interval_days = maxi(1, config.get_int("growth.immigration_interval_days", 3))
 	rations_per_villager = maxi(0, config.get_int("growth.immigration_rations_per_villager", 5))
 	min_popularity = config.get_float("growth.min_popularity", 40.0)
+	auto_immigration = config.get_bool("growth.auto_immigration", false)
 
 
 func reset() -> void:
@@ -61,12 +64,14 @@ func train_villager() -> Dictionary:
 	if not resource_manager.debit("food", train_food_cost, "train_villager:%d" % Time.get_ticks_usec()):
 		return {"ok": false, "reason": "Training a villager costs %d food." % train_food_cost}
 	var id: int = _spawn_at_keep()
-	return {"ok": id > 0, "reason": "" if id > 0 else "Could not place the villager."}
+	return {"ok": id > 0, "reason": "" if id > 0 else "Could not place the villager.", "id": id}
 
 
 ## Settlers arrive every few days while there is a free bed and plenty of food.
 func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 	_days_since_arrival += 1
+	if not auto_immigration:
+		return
 	var interval: int = immigration_interval_days
 	if popularity != null:
 		if popularity.popularity < min_popularity:

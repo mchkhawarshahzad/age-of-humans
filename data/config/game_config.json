@@ -127,7 +127,8 @@
     "train_food_cost": 50,
     "immigration_interval_days": 2,
     "immigration_rations_per_villager": 4,
-    "min_popularity": 40.0
+    "min_popularity": 40.0,
+    "auto_immigration": false
   },
   "construction": {
     "labour_multiplier": 1.0,

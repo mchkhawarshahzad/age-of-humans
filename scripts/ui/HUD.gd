@@ -76,6 +76,9 @@ var demolish_button: Button = null
 var repair_button: Button = null
 var upgrade_button: Button = null
 var recruit_button: Button = null
+var train_spear_button: Button = null
+var train_archer_button: Button = null
+var rally_button: Button = null
 var gate_button: Button = null
 var gate_pair_button: Button = null
 var defense_system: DefenseSystem = null
@@ -613,6 +616,29 @@ func _build_ui() -> void:
 			military_system.recruit_archers = not military_system.recruit_archers
 		_update_building_card())
 	card_column.add_child(recruit_button)
+	train_spear_button = Button.new()
+	train_spear_button.name = "TrainSpearmanButton"
+	train_spear_button.theme = theme
+	train_spear_button.visible = false
+	train_spear_button.text = "Train Spearman (10 wood)"
+	train_spear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	train_spear_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, false))
+	card_column.add_child(train_spear_button)
+	train_archer_button = Button.new()
+	train_archer_button.name = "TrainArcherButton"
+	train_archer_button.theme = theme
+	train_archer_button.visible = false
+	train_archer_button.text = "Train Archer (15 wood)"
+	train_archer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	train_archer_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, true))
+	card_column.add_child(train_archer_button)
+	rally_button = Button.new()
+	rally_button.name = "RallyPointButton"
+	rally_button.theme = theme
+	rally_button.visible = false
+	rally_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rally_button.pressed.connect(func() -> void: EventBus.command_rally_mode.emit(_selected_building_id))
+	card_column.add_child(rally_button)
 	var defense_buttons := HBoxContainer.new()
 	defense_buttons.add_theme_constant_override("separation", 4)
 	card_column.add_child(defense_buttons)
@@ -1670,6 +1696,12 @@ func _update_building_card() -> void:
 		recruit_button.text = (
 			"Recruiting: Archers (15 wood)" if military_system.recruit_archers else "Recruiting: Spearmen (10 wood)"
 		)
+	var is_barracks: bool = instance.definition_id == "barracks" and instance.is_complete()
+	train_spear_button.visible = is_barracks
+	train_archer_button.visible = is_barracks
+	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
+	if rally_button.visible:
+		rally_button.text = "Move Rally Point" if military_system.has_rally(instance.id) else "Set Rally Point"
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false

@@ -378,6 +378,8 @@ func _connect_signals() -> void:
 	EventBus.command_convert_gate.connect(_on_convert_gate)
 	EventBus.command_toggle_3d.connect(func() -> void: set_view_3d(not view3d.is_active()))
 	EventBus.command_train_villager.connect(_on_train_villager)
+	EventBus.command_train_soldier.connect(_on_train_soldier)
+	EventBus.command_rally_set.connect(_on_rally_set)
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)
 	EventBus.day_passed.connect(raid_system.on_day_passed)
@@ -746,8 +748,27 @@ func _on_train_villager() -> bool:
 	if not bool(result.get("ok", false)):
 		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
 		return false
+	var keep_id: int = selection_controller.get_selected_building_id()
+	var newest: int = int(result.get("id", -1))
+	if newest > 0 and keep_id >= 0:
+		military_system.send_to_rally(keep_id, newest)
 	hud.refresh()
 	return true
+
+
+func _on_train_soldier(building_id: int, archer: bool) -> void:
+	var result: Dictionary = military_system.train_from_idle(building_id, archer)
+	if bool(result.get("ok", false)):
+		EventBus.notify("Soldier trained.", GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+	hud.refresh()
+
+
+func _on_rally_set(building_id: int, world_position: Vector2) -> void:
+	military_system.set_rally(building_id, world_position)
+	EventBus.notify("Rally point set.", GameEnums.NotificationKind.SUCCESS)
+	hud.refresh()
 
 
 ## Jumps to the next free villager, cycling through all of them.

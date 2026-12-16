@@ -126,6 +126,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(military.release(ids[0]), "a soldier can return to civilian life")
 	a.equal(population.get_villager_data(ids[0]).profession_id, "woodcutter", "released soldier is a woodcutter")
 
+	# --- Quick training and rally points ---
+	# Rally points persist and one-click training uses a free villager.
+	military.set_rally(barracks.id, Vector2(500, 500))
+	a.check(military.has_rally(barracks.id), "rally point stored")
+	var saved_state: Dictionary = military.serialize()
+	var rally_json: Dictionary = saved_state["rally"]
+	a.equal(rally_json.size(), 1, "rally serialised")
+	var idle_before: int = population.get_idle_ids().size()
+	var quick: Dictionary = military.train_from_idle(barracks.id, true)
+	a.check(bool(quick.get("ok", false)), "train_from_idle recruits an idle villager")
+	a.check(idle_before >= 1, "an idle villager existed")
+	a.check(military.archers.size() >= 1, "quick archer training sets the archer role")
+	military.clear_rally(barracks.id)
+	a.check(not military.has_rally(barracks.id), "rally can be cleared")
+
+
 
 func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:
 	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
