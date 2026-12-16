@@ -315,6 +315,7 @@
     "hud.garrison.count": "Sheltering: {n} / {cap}",
     "hud.bell.tooltip": "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.",
     "msg.The bell rings: villagers take shelter.": "The bell rings: villagers take shelter.",
+    "msg.All clear: no enemies remain. Press K to let the villagers out.": "All clear: no enemies remain. Press K to let the villagers out.",
     "msg.The bell rings again: villagers return to work.": "The bell rings again: villagers return to work.",
     "msg.No shelter with room: build towers or enlarge the keep.": "No shelter with room: build towers or enlarge the keep.",
     "msg.No room inside, or only soldiers selected.": "No room inside, or only soldiers selected.",

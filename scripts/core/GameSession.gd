@@ -391,6 +391,9 @@ func _connect_signals() -> void:
 	military_system.enemies_spotted.connect(_on_enemies_spotted)
 	military_system.enemies_close.connect(func() -> void:
 		EventBus.notify("Enemies are close to the settlement! Ring the bell (K) now." if not garrison_system.bell_active else "Enemies are close to the settlement!", GameEnums.NotificationKind.ERROR))
+	military_system.enemy_killed.connect(func(_id: int) -> void:
+		if garrison_system.bell_active and military_system.get_enemy_count() == 0:
+			EventBus.notify("All clear: no enemies remain. Press K to let the villagers out.", GameEnums.NotificationKind.SUCCESS))
 	EventBus.command_demolish.connect(_on_demolish)
 	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)

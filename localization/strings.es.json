@@ -315,6 +315,7 @@
     "hud.garrison.count": "Refugiados: {n} / {cap}",
     "hud.bell.tooltip": "Campana: todos se refugian en el castillo o torre más cercana. Vuelve a tocarla para volver al trabajo.",
     "msg.The bell rings: villagers take shelter.": "Suena la campana: los aldeanos se refugian.",
+    "msg.All clear: no enemies remain. Press K to let the villagers out.": "Despejado: no quedan enemigos. Pulsa K para que los aldeanos salgan.",
     "msg.The bell rings again: villagers return to work.": "La campana suena otra vez: los aldeanos vuelven al trabajo.",
     "msg.No shelter with room: build towers or enlarge the keep.": "No hay refugio con espacio: construya torres o amplíe el castillo.",
     "msg.No room inside, or only soldiers selected.": "No hay espacio dentro, o solo hay soldados seleccionados.",
