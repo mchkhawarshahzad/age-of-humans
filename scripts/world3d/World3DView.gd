@@ -490,6 +490,20 @@ func _rebuild_decor() -> void:
 					var massif := Basis(Vector3.UP, _hash01(x, y, 13) * TAU) * tilt
 					peaks.append(Transform3D(massif.scaled(Vector3(width_scale, width_scale * tall, width_scale)), center + jitter * 0.6 + Vector3(0, -0.35, 0)))
 					peak_variants.append(variant)
+					# Scree/talus skirt at the foot where the massif meets open ground.
+					var open_dir := Vector2.ZERO
+					for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var nb := Vector2i(x, y) + off
+						if grid.is_inside(nb) and int(_terrain[grid.index(nb)]) != GameEnums.Terrain.MOUNTAIN:
+							open_dir += Vector2(off)
+					if open_dir != Vector2.ZERO:
+						open_dir = open_dir.normalized()
+						for k: int in range(4):
+							var side: float = (_hash01(x, y, 90 + k) - 0.5) * 1.6
+							var out: float = 0.8 + _hash01(x, y, 95 + k) * 0.9
+							var spot := center + Vector3(open_dir.x * out - open_dir.y * side, -0.1, open_dir.y * out + open_dir.x * side) * 1.0
+							var scale_k: float = 0.7 + _hash01(x, y, 99 + k) * 0.9
+							rocks.append(Transform3D(Basis(Vector3.UP, _hash01(x, y, 103 + k) * TAU).scaled(Vector3(scale_k, scale_k * 0.8, scale_k)), spot))
 				GameEnums.Terrain.HILLS:
 					if roll < 0.3:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * 0.6), center + jitter))
