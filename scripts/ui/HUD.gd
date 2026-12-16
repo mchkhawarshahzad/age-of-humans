@@ -732,7 +732,13 @@ func _update_top_bar() -> void:
 		. replace("{day}", str(int(calendar.get("day", 1))))
 	)
 	if weather_system != null:
-		top_labels["calendar"].text += " · " + weather_system.get_label()
+		var calendar_label: Label = top_labels["calendar"] as Label
+		calendar_label.tooltip_text = weather_system.get_label()
+		var with_weather: String = calendar_label.text + " · " + weather_system.get_label()
+		var font: Font = calendar_label.get_theme_font("font")
+		var font_size: int = calendar_label.get_theme_font_size("font_size")
+		if calendar_label.size.x <= 0.0 or font.get_string_size(with_weather, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= calendar_label.size.x:
+			calendar_label.text = with_weather
 	top_labels["population"].text = (
 		"%s\n%d / %d"
 		% [

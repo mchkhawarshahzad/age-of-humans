@@ -47,6 +47,16 @@ static func tri(
 		st.add_vertex(point)
 
 
+## Triangle with a colour per corner (smooth blends, used by the ground).
+static func tri_colors(
+	st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color
+) -> void:
+	for pair: Array in [[a, ca], [b, cb], [c, cc]]:
+		st.set_color(pair[1] as Color)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(pair[0] as Vector3)
+
+
 static func quad(
 	st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, outward: Vector3
 ) -> void:

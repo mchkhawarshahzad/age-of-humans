@@ -8,6 +8,7 @@ extends Node3D
 const S: float = 1.0 / 16.0
 const PITCH_DEGREES: float = 52.0
 const BASE_DISTANCE: float = 38.0
+const PERSON_SCALE: float = 1.45
 const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
@@ -140,7 +141,7 @@ func set_selected_building(building_id: int) -> void:
 func set_tint(tint: Color) -> void:
 	LowPoly.shared_material().albedo_color = tint.lerp(Color.WHITE, 0.7)
 	if sun != null:
-		sun.light_color = Color.WHITE.lerp(tint, 0.35)
+		sun.light_color = Color(1.0, 0.95, 0.84).lerp(tint, 0.3)
 
 
 # --- camera -----------------------------------------------------------------
@@ -192,12 +193,12 @@ func pick_point(screen_position: Vector2) -> Vector2:
 		var root: Node3D = rig["root"] as Node3D
 		if root == null or not root.visible:
 			continue
-		for height: float in [0.35, 0.95, 1.5]:
+		for height: float in [0.5, 1.4, 2.2]:
 			var point: Vector3 = root.position + Vector3(0, height, 0)
 			var along: float = (point - origin).dot(direction)
 			if along < 0.0:
 				continue
-			if (origin + direction * along).distance_to(point) < 0.45 and along < best_t:
+			if (origin + direction * along).distance_to(point) < 0.6 and along < best_t:
 				best_t = along
 				best = Vector2(root.position.x, root.position.z) / S
 				found = true
@@ -205,12 +206,12 @@ func pick_point(screen_position: Vector2) -> Vector2:
 		var root: Node3D = rig["root"] as Node3D
 		if root == null:
 			continue
-		for height: float in [0.35, 0.95, 1.5]:
+		for height: float in [0.5, 1.4, 2.2]:
 			var point: Vector3 = root.position + Vector3(0, height, 0)
 			var along: float = (point - origin).dot(direction)
 			if along < 0.0:
 				continue
-			if (origin + direction * along).distance_to(point) < 0.45 and along < best_t:
+			if (origin + direction * along).distance_to(point) < 0.6 and along < best_t:
 				best_t = along
 				best = Vector2(root.position.x, root.position.z) / S
 				found = true
@@ -239,18 +240,19 @@ func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#8fb4d0")
+	env.background_color = Color("#a9c3d6")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#9fb0c4")
-	env.ambient_light_energy = 0.75
+	env.ambient_light_color = Color("#c9c4b4")
+	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
-	env.fog_light_color = Color("#a9c3d6")
-	env.fog_density = 0.0035
+	env.fog_light_color = Color("#b9cfdc")
+	env.fog_density = 0.0025
 	world_environment.environment = env
 	add_child(world_environment)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
-	sun.light_energy = 1.15
+	sun.light_energy = 0.95
+	sun.light_color = Color(1.0, 0.95, 0.84)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
@@ -297,19 +299,45 @@ func _rebuild_terrain() -> void:
 		_ground.queue_free()
 	var st: SurfaceTool = LowPoly.begin()
 	var cs: float = grid.cell_size * S
-	for y: int in range(grid.size.y):
-		for x: int in range(grid.size.x):
-			var value: int = int(_terrain[grid.index(Vector2i(x, y))])
-			var shade: float = 0.94 + 0.12 * _hash01(x, y, 3)
-			var base: Color = _ground_color_for(value)
-			var color := Color(base.r * shade, base.g * shade, base.b * shade, 1.0)
+	# One colour per grid corner: the average of the four cells around it, with
+	# soft large-scale noise. Neighbouring quads blend, so no tile grid shows.
+	var width: int = grid.size.x
+	var height: int = grid.size.y
+	var corner_colors: Array[Color] = []
+	corner_colors.resize((width + 1) * (height + 1))
+	for vy: int in range(height + 1):
+		for vx: int in range(width + 1):
+			var sum := Color(0, 0, 0, 1)
+			var count: int = 0
+			for oy: int in range(-1, 1):
+				for ox: int in range(-1, 1):
+					var cx: int = vx + ox
+					var cy: int = vy + oy
+					if cx < 0 or cy < 0 or cx >= width or cy >= height:
+						continue
+					var base: Color = _ground_color_for(int(_terrain[grid.index(Vector2i(cx, cy))]))
+					sum.r += base.r
+					sum.g += base.g
+					sum.b += base.b
+					count += 1
+			var n: float = float(maxi(1, count))
+			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)
+			var shade: float = 0.9 + 0.14 * broad + 0.04 * _hash01(vx, vy, 3)
+			corner_colors[vy * (width + 1) + vx] = Color(sum.r / n * shade, sum.g / n * shade, sum.b / n * shade, 1.0)
+	for y: int in range(height):
+		for x: int in range(width):
 			var x0: float = float(x) * cs
 			var z0: float = float(y) * cs
 			var a := Vector3(x0, 0.0, z0)
 			var b := Vector3(x0 + cs, 0.0, z0)
 			var c := Vector3(x0 + cs, 0.0, z0 + cs)
 			var d := Vector3(x0, 0.0, z0 + cs)
-			LowPoly.quad(st, a, b, c, d, color, Vector3.UP)
+			var ca: Color = corner_colors[y * (width + 1) + x]
+			var cb: Color = corner_colors[y * (width + 1) + x + 1]
+			var cc: Color = corner_colors[(y + 1) * (width + 1) + x + 1]
+			var cd: Color = corner_colors[(y + 1) * (width + 1) + x]
+			LowPoly.tri_colors(st, a, b, c, ca, cb, cc)
+			LowPoly.tri_colors(st, a, c, d, ca, cc, cd)
 	_ground = MeshInstance3D.new()
 	_ground.name = "Ground"
 	_ground.mesh = LowPoly.finish(st)
@@ -419,7 +447,7 @@ func _rebuild_resources() -> void:
 		if stone == null or stone.is_depleted():
 			continue
 		var ratio_s: float = clampf(float(stone.amount) / maxf(1.0, float(stone.initial_amount)), 0.0, 1.0)
-		var size_s: float = (0.9 + 0.5 * _hash01(stone.cell.x, stone.cell.y, 37)) * (0.55 + 0.45 * ratio_s)
+		var size_s: float = (0.55 + 0.3 * _hash01(stone.cell.x, stone.cell.y, 37)) * (0.55 + 0.45 * ratio_s)
 		var rock_basis := Basis(Vector3.UP, _hash01(stone.cell.x, stone.cell.y, 41) * TAU).scaled(Vector3.ONE * size_s)
 		rock_transforms.append(
 			Transform3D(rock_basis, Vector3((float(stone.cell.x) + 0.5) * cs, 0.0, (float(stone.cell.y) + 0.5) * cs))
@@ -604,6 +632,7 @@ func _pose_person(
 	var root: Node3D = rig["root"] as Node3D
 	var target := Vector3(world_position.x * S, 0.0, world_position.y * S)
 	root.position = target
+	root.scale = Vector3.ONE * PERSON_SCALE
 	root.visible = shown
 	(rig["ring"] as Node3D).visible = selected
 	(rig["sack"] as Node3D).visible = carrying

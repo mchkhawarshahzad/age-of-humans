@@ -72,9 +72,9 @@ static func _build_tree(kind: String) -> ArrayMesh:
 static func rock_mesh() -> ArrayMesh:
 	return cached("rock", func() -> ArrayMesh:
 		var st: SurfaceTool = LowPoly.begin()
-		LowPoly.sphere(st, Vector3(0, 0.45, 0), 0.9, Color("#8c8f88"), Vector3(1.1, 0.7, 0.95), 4, 7)
-		LowPoly.sphere(st, Vector3(0.6, 0.3, 0.4), 0.55, Color("#7b7e77"), Vector3(1.0, 0.75, 1.0), 4, 6)
-		LowPoly.sphere(st, Vector3(-0.5, 0.25, -0.45), 0.45, Color("#9a9d95"), Vector3(1.0, 0.8, 1.0), 3, 6)
+		LowPoly.sphere(st, Vector3(0, 0.45, 0), 0.9, Color("#9b9a90"), Vector3(1.1, 0.7, 0.95), 4, 7)
+		LowPoly.sphere(st, Vector3(0.6, 0.3, 0.4), 0.55, Color("#8a8a80"), Vector3(1.0, 0.75, 1.0), 4, 6)
+		LowPoly.sphere(st, Vector3(-0.5, 0.25, -0.45), 0.45, Color("#aaa99f"), Vector3(1.0, 0.8, 1.0), 3, 6)
 		return LowPoly.finish(st))
 
 
@@ -415,7 +415,7 @@ static func _quarry(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(-w * 0.12, 0.12, 0), Vector3(w * 0.5, 0.16, d * 0.5), Color("#3d3a34"))
 	for i: int in range(5):
 		var a: float = float(i) * 1.3
-		LowPoly.sphere(st, Vector3(cos(a) * w * 0.3, 0.3, sin(a) * d * 0.3), 0.34 + 0.06 * float(i % 3), Color("#9a9d95"), Vector3(1, 0.8, 1), 3, 6)
+		LowPoly.sphere(st, Vector3(cos(a) * w * 0.3, 0.3, sin(a) * d * 0.3), 0.34 + 0.06 * float(i % 3), Color("#aaa99f"), Vector3(1, 0.8, 1), 3, 6)
 	LowPoly.box(st, Vector3(w * 0.3, 0.55, -d * 0.25), Vector3(0.12, 1.1, 0.12), Color("#6b4a2e"))
 	LowPoly.box(st, Vector3(w * 0.3, 1.1, -d * 0.25), Vector3(0.9, 0.1, 0.1), Color("#6b4a2e"))
 	LowPoly.box(st, Vector3(w * 0.3, 0.3, d * 0.3), Vector3(0.7, 0.4, 0.5), Color("#7a5632"))
