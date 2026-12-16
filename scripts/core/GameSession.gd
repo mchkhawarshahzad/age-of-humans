@@ -334,6 +334,7 @@ func _build_systems() -> void:
 	sfx.name = "Sfx"
 	add_child(sfx)
 	sfx.connect_game(military_system, projectile_system)
+	sfx.water_probe = Callable(view3d, "water_nearby")
 	hud.set_sfx_player(sfx)
 	hud.set_research_system(research_system)
 	hud.set_trade_system(trade_system)

@@ -187,6 +187,20 @@ func set_view(center: Vector2, zoom_value: float, rotation_radians: float) -> vo
 
 
 ## Where a screen point lands on flat ground, in 2D world coordinates.
+## 0..1 share of water within ~14 cells of the camera centre (for ambience).
+func water_nearby() -> float:
+	if grid == null or _terrain.is_empty():
+		return 0.0
+	var centre: Vector2i = grid.world_to_cell(_view_center)
+	var count: int = 0
+	for dy: int in range(-14, 15, 2):
+		for dx: int in range(-14, 15, 2):
+			var cell := centre + Vector2i(dx, dy)
+			if grid.is_inside(cell) and int(_terrain[grid.index(cell)]) == GameEnums.Terrain.WATER:
+				count += 1
+	return clampf(float(count) / 30.0, 0.0, 1.0)
+
+
 func ground_point(screen_position: Vector2) -> Vector2:
 	if camera == null or not camera.is_inside_tree():
 		return screen_position

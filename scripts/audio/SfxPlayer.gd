@@ -60,6 +60,8 @@ func _start_music() -> void:
 
 
 var _next_bird: float = 8.0
+## Optional Callable returning how much water is near the camera (0..1).
+var water_probe: Callable = Callable()
 var _next_wave: float = 5.0
 var _next_wind: float = 12.0
 
@@ -72,7 +74,12 @@ func _process(delta: float) -> void:
 		play("bird" if randf() < 0.5 else "bird2", -8.0)
 	if _clock >= _next_wave:
 		_next_wave = _clock + randf_range(4.0, 8.0)
-		play("wave", -14.0)
+		# Shore waves only when water is near the camera (probe returns 0..1).
+		var nearby: float = 1.0
+		if water_probe.is_valid():
+			nearby = float(water_probe.call())
+		if nearby > 0.0:
+			play("wave", -26.0 + 12.0 * nearby)
 	if _clock >= _next_wind:
 		_next_wind = _clock + randf_range(14.0, 30.0)
 		play("wind", -16.0)
