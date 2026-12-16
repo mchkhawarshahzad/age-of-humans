@@ -2,6 +2,10 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "campaign.quiet_start.tip": "Consejo: construye casas para las camas, granjas y un granero para la comida, y entrena aldeanos en el castillo.",
+    "campaign.first_winter.tip": "Consejo: almacena madera y comida antes del invierno; las granjas no producen con el frío.",
+    "campaign.hold_the_line.tip": "Consejo: levanta muros y torres, entrena soldados en un cuartel y toca la campana (K) cuando lleguen los asaltantes.",
+    "campaign.rival_lord.tip": "Consejo: construye un cuartel, entrena muchos soldados y pulsa O para marchar sobre la fortaleza.",
     "goal#.Reach # villagers (# / #)": "Alcanza # aldeanos (# / #)",
     "goal#.Survive # days (# / #)": "Sobrevive # días (# / #)",
     "goal#.Repel # raids (# / #)": "Rechaza # incursiones (# / #)",

@@ -759,6 +759,9 @@ func start_campaign(index: int) -> bool:
 		title_text = localization_repo.translate("campaign.%s.title" % goal["id"], title_text)
 		brief_text = localization_repo.translate("campaign.%s.brief" % goal["id"], brief_text)
 	EventBus.notify("%s: %s" % [title_text, brief_text], GameEnums.NotificationKind.INFO)
+	var tip_text: String = String(goal.get("tip", ""))
+	if not tip_text.is_empty():
+		EventBus.notify(localization_repo.translate("campaign.%s.tip" % goal["id"], tip_text) if localization_repo != null else tip_text, GameEnums.NotificationKind.INFO)
 	return true
 
 

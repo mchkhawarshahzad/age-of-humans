@@ -6,22 +6,22 @@ extends RefCounted
 
 const SCENARIOS: Array[Dictionary] = [
 	{
-		"id": "quiet_start", "title": "A Quiet Start", "seed": 101, "difficulty": 0, "first_raid_day": 45,
+		"id": "quiet_start", "tip": "Tip: build houses for beds, farms and a granary for food, then train villagers at the keep.", "title": "A Quiet Start", "seed": 101, "difficulty": 0, "first_raid_day": 45,
 		"brief": "Found the village in peace. Reach 20 villagers and survive 40 days.",
 		"days": 40, "population": 20, "waves": 0, "rival": false,
 	},
 	{
-		"id": "first_winter", "title": "The Long Winter", "seed": 202, "difficulty": 1, "first_raid_day": 30,
+		"id": "first_winter", "tip": "Tip: stock wood and food before winter; farms stop growing in the cold.", "title": "The Long Winter", "seed": 202, "difficulty": 1, "first_raid_day": 30,
 		"brief": "Outlast the cold. Reach 30 villagers, survive 100 days and beat back two raids.",
 		"days": 100, "population": 30, "waves": 2, "rival": false,
 	},
 	{
-		"id": "hold_the_line", "title": "Hold the Line", "seed": 303, "difficulty": 2, "first_raid_day": 20,
+		"id": "hold_the_line", "tip": "Tip: raise walls and towers, train soldiers at a barracks and ring the bell (K) when raiders come.", "title": "Hold the Line", "seed": 303, "difficulty": 2, "first_raid_day": 20,
 		"brief": "Raiders come early and in force. Repel six waves.",
 		"days": 0, "population": 0, "waves": 6, "rival": false,
 	},
 	{
-		"id": "rival_lord", "title": "The Rival Lord", "seed": 404, "difficulty": 1, "first_raid_day": 30,
+		"id": "rival_lord", "tip": "Tip: build a barracks, train many soldiers, then press O to march on the fortress.", "title": "The Rival Lord", "seed": 404, "difficulty": 1, "first_raid_day": 30,
 		"brief": "A rival lord has raised a fortress across the map. Raze it.",
 		"days": 0, "population": 0, "waves": 0, "rival": true,
 	},

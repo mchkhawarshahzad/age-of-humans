@@ -2,6 +2,10 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "campaign.quiet_start.tip": "Tip: build houses for beds, farms and a granary for food, then train villagers at the keep.",
+    "campaign.first_winter.tip": "Tip: stock wood and food before winter; farms stop growing in the cold.",
+    "campaign.hold_the_line.tip": "Tip: raise walls and towers, train soldiers at a barracks and ring the bell (K) when raiders come.",
+    "campaign.rival_lord.tip": "Tip: build a barracks, train many soldiers, then press O to march on the fortress.",
     "goal#.Reach # villagers (# / #)": "Reach # villagers (# / #)",
     "goal#.Survive # days (# / #)": "Survive # days (# / #)",
     "goal#.Repel # raids (# / #)": "Repel # raids (# / #)",

@@ -572,3 +572,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.raid_system.set_difficulty(1)
 	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
 	session.raid_system.next_raid_day = session.raid_system.first_raid_day
+
+	a.section("Scenario tips")
+	for tip_info: Dictionary in CampaignSystem.SCENARIOS:
+		a.check(String(tip_info.get("tip", "")) != "", "scenario has a tip: " + String(tip_info["id"]))
+		a.check(session.hud.localization.has_key("campaign.%s.tip" % tip_info["id"]), "scenario tip is localized: " + String(tip_info["id"]))
