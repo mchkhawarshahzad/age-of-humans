@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "msg#.# defence(s) are badly damaged. Press Z to repair.": "# defence(s) are badly damaged. Press Z to repair.",
+    "msg.Food has fallen for three days in a row. Build farms or bakeries!": "Food has fallen for three days in a row. Build farms or bakeries!",
     "msg#.View # saved.": "View # saved.",
     "msg#.No view saved in slot # (Shift+F# saves one).": "No view saved in slot # (Shift+F# saves one).",
     "msg.Raid difficulty: Easy.": "Raid difficulty: Easy.",

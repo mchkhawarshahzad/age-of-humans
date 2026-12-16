@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "msg#.# defence(s) are badly damaged. Press Z to repair.": "# defensa(s) muy dañadas. Pulsa Z para reparar.",
+    "msg.Food has fallen for three days in a row. Build farms or bakeries!": "La comida ha bajado tres días seguidos. ¡Construye granjas o panaderías!",
     "msg#.View # saved.": "Vista # guardada.",
     "msg#.No view saved in slot # (Shift+F# saves one).": "No hay vista guardada en la ranura # (Mayús+F# guarda una).",
     "msg.Raid difficulty: Easy.": "Dificultad de incursiones: Fácil.",

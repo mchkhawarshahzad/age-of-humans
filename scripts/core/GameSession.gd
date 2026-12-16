@@ -28,6 +28,7 @@ var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
 var healing_system: HealingSystem = null
+var stats_history := StatsHistory.new()
 ## Three camera bookmarks (Shift+F6/F7/F8 saves, F6/F7/F8 jumps); Vector2.INF = empty.
 var camera_bookmarks: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
 ## Lifetime tallies for reports and milestones.
@@ -679,6 +680,30 @@ func welcomes_settlers(total_days: int) -> bool:
 	)
 
 
+## Logs the day's numbers and raises early warnings: food falling for three
+## days, or defences worn down below 40% health.
+func _record_and_warn() -> void:
+	var rations: int = resource_manager.get_ration_total()
+	var pop: int = population_manager.get_population_count()
+	stats_history.record({"food": rations, "population": pop, "gold": resource_manager.get_quantity("gold")})
+	if pop > 0 and stats_history.falling("food", 3) and rations < pop * 6:
+		EventBus.notify("Food has fallen for three days in a row. Build farms or bakeries!", GameEnums.NotificationKind.WARNING)
+	var worn: int = worn_defences()
+	if worn > 0 and not auto_repair:
+		EventBus.notify("%d defence(s) are badly damaged. Press Z to repair." % worn, GameEnums.NotificationKind.WARNING)
+
+
+## Finished walls, gates and towers below 40% health.
+func worn_defences() -> int:
+	var worn: int = 0
+	for instance: BuildingInstance in building_manager.get_all():
+		if not instance.is_complete() or not ["wall", "gate", "tower"].has(instance.definition_id):
+			continue
+		if instance.health < building_manager.max_health_of(instance.definition_id) * 0.4:
+			worn += 1
+	return worn
+
+
 ## Numbers the milestone checks look at.
 func milestone_snapshot() -> Dictionary:
 	var finished: int = 0
@@ -709,6 +734,7 @@ func daily_report_text() -> String:
 
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	_record_and_warn()
 	if not _stock_yesterday.is_empty():
 		var delta_text: String = "Since yesterday: wood %+d, stone %+d, gold %+d." % [
 			resource_manager.get_quantity("wood") - int(_stock_yesterday["wood"]),
@@ -1126,7 +1152,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1216,6 +1242,7 @@ func restore_state(state: Dictionary) -> bool:
 			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
 		_bookmarks_from_array(events_state.get("bookmarks", []))
+		stats_history.restore(events_state.get("history", []))
 		var tally: Variant = events_state.get("tally", {})
 		if typeof(tally) == TYPE_DICTIONARY:
 			enemies_defeated = int((tally as Dictionary).get("enemies", 0))

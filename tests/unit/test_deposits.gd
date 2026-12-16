@@ -229,3 +229,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.alert_pause = false
 	session.auto_repair = false
 	a.check(toggled["events"]["toggles"]["alert_pause"] and toggled["events"]["toggles"]["auto_repair"], "toggles are written to the save")
+
+	a.section("Stats history")
+	var hist := StatsHistory.new()
+	for food: int in [50, 40, 30, 20]:
+		hist.record({"food": food})
+	a.check(hist.falling("food", 3), "three falling days are detected")
+	a.equal(hist.change("food", 3), -30, "change over three days")
+	hist.record({"food": 25})
+	a.check(not hist.falling("food", 3), "a rise ends the trend")
+	for i: int in range(StatsHistory.MAX_DAYS + 10):
+		hist.record({"food": i})
+	a.equal(hist.days.size(), StatsHistory.MAX_DAYS, "history is capped")
+	var hist2 := StatsHistory.new()
+	hist2.restore(hist.serialize())
+	a.equal(hist2.days.size(), hist.days.size(), "history survives save and load")
+	a.check(session.worn_defences() >= 0, "worn defences can be counted")
