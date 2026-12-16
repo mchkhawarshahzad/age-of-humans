@@ -61,6 +61,7 @@ var camera_controller: CameraController = null
 var selection_controller: SelectionController = null
 var input_router: InputRouter = null
 var hud: HUD = null
+var main_menu: MainMenu = null
 var resource_definitions: Array[ResourceDefinition] = []
 var profession_definitions: Array[ProfessionDefinition] = []
 var building_definitions: Array[BuildingDefinition] = []
@@ -78,6 +79,17 @@ func _ready() -> void:
 		if DisplayServer.get_name() != "headless" and config.get_bool("view.start_in_3d", true):
 			set_view_3d(true)
 		_offer_granary()
+	_create_main_menu()
+
+
+## The home screen sits on top of the (paused) settlement. Skipped headless so
+## tests start straight in the game.
+func _create_main_menu() -> void:
+	main_menu = MainMenu.new()
+	main_menu.setup(self)
+	add_child(main_menu)
+	if DisplayServer.get_name() != "headless":
+		main_menu.open()
 
 
 ## A fresh settlement asks for a granary first, so workers have somewhere to

@@ -274,3 +274,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.approx(pop_sys.get_tax_gold_per_day(), base_tax * 1.3, 0.001, "rank multiplier scales tax income")
 	pop_sys.tax_multiplier = 1.0
 	a.equal(session.raid_system.bounty_for_wave(5), session.raid_system.bounty_for_wave(1) * 10, "wave 5 pays double the per-wave rate")
+
+	a.section("Main menu")
+	a.check(session.main_menu != null, "the session owns a main menu")
+	a.check(not session.main_menu.is_open(), "the menu stays closed when running headless")
+	session.main_menu.open()
+	a.check(SimulationManager.paused, "opening the menu pauses the game")
+	for page: String in [MainMenu.PAGE_SKIRMISH, MainMenu.PAGE_LOAD, MainMenu.PAGE_SETTINGS, MainMenu.PAGE_MAIN]:
+		session.main_menu.show_page(page)
+		a.equal(session.main_menu.page, page, "menu page " + page + " builds")
+	session.main_menu.close()
+	a.check(not SimulationManager.paused, "closing the menu resumes the game")
