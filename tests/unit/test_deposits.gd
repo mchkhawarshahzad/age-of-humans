@@ -360,3 +360,17 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_rival_game(4244, 1)
 	a.equal(session.assault_rival(), 0, "no assault without soldiers")
 	session.start_new_game(1)
+
+	a.section("Soldiers attack the fortress")
+	session.start_rival_game(4245, 1)
+	var assault_fort: Raider = session.military_system.get_enemy(session.rival_lord.fort_id)
+	var soldier_id: int = session.population_manager.create_villager(-1, assault_fort.position + Vector2(40, 0))
+	var soldier_data: VillagerData = session.population_manager.get_villager_data(soldier_id)
+	soldier_data.profession_id = "soldier"
+	var fort_hp_start: float = assault_fort.health
+	a.equal(session.assault_rival(), 1, "the lone soldier obeys the assault order")
+	for tick: int in range(30):
+		session.population_manager.on_simulation_tick(0.5)
+		session.military_system.on_simulation_tick(0.5)
+	a.check(assault_fort.health < fort_hp_start, "soldiers wear down the fortress")
+	session.start_new_game(1)

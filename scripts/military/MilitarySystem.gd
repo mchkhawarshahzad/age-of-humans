@@ -63,6 +63,7 @@ const RAIDER_ARCHER_COOLDOWN: float = 2.2
 const RAID_DISTANCE: float = 1500.0
 const FORT_HEALTH: float = 1500.0
 const FORT_RANGE: float = 260.0
+const FORT_REACH_BONUS: float = 40.0
 const FORT_COOLDOWN: float = 1.6
 const FORT_DAMAGE: float = 7.0
 ## An "enemies close" alert fires when the nearest enemy comes within this distance.
@@ -499,6 +500,8 @@ func _tick_soldiers(step: float) -> void:
 		if raider == null:
 			continue
 		var distance: float = node.global_position.distance_to(raider.position)
+		if raider.kind == "fort":
+			reach += FORT_REACH_BONUS  # the fortress is big: fight at its walls
 		if distance > reach:
 			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
 			if (
