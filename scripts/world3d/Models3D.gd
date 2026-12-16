@@ -1209,6 +1209,11 @@ static func _keep(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(0, 1.9, inner_d * 0.5 + 0.05), Vector3(1.5, 0.25, 0.25), Color("#8f8a7e"))
 	LowPoly.cylinder(st, Vector3(0, 3.5, 0), 0.05, 2.6, 4, Color("#4a3524"))
 	LowPoly.box(st, Vector3(0.45, 5.8, 0), Vector3(0.9, 0.55, 0.05), Color("#b0382c"))
+	# Hanging heraldic banners flanking the gate, with gold trim.
+	for bx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(bx * 1.2, 2.4, inner_d * 0.5 + 0.08), Vector3(0.5, 1.5, 0.05), Color("#a52a22"))
+		LowPoly.box(st, Vector3(bx * 1.2, 3.2, inner_d * 0.5 + 0.1), Vector3(0.62, 0.08, 0.08), Color("#c9a23a"))
+		LowPoly.box(st, Vector3(bx * 1.2, 2.4, inner_d * 0.5 + 0.11), Vector3(0.14, 0.7, 0.02), Color("#c9a23a"))
 
 
 static func _cottage(st: SurfaceTool, w: float, d: float, wall: Color, roof: Color) -> void:
