@@ -698,7 +698,7 @@ func start_rival_game(seed_value: int, level: int) -> bool:
 	if not rival_lord.start(site, level):
 		return false
 	raid_system.enabled = false
-	EventBus.notify("A rival lord has built a stronghold to the %s. Destroy it to win, and hold off his armies." % _compass_word(site - keep), GameEnums.NotificationKind.WARNING)
+	EventBus.notify(_loc("msg.rival_start", "A rival lord has built a stronghold to the {direction}. Destroy it to win, and hold off his armies.", {"direction": _compass_name(site - keep)}), GameEnums.NotificationKind.WARNING)
 	return true
 
 
@@ -861,15 +861,32 @@ func campaign_status_text() -> String:
 	if not campaign.is_running():
 		return ""
 	var goal: Dictionary = campaign.scenario(campaign.active)
-	return "Campaign goal: %s (day %d)." % [goal["brief"], calendar_manager.clock.total_days]
+	return _loc("status.campaign", "Campaign goal: {brief} (day {day}).", {
+		"brief": _loc("campaign.%s.brief" % goal["id"], String(goal["brief"]), {}),
+		"day": calendar_manager.clock.total_days})
 
 
 func rival_status_text() -> String:
 	if not rival_lord.active:
 		return ""
-	return "Rival lord: next attack in %d days with about %d fighters. Stronghold (%d%% health): %s." % [
-		rival_lord.days_until_attack(), rival_lord.planned_army(), int(rival_lord.fort_health_ratio() * 100.0),
-		_compass_word(rival_lord.fort_position - military_system.get_keep_position())]
+	return _loc("status.rival", "Rival lord: next attack in {days} days with about {army} fighters. Stronghold ({health}% health): {direction}.", {
+		"days": rival_lord.days_until_attack(), "army": rival_lord.planned_army(),
+		"health": int(rival_lord.fort_health_ratio() * 100.0),
+		"direction": _compass_name(rival_lord.fort_position - military_system.get_keep_position())})
+
+
+## Translated text with {placeholders}; falls back to the English default.
+func _loc(key: String, fallback: String, values: Dictionary) -> String:
+	var text: String = fallback
+	if hud != null and hud.localization != null:
+		text = hud.localization.translate(key, fallback)
+	return text.format(values)
+
+
+## Compass direction as translated text.
+func _compass_name(offset: Vector2) -> String:
+	var word: String = _compass_word(offset)
+	return _loc("compass." + word, word, {})
 
 
 ## One-line overview for the V key.

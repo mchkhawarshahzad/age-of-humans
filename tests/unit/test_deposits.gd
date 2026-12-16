@@ -441,3 +441,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	if wheat_pre >= 20:
 		a.check(blight_events.trigger("blight", 14).begins_with("Blight"), "blight spoils wheat")
 		a.check(session.resource_manager.get_quantity("wheat") < wheat_pre, "blight removes wheat from the stores")
+
+	a.section("Localized status text")
+	session.start_rival_game(4248, 1)
+	var rival_line: String = session.rival_status_text()
+	a.check(rival_line.begins_with("Rival lord: next attack in"), "rival status reads in English")
+	session.hud.set_locale("es")
+	a.check(session.rival_status_text().begins_with("Señor rival"), "rival status is translated to Spanish")
+	a.check(not session.rival_status_text().contains("{"), "no placeholders are left in the Spanish text")
+	session.hud.set_locale("en")
+	session.start_new_game(1)
