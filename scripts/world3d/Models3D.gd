@@ -309,7 +309,7 @@ static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMe
 	var reference: float = maxf(size.x, size.z) if by_width else size.y
 	var factor: float = target / maxf(0.001, reference)
 	var centre := Vector3((low.x + high.x) * 0.5, low.y, (low.z + high.z) * 0.5)
-	var mesh := ArrayMesh.new()
+	var importer := ImporterMesh.new()
 	for piece: Dictionary in pieces:
 		var xf: Transform3D = piece["xf"]
 		var arrays: Array = (piece["arrays"] as Array).duplicate()
@@ -322,9 +322,11 @@ static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMe
 			for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
 				normals.append((xf.basis * normal).normalized())
 			arrays[Mesh.ARRAY_NORMAL] = normals
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, piece["material"] as Material)
-	return mesh
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, piece["material"] as Material)
+	# Thousands of trees are drawn at once: let the engine build lower-detail
+	# versions that it swaps in with distance.
+	importer.generate_lods(25.0, 60.0, [])
+	return importer.get_mesh()
 
 
 static func _collect_surfaces(node: Node, parent_transform: Transform3D, out: Array) -> void:

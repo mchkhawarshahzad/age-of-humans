@@ -561,7 +561,7 @@ func _rebuild_decor() -> void:
 						rocks.append(Transform3D(yaw.scaled(Vector3.ONE * (0.35 + roll * 0.3)), center + jitter))
 				_:
 					pass
-	_add_multimesh(_decor_root, Models3D.grass_tuft_mesh(), tufts, tuft_colors)
+	_add_multimesh(_decor_root, Models3D.grass_tuft_mesh(), tufts, tuft_colors, 70.0, false)
 	for scenery_kind: String in scenery.keys():
 		var scenery_mesh: Mesh = Models3D.scenery_mesh(scenery_kind)
 		if scenery_mesh != null:
@@ -569,7 +569,7 @@ func _rebuild_decor() -> void:
 			var white: Array[Color] = []
 			white.resize(placed.size())
 			white.fill(Color.WHITE)
-			_add_multimesh(_decor_root, scenery_mesh, placed, white)
+			_add_multimesh(_decor_root, scenery_mesh, placed, white, 80.0, false)
 	var peak_colors: Array[Color] = []
 	for _p: int in range(peaks.size()):
 		peak_colors.append(Color.WHITE)
@@ -577,23 +577,53 @@ func _rebuild_decor() -> void:
 	var rock_colors: Array[Color] = []
 	for _i: int in range(rocks.size()):
 		rock_colors.append(Color.WHITE)
-	_add_multimesh(_decor_root, Models3D.rock_mesh(), rocks, rock_colors)
+	_add_multimesh(_decor_root, Models3D.rock_mesh(), rocks, rock_colors, 140.0, false)
 
 
-func _add_multimesh(parent: Node3D, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color]) -> void:
+const CHUNK_CELLS: float = 12.0
+
+
+## Instances are grouped into map chunks so off-screen and far-away chunks are
+## skipped. `range_end` hides chunks beyond that distance (0 = always drawn);
+## small scenery casts no shadows.
+func _add_multimesh(
+	parent: Node3D, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color],
+	range_end: float = 0.0, shadows: bool = true
+) -> void:
 	if transforms.is_empty():
 		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = mesh
-	multimesh.instance_count = transforms.size()
+	var chunk_size: float = CHUNK_CELLS * grid.cell_size * S
+	var buckets: Dictionary = {}
 	for i: int in range(transforms.size()):
-		multimesh.set_instance_transform(i, transforms[i])
-		multimesh.set_instance_color(i, colors[i] if i < colors.size() else Color.WHITE)
-	var instance := MultiMeshInstance3D.new()
-	instance.multimesh = multimesh
-	parent.add_child(instance)
+		var origin: Vector3 = transforms[i].origin
+		var key := Vector2i(int(floor(origin.x / chunk_size)), int(floor(origin.z / chunk_size)))
+		if not buckets.has(key):
+			buckets[key] = [] as Array[int]
+		(buckets[key] as Array[int]).append(i)
+	for key: Vector2i in buckets.keys():
+		var indices: Array[int] = buckets[key]
+		var centre := Vector3((float(key.x) + 0.5) * chunk_size, 0.0, (float(key.y) + 0.5) * chunk_size)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = mesh
+		multimesh.instance_count = indices.size()
+		for n: int in range(indices.size()):
+			var source: int = indices[n]
+			var local: Transform3D = transforms[source]
+			local.origin -= centre
+			multimesh.set_instance_transform(n, local)
+			multimesh.set_instance_color(n, colors[source] if source < colors.size() else Color.WHITE)
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = multimesh
+		instance.position = centre
+		if range_end > 0.0:
+			instance.visibility_range_end = range_end
+			instance.visibility_range_end_margin = 6.0
+			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if not shadows:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(instance)
 
 
 func _rebuild_resources() -> void:
@@ -625,7 +655,7 @@ func _rebuild_resources() -> void:
 		var tone: float = 0.9 + 0.2 * _hash01(node.cell.x, node.cell.y, 31)
 		(colors[kind] as Array[Color]).append(Color(tone, tone, tone))
 	for kind: String in Models3D.TREE_KINDS:
-		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind])
+		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind], 170.0)
 	var rock_transforms: Array[Transform3D] = []
 	var rock_colors: Array[Color] = []
 	for key: Variant in _stones.keys():
@@ -724,7 +754,7 @@ func _process(delta: float) -> void:
 		_rebuild_terrain()
 	_resource_cooldown -= delta
 	if _dirty_resources and _resource_cooldown <= 0.0:
-		_resource_cooldown = 0.6
+		_resource_cooldown = 2.5
 		_rebuild_resources()
 	if _dirty_buildings:
 		_rebuild_buildings()
