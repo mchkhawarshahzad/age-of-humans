@@ -354,3 +354,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.campaign_status_text() == "", "no campaign status outside the campaign")
 	for scenario_info: Dictionary in CampaignSystem.SCENARIOS:
 		a.check(session.hud.localization.has_key("campaign.%s.title" % scenario_info["id"]), "scenario title is localized: " + String(scenario_info["id"]))
+
+	a.section("Assault command")
+	a.equal(session.assault_rival(), 0, "no assault without a rival fortress")
+	session.start_rival_game(4244, 1)
+	a.equal(session.assault_rival(), 0, "no assault without soldiers")
+	session.start_new_game(1)

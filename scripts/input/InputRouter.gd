@@ -83,6 +83,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_camera_bookmark.emit(code - KEY_F6, key_event.shift_pressed)
 		KEY_V:
 			EventBus.command_show_status.emit()
+		KEY_O:
+			EventBus.command_assault_rival.emit()
 		KEY_J:
 			EventBus.command_auto_staff.emit()
 		KEY_PERIOD:

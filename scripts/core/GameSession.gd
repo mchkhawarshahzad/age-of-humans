@@ -450,6 +450,7 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_assault_rival.connect(func() -> void: assault_rival())
 	EventBus.command_show_status.connect(func() -> void:
 		EventBus.notify(status_text(), GameEnums.NotificationKind.INFO)
 		if rival_lord.active:
@@ -809,6 +810,20 @@ func worn_defences() -> int:
 
 
 ## Extra status line while a rival lord exists.
+## Orders every soldier to attack the rival fortress. Returns how many obey.
+func assault_rival() -> int:
+	if not rival_lord.fort_alive():
+		EventBus.notify("There is no rival fortress to attack.", GameEnums.NotificationKind.INFO)
+		return 0
+	var soldiers: Array[int] = military_system.get_soldier_ids()
+	if soldiers.is_empty():
+		EventBus.notify("Train soldiers first: you have none to send.", GameEnums.NotificationKind.WARNING)
+		return 0
+	var ordered: int = military_system.order_attack(soldiers, rival_lord.fort_id)
+	EventBus.notify("%d soldiers march on the rival fortress!" % ordered, GameEnums.NotificationKind.SUCCESS)
+	return ordered
+
+
 func campaign_status_text() -> String:
 	if not campaign.is_running():
 		return ""

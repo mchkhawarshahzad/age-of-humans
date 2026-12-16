@@ -51,6 +51,7 @@ signal command_gate_mode(building_id, mode)
 signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_auto_staff
+signal command_assault_rival
 signal command_show_status
 signal command_camera_bookmark(slot, save)
 signal command_cycle_difficulty
