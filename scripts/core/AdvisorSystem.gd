@@ -10,6 +10,7 @@ var popularity_system: PopularitySystem = null
 var population_manager: PopulationManager = null
 var raid_system: RaidSystem = null
 var said: Dictionary = {}
+var _season_id: String = ""
 
 
 func setup(
@@ -28,7 +29,8 @@ func reset() -> void:
 
 
 ## Returns the advice id raised today ("" when none), for tests.
-func on_day_passed(day: int, _season: Variant = null, _year: Variant = null) -> String:
+func on_day_passed(day: int, season: Variant = null, _year: Variant = null) -> String:
+	_season_id = String(season) if season != null else _season_id
 	for entry: Array in _rules(day):
 		var id: String = String(entry[0])
 		if said.has(id) or not bool(entry[1]):
@@ -85,6 +87,8 @@ func _rules(day: int) -> Array:
 			_say("storage", "Build a Granary or Storage near the keep so workers have somewhere to carry goods.")],
 		["farms", day >= 3 and _food_buildings() == 0,
 			_say("farms", "No one is producing food yet. Build a Farm, Hunting Lodge or Fishing Hut, then a Mill and Bakery.")],
+		["winter", _season_id == "autumn" and food < people * 20,
+			_say("winter", "Winter is coming and farms will stop. Stockpile food and build Fishing Huts or Hunting Lodges, which work all year.")],
 		["full", day >= 8 and (resource_manager.get_space("wood") == 0 or resource_manager.get_space("stone") == 0),
 			_say("full", "Your stores are full. Build another Storage or Granary, or workers will have nowhere to put goods.")],
 		["homes", day >= 4 and people >= 6 and _count("house") < 2,

@@ -350,6 +350,13 @@
     "msg.Enemy detected by villagers! Raiders approach from the north-east. Press K to ring the bell.": "¡Aldeanos detectan enemigos! Asaltantes se acercan desde el noreste. Pulse K para tocar la campana.",
     "msg.Enemy detected by villagers! Wolves approach from the north-east.": "¡Aldeanos detectan enemigos! Lobos se acercan desde el noreste.",
     "msg.Enemy detected by villagers! Wolves approach from the north-east. Press K to ring the bell.": "¡Aldeanos detectan enemigos! Lobos se acercan desde el noreste. Pulse K para tocar la campana.",
-    "msg.The shelter is about to fall: villagers flee outside!": "El refugio está a punto de caer: ¡los aldeanos huyen!"
+    "msg.The shelter is about to fall: villagers flee outside!": "El refugio está a punto de caer: ¡los aldeanos huyen!",
+    "msg.Enemies are close to the settlement! Ring the bell (K) now.": "¡Hay enemigos cerca del asentamiento! Toque la campana (K) ya.",
+    "msg.Enemies are close to the settlement!": "¡Hay enemigos cerca del asentamiento!",
+    "hud.food.edible": "Comestible:",
+    "hud.food.raw": "Ingredientes:",
+    "hud.food.raw_hint": "El trigo y la harina no se comen: necesitan un Molino y una Panadería con trabajadores.",
+    "hud.food.winter": "Invierno: granjas, huertos y pastos están parados. La pesca y la caza siguen funcionando.",
+    "advisor.winter": "Se acerca el invierno y las granjas se detendrán. Almacene comida y construya Cabañas de Pesca o de Caza, que funcionan todo el año."
   }
 }

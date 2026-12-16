@@ -350,6 +350,13 @@
     "msg.Enemy detected by villagers! Raiders approach from the north-east. Press K to ring the bell.": "Enemy detected by villagers! Raiders approach from the north-east. Press K to ring the bell.",
     "msg.Enemy detected by villagers! Wolves approach from the north-east.": "Enemy detected by villagers! Wolves approach from the north-east.",
     "msg.Enemy detected by villagers! Wolves approach from the north-east. Press K to ring the bell.": "Enemy detected by villagers! Wolves approach from the north-east. Press K to ring the bell.",
-    "msg.The shelter is about to fall: villagers flee outside!": "The shelter is about to fall: villagers flee outside!"
+    "msg.The shelter is about to fall: villagers flee outside!": "The shelter is about to fall: villagers flee outside!",
+    "msg.Enemies are close to the settlement! Ring the bell (K) now.": "Enemies are close to the settlement! Ring the bell (K) now.",
+    "msg.Enemies are close to the settlement!": "Enemies are close to the settlement!",
+    "hud.food.edible": "Edible:",
+    "hud.food.raw": "Ingredients:",
+    "hud.food.raw_hint": "Wheat and flour cannot be eaten: they need a staffed Mill and Bakery.",
+    "hud.food.winter": "Winter: farms, orchards and pastures are idle. Fishing and hunting still work.",
+    "advisor.winter": "Winter is coming and farms will stop. Stockpile food and build Fishing Huts or Hunting Lodges, which work all year."
   }
 }

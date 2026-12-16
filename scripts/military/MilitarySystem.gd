@@ -7,9 +7,11 @@ extends Node
 ## combat runs on the shared simulation tick, so pause and speed controls apply.
 
 var _last_attack_alert: int = -100000
+var _close_alerted: bool = false
 
 ## A group of enemies appeared: kind is "raiders" or "wolves"; first_position is where.
 signal enemies_spotted(kind, first_position)
+signal enemies_close()
 signal soldier_trained(villager_id)
 signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
@@ -57,7 +59,10 @@ const RAIDER_ARCHER_HEALTH: float = 42.0
 const RAIDER_ARCHER_DAMAGE: float = 4.0
 const RAIDER_ARCHER_RANGE: float = 170.0
 const RAIDER_ARCHER_COOLDOWN: float = 2.2
-const RAID_DISTANCE: float = 520.0
+## Raiders and wolves appear this far from the keep (about 47 cells) and walk in.
+const RAID_DISTANCE: float = 1500.0
+## An "enemies close" alert fires when the nearest enemy comes within this distance.
+const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
 const SIEGE_DAMAGE: float = 14.0
 const LOOT_RESOURCES: Array[String] = ["food", "wood", "stone", "iron", "gold"]
@@ -339,6 +344,22 @@ func on_simulation_tick(step: float) -> void:
 	_tick_soldiers(step)
 	_tick_villager_defence(step)
 	_tick_enemies(step)
+	_check_close_alert()
+
+
+func _check_close_alert() -> void:
+	if enemies.is_empty():
+		_close_alerted = false
+		return
+	if _close_alerted:
+		return
+	var keep: Vector2 = _get_keep_position()
+	for id: Variant in enemies.keys():
+		var raider: Raider = enemies[id] as Raider
+		if raider != null and raider.position.distance_to(keep) <= CLOSE_ALERT_DISTANCE:
+			_close_alerted = true
+			enemies_close.emit()
+			return
 
 
 func damage_enemy(enemy_id: int, amount: float) -> void:

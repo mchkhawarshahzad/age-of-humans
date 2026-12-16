@@ -11,7 +11,7 @@ signal garrison_changed(building_id)
 signal bell_changed(active)
 
 ## Seconds a villager may take to reach shelter before being let in anyway.
-const ARRIVE_TIMEOUT: float = 30.0
+const ARRIVE_TIMEOUT: float = 20.0
 const ENTER_DISTANCE_CELLS: float = 1.6
 ## Residents flee when the building is down to this share of its health (85% damaged).
 const EVACUATE_HEALTH: float = 0.15
@@ -155,6 +155,7 @@ func ring_bell() -> void:
 	bell_active = not bell_active
 	if bell_active:
 		var sheltered: int = 0
+		var left_out: int = 0
 		for node: Villager in population_manager.get_all_nodes():
 			if node.data == null or is_garrisoned(node.data.id) or heading.has(node.data.id):
 				continue
@@ -162,12 +163,15 @@ func ring_bell() -> void:
 				continue
 			var shelter: int = nearest_shelter(node.global_position)
 			if shelter < 0:
+				left_out += 1
 				continue
 			sheltered += send_to([node.data.id], shelter)
 		if sheltered == 0:
 			EventBus.notify("No shelter with room: build towers or enlarge the keep.", GameEnums.NotificationKind.WARNING)
 		else:
 			EventBus.notify("The bell rings: villagers take shelter.", GameEnums.NotificationKind.WARNING)
+			if left_out > 0:
+				EventBus.notify("%d villager(s) found no room in any shelter." % left_out, GameEnums.NotificationKind.WARNING)
 	else:
 		release_all()
 		EventBus.notify("The bell rings again: villagers return to work.", GameEnums.NotificationKind.INFO)

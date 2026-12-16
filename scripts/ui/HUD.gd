@@ -1272,6 +1272,8 @@ func _update_top_bar() -> void:
 			var demand: float = subsistence_system.daily_demand()
 			if demand > 0.0:
 				title += "\n" + localization.translate("hud.food.demand", "Eating about {rate} per day; stores last {days} days.").replace("{rate}", "%.1f" % demand).replace("{days}", "%.0f" % (float(shown) / demand))
+		if key == "food":
+			title += _food_breakdown()
 		if capacity < 0:
 			_set_resource_tooltip(key, title)
 			label.add_theme_color_override("font_color", ThemeFactory.INK)
@@ -1292,6 +1294,34 @@ func _update_top_bar() -> void:
 		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]
 	)
 	_update_speed_buttons()
+
+
+## Tooltip lines listing what the food stores really hold: edible stock (counted
+## in the top bar) versus raw ingredients that still need a mill or bakery.
+func _food_breakdown() -> String:
+	var edible: PackedStringArray = PackedStringArray()
+	for id: String in ["bread", "meat", "fish", "apples", "food"]:
+		var held: int = resource_manager.get_quantity(id)
+		if held > 0:
+			edible.append("%s %d" % [localization.translate("resource." + id, id.capitalize()), held])
+	var raw: PackedStringArray = PackedStringArray()
+	var raw_total: int = 0
+	for id: String in ["wheat", "flour", "milk", "cheese"]:
+		var held: int = resource_manager.get_quantity(id)
+		if held > 0:
+			raw_total += held
+			raw.append("%s %d" % [localization.translate("resource." + id, id.capitalize()), held])
+	var text: String = ""
+	if not edible.is_empty():
+		text += "\n" + localization.translate("hud.food.edible", "Edible:") + " " + ", ".join(edible)
+	if not raw.is_empty():
+		text += "\n" + localization.translate("hud.food.raw", "Ingredients:") + " " + ", ".join(raw)
+		if resource_manager.get_ration_total() == 0:
+			text += "\n" + localization.translate("hud.food.raw_hint", "Wheat and flour cannot be eaten: they need a staffed Mill and Bakery.")
+	var season: SeasonManager = calendar_manager.season_manager if calendar_manager != null else null
+	if season != null and season.get_modifier("agriculture", 1.0) < 0.5:
+		text += "\n" + localization.translate("hud.food.winter", "Winter: farms, orchards and pastures are idle. Fishing and hunting still work.")
+	return text
 
 
 func _set_resource_tooltip(key: String, text: String) -> void:

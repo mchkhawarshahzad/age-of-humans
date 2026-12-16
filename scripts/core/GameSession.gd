@@ -389,6 +389,8 @@ func _connect_signals() -> void:
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	military_system.enemies_spotted.connect(_on_enemies_spotted)
+	military_system.enemies_close.connect(func() -> void:
+		EventBus.notify("Enemies are close to the settlement! Ring the bell (K) now." if not garrison_system.bell_active else "Enemies are close to the settlement!", GameEnums.NotificationKind.ERROR))
 	EventBus.command_demolish.connect(_on_demolish)
 	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)

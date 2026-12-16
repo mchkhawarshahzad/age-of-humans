@@ -40,6 +40,13 @@ func _process(_d: float) -> void:
 	if day != day_seen:
 		day_seen = day
 		_report(day)
+		if day == 22:
+			session.garrison_system.ring_bell()
+		if day == 23:
+			print("BELL inside=", session.garrison_system.total_inside(), " heading=", session.garrison_system.heading.size(), " pop=", session.population_manager.get_population_count())
+			for v: Villager in session.population_manager.get_all_nodes():
+				var gid: int = session.garrison_system.building_of(v.data.id)
+				print("  V", v.data.id, " prof=", v.data.profession_id, " act=", v.data.activity, " inside=", gid, " heading=", session.garrison_system.heading.get(v.data.id, "-"), " pos=", v.global_position.round(), " path=", v.path.size())
 		if want_shots and day in shot_days: _shot(day)
 		if day == 40 and not raid_called and session.raid_system.enabled:
 			pass
