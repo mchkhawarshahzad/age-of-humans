@@ -88,6 +88,9 @@ void fragment() {
 	snow_cover *= clamp(1.0 - canopy * 0.55 - yard * 0.5 - rubble * 0.4, 0.0, 1.0);
 	snow_cover *= 0.45 + 0.75 * vnoise(p * 2.2) + 0.25 * vnoise(p * 9.0);
 	col = mix(col, vec3(0.88, 0.92, 0.97) * (0.94 + 0.08 * vnoise(p * 17.0)), clamp(snow_cover, 0.0, 0.8));
+	// Drifting cloud shadows.
+	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
+	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
 	ALBEDO = col;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.05;
