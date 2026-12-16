@@ -490,9 +490,15 @@ func _build_ui() -> void:
 	slot_button.pressed.connect(Callable(self, "_on_slot_pressed"))
 	menu_column.add_child(slot_button)
 	_refresh_slot_button()
+	var home_button := _make_button(localization.translate("hud.session.home", "Main Menu [F10]"), theme, false)
+	_bind_localized(home_button, "hud.session.home", "Main Menu [F10]")
+	home_button.name = "HomeButton"
+	home_button.pressed.connect(func() -> void: EventBus.command_open_main_menu.emit())
+	menu_column.add_child(home_button)
 	var load_button := _make_button(
 		localization.translate("hud.session.load", "Load [Ctrl+L]"), theme, false
 	)
+	load_button.text = localization.translate("hud.session.load", "Load [Ctrl+L]")
 	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	menu_column.add_child(load_button)

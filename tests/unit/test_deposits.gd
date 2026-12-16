@@ -407,3 +407,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(lord.archers_for_attack(12), 3, "later attacks have a quarter archers")
 	lord.attacks_launched = 2
 	a.equal(lord.archers_for_attack(12), 6, "every third attack is half archers")
+
+	a.section("Menu access")
+	EventBus.command_open_main_menu.emit()
+	a.check(session.main_menu.is_open(), "the HUD can open the main menu")
+	session.main_menu.close()

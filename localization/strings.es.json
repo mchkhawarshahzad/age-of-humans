@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "hud.session.home": "Menú principal [F10]",
+    "menu.restart": "Reiniciar escenario",
     "msg#.# soldiers fall back to the keep.": "# soldados vuelven a la fortaleza.",
     "msg.There is no rival fortress to attack.": "No hay ninguna fortaleza rival que atacar.",
     "msg.Train soldiers first: you have none to send.": "Entrena soldados primero: no tienes ninguno que enviar.",

@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "hud.session.home": "Main Menu [F10]",
+    "menu.restart": "Restart Scenario",
     "msg#.# soldiers fall back to the keep.": "# soldiers fall back to the keep.",
     "msg.There is no rival fortress to attack.": "There is no rival fortress to attack.",
     "msg.Train soldiers first: you have none to send.": "Train soldiers first: you have none to send.",

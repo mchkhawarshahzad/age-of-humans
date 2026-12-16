@@ -151,6 +151,8 @@ func _build_main() -> void:
 	var latest: String = latest_save_slot()
 	var continue_tip: String = SaveManager.slot_summary(latest) if not latest.is_empty() else _t("menu.no_save", "No saved game yet")
 	_button(_t("menu.continue", "Continue"), _on_continue, not latest.is_empty(), continue_tip)
+	if session.campaign.is_running():
+		_button(_t("menu.restart", "Restart Scenario"), _on_start_campaign.bind(session.campaign.active))
 	_button(_t("menu.new_game", "New Game (Skirmish)"), show_page.bind(PAGE_SKIRMISH))
 	_button(_t("menu.load", "Load Game"), show_page.bind(PAGE_LOAD), has_any_save())
 	_button(_t("menu.campaign", "Campaign"), show_page.bind(PAGE_CAMPAIGN))

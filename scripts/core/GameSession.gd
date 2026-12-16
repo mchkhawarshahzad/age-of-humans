@@ -450,6 +450,10 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_open_main_menu.connect(func() -> void:
+		if main_menu != null:
+			hud.menu_button.button_pressed = false
+			main_menu.open())
 	EventBus.command_recall_soldiers.connect(func() -> void: recall_soldiers())
 	EventBus.command_assault_rival.connect(func() -> void: assault_rival())
 	EventBus.command_show_status.connect(func() -> void:
