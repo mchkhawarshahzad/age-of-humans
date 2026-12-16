@@ -47,6 +47,8 @@ var _resource_root: Node3D = null
 var _building_root: Node3D = null
 var _people_root: Node3D = null
 var _building_nodes: Dictionary = {}
+var _dirt_cells: Dictionary = {}
+var _dirt_signature: int = 0
 var _people: Dictionary = {}
 var _enemy_people: Dictionary = {}
 var _ghost: MeshInstance3D = null
@@ -445,6 +447,17 @@ func _rebuild_terrain() -> void:
 			var n: float = float(maxi(1, count))
 			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)
 			var shade: float = 0.9 + 0.14 * broad + 0.04 * _hash01(vx, vy, 3)
+			var dirt: int = 0
+			for oy2: int in range(-1, 1):
+				for ox2: int in range(-1, 1):
+					if _dirt_cells.has(Vector2i(vx + ox2, vy + oy2)):
+						dirt += 1
+			if dirt > 0 and count > 0 and int(_terrain[grid.index(Vector2i(clampi(vx, 0, width - 1), clampi(vy, 0, height - 1)))]) != GameEnums.Terrain.WATER:
+				var mix: float = float(dirt) / 4.0 * 0.75
+				var earth := Color("#8a6f4a").lerp(Color("#7a6040"), _hash01(vx, vy, 9))
+				var blended := Color(sum.r / n, sum.g / n, sum.b / n, 1.0).lerp(earth, mix)
+				corner_colors[vy * (width + 1) + vx] = Color(blended.r * shade, blended.g * shade, blended.b * shade, 1.0)
+				continue
 			corner_colors[vy * (width + 1) + vx] = Color(sum.r / n * shade, sum.g / n * shade, sum.b / n * shade, 1.0)
 	# Corner depth: the lake bed sinks below the water surface, shores slope down.
 	var depths: Array[float] = []
@@ -689,7 +702,31 @@ func _tree_kind(cell: Vector2i) -> String:
 	return "dead"
 
 
+## Worn earth around every building footprint, like Stronghold's trodden
+## yards: recomputed only when the set of buildings changes.
+func _refresh_dirt() -> void:
+	if building_manager == null:
+		return
+	var sig: int = 17
+	var cells: Dictionary = {}
+	for instance: BuildingInstance in building_manager.get_all():
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+		if definition == null:
+			continue
+		var fp: Vector2i = instance.get_footprint(definition)
+		sig = sig * 31 + instance.id * 7 + instance.origin.x * 13 + instance.origin.y
+		for dy: int in range(-1, fp.y + 1):
+			for dx: int in range(-1, fp.x + 1):
+				cells[instance.origin + Vector2i(dx, dy)] = true
+	if sig == _dirt_signature:
+		return
+	_dirt_signature = sig
+	_dirt_cells = cells
+	_dirty_terrain = true
+
+
 func _rebuild_buildings() -> void:
+	_refresh_dirt()
 	_dirty_buildings = false
 	if grid == null:
 		return
