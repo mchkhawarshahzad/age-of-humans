@@ -63,6 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_cancel.emit()
 		KEY_SPACE:
 			EventBus.command_center_selection.emit()
+		KEY_PERIOD:
+			EventBus.command_select_idle.emit()
 		KEY_1:
 			EventBus.command_tool_selected.emit(GameEnums.Tool.SELECT)
 		KEY_2:
