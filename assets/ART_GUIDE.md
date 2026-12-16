@@ -51,8 +51,8 @@ from segments and stays procedural).
 ## 3D models (optional)
 
 The 3D view builds every tree, building and villager from low-poly shapes in code
-(`scripts/world3d/`). To use authored models, drop glTF binaries here and Godot will
-import them; each file replaces its procedural stand-in:
+(`scripts/world3d/`). To use authored models, drop `.glb` (best), `.gltf`, `.fbx`, `.obj` or `.blend` files here
+(same names as below, any one extension per model) and Godot will import them; each file replaces its procedural stand-in:
 
 - `assets/models/<building id>.glb` — e.g. `house.glb`, `keep.glb`, `farm.glb`.
   Model origin at the ground centre of the footprint, 2 units per cell, front towards +Z.
@@ -74,3 +74,11 @@ terrain colours (it adds grain and soil patches without changing the hue). Regen
 `python3 tools/generate_ground_texture.py`, or replace it with your own seamless albedo — keep it
 mid-grey (average about 50%) so the terrain colours stay correct. It is sampled at two scales
 (about 1.5 and 9.5 cells) to hide repetition.
+
+### File formats
+`.glb` is the most reliable. `.fbx` works (Godot 4.3+ imports it natively; export with
+"Apply Transform" and embedded textures, Y-up, metres). `.obj` has no skeleton, animation or
+materials beyond a basic `.mtl`, so use it for static things (buildings, rocks, trees).
+`.blend` is imported by Godot only if Blender is installed and set in
+Editor Settings → FileSystem → Import → Blender. If a file does not look right, export it as
+`.glb` from Blender (File → Export → glTF 2.0).

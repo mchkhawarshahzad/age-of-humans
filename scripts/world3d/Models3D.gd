@@ -1,7 +1,7 @@
 class_name Models3D
 extends RefCounted
 
-## Procedural low-poly models. Drop a glTF at res://assets/models/<id>.glb to
+## Procedural low-poly models. Drop a model (.glb, .gltf, .fbx, .obj, .blend) at res://assets/models/<id>.<ext> to
 ## replace any of them: building ids, "tree_oak/pine/birch/dead" (or "tree"),
 ## "rock", "grass_tuft", "villager_<profession>" / "villager", "soldier", "raider".
 
@@ -24,14 +24,24 @@ static func mesh_instance(mesh: Mesh) -> MeshInstance3D:
 	return instance
 
 
-## Optional authored model, or null.
+const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf", "fbx", "blend", "obj"]
+
+
+## Optional authored model, or null. Looks for <id>.glb, .gltf, .fbx, .blend or
+## .obj in res://assets/models (first one found wins). Godot imports .blend only
+## when Blender is installed and configured in the editor settings.
 static func authored(id: String) -> Node3D:
-	var path: String = "res://assets/models/%s.glb" % id
-	if not ResourceLoader.exists(path):
-		return null
-	var scene: Resource = load(path)
-	if scene is PackedScene:
-		return (scene as PackedScene).instantiate() as Node3D
+	for extension: String in MODEL_EXTENSIONS:
+		var path: String = "res://assets/models/%s.%s" % [id, extension]
+		if not ResourceLoader.exists(path):
+			continue
+		var resource: Resource = load(path)
+		if resource is PackedScene:
+			return (resource as PackedScene).instantiate() as Node3D
+		if resource is Mesh:
+			var holder := MeshInstance3D.new()
+			holder.mesh = resource as Mesh
+			return holder
 	return null
 
 
