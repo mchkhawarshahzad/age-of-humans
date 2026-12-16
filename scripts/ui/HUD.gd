@@ -32,6 +32,7 @@ var workplace_system: WorkplaceSystem = null
 var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
 var slot_button: Button = null
+var help_panel: PanelContainer = null
 var ending_panel: PanelContainer = null
 var ending_title: Label = null
 var ending_text: Label = null
@@ -449,6 +450,10 @@ func _build_ui() -> void:
 	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	menu_column.add_child(load_button)
+	var help_button := _make_button(localization.translate("hud.session.help", "Help [H]"), theme, false)
+	_bind_localized(help_button, "hud.session.help", "Help [H]")
+	help_button.pressed.connect(Callable(self, "_toggle_help"))
+	menu_column.add_child(help_button)
 	var raiders_button := _make_button(
 		localization.translate("hud.session.raiders", "Call Raiders"), theme, false
 	)
@@ -811,6 +816,39 @@ func _localized_resource(id: String) -> String:
 	return localization.translate("resource." + id, fallback)
 
 
+func _toggle_help() -> void:
+	if help_panel == null:
+		help_panel = PanelContainer.new()
+		help_panel.name = "HelpPanel"
+		help_panel.set_anchors_preset(Control.PRESET_CENTER)
+		help_panel.custom_minimum_size = Vector2(620, 460)
+		help_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 8)
+		help_panel.add_child(column)
+		var title := Label.new()
+		title.text = localization.translate("hud.help.title", "How to play")
+		title.add_theme_font_size_override("font_size", 26)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(title)
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		column.add_child(scroll)
+		var body := Label.new()
+		body.text = localization.translate("hud.help.body", "Build, feed and defend your settlement.")
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(body)
+		var close := _make_button(localization.translate("hud.help.close", "Close [H]"), ThemeFactory.button_theme(), false)
+		close.pressed.connect(Callable(self, "_toggle_help"))
+		column.add_child(close)
+		root.add_child(help_panel)
+		help_panel.visible = false
+	help_panel.visible = not help_panel.visible
+
+
 func _build_ending_panel() -> void:
 	ending_panel = PanelContainer.new()
 	ending_panel.name = "EndingPanel"
@@ -863,6 +901,7 @@ func _on_ending_continue() -> void:
 
 
 func _connect_signals() -> void:
+	EventBus.command_toggle_help.connect(_toggle_help)
 	EventBus.game_ended.connect(_on_game_ended)
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
 	EventBus.resource_gained.connect(_on_resource_gained)
