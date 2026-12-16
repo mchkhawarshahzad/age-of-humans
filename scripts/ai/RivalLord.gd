@@ -9,6 +9,8 @@ const FORT_RANGE_FROM_KEEP: float = 1900.0
 const ATTACK_INTERVAL_DAYS: Array[int] = [14, 11, 8]
 const INCOME_PER_DAY: Array[float] = [0.6, 0.9, 1.3]
 const MAX_ARMY: int = 20
+## Daily repairs: the fortress heals 3% of its health unless besieged.
+const DAILY_REPAIR_FRACTION: float = 0.03
 
 var military_system: MilitarySystem = null
 var ending_system: EndingSystem = null
@@ -70,8 +72,26 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 		return
 	days += 1
 	strength += INCOME_PER_DAY[difficulty] * (1.0 + float(days) / 60.0)
+	repair_fort()
 	if days >= next_attack_day:
 		launch_attack()
+
+
+## Health of the fortress as 0..1 (0 when it is gone).
+func fort_health_ratio() -> float:
+	var fort: Raider = military_system.get_enemy(fort_id) if fort_id >= 0 else null
+	return clampf(fort.health / maxf(1.0, fort.max_health), 0.0, 1.0) if fort != null else 0.0
+
+
+## Daily repair, skipped while player soldiers stand near the walls.
+func repair_fort() -> void:
+	var fort: Raider = military_system.get_enemy(fort_id)
+	if fort == null or fort.health >= fort.max_health:
+		return
+	if military_system.soldier_near(fort.position, 400.0):
+		return
+	fort.health = minf(fort.max_health, fort.health + fort.max_health * DAILY_REPAIR_FRACTION)
+	fort.queue_redraw()
 
 
 ## Sends an army from the fortress toward the player's keep. Returns the ids.

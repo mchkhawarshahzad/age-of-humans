@@ -374,3 +374,17 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		session.military_system.on_simulation_tick(0.5)
 	a.check(assault_fort.health < fort_hp_start, "soldiers wear down the fortress")
 	session.start_new_game(1)
+
+	a.section("Fortress repairs")
+	session.start_rival_game(4246, 1)
+	var wall: Raider = session.military_system.get_enemy(session.rival_lord.fort_id)
+	a.approx(session.rival_lord.fort_health_ratio(), 1.0, 0.001, "a new fortress is at full health")
+	wall.health = wall.max_health * 0.5
+	session.rival_lord.repair_fort()
+	a.check(wall.health > wall.max_health * 0.5, "the fortress repairs itself when unbesieged")
+	var repaired_hp: float = wall.health
+	var guard_id: int = session.population_manager.create_villager(-1, wall.position + Vector2(60, 0))
+	session.population_manager.get_villager_data(guard_id).profession_id = "soldier"
+	session.rival_lord.repair_fort()
+	a.approx(wall.health, repaired_hp, 0.001, "no repairs while soldiers besiege it")
+	session.start_new_game(1)

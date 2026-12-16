@@ -314,6 +314,15 @@ func spawn_raid_from(origin: Vector2, count: int, direction: float, archer_count
 	return spawned
 
 
+## True when any trained soldier stands within `radius` of `point`.
+func soldier_near(point: Vector2, radius: float) -> bool:
+	for id: int in get_soldier_ids():
+		var node: Villager = population_manager.get_villager_node(id)
+		if node != null and node.global_position.distance_to(point) <= radius:
+			return true
+	return false
+
+
 func get_keep_position() -> Vector2:
 	return _get_keep_position()
 

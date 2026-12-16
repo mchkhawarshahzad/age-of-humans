@@ -834,8 +834,8 @@ func campaign_status_text() -> String:
 func rival_status_text() -> String:
 	if not rival_lord.active:
 		return ""
-	return "Rival lord: next attack in %d days with about %d fighters. Stronghold: %s." % [
-		rival_lord.days_until_attack(), rival_lord.planned_army(),
+	return "Rival lord: next attack in %d days with about %d fighters. Stronghold (%d%% health): %s." % [
+		rival_lord.days_until_attack(), rival_lord.planned_army(), int(rival_lord.fort_health_ratio() * 100.0),
 		_compass_word(rival_lord.fort_position - military_system.get_keep_position())]
 
 
