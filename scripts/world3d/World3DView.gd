@@ -598,7 +598,14 @@ func _rebuild_resources() -> void:
 		colors[kind] = [] as Array[Color]
 	for key: Variant in _trees.keys():
 		var node: ResourceNode = _trees[key] as ResourceNode
-		if node == null or node.is_depleted():
+		if node == null:
+			continue
+		if node.is_depleted():
+			# A felled tree leaves a stump.
+			if not under.has("stump"):
+				under["stump"] = [] as Array[Transform3D]
+			var sbasis := Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 19) * TAU).scaled(Vector3.ONE * (0.9 + 0.3 * _hash01(node.cell.x, node.cell.y, 17)))
+			(under["stump"] as Array[Transform3D]).append(Transform3D(sbasis, Vector3((float(node.cell.x) + 0.5) * cs, 0.0, (float(node.cell.y) + 0.5) * cs)))
 			continue
 		var kind: String = _tree_kind(node.cell)
 		var ratio: float = clampf(float(node.amount) / maxf(1.0, float(node.initial_amount)), 0.0, 1.0)
