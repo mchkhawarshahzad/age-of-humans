@@ -10,6 +10,7 @@ const HERDS: Array[Dictionary] = [
 	{"terrain": [4], "species": ["Cow"], "size": 4, "count": 5, "length": 2.2, "speed": 0.7, "radius": 4.5},
 	{"terrain": [4, 0], "species": ["Horse", "Horse_White", "Donkey"], "size": 3, "count": 3, "length": 2.5, "speed": 1.0, "radius": 6.0},
 	{"terrain": [1], "species": ["Deer", "Stag"], "size": 3, "count": 3, "length": 2.2, "speed": 1.1, "radius": 6.0},
+	{"terrain": [3], "species": ["BoatWSail", "Viking_boat"], "size": 1, "count": 3, "length": 3.6, "speed": 0.5, "radius": 5.0, "water": true},
 	{"terrain": [1], "species": ["Fox"], "size": 1, "count": 2, "length": 1.2, "speed": 1.4, "radius": 7.0},
 ]
 const KEEP_CLEAR_CELLS: float = 16.0
@@ -19,6 +20,7 @@ var _terrain: PackedByteArray = PackedByteArray()
 var _animals: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _signature: String = ""
+var _time: float = 0.0
 
 
 func populate(terrain: PackedByteArray, grid_manager: GridManager, seed_value: int) -> void:
@@ -47,6 +49,8 @@ func populate(terrain: PackedByteArray, grid_manager: GridManager, seed_value: i
 			if Vector2(cell).distance_to(centre) < KEEP_CLEAR_CELLS:
 				continue
 			if int(herd["terrain"][0]) == 1 and not _near_open_ground(cell):
+				continue
+			if bool(herd.get("water", false)) and not _open_water(cell):
 				continue
 			var species: Array = herd["species"]
 			var members: int = 0
@@ -104,10 +108,23 @@ func _add_animal(species: String, at: Vector2, herd: Dictionary) -> bool:
 	var yaw: float = _rng.randf() * TAU
 	model.rotation.y = yaw
 	_animals.append({
-		"node": model, "species": species, "home": at, "pos": at, "target": at, "speed": float(herd["speed"]),
+		"water": bool(herd.get("water", false)), "node": model, "species": species, "home": at, "pos": at, "target": at, "speed": float(herd["speed"]),
 		"radius": float(herd["radius"]), "wait": _rng.randf_range(0.0, 4.0), "yaw": yaw, "state": "",
 	})
-	Models3D.play_any(model, ["eat", "idle"])
+	if bool(herd.get("water", false)):
+		model.position.y = -0.1
+	else:
+		Models3D.play_any(model, ["eat", "idle"])
+	return true
+
+
+## Deep enough for a boat: water on every side for three cells.
+func _open_water(cell: Vector2i) -> bool:
+	for dy: int in range(-3, 4):
+		for dx: int in range(-3, 4):
+			var other := Vector2i(cell.x + dx, cell.y + dy)
+			if not grid.is_inside(other) or int(_terrain[grid.index(other)]) != 3:
+				return false
 	return true
 
 
@@ -124,18 +141,24 @@ func _near_open_ground(cell: Vector2i) -> bool:
 	return false
 
 
-func _walkable(cell: Vector2i) -> bool:
+func _walkable(cell: Vector2i, water: bool = false) -> bool:
 	if not _free(cell):
 		return false
+	if water:
+		return int(_terrain[grid.index(cell)]) == 3
 	var kind: int = int(_terrain[grid.index(cell)])
 	return kind != 3 and kind != 7 and kind != 2 and kind != 6
 
 
 func _process(delta: float) -> void:
+	_time += delta
 	for animal: Dictionary in _animals:
 		var node: Node3D = animal["node"] as Node3D
 		if not is_instance_valid(node):
 			continue
+		if bool(animal["water"]):
+			node.position.y = -0.1 + sin(_time * 1.3 + float(animal["home"].x)) * 0.05
+			node.rotation.z = sin(_time * 0.9 + float(animal["home"].y)) * 0.04
 		if String(animal["state"]) == "dead":
 			animal["dead_for"] = float(animal["dead_for"]) + delta
 			var gone: float = float(animal["dead_for"])
@@ -161,11 +184,11 @@ func _process(delta: float) -> void:
 			var home: Vector2 = animal["home"]
 			var radius: float = float(animal["radius"])
 			var candidate: Vector2 = home + Vector2(_rng.randf_range(-radius, radius), _rng.randf_range(-radius, radius))
-			if _walkable(Vector2i(int(candidate.x), int(candidate.y))):
+			if _walkable(Vector2i(int(candidate.x), int(candidate.y)), bool(animal["water"])):
 				animal["target"] = candidate
 			continue
 		var next: Vector2 = pos + to_target.normalized() * float(animal["speed"]) * delta
-		if not _walkable(Vector2i(int(next.x), int(next.y))):
+		if not _walkable(Vector2i(int(next.x), int(next.y)), bool(animal["water"])):
 			animal["target"] = pos
 			continue
 		animal["pos"] = next
@@ -173,7 +196,8 @@ func _process(delta: float) -> void:
 		var want_yaw: float = atan2(to_target.x, to_target.y)
 		animal["yaw"] = lerp_angle(float(animal["yaw"]), want_yaw, clampf(delta * 4.0, 0.0, 1.0))
 		node.rotation.y = float(animal["yaw"])
-		node.position = Vector3(next.x * CELL, 0.0, next.y * CELL)
+		node.position.x = next.x * CELL
+		node.position.z = next.y * CELL
 
 
 func _set_state(animal: Dictionary, node: Node3D, state: String) -> void:
