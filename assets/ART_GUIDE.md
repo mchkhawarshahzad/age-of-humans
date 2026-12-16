@@ -82,3 +82,10 @@ materials beyond a basic `.mtl`, so use it for static things (buildings, rocks, 
 `.blend` is imported by Godot only if Blender is installed and set in
 Editor Settings → FileSystem → Import → Blender. If a file does not look right, export it as
 `.glb` from Blender (File → Export → glTF 2.0).
+
+## Props (animals, weapons, boats) — `assets/models/props/`
+Third-party Quaternius packs (CC0 / free licence, quaternius.com). Files are matched by name and
+normalised in code (scale, centring, orientation of weapons), so any export works:
+`Sheep`, `Pig` (sheep pen animals), `Boat` (fishing hut), `Hammer_Small`, `Axe` (builder and
+woodcutter tools), `Spear` + `Shield_Round` (soldiers), `Sword_Big` (raiders), `Bow_Wooden` (archers).
+Also present but not used yet: `Cow`, `Horse`, `BoatWSail`, `Viking_boat`.

@@ -27,6 +27,186 @@ static func mesh_instance(mesh: Mesh) -> MeshInstance3D:
 const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf", "fbx", "blend", "obj"]
 
 
+# --- authored props (animals, weapons, boats) -------------------------------
+# Files live in res://assets/models/props/<Name>.<ext>. Their scale and
+# orientation are normalised in code, so any export works; if a file is missing
+# the procedural stand-in is used.
+
+const PROP_DIR: String = "res://assets/models/props/"
+
+
+static func _prop_path(id: String) -> String:
+	for extension: String in MODEL_EXTENSIONS:
+		var path: String = "%s%s.%s" % [PROP_DIR, id, extension]
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+
+static func prop_exists(id: String) -> bool:
+	return not _prop_path(id).is_empty()
+
+
+static func _prop_scene(id: String) -> Node3D:
+	var path: String = _prop_path(id)
+	if path.is_empty():
+		return null
+	var resource: Resource = load(path)
+	if resource is PackedScene:
+		return (resource as PackedScene).instantiate() as Node3D
+	if resource is Mesh:
+		var holder := MeshInstance3D.new()
+		holder.mesh = resource as Mesh
+		return holder
+	return null
+
+
+static func _vertices(node: Node, parent_transform: Transform3D, out: PackedVector3Array) -> void:
+	var local: Transform3D = parent_transform
+	if node is Node3D:
+		local = parent_transform * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		for vertex: Vector3 in (node as MeshInstance3D).mesh.get_faces():
+			out.append(local * vertex)
+	for child: Node in node.get_children():
+		_vertices(child, local, out)
+
+
+static func _bounds(vertices: PackedVector3Array, rotation: Basis) -> AABB:
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	for vertex: Vector3 in vertices:
+		var rotated: Vector3 = rotation * vertex
+		low = low.min(rotated)
+		high = high.max(rotated)
+	return AABB(low, high - low)
+
+
+static func _wrap(model: Node3D, fit: Transform3D) -> Node3D:
+	var holder := Node3D.new()
+	model.transform = fit * model.transform
+	holder.add_child(model)
+	return holder
+
+
+## An animal or boat scaled so its longest horizontal side is `length`, centred
+## on the origin with its lowest point on the ground. Null when not available.
+static func prop_fit(id: String, length: float) -> Node3D:
+	var model: Node3D = _prop_scene(id)
+	if model == null:
+		return null
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return null
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var factor: float = length / maxf(0.001, maxf(box.size.x, box.size.z))
+	var centre := Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5)
+	return _wrap(model, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * factor), -centre * factor))
+
+
+## A hand-held weapon or tool. Its long axis is turned to point the head toward
+## `head_direction`; the handle end sits at `grip`. `wide_end_is_head` picks the
+## head as the end with the larger cross-section (axes, hammers, spears); swords
+## use false (the narrow end is the tip). With `centered` the model is simply
+## laid along `head_direction` and centred on `grip` (bows).
+static func weapon(
+	id: String, length: float, head_direction: Vector3, grip: Vector3,
+	wide_end_is_head: bool = true, centered: bool = false
+) -> Node3D:
+	var model: Node3D = _prop_scene(id)
+	if model == null:
+		return null
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return null
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var axis: int = box.size.max_axis_index()
+	var along := Vector3.ZERO
+	along[axis] = 1.0
+	# Cross-section width of each end (the outer 15 % along the long axis).
+	var low_end: float = box.position[axis] + box.size[axis] * 0.15
+	var high_end: float = box.position[axis] + box.size[axis] * 0.85
+	var low_min := Vector3(INF, INF, INF)
+	var low_max := Vector3(-INF, -INF, -INF)
+	var high_min := Vector3(INF, INF, INF)
+	var high_max := Vector3(-INF, -INF, -INF)
+	for vertex: Vector3 in vertices:
+		if vertex[axis] <= low_end:
+			low_min = low_min.min(vertex)
+			low_max = low_max.max(vertex)
+		elif vertex[axis] >= high_end:
+			high_min = high_min.min(vertex)
+			high_max = high_max.max(vertex)
+	var low_width: float = 0.0
+	var high_width: float = 0.0
+	for other: int in range(3):
+		if other != axis:
+			low_width += maxf(0.0, low_max[other] - low_min[other])
+			high_width += maxf(0.0, high_max[other] - high_min[other])
+	var head_at_high: bool = (high_width >= low_width) == wide_end_is_head
+	var toward_head: Vector3 = along if head_at_high else -along
+	var rotation := Basis(Quaternion(toward_head, head_direction.normalized()))
+	var turned: AABB = _bounds(vertices, rotation)
+	var factor: float = length / maxf(0.001, turned.size[turned.size.max_axis_index()])
+	var middle: Vector3 = turned.position + turned.size * 0.5
+	var handle: Vector3 = middle
+	if not centered:
+		var down: Vector3 = -head_direction.normalized()
+		handle = middle + down * (turned.size[turned.size.max_axis_index()] * 0.5)
+	return _wrap(model, Transform3D(rotation.scaled(Vector3.ONE * factor), grip - handle * factor))
+
+
+## A flat item such as a shield: thinnest side turned to face +Z, scaled so its
+## widest side is `size`, centred on `centre`.
+static func flat_prop(id: String, size: float, centre: Vector3) -> Node3D:
+	var model: Node3D = _prop_scene(id)
+	if model == null:
+		return null
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return null
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var thin: int = 0
+	for i: int in range(1, 3):
+		if box.size[i] < box.size[thin]:
+			thin = i
+	var rotation: Basis = Basis.IDENTITY
+	if thin == 0:
+		rotation = Basis(Vector3.UP, PI * 0.5)
+	elif thin == 1:
+		rotation = Basis(Vector3.RIGHT, PI * 0.5)
+	var turned: AABB = _bounds(vertices, rotation)
+	var factor: float = size / maxf(0.001, maxf(turned.size.x, turned.size.y))
+	var middle: Vector3 = turned.position + turned.size * 0.5
+	return _wrap(model, Transform3D(rotation.scaled(Vector3.ONE * factor), centre - middle * factor))
+
+
+## Starts an idle-like clip on an animated prop.
+static func play_any(model: Node, wanted: Array[String]) -> void:
+	var player: AnimationPlayer = _find_animation_player(model)
+	if player == null:
+		return
+	var names: PackedStringArray = player.get_animation_list()
+	for keyword: String in wanted:
+		for clip: String in names:
+			if clip.to_lower().contains(keyword):
+				var animation: Animation = player.get_animation(clip)
+				if animation != null:
+					animation.loop_mode = Animation.LOOP_LINEAR
+				player.play(clip)
+				return
+	for clip: String in names:
+		if clip != "RESET":
+			player.play(clip)
+			return
+
+
 ## Optional authored model, or null. Looks for <id>.glb, .gltf, .fbx, .blend or
 ## .obj in res://assets/models (first one found wins). Godot imports .blend only
 ## when Blender is installed and configured in the editor settings.
@@ -218,7 +398,8 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	rig["leg_r"] = _limb(body, Vector3(0.13, 0.74, 0), 0.7, 0.1, trousers, Color("#3a2c20"))
 	rig["arm_l"] = _limb(body, Vector3(-0.34, 1.32, 0), 0.55, 0.08, coat.lightened(0.05), skin)
 	rig["arm_r"] = _limb(body, Vector3(0.34, 1.32, 0), 0.55, 0.08, coat.lightened(0.05), skin)
-	if profession == "archer":
+	var gear: Dictionary = _authored_gear(profession, rig)
+	if profession == "archer" and not bool(gear.get("bow", false)):
 		var bow: SurfaceTool = LowPoly.begin()
 		for i: int in range(5):
 			var t: float = float(i) / 4.0
@@ -226,7 +407,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 			LowPoly.box(bow, Vector3(0.0, -0.1 + t * 0.9, 0.12 + bend), Vector3(0.04, 0.2, 0.04), Color("#6b4a2e"))
 		LowPoly.box(bow, Vector3(0.0, 0.35, 0.12), Vector3(0.01, 0.9, 0.01), Color("#d8d0b8"))
 		(rig["arm_l"] as Node3D).add_child(mesh_instance(LowPoly.finish(bow)))
-	if profession == "soldier" or profession == "raider":
+	if (profession == "soldier" or profession == "raider") and not bool(gear.get("melee", false)):
 		var arm: Node3D = rig["arm_r"]
 		var spear: SurfaceTool = LowPoly.begin()
 		LowPoly.cylinder(spear, Vector3(0, -0.5, 0.1), 0.025, 1.9, 4, Color("#6b4a2e"))
@@ -246,7 +427,13 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	# Tools held in the right hand.
 	var tools: Dictionary = {}
 	for tool_kind: String in ["hammer", "axe", "pick"]:
-		var tool_node: Node3D = mesh_instance(_tool_mesh(tool_kind))
+		var tool_node: Node3D = null
+		if tool_kind == "hammer":
+			tool_node = weapon("Hammer_Small", 0.9, Vector3.DOWN, Vector3(0, 0.1, 0.02))
+		elif tool_kind == "axe":
+			tool_node = weapon("Axe", 1.2, Vector3.DOWN, Vector3(0, 0.1, 0.02))
+		if tool_node == null:
+			tool_node = mesh_instance(_tool_mesh(tool_kind))
 		tool_node.visible = false
 		(rig["arm_r"] as Node3D).add_child(tool_node)
 		tools[tool_kind] = tool_node
@@ -390,6 +577,33 @@ static func _tool_mesh(kind: String) -> ArrayMesh:
 		return LowPoly.finish(st))
 
 
+## Authored weapons for fighters; returns which kinds were attached.
+static func _authored_gear(profession: String, rig: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	var arm_r: Node3D = rig["arm_r"] as Node3D
+	var arm_l: Node3D = rig["arm_l"] as Node3D
+	match profession:
+		"soldier":
+			var spear: Node3D = weapon("Spear", 2.3, Vector3.UP, Vector3(0, -0.6, 0.04))
+			var shield: Node3D = flat_prop("Shield_Round", 0.75, Vector3(-0.1, -0.35, 0.16))
+			if spear != null:
+				arm_r.add_child(spear)
+				result["melee"] = true
+			if shield != null:
+				arm_l.add_child(shield)
+		"raider":
+			var blade: Node3D = weapon("Sword_Big", 1.35, Vector3.UP, Vector3(0, -0.28, 0.04), false)
+			if blade != null:
+				arm_r.add_child(blade)
+				result["melee"] = true
+		"archer":
+			var bow: Node3D = weapon("Bow_Wooden", 1.0, Vector3.BACK, Vector3(0, -0.5, 0.0), true, true)
+			if bow != null:
+				arm_l.add_child(bow)
+				result["bow"] = true
+	return result
+
+
 static func _limb(
 	parent: Node3D, pivot: Vector3, length: float, width: float, color: Color, tip: Color
 ) -> Node3D:
@@ -500,6 +714,14 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		_:
 			_cottage(st, width, depth, Color("#c8b890"), Color("#7a5a3a"))
 	root.add_child(mesh_instance(LowPoly.finish(st)))
+	if definition_id == "sheep_pen":
+		_add_pen_animals(root, width, depth)
+	elif definition_id == "fishing_hut":
+		var boat: Node3D = prop_fit("Boat", 2.3)
+		if boat != null:
+			boat.position = Vector3(width * 0.34, 0.05, -depth * 0.3)
+			boat.rotation.y = 0.5
+			root.add_child(boat)
 	if definition_id == "gate":
 		root.rotation.y = float(rotation % 4) * PI * 0.5
 	if ["bakery", "smithy", "mill", "quarry", "iron_mine", "gold_mine", "market"].has(definition_id):
@@ -508,6 +730,24 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		result["smoke"] = smoke
 	result["root"] = root
 	return result
+
+
+static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:
+	if not prop_exists("Sheep"):
+		return
+	var spots: Array = [
+		["Sheep", Vector2(-0.25, -0.2), 1.1, 0.4], ["Sheep", Vector2(0.2, 0.1), 1.1, 2.1],
+		["Sheep", Vector2(-0.05, 0.28), 1.0, 4.0], ["Pig", Vector2(0.28, -0.25), 1.1, 5.2],
+	]
+	for spot: Array in spots:
+		var animal: Node3D = prop_fit(String(spot[0]), float(spot[2]))
+		if animal == null:
+			continue
+		var at: Vector2 = spot[1]
+		animal.position = Vector3(at.x * w, 0.04, at.y * d)
+		animal.rotation.y = float(spot[3])
+		root.add_child(animal)
+		play_any(animal, ["eat", "idle"])
 
 
 static func _fence_ring(st: SurfaceTool, w: float, d: float, height: float, color: Color) -> void:
@@ -684,6 +924,8 @@ static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
 	_fence_ring(st, w * 0.96, d * 0.96, 0.7, Color("#8a6a42"))
 	var spots: Array[Vector2] = [Vector2(-0.25, -0.2), Vector2(0.2, 0.1), Vector2(-0.05, 0.28), Vector2(0.28, -0.25)]
 	for spot: Vector2 in spots:
+		if prop_exists("Sheep"):
+			break
 		var p := Vector3(spot.x * w, 0.0, spot.y * d)
 		LowPoly.sphere(st, p + Vector3(0, 0.5, 0), 0.38, Color("#f1ede0"), Vector3(1.2, 0.9, 0.9), 4, 7)
 		LowPoly.sphere(st, p + Vector3(0.42, 0.62, 0), 0.17, Color("#3a2f2a"), Vector3.ONE, 3, 6)
@@ -703,7 +945,9 @@ static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:
 	for sx: float in [-1.0, 1.0]:
 		LowPoly.cylinder(st, Vector3(w * 0.3 + sx * 0.4, 0.15, d * 0.36), 0.05, 1.1, 5, Color("#5a3d22"))
 	LowPoly.box(st, Vector3(w * 0.3, 0.7, d * 0.36), Vector3(0.8, 0.5, 0.03), Color("#cdbf95"))
-	# Boat.
+	# Boat (an authored one is added by build_building when available).
+	if prop_exists("Boat"):
+		return
 	LowPoly.box(st, Vector3(w * 0.34, 0.12, -d * 0.35), Vector3(0.55, 0.22, 1.2), Color("#6e4a2a"))
 	LowPoly.cone(st, Vector3(w * 0.34, 0.1, -d * 0.35 - 0.7), 0.27, 0.5, 4, Color("#6e4a2a"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
 
