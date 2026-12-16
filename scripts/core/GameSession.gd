@@ -798,7 +798,11 @@ func _record_and_warn() -> void:
 	var pop: int = population_manager.get_population_count()
 	stats_history.record({"food": rations, "population": pop, "gold": resource_manager.get_quantity("gold")})
 	if pop > 0 and stats_history.falling("food", 3) and rations < pop * 6:
-		EventBus.notify("Food has fallen for three days in a row. Build farms or bakeries!", GameEnums.NotificationKind.WARNING)
+		var left: int = stats_history.days_until_empty("food", 3)
+		if left >= 0 and left <= 10:
+			EventBus.notify("Food will run out in about %d days at this rate!" % left, GameEnums.NotificationKind.ERROR)
+		else:
+			EventBus.notify("Food has fallen for three days in a row. Build farms or bakeries!", GameEnums.NotificationKind.WARNING)
 	var worn: int = worn_defences()
 	if worn > 0 and not auto_repair:
 		EventBus.notify("%d defence(s) are badly damaged. Press Z to repair." % worn, GameEnums.NotificationKind.WARNING)

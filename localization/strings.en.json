@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "msg#.Food will run out in about # days at this rate!": "Food will run out in about # days at this rate!",
     "hud.ending.extra": "Raiders defeated: {kills}   Villagers lost: {lost}   Milestones: {milestones}/{milestones_total}   Rank: {title}",
     "hud.session.home": "Main Menu [F10]",
     "menu.restart": "Restart Scenario",

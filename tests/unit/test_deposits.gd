@@ -424,3 +424,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(SfxPlayer.is_celebration("Milestone: ten raiders defeated. +30 gold."), "milestones get a fanfare")
 	a.check(SfxPlayer.is_celebration("Scenario complete: A Quiet Start!"), "scenario wins get a fanfare")
 	a.check(not SfxPlayer.is_celebration("Game saved."), "ordinary messages do not")
+
+	a.section("Food forecast")
+	var forecast := StatsHistory.new()
+	for food: int in [100, 90, 80, 70]:
+		forecast.record({"food": food})
+	a.equal(forecast.days_until_empty("food", 3), 7, "70 food falling 10 a day lasts 7 days")
+	forecast.record({"food": 200})
+	a.equal(forecast.days_until_empty("food", 3), -1, "growing stocks never run out")

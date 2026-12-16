@@ -37,6 +37,16 @@ func falling(key: String, span: int) -> bool:
 	return true
 
 
+## Days until `key` reaches zero at the average recent rate of decline, or -1
+## when it is not shrinking (or there is too little history).
+func days_until_empty(key: String, span: int = 3) -> int:
+	var drop: int = -change(key, span)
+	if drop <= 0:
+		return -1
+	var per_day: float = float(drop) / float(span)
+	return int(ceil(float(latest(key)) / per_day))
+
+
 func serialize() -> Array:
 	return days.duplicate(true)
 
