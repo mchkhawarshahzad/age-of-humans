@@ -20,6 +20,7 @@ var camera: Camera3D = null
 var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
 var _deposit_marks: Node3D = null
+var _range_ring: MeshInstance3D = null
 var _marks_ore: String = ""
 var _marks_dirty: bool = false
 var _mark_material: StandardMaterial3D = null
@@ -1418,7 +1419,49 @@ func _update_deposit_marks(active_id: String) -> void:
 		_mark_material.albedo_color.a = 0.5 + 0.25 * sin(_time * 4.0)
 
 
+## A thin ring showing the reach of a selected (or about to be placed) tower.
+func _update_range_ring() -> void:
+	var reach: float = 0.0
+	var centre := Vector2.ZERO
+	if placement_manager != null and not placement_manager.active_definition_id.is_empty():
+		var placing: BuildingDefinition = definitions.get(placement_manager.active_definition_id, null) as BuildingDefinition
+		if placing != null and placing.attack_range > 0.0:
+			reach = placing.attack_range
+			var cells: Vector2i = placement_manager.footprint
+			centre = grid.cell_to_world_top_left(placement_manager.hover_cell) + Vector2(cells) * grid.cell_size * 0.5
+	elif building_manager != null and _selected_building_id >= 0:
+		var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
+		var chosen: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition if instance != null else null
+		if chosen != null and chosen.attack_range > 0.0:
+			reach = chosen.attack_range
+			centre = grid.cell_to_world_top_left(instance.origin) + Vector2(chosen.footprint) * grid.cell_size * 0.5
+	if reach <= 0.0:
+		if _range_ring != null:
+			_range_ring.visible = false
+		return
+	if _range_ring == null:
+		_range_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.98
+		torus.outer_radius = 1.0
+		torus.rings = 64
+		torus.ring_segments = 4
+		_range_ring.mesh = torus
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1.0, 0.95, 0.6, 0.8)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_range_ring.material_override = material
+		_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_range_ring)
+	_range_ring.visible = true
+	var radius: float = reach * S
+	_range_ring.scale = Vector3(radius, 1.0, radius)
+	_range_ring.position = Vector3(centre.x * S, 0.2, centre.y * S)
+
+
 func _update_ghost() -> void:
+	_update_range_ring()
 	_update_deposit_marks("" if placement_manager == null else placement_manager.active_definition_id)
 	if placement_manager == null or placement_manager.active_definition_id.is_empty():
 		_ghost.visible = false
