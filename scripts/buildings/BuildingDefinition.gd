@@ -23,6 +23,8 @@ extends Resource
 @export var description: String = ""
 ## Combat: structure points, tower fire, and whether friendly villagers can walk through.
 @export var max_health: float = 100.0
+## Villagers that can take shelter inside (keep, towers, barracks).
+@export var garrison_capacity: int = 0
 @export var attack_range: float = 0.0
 @export var attack_damage: float = 0.0
 @export var attack_cooldown: float = 1.2
@@ -42,6 +44,7 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.buildable = bool(data.get("buildable", false))
 	definition.description = String(data.get("description", ""))
 	definition.max_health = maxf(1.0, float(data.get("max_health", 100.0)))
+	definition.garrison_capacity = maxi(0, int(data.get("garrison_capacity", 0)))
 	definition.attack_range = maxf(0.0, float(data.get("attack_range", 0.0)))
 	definition.attack_damage = maxf(0.0, float(data.get("attack_damage", 0.0)))
 	definition.attack_cooldown = maxf(0.1, float(data.get("attack_cooldown", 1.2)))

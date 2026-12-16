@@ -70,7 +70,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var keep_decision: Dictionary = SmartCommand.classify(
 		keep_origin, session.building_manager, session.world_manager, session.workplace_system
 	)
-	a.equal(String(keep_decision["action"]), SmartCommand.MOVE, "a finished non-workplace means move")
+	a.equal(String(keep_decision["action"]), SmartCommand.GARRISON, "right-clicking the keep sends villagers to shelter")
 	session.selection_controller.clear_selection()
 
 

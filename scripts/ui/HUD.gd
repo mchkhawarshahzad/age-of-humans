@@ -63,6 +63,12 @@ var banner_label: Label = null
 var top_labels: Dictionary = {}
 var top_icons: Dictionary = {}
 var subsistence_system: SubsistenceSystem = null
+var garrison_system: GarrisonSystem = null
+var garrison_label: Label = null
+var garrison_box: HBoxContainer = null
+var garrison_one_button: Button = null
+var garrison_all_button: Button = null
+var bell_button: Button = null
 const ICON_KEYS: Array[String] = ["population", "wood", "stone", "food", "iron", "gold"]
 const ICON_KEYS_ORDER: Array[String] = ["food", "wood", "stone", "iron", "gold", "population"]
 var portrait: PortraitView = null
@@ -232,6 +238,15 @@ func _build_ui() -> void:
 	var menu_row := HBoxContainer.new()
 	menu_row.add_theme_constant_override("separation", 6)
 	menu_section.add_child(menu_row)
+	bell_button = _make_button("", theme, true)
+	bell_button.name = "BellButton"
+	bell_button.custom_minimum_size = Vector2(36, 30)
+	bell_button.tooltip_text = localization.translate("hud.bell.tooltip", "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.")
+	var bell_icon := BellIcon.new()
+	bell_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bell_button.add_child(bell_icon)
+	bell_button.pressed.connect(func() -> void: EventBus.command_ring_bell.emit())
+	menu_row.add_child(bell_button)
 	menu_button = _make_button("", theme, true)
 	_bind_localized(menu_button, "hud.menu", "Menu")
 	menu_button.name = "MenuButton"
@@ -647,6 +662,30 @@ func _build_ui() -> void:
 	rally_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rally_button.pressed.connect(func() -> void: EventBus.command_rally_mode.emit(_selected_building_id))
 	card_column.add_child(rally_button)
+	garrison_label = Label.new()
+	garrison_label.name = "GarrisonLabel"
+	garrison_label.visible = false
+	garrison_label.add_theme_font_size_override("font_size", 13)
+	card_column.add_child(garrison_label)
+	garrison_box = HBoxContainer.new()
+	garrison_box.name = "GarrisonBox"
+	garrison_box.add_theme_constant_override("separation", 4)
+	garrison_box.visible = false
+	card_column.add_child(garrison_box)
+	garrison_one_button = Button.new()
+	garrison_one_button.name = "GarrisonOneButton"
+	garrison_one_button.theme = theme
+	garrison_one_button.text = localization.translate("hud.garrison.one", "Send out one")
+	garrison_one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	garrison_one_button.pressed.connect(func() -> void: EventBus.command_garrison_release.emit(_selected_building_id, 1))
+	garrison_box.add_child(garrison_one_button)
+	garrison_all_button = Button.new()
+	garrison_all_button.name = "GarrisonAllButton"
+	garrison_all_button.theme = theme
+	garrison_all_button.text = localization.translate("hud.garrison.all", "Send out all")
+	garrison_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	garrison_all_button.pressed.connect(func() -> void: EventBus.command_garrison_release.emit(_selected_building_id, -1))
+	garrison_box.add_child(garrison_all_button)
 	var defense_buttons := HBoxContainer.new()
 	defense_buttons.add_theme_constant_override("separation", 4)
 	card_column.add_child(defense_buttons)
@@ -1641,6 +1680,16 @@ func set_subsistence_system(system: SubsistenceSystem) -> void:
 	subsistence_system = system
 
 
+func set_garrison_system(system: GarrisonSystem) -> void:
+	garrison_system = system
+	if bell_button != null:
+		bell_button.set_pressed_no_signal(system.bell_active)
+	system.bell_changed.connect(func(active: bool) -> void:
+		if bell_button != null:
+			bell_button.set_pressed_no_signal(active))
+	system.garrison_changed.connect(func(_building_id: int) -> void: refresh())
+
+
 func set_military_system(system: MilitarySystem) -> void:
 	military_system = system
 	if minimap != null:
@@ -1736,6 +1785,12 @@ func _update_building_card() -> void:
 	var is_barracks: bool = instance.definition_id == "barracks" and instance.is_complete()
 	train_spear_button.visible = is_barracks
 	train_archer_button.visible = is_barracks
+	var inside_count: int = garrison_system.count_in(instance.id) if garrison_system != null else 0
+	var shelter_room: int = garrison_system.capacity_of(instance.id) if garrison_system != null else 0
+	garrison_label.visible = shelter_room > 0
+	garrison_box.visible = shelter_room > 0 and inside_count > 0
+	if garrison_label.visible:
+		garrison_label.text = localization.translate("hud.garrison.count", "Sheltering: {n} / {cap}").replace("{n}", str(inside_count)).replace("{cap}", str(shelter_room))
 	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
 	if rally_button.visible:
 		rally_button.text = localization.translate("hud.rally_move", "Move Rally Point") if military_system.has_rally(instance.id) else localization.translate("hud.rally_set", "Set Rally Point")

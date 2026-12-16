@@ -1,6 +1,7 @@
 [
   {
     "id": "keep",
+    "garrison_capacity": 25,
     "display_name": "Small Keep",
     "category": "civic",
     "footprint": [
@@ -306,6 +307,7 @@
   },
   {
     "id": "barracks",
+    "garrison_capacity": 12,
     "display_name": "Barracks",
     "category": "defense",
     "footprint": [
@@ -396,6 +398,7 @@
   },
   {
     "id": "tower",
+    "garrison_capacity": 6,
     "display_name": "Watch Tower",
     "category": "defense",
     "footprint": [

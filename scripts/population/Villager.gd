@@ -81,6 +81,8 @@ func get_movement_status() -> String:
 			return "Building"
 		GameEnums.Activity.MOVING:
 			return "Moving"
+		GameEnums.Activity.GARRISONED:
+			return "Sheltering"
 		_:
 			return "Idle"
 
@@ -93,7 +95,7 @@ func _process(_delta: float) -> void:
 		and data.activity == GameEnums.Activity.IDLE
 		and path.is_empty()
 		and not _selected
-	)
+	) or (data != null and data.activity == GameEnums.Activity.GARRISONED)
 	if visible == inside:
 		visible = not inside
 

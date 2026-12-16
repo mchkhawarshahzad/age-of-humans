@@ -10,6 +10,7 @@ const WORK: String = "work"
 const GATHER: String = "gather"
 const TRAIN: String = "train"
 const ATTACK: String = "attack"
+const GARRISON: String = "garrison"
 
 
 ## Returns {"action": String, "building_id": int}. Pure lookup: it never
@@ -26,6 +27,9 @@ static func classify(
 			return {"action": BUILD, "building_id": instance.id}
 		if instance.is_complete() and instance.definition_id == "barracks":
 			return {"action": TRAIN, "building_id": instance.id}
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		if instance.is_complete() and definition != null and definition.garrison_capacity > 0 and instance.definition_id != "barracks":
+			return {"action": GARRISON, "building_id": instance.id}
 		if (
 			instance.is_complete()
 			and workplace_system != null

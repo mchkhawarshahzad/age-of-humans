@@ -33,6 +33,7 @@ var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
+var garrison_system: GarrisonSystem = null
 var _regrow_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
@@ -412,6 +413,15 @@ func _connect_signals() -> void:
 	EventBus.research_completed.connect(_on_research_completed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
 	EventBus.day_passed.connect(popularity_system.on_day_passed)
+	garrison_system = GarrisonSystem.new()
+	garrison_system.name = "GarrisonSystem"
+	add_child(garrison_system)
+	garrison_system.setup(building_manager, population_manager, hauling_system, grid)
+	hud.set_garrison_system(garrison_system)
+	EventBus.command_ring_bell.connect(garrison_system.ring_bell)
+	EventBus.command_garrison_release.connect(func(building_id: int, count: int) -> void:
+		garrison_system.release(building_id, count)
+		hud.refresh())
 	advisor_system = AdvisorSystem.new()
 	advisor_system.name = "AdvisorSystem"
 	add_child(advisor_system)
@@ -426,6 +436,7 @@ func start_new_game(seed_value: int) -> bool:
 	selection_controller.clear_selection()
 	population_manager.clear()
 	military_system.clear()
+	garrison_system.reset()
 	projectile_system.reset()
 	defense_system.reset()
 	hauling_system.clear()
@@ -485,6 +496,7 @@ func _on_simulation_tick(step: float) -> void:
 	hauling_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	military_system.on_simulation_tick(step)
+	garrison_system.on_simulation_tick(step)
 	defense_system.on_simulation_tick(step)
 	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
@@ -700,6 +712,12 @@ func _on_smart_command(world_position: Vector2) -> String:
 				)
 			else:
 				EventBus.notify("No builders could be assigned.", GameEnums.NotificationKind.WARNING)
+		SmartCommand.GARRISON:
+			var inside: int = garrison_system.send_to(ids, building_id)
+			if inside > 0:
+				EventBus.notify("%d villager(s) take shelter." % inside, GameEnums.NotificationKind.INFO)
+			else:
+				EventBus.notify("No room inside, or only soldiers selected.", GameEnums.NotificationKind.WARNING)
 		SmartCommand.WORK:
 			_assign_workers_to(building_id, ids)
 		SmartCommand.TRAIN:
@@ -912,6 +930,7 @@ func serialize() -> Dictionary:
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
 		"military": military_system.serialize(),
+		"garrison": garrison_system.serialize(),
 		"raids": raid_system.serialize(),
 		"defense": defense_system.serialize(),
 		"research": research_system.serialize(),
@@ -939,6 +958,7 @@ func restore_state(state: Dictionary) -> bool:
 	selection_controller.clear_selection()
 	population_manager.clear()
 	military_system.clear()
+	garrison_system.reset()
 	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
@@ -968,6 +988,9 @@ func restore_state(state: Dictionary) -> bool:
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
+	var garrison_state: Variant = state.get("garrison", {})
+	if typeof(garrison_state) == TYPE_DICTIONARY:
+		garrison_system.restore(garrison_state)
 	var research_state: Variant = state.get("research", {})
 	if typeof(research_state) == TYPE_DICTIONARY:
 		research_system.restore(research_state)

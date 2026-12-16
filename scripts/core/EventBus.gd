@@ -56,6 +56,8 @@ signal command_save_game
 signal command_load_game
 signal command_center_selection
 signal command_center_keep
+signal command_ring_bell
+signal command_garrison_release(building_id, count)
 signal command_select_soldiers
 signal command_center_world(world_position)
 signal command_assign_workers(building_id)

@@ -26,6 +26,7 @@ enum Activity {
 	MOVING = 1,
 	GATHERING = 2,
 	BUILDING = 3,
+	GARRISONED = 4,
 }
 
 enum TaskType {

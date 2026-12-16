@@ -65,7 +65,7 @@ static func from_dictionary(data: Dictionary) -> VillagerData:
 		var position_items: Array = raw_position
 		if position_items.size() >= 2:
 			villager.position = Vector2(float(position_items[0]), float(position_items[1]))
-	villager.activity = clampi(int(data.get("activity", GameEnums.Activity.IDLE)), 0, 3)
+	villager.activity = clampi(int(data.get("activity", GameEnums.Activity.IDLE)), 0, 4)
 	villager.life_stage = clampi(int(data.get("life_stage", GameEnums.LifeStage.ADULT)), 0, 2)
 	var raw_task: Variant = data.get("task", {})
 	villager.current_task = (

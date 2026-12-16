@@ -63,6 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_cancel.emit()
 		KEY_SPACE:
 			EventBus.command_center_selection.emit()
+		KEY_K:
+			EventBus.command_ring_bell.emit()
 		KEY_G:
 			EventBus.command_select_soldiers.emit()
 		KEY_HOME:
