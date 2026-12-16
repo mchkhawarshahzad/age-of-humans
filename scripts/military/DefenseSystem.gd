@@ -323,7 +323,7 @@ func repair_cost(instance: BuildingInstance) -> int:
 
 ## Repairs every damaged finished building, most damaged first, until the
 ## stone runs out. Returns {"repaired": int, "stone": int, "skipped": int}.
-func repair_all() -> Dictionary:
+func repair_all(reserve: int = 0) -> Dictionary:
 	var damaged: Array[BuildingInstance] = []
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.is_complete() and repair_cost(instance) > 0:
@@ -334,6 +334,9 @@ func repair_all() -> Dictionary:
 	var skipped: int = 0
 	for instance: BuildingInstance in damaged:
 		var cost: int = repair_cost(instance)
+		if resource_manager.get_quantity("stone") - cost < reserve:
+			skipped += 1
+			continue
 		if repair(instance.id)["ok"]:
 			repaired += 1
 			spent += cost

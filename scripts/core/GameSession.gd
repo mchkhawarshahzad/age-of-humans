@@ -26,6 +26,9 @@ var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
+## When on, damaged buildings are repaired each dawn while 20 stone stays in reserve (toggle: U).
+var auto_repair: bool = false
+const AUTO_REPAIR_RESERVE: int = 20
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
 var research_system: ResearchSystem = null
@@ -416,6 +419,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_toggle_auto_repair.connect(func() -> void:
+		auto_repair = not auto_repair
+		EventBus.notify("Auto-repair: ON." if auto_repair else "Auto-repair: OFF.", GameEnums.NotificationKind.INFO))
 	EventBus.command_hold_festival.connect(func() -> void:
 		var result: Dictionary = festival_system.hold(calendar_manager.clock.total_days)
 		if bool(result["ok"]):
@@ -632,6 +638,10 @@ func daily_report_text() -> String:
 
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	if auto_repair and defense_system != null:
+		var fixed: Dictionary = defense_system.repair_all(AUTO_REPAIR_RESERVE)
+		if int(fixed["repaired"]) > 0:
+			EventBus.notify("Repaired %d building(s) for %d stone." % [int(fixed["repaired"]), int(fixed["stone"])], GameEnums.NotificationKind.SUCCESS)
 	if day > 0 and random_events != null:
 		var event_text: String = random_events.on_day_passed(calendar_manager.clock.total_days)
 		if not event_text.is_empty():

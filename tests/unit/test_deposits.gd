@@ -111,3 +111,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var storm_events := RandomEventSystem.new()
 	storm_events.setup(session.resource_manager, session.population_manager, session.building_manager)
 	a.check(storm_events.trigger("storm", 5).begins_with("A storm") or session.building_manager.get_all().size() <= 1, "storm damages buildings")
+
+	a.section("Auto-repair reserve")
+	var kept: int = session.resource_manager.get_quantity("stone")
+	var res: Dictionary = session.defense_system.repair_all(kept + 1000)
+	a.equal(int(res["repaired"]), 0, "repair-all respects the stone reserve")
+	a.equal(session.resource_manager.get_quantity("stone"), kept, "no stone is spent below the reserve")
