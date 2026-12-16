@@ -599,7 +599,22 @@ func _on_new_game() -> void:
 	_offer_granary()
 
 
+## One-line status at dawn: population, idle villagers and key stocks.
+func daily_report_text() -> String:
+	var rations: int = resource_manager.get_ration_total()
+	var idle: int = population_manager.get_idle_ids().size()
+	var pop: int = population_manager.get_population_count()
+	var text: String = "Daily report: %d villagers (%d idle), %d food, %d wood, %d stone." % [
+		pop, idle, rations, resource_manager.get_quantity("wood"), resource_manager.get_quantity("stone")]
+	if pop > 0 and rations < pop * 2:
+		text += " Food is running low!"
+	return text
+
+
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	if day > 0 and population_manager != null:
+		var low: bool = daily_report_text().ends_with("low!")
+		EventBus.notify(daily_report_text(), GameEnums.NotificationKind.WARNING if low else GameEnums.NotificationKind.INFO)
 	var every: int = maxi(0, GameSettings.get_int("save.autosave_days", 3))
 	if every > 0 and day > 0 and day % every == 0 and not autosave_suspended:
 		GameManager.autosave()

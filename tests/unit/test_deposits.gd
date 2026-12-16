@@ -79,3 +79,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	world.restore(state)
 	var again: ResourceNode = world.get_tree_node(tree.cell)
 	a.check(again != null and not again.is_depleted() and again.amount == tree.amount, "a regrown sapling survives save and load")
+
+	a.section("Daily report")
+	var report: String = session.daily_report_text()
+	a.check(report.begins_with("Daily report:"), "daily report summarizes the colony")
+	a.check(report.contains("villagers"), "daily report mentions villagers")
