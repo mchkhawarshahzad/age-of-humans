@@ -433,6 +433,7 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_show_status.connect(func() -> void: EventBus.notify(status_text(), GameEnums.NotificationKind.INFO))
 	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
 	EventBus.command_cycle_difficulty.connect(func() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
@@ -702,6 +703,18 @@ func worn_defences() -> int:
 		if instance.health < building_manager.max_health_of(instance.definition_id) * 0.4:
 			worn += 1
 	return worn
+
+
+## One-line overview for the V key.
+func status_text() -> String:
+	var soldiers: Array[int] = military_system.get_soldier_ids()
+	var veterans: int = 0
+	for id: int in soldiers:
+		if military_system.rank_of(id) > 0:
+			veterans += 1
+	return "Status: %d villagers, %d soldiers (%d veterans), next raid in %d days, %d raiders defeated." % [
+		population_manager.get_population_count(), soldiers.size(), veterans,
+		raid_system.days_until_raid(), enemies_defeated]
 
 
 ## Numbers the milestone checks look at.

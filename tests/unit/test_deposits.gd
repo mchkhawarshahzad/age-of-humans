@@ -245,3 +245,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	hist2.restore(hist.serialize())
 	a.equal(hist2.days.size(), hist.days.size(), "history survives save and load")
 	a.check(session.worn_defences() >= 0, "worn defences can be counted")
+
+	a.section("Status and fire")
+	a.check(session.status_text().begins_with("Status:"), "status overview is produced")
+	var fire_events := RandomEventSystem.new()
+	fire_events.setup(session.resource_manager, session.population_manager, session.building_manager)
+	var fire_text: String = fire_events.trigger("fire", 11)
+	a.check(fire_text.is_empty() or fire_text.begins_with("Fire!"), "fire either burns a building or does nothing")

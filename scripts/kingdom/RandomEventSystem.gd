@@ -22,7 +22,7 @@ func setup(resources: ResourceManager, population: PopulationManager, buildings:
 
 
 func event_ids() -> Array[String]:
-	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest", "fever", "caravan"]
+	return ["merchant_gift", "stone_cache", "driftwood", "thieves", "wanderer", "storm", "bumper_harvest", "fever", "caravan", "fire"]
 
 
 ## Daily hook. Returns the announcement text, or "" when nothing happened.
@@ -57,6 +57,9 @@ func trigger(event_id: String, day: int = 0) -> String:
 			var stolen: int = mini(gold_now, maxi(0, gold_now / 10))
 			if stolen > 0 and resource_manager.debit("gold", stolen, source):
 				text = "Thieves slipped into the village and stole %d gold." % stolen
+		"fire":
+			if _fire() > 0:
+				text = "Fire! A building went up in flames and is badly damaged. Press Z to repair."
 		"caravan":
 			var sold: Dictionary = _caravan_trade(source)
 			if not sold.is_empty():
@@ -103,6 +106,23 @@ func _caravan_trade(source: String) -> Dictionary:
 		return {}
 	resource_manager.credit("gold", gold, source + ":gold")
 	return {"resource": best, "amount": amount, "gold": gold}
+
+
+## Sets one random production or housing building to 40% health.
+func _fire() -> int:
+	var burnable: Array[BuildingInstance] = []
+	for instance: BuildingInstance in building_manager.get_all():
+		if not instance.is_complete() or instance.definition_id == "keep":
+			continue
+		if ["wall", "gate", "tower"].has(instance.definition_id):
+			continue
+		burnable.append(instance)
+	if burnable.is_empty():
+		return 0
+	var target: BuildingInstance = burnable[rng.randi() % burnable.size()]
+	var max_health: float = building_manager.max_health_of(target.definition_id)
+	target.health = minf(target.health, maxf(1.0, max_health * 0.4))
+	return 1
 
 
 ## Lowers the health of up to three random villagers by 25.
