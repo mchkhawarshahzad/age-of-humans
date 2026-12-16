@@ -148,9 +148,13 @@ func _report(day: int) -> void:
 			var k := "%s/act%d" % [v.data.profession_id, v.data.activity]
 			counts[k] = int(counts.get(k, 0)) + 1
 		print("  villagers: ", counts)
+		for b2: BuildingInstance in session.building_manager.get_all():
+			if not b2.is_complete():
+				print("  INCOMPLETE ", b2.definition_id, " ", b2.origin, " state=", b2.state)
 	var inv: Dictionary = session.resource_manager.get_snapshot()
 	var pop := session.population_manager.get_population_count()
 	var pr := session.popularity_system.popularity if session.popularity_system else -1.0
+	if day % 12 == 0: print("  SPACE wood=", session.resource_manager.get_space("wood"), " stone=", session.resource_manager.get_space("stone"))
 	var line := "day %3d pop %2d idle %2d wood %3d stone %3d food %3d bread %3d meat %3d gold %3d pop%% %.0f bld %d raiders %d wave %d" % [day, pop, session.population_manager.get_idle_ids().size(), inv.get("wood",0), inv.get("stone",0), inv.get("food",0), inv.get("bread",0), inv.get("meat",0), inv.get("gold",0), pr, session.building_manager.get_all().size(), session.military_system.enemies.size(), session.raid_system.wave]
 	print(line)
 
