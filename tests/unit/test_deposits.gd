@@ -432,3 +432,12 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(forecast.days_until_empty("food", 3), 7, "70 food falling 10 a day lasts 7 days")
 	forecast.record({"food": 200})
 	a.equal(forecast.days_until_empty("food", 3), -1, "growing stocks never run out")
+
+	a.section("Blight")
+	var blight_events := RandomEventSystem.new()
+	blight_events.setup(session.resource_manager, session.population_manager, session.building_manager)
+	session.resource_manager.credit("wheat", mini(80, session.resource_manager.get_space("wheat")), "test:wheat")
+	var wheat_pre: int = session.resource_manager.get_quantity("wheat")
+	if wheat_pre >= 20:
+		a.check(blight_events.trigger("blight", 14).begins_with("Blight"), "blight spoils wheat")
+		a.check(session.resource_manager.get_quantity("wheat") < wheat_pre, "blight removes wheat from the stores")

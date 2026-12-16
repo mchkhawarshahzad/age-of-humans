@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "msg#.Blight strikes the granaries: # wheat spoils.": "Una plaga azota los graneros: se echan a perder # de trigo.",
     "msg#.Food will run out in about # days at this rate!": "¡A este ritmo la comida se acabará en unos # días!",
     "hud.ending.extra": "Asaltantes derrotados: {kills}   Aldeanos perdidos: {lost}   Hitos: {milestones}/{milestones_total}   Rango: {title}",
     "hud.session.home": "Menú principal [F10]",
