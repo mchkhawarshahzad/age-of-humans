@@ -12,6 +12,7 @@ var buildings_view: BuildingsView = null
 var placement_preview: PlacementPreview = null
 var obstacles_layer: Node2D = null
 var units_layer: Node2D = null
+var view3d: World3DView = null
 
 
 func setup(
@@ -58,22 +59,35 @@ func setup(
 
 
 func set_season_tint(tint: Color) -> void:
+	if view3d != null:
+		view3d.set_tint(tint)
 	if terrain_manager != null:
 		terrain_manager.set_season_tint(tint)
 	if resource_node_view != null:
 		resource_node_view.set_season_tint(tint)
 
 
+func render_terrain3d(terrain: PackedByteArray, seed_value: int) -> void:
+	if view3d != null:
+		view3d.set_terrain(terrain, seed_value)
+
+
 func render_resources(trees: Dictionary, stones: Dictionary) -> void:
+	if view3d != null:
+		view3d.set_resources(trees, stones)
 	if resource_node_view != null:
 		resource_node_view.render(trees, stones)
 
 
 func render_buildings(instances: Array[BuildingInstance]) -> void:
+	if view3d != null:
+		view3d.set_buildings(instances)
 	if buildings_view != null:
 		buildings_view.render(instances)
 
 
 func set_selected_building(building_id: int) -> void:
+	if view3d != null:
+		view3d.set_selected_building(building_id)
 	if buildings_view != null:
 		buildings_view.set_selected(building_id)

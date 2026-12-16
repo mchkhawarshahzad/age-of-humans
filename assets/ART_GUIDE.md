@@ -47,3 +47,15 @@ from segments and stays procedural).
 - After adding files, run `godot4 --headless --import --path .` once, then start the game.
 - Terrain is drawn at 32 px per tile, so very fine detail in a 256 px tile is lost. If the
   sample looks too small in game, the tile size and sprite scale can be raised in one place.
+
+## 3D models (optional)
+
+The 3D view builds every tree, building and villager from low-poly shapes in code
+(`scripts/world3d/`). To use authored models, drop glTF binaries here and Godot will
+import them; each file replaces its procedural stand-in:
+
+- `assets/models/<building id>.glb` — e.g. `house.glb`, `keep.glb`, `farm.glb`.
+  Model origin at the ground centre of the footprint, 2 units per cell, front towards +Z.
+- Trees, people and rocks currently use the procedural models only.
+
+Press F3 (or Menu → 3D View) to switch between the 3D and flat 2D views.

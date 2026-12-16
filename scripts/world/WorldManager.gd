@@ -237,6 +237,7 @@ func get_snapshot() -> Dictionary:
 func _refresh_views() -> void:
 	if view == null:
 		return
+	view.render_terrain3d(terrain, seed_value)
 	view.terrain_manager.render(terrain, seed_value)
 	view.render_resources(trees, stones)
 

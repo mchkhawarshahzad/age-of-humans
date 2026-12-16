@@ -150,7 +150,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			set_tool(GameEnums.Tool.SELECT)
 		elif not selected_villagers.is_empty():
 			# GameSession resolves the target: build, work, gather or move.
-			EventBus.command_smart.emit(camera_controller.screen_to_world(event.position))
+			EventBus.command_smart.emit(camera_controller.pick_world(event.position))
 		get_viewport().set_input_as_handled()
 
 
@@ -163,7 +163,7 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 
 func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
-	var world_position: Vector2 = camera_controller.screen_to_world(screen_position)
+	var world_position: Vector2 = camera_controller.pick_world(screen_position)
 	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
 	if tool == GameEnums.Tool.MOVE and not selected_villagers.is_empty():
 		population_manager.command_move(selected_villagers.duplicate(), world_position)
@@ -203,9 +203,7 @@ func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:
 	for node: Villager in population_manager.get_all_nodes():
 		if node.data == null:
 			continue
-		if CameraCoordinates.screen_rect_contains_world_point(
-			rect, node.global_position, camera_controller
-		):
+		if rect.has_point(camera_controller.world_to_screen(node.global_position)):
 			found.append(node.data.id)
 	if additive:
 		for villager_id: int in found:

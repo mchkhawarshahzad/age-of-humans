@@ -15,6 +15,8 @@ var zoom_min: float = 0.5
 var zoom_max: float = 2.5
 var zoom_step: float = 0.12
 var limit_margin: float = 96.0
+## While set, picking and projection use this 3D view instead of the 2D camera.
+var view3d: World3DView = null
 
 
 func setup(grid_manager: GridManager, game_config: ConfigRepository) -> void:
@@ -53,6 +55,8 @@ func _apply_limits() -> void:
 func _process(delta: float) -> void:
 	if grid == null:
 		return
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
 	var screen_direction := Vector2.ZERO
 	var using_edge_scroll: bool = false
 	if Input.is_key_pressed(KEY_W):
@@ -123,19 +127,34 @@ func apply_zoom(direction: int, screen_position: Vector2) -> void:
 	if is_equal_approx(new_zoom, zoom.x):
 		return
 	zoom = Vector2(new_zoom, new_zoom)
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
 	var after: Vector2 = screen_to_world(screen_position)
 	position = _clamp_position(position + before - after)
 
 
 func center_on(world_position: Vector2) -> void:
 	position = _clamp_position(world_position)
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
 
 
 func screen_to_world(screen_position: Vector2) -> Vector2:
+	if view3d != null:
+		return view3d.ground_point(screen_position)
 	return CameraCoordinates.screen_to_world(screen_position, self)
 
 
+## Click target: roofs and standing people count in 3D, ground otherwise.
+func pick_world(screen_position: Vector2) -> Vector2:
+	if view3d != null:
+		return view3d.pick_point(screen_position)
+	return screen_to_world(screen_position)
+
+
 func world_to_screen(world_position: Vector2) -> Vector2:
+	if view3d != null:
+		return view3d.to_screen(world_position)
 	return CameraCoordinates.world_to_screen(world_position, self)
 
 

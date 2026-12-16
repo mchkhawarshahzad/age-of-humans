@@ -26,6 +26,7 @@ var growth_system: GrowthSystem = null
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
+var view3d: World3DView = null
 var _idle_cursor: int = 0
 var housing_system: HousingSystem = null
 var camera_controller: CameraController = null
@@ -46,11 +47,33 @@ func _ready() -> void:
 	_connect_signals()
 	GameManager.register_session(self)
 	if start_new_game(GameSettings.get_default_seed()):
+		if DisplayServer.get_name() != "headless" and config.get_bool("view.start_in_3d", true):
+			set_view_3d(true)
 		_offer_granary()
 
 
 ## A fresh settlement asks for a granary first, so workers have somewhere to
 ## carry the food they make. Skipped when running headless (tests).
+## Switches between the flat 2D world and the 3D world. Same game either way.
+func set_view_3d(enabled: bool) -> void:
+	if view3d == null:
+		return
+	view3d.activate(enabled)
+	world_view.visible = not enabled
+	camera_controller.view3d = view3d if enabled else null
+	if enabled:
+		view3d.set_view(camera_controller.position, camera_controller.zoom.x, camera_controller.rotation)
+		_refresh_world_tint()
+	hud.set_view3d_state(enabled)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_F3:
+		set_view_3d(not view3d.is_active())
+		get_viewport().set_input_as_handled()
+
+
 func _offer_granary() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -89,6 +112,10 @@ func _build_systems() -> void:
 	world_view.name = "WorldView"
 	add_child(world_view)
 	world_view.setup(grid, terrain_definitions, building_definition_map)
+	view3d = World3DView.new()
+	add_child(view3d)
+	view3d.setup(grid, building_definition_map, terrain_definitions)
+	world_view.view3d = view3d
 
 	world_manager = WorldManager.new()
 	world_manager.name = "WorldManager"
@@ -263,6 +290,7 @@ func _build_systems() -> void:
 	hud.set_growth_system(growth_system)
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
+	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
 	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
@@ -305,6 +333,7 @@ func _connect_signals() -> void:
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	EventBus.command_demolish.connect(_on_demolish)
+	EventBus.command_toggle_3d.connect(func() -> void: set_view_3d(not view3d.is_active()))
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.day_passed.connect(growth_system.on_day_passed)

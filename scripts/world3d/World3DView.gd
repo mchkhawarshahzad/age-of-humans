@@ -1,0 +1,655 @@
+class_name World3DView
+extends Node3D
+
+## 3D presentation of the same simulation. Logical positions stay 2D
+## (x, y) and map to (x, 0, z) here at 1/16 scale, so a 32 px cell becomes a
+## 2 unit square. Nothing in this node changes game state.
+
+const S: float = 1.0 / 16.0
+const PITCH_DEGREES: float = 52.0
+const BASE_DISTANCE: float = 38.0
+const BUILDING_HEIGHTS: Dictionary = {
+	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
+	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
+	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
+	"sheep_pen": 0.8, "orchard": 2.4, "wall": 3.2,
+}
+
+var camera: Camera3D = null
+var sun: DirectionalLight3D = null
+var world_environment: WorldEnvironment = null
+var grid: GridManager = null
+var definitions: Dictionary = {}
+var terrain_definitions: Array[TerrainDefinition] = []
+var population_manager: PopulationManager = null
+var military_system: MilitarySystem = null
+var placement_manager: PlacementManager = null
+var hauling_system: HaulingSystem = null
+var workplace_system: WorkplaceSystem = null
+var building_manager: BuildingManager = null
+
+var _terrain: PackedByteArray = PackedByteArray()
+var _terrain_seed: int = 0
+var _trees: Dictionary = {}
+var _stones: Dictionary = {}
+var _buildings: Array[BuildingInstance] = []
+var _selected_building_id: int = -1
+var _dirty_terrain: bool = false
+var _dirty_resources: bool = false
+var _dirty_buildings: bool = false
+var _resource_cooldown: float = 0.0
+var _ground: MeshInstance3D = null
+var _decor_root: Node3D = null
+var _resource_root: Node3D = null
+var _building_root: Node3D = null
+var _people_root: Node3D = null
+var _building_nodes: Dictionary = {}
+var _people: Dictionary = {}
+var _enemy_people: Dictionary = {}
+var _ghost: MeshInstance3D = null
+var _ghost_material: StandardMaterial3D = null
+var _highlight: MeshInstance3D = null
+var _time: float = 0.0
+var _view_center: Vector2 = Vector2.ZERO
+
+
+func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains: Array[TerrainDefinition]) -> void:
+	grid = grid_manager
+	definitions = building_definitions
+	terrain_definitions = terrains
+	name = "World3D"
+	_build_environment()
+	camera = Camera3D.new()
+	camera.name = "Camera3D"
+	camera.fov = 50.0
+	camera.near = 0.5
+	camera.far = 700.0
+	add_child(camera)
+	_decor_root = Node3D.new()
+	_decor_root.name = "Decor"
+	add_child(_decor_root)
+	_resource_root = Node3D.new()
+	_resource_root.name = "Resources"
+	add_child(_resource_root)
+	_building_root = Node3D.new()
+	_building_root.name = "Buildings"
+	add_child(_building_root)
+	_people_root = Node3D.new()
+	_people_root.name = "People"
+	add_child(_people_root)
+	_build_overlays()
+	visible = false
+
+
+func bind(
+	buildings: BuildingManager,
+	population: PopulationManager,
+	military: MilitarySystem,
+	placement: PlacementManager,
+	hauling: HaulingSystem,
+	workplaces: WorkplaceSystem
+) -> void:
+	building_manager = buildings
+	population_manager = population
+	military_system = military
+	placement_manager = placement
+	hauling_system = hauling
+	workplace_system = workplaces
+
+
+func activate(on: bool) -> void:
+	visible = on
+	if camera != null:
+		camera.current = on
+	if on:
+		_dirty_terrain = not _terrain.is_empty()
+		_dirty_resources = true
+		_dirty_buildings = true
+		_resource_cooldown = 0.0
+
+
+func is_active() -> bool:
+	return visible
+
+
+# --- data feeds (called by WorldView even while hidden) ----------------------
+
+func set_terrain(terrain: PackedByteArray, seed_value: int) -> void:
+	if terrain == _terrain and seed_value == _terrain_seed:
+		return
+	_terrain = terrain
+	_terrain_seed = seed_value
+	_dirty_terrain = true
+
+
+func set_resources(trees: Dictionary, stones: Dictionary) -> void:
+	_trees = trees
+	_stones = stones
+	_dirty_resources = true
+
+
+func set_buildings(instances: Array[BuildingInstance]) -> void:
+	_buildings = instances
+	_dirty_buildings = true
+
+
+func set_selected_building(building_id: int) -> void:
+	_selected_building_id = building_id
+
+
+func set_tint(tint: Color) -> void:
+	LowPoly.shared_material().albedo_color = tint.lerp(Color.WHITE, 0.7)
+	if sun != null:
+		sun.light_color = Color.WHITE.lerp(tint, 0.35)
+
+
+# --- camera -----------------------------------------------------------------
+
+## Mirrors the 2D camera state. `rotation_radians` follows the 2D camera.
+func set_view(center: Vector2, zoom_value: float, rotation_radians: float) -> void:
+	if camera == null or not camera.is_inside_tree():
+		return
+	_view_center = center
+	var target := Vector3(center.x * S, 0.0, center.y * S)
+	var distance: float = BASE_DISTANCE / maxf(0.1, zoom_value)
+	var pitch: float = deg_to_rad(PITCH_DEGREES)
+	var forward := Vector3(sin(rotation_radians), 0.0, -cos(rotation_radians))
+	var position_3d: Vector3 = target - forward * distance * cos(pitch) + Vector3.UP * distance * sin(pitch)
+	camera.look_at_from_position(position_3d, target, Vector3.UP)
+
+
+## Where a screen point lands on flat ground, in 2D world coordinates.
+func ground_point(screen_position: Vector2) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return screen_position
+	var origin: Vector3 = camera.project_ray_origin(screen_position)
+	var direction: Vector3 = camera.project_ray_normal(screen_position)
+	if direction.y > -0.0001:
+		return _view_center
+	var t: float = -origin.y / direction.y
+	var hit: Vector3 = origin + direction * t
+	return Vector2(hit.x, hit.z) / S
+
+
+func to_screen(world_position: Vector2) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return world_position
+	return camera.unproject_position(Vector3(world_position.x * S, 0.0, world_position.y * S))
+
+
+## Like ground_point, but a click on a roof or a standing person resolves to
+## that building or person instead of the ground behind it.
+func pick_point(screen_position: Vector2) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return screen_position
+	var origin: Vector3 = camera.project_ray_origin(screen_position)
+	var direction: Vector3 = camera.project_ray_normal(screen_position)
+	var best_t: float = INF
+	var best := Vector2.ZERO
+	var found: bool = false
+	# People: distance from the ray to points along the body.
+	for rig: Dictionary in _people.values():
+		var root: Node3D = rig["root"] as Node3D
+		if root == null or not root.visible:
+			continue
+		for height: float in [0.35, 0.95, 1.5]:
+			var point: Vector3 = root.position + Vector3(0, height, 0)
+			var along: float = (point - origin).dot(direction)
+			if along < 0.0:
+				continue
+			if (origin + direction * along).distance_to(point) < 0.45 and along < best_t:
+				best_t = along
+				best = Vector2(root.position.x, root.position.z) / S
+				found = true
+	for rig: Dictionary in _enemy_people.values():
+		var root: Node3D = rig["root"] as Node3D
+		if root == null:
+			continue
+		for height: float in [0.35, 0.95, 1.5]:
+			var point: Vector3 = root.position + Vector3(0, height, 0)
+			var along: float = (point - origin).dot(direction)
+			if along < 0.0:
+				continue
+			if (origin + direction * along).distance_to(point) < 0.45 and along < best_t:
+				best_t = along
+				best = Vector2(root.position.x, root.position.z) / S
+				found = true
+	# Buildings: march along the ray until it is inside a footprint under its roof.
+	if direction.y < -0.0001 and building_manager != null:
+		var ground_t: float = -origin.y / direction.y
+		var step: float = 0.4
+		var t: float = 0.0
+		while t < minf(ground_t, best_t):
+			var point: Vector3 = origin + direction * t
+			var cell: Vector2i = grid.world_to_cell(Vector2(point.x, point.z) / S)
+			var instance: BuildingInstance = building_manager.get_at_cell(cell)
+			if instance != null:
+				var height: float = float(BUILDING_HEIGHTS.get(instance.definition_id, 2.5))
+				if point.y <= height:
+					return Vector2(point.x, point.z) / S
+			t += step
+	if found:
+		return best
+	return ground_point(screen_position)
+
+
+# --- construction of the static world ---------------------------------------
+
+func _build_environment() -> void:
+	world_environment = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#8fb4d0")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#9fb0c4")
+	env.ambient_light_energy = 0.75
+	env.fog_enabled = true
+	env.fog_light_color = Color("#a9c3d6")
+	env.fog_density = 0.0035
+	world_environment.environment = env
+	add_child(world_environment)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 90.0
+	add_child(sun)
+
+
+func _build_overlays() -> void:
+	_ghost = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	_ghost.mesh = box
+	_ghost_material = StandardMaterial3D.new()
+	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_material.albedo_color = Color(0.3, 0.9, 0.35, 0.45)
+	_ghost.material_override = _ghost_material
+	_ghost.visible = false
+	add_child(_ghost)
+	_highlight = MeshInstance3D.new()
+	_highlight.mesh = box
+	var line_material := StandardMaterial3D.new()
+	line_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line_material.albedo_color = Color(1.0, 0.9, 0.5, 0.28)
+	_highlight.material_override = line_material
+	_highlight.visible = false
+	add_child(_highlight)
+
+
+func _ground_color_for(value: int) -> Color:
+	var index: int = clampi(value, 0, terrain_definitions.size() - 1)
+	var definition: TerrainDefinition = terrain_definitions[index]
+	if definition.id == "forest" or definition.id == "stone":
+		for other: TerrainDefinition in terrain_definitions:
+			if other.id == "grass":
+				return other.color
+	return definition.color
+
+
+func _rebuild_terrain() -> void:
+	_dirty_terrain = false
+	if grid == null or _terrain.is_empty() or terrain_definitions.is_empty():
+		return
+	if _ground != null:
+		_ground.queue_free()
+	var st: SurfaceTool = LowPoly.begin()
+	var cs: float = grid.cell_size * S
+	for y: int in range(grid.size.y):
+		for x: int in range(grid.size.x):
+			var value: int = int(_terrain[grid.index(Vector2i(x, y))])
+			var shade: float = 0.94 + 0.12 * _hash01(x, y, 3)
+			var base: Color = _ground_color_for(value)
+			var color := Color(base.r * shade, base.g * shade, base.b * shade, 1.0)
+			var x0: float = float(x) * cs
+			var z0: float = float(y) * cs
+			var a := Vector3(x0, 0.0, z0)
+			var b := Vector3(x0 + cs, 0.0, z0)
+			var c := Vector3(x0 + cs, 0.0, z0 + cs)
+			var d := Vector3(x0, 0.0, z0 + cs)
+			LowPoly.quad(st, a, b, c, d, color, Vector3.UP)
+	_ground = MeshInstance3D.new()
+	_ground.name = "Ground"
+	_ground.mesh = LowPoly.finish(st)
+	add_child(_ground)
+	# Surrounding ground so the map edge does not float in the void.
+	var rim := MeshInstance3D.new()
+	rim.name = "Rim"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1600.0, 1600.0)
+	rim.mesh = plane
+	var rim_material := StandardMaterial3D.new()
+	rim_material.albedo_color = Color("#46633b")
+	rim.material_override = rim_material
+	rim.position = Vector3(float(grid.size.x) * cs * 0.5, -0.06, float(grid.size.y) * cs * 0.5)
+	add_child(rim)
+	_rebuild_decor()
+
+
+func _rebuild_decor() -> void:
+	for child: Node in _decor_root.get_children():
+		child.queue_free()
+	var tufts: Array[Transform3D] = []
+	var tuft_colors: Array[Color] = []
+	var rocks: Array[Transform3D] = []
+	var cs: float = grid.cell_size * S
+	for y: int in range(grid.size.y):
+		for x: int in range(grid.size.x):
+			var kind: int = int(_terrain[grid.index(Vector2i(x, y))])
+			var roll: float = _hash01(x, y, 11)
+			var center := Vector3((float(x) + 0.5) * cs, 0.0, (float(y) + 0.5) * cs)
+			var jitter := Vector3((_hash01(x, y, 5) - 0.5) * cs * 0.8, 0.0, (_hash01(x, y, 7) - 0.5) * cs * 0.8)
+			var yaw := Basis(Vector3.UP, _hash01(x, y, 13) * TAU)
+			match kind:
+				GameEnums.Terrain.GRASS, GameEnums.Terrain.FERTILE:
+					if roll < 0.22:
+						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 2.0)), center + jitter))
+						tuft_colors.append(Color(1.1, 1.1, 0.9) if kind == GameEnums.Terrain.FERTILE else Color.WHITE)
+				GameEnums.Terrain.MARSH:
+					if roll < 0.5:
+						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (1.2 + roll)), center + jitter))
+						tuft_colors.append(Color(0.75, 0.85, 1.0))
+				GameEnums.Terrain.HILLS:
+					if roll < 0.3:
+						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * 0.6), center + jitter))
+						tuft_colors.append(Color(0.9, 0.85, 0.6))
+					if roll > 0.82:
+						rocks.append(Transform3D(yaw.scaled(Vector3.ONE * (0.35 + roll * 0.3)), center + jitter))
+				_:
+					pass
+	_add_multimesh(_decor_root, Models3D.grass_tuft_mesh(), tufts, tuft_colors)
+	var rock_colors: Array[Color] = []
+	for _i: int in range(rocks.size()):
+		rock_colors.append(Color.WHITE)
+	_add_multimesh(_decor_root, Models3D.rock_mesh(), rocks, rock_colors)
+
+
+func _add_multimesh(parent: Node3D, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color]) -> void:
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = mesh
+	multimesh.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+		multimesh.set_instance_color(i, colors[i] if i < colors.size() else Color.WHITE)
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	parent.add_child(instance)
+
+
+func _rebuild_resources() -> void:
+	_dirty_resources = false
+	for child: Node in _resource_root.get_children():
+		child.queue_free()
+	if grid == null:
+		return
+	var cs: float = grid.cell_size * S
+	var per_kind: Dictionary = {}
+	var colors: Dictionary = {}
+	for kind: String in Models3D.TREE_KINDS:
+		per_kind[kind] = [] as Array[Transform3D]
+		colors[kind] = [] as Array[Color]
+	for key: Variant in _trees.keys():
+		var node: ResourceNode = _trees[key] as ResourceNode
+		if node == null or node.is_depleted():
+			continue
+		var kind: String = _tree_kind(node.cell)
+		var ratio: float = clampf(float(node.amount) / maxf(1.0, float(node.initial_amount)), 0.0, 1.0)
+		var scale_value: float = (0.8 + 0.4 * _hash01(node.cell.x, node.cell.y, 17)) * (0.6 + 0.4 * ratio)
+		var basis := Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 19) * TAU).scaled(Vector3.ONE * scale_value)
+		var origin := Vector3(
+			(float(node.cell.x) + 0.5 + (_hash01(node.cell.x, node.cell.y, 23) - 0.5) * 0.5) * cs,
+			0.0,
+			(float(node.cell.y) + 0.5 + (_hash01(node.cell.x, node.cell.y, 29) - 0.5) * 0.5) * cs
+		)
+		(per_kind[kind] as Array[Transform3D]).append(Transform3D(basis, origin))
+		var tone: float = 0.9 + 0.2 * _hash01(node.cell.x, node.cell.y, 31)
+		(colors[kind] as Array[Color]).append(Color(tone, tone, tone))
+	for kind: String in Models3D.TREE_KINDS:
+		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind])
+	var rock_transforms: Array[Transform3D] = []
+	var rock_colors: Array[Color] = []
+	for key: Variant in _stones.keys():
+		var stone: ResourceNode = _stones[key] as ResourceNode
+		if stone == null or stone.is_depleted():
+			continue
+		var ratio_s: float = clampf(float(stone.amount) / maxf(1.0, float(stone.initial_amount)), 0.0, 1.0)
+		var size_s: float = (0.9 + 0.5 * _hash01(stone.cell.x, stone.cell.y, 37)) * (0.55 + 0.45 * ratio_s)
+		var rock_basis := Basis(Vector3.UP, _hash01(stone.cell.x, stone.cell.y, 41) * TAU).scaled(Vector3.ONE * size_s)
+		rock_transforms.append(
+			Transform3D(rock_basis, Vector3((float(stone.cell.x) + 0.5) * cs, 0.0, (float(stone.cell.y) + 0.5) * cs))
+		)
+		rock_colors.append(Color.WHITE)
+	_add_multimesh(_resource_root, Models3D.rock_mesh(), rock_transforms, rock_colors)
+
+
+func _tree_kind(cell: Vector2i) -> String:
+	var roll: float = _hash01(cell.x, cell.y, 43)
+	if roll < 0.42:
+		return "oak"
+	if roll < 0.74:
+		return "pine"
+	if roll < 0.9:
+		return "birch"
+	return "dead"
+
+
+func _rebuild_buildings() -> void:
+	_dirty_buildings = false
+	if grid == null:
+		return
+	var alive: Dictionary = {}
+	for instance: BuildingInstance in _buildings:
+		if instance == null:
+			continue
+		alive[instance.id] = true
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+		if definition == null:
+			continue
+		var signature: String = "%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation]
+		var entry: Dictionary = _building_nodes.get(instance.id, {})
+		if not entry.is_empty() and String(entry["signature"]) == signature:
+			continue
+		if not entry.is_empty():
+			(entry["root"] as Node3D).queue_free()
+		_building_nodes[instance.id] = _make_building_entry(instance, definition, signature)
+	for id: Variant in _building_nodes.keys():
+		if not alive.has(id):
+			(_building_nodes[id]["root"] as Node3D).queue_free()
+			_building_nodes.erase(id)
+
+
+func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
+	var cells: Vector2i = instance.get_footprint(definition)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, cells)
+	var model: Node3D = built["root"] as Node3D
+	var holder := Node3D.new()
+	holder.name = "B%d" % instance.id
+	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
+	holder.position = Vector3(center.x * S, 0.0, center.y * S)
+	holder.add_child(model)
+	if instance.state != GameEnums.BuildingState.COMPLETE:
+		var progress: float = clampf(instance.progress, 0.05, 1.0)
+		model.scale = Vector3(1.0, progress, 1.0)
+		holder.add_child(Models3D.scaffold(cells))
+	_building_root.add_child(holder)
+	return {
+		"root": holder,
+		"signature": signature,
+		"sails": built.get("sails", null),
+		"smoke": built.get("smoke", null),
+		"definition_id": instance.definition_id,
+		"complete": instance.state == GameEnums.BuildingState.COMPLETE,
+	}
+
+
+# --- per-frame ----------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_time += delta
+	if _dirty_terrain:
+		_rebuild_terrain()
+	_resource_cooldown -= delta
+	if _dirty_resources and _resource_cooldown <= 0.0:
+		_resource_cooldown = 0.6
+		_rebuild_resources()
+	if _dirty_buildings:
+		_rebuild_buildings()
+	_animate_buildings()
+	_sync_people(delta)
+	_sync_enemies(delta)
+	_update_ghost()
+
+
+func _animate_buildings() -> void:
+	for id: Variant in _building_nodes.keys():
+		var entry: Dictionary = _building_nodes[id]
+		if not bool(entry["complete"]):
+			continue
+		var working: bool = workplace_system != null and workplace_system.is_working(int(id))
+		var sails: Node3D = entry["sails"] as Node3D
+		if sails != null and working:
+			sails.rotation.z += get_process_delta_time() * 1.4
+		var smoke: Node3D = entry["smoke"] as Node3D
+		if smoke != null:
+			smoke.visible = working
+			if working:
+				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
+				Models3D.animate_smoke(smoke, _time, dusty)
+	# Highlight the selected building.
+	var selected: Dictionary = _building_nodes.get(_selected_building_id, {})
+	if selected.is_empty():
+		_highlight.visible = false
+		return
+	var holder: Node3D = selected["root"] as Node3D
+	var instance: BuildingInstance = building_manager.get_instance(_selected_building_id) if building_manager != null else null
+	if instance == null:
+		_highlight.visible = false
+		return
+	var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+	var cells: Vector2i = instance.get_footprint(definition)
+	_highlight.visible = true
+	_highlight.position = holder.position + Vector3(0, 0.06, 0)
+	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
+	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
+	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+func _sync_people(delta: float) -> void:
+	if population_manager == null:
+		return
+	var seen: Dictionary = {}
+	for node: Villager in population_manager.get_all_nodes():
+		if node.data == null:
+			continue
+		var id: int = node.data.id
+		seen[id] = true
+		var profession: String = node.data.profession_id
+		var rig: Dictionary = _people.get(id, {})
+		if rig.is_empty() or String(rig["profession"]) != profession:
+			if not rig.is_empty():
+				(rig["root"] as Node3D).queue_free()
+			rig = Models3D.build_person(profession, id)
+			rig["profession"] = profession
+			rig["phase"] = 0.0
+			rig["yaw"] = 0.0
+			_people[id] = rig
+			_people_root.add_child(rig["root"] as Node3D)
+		var held: bool = hauling_system != null and hauling_system.get_load_amount(id) > 0
+		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, node.data.activity, delta)
+	for id: Variant in _people.keys():
+		if not seen.has(id):
+			(_people[id]["root"] as Node3D).queue_free()
+			_people.erase(id)
+
+
+func _sync_enemies(delta: float) -> void:
+	if military_system == null:
+		return
+	var seen: Dictionary = {}
+	for id: Variant in military_system.enemies.keys():
+		var raider: Raider = military_system.enemies[id] as Raider
+		if raider == null:
+			continue
+		seen[id] = true
+		var rig: Dictionary = _enemy_people.get(id, {})
+		if rig.is_empty():
+			rig = Models3D.build_person("raider", int(id))
+			rig["profession"] = "raider"
+			rig["phase"] = 0.0
+			rig["yaw"] = 0.0
+			_enemy_people[id] = rig
+			_people_root.add_child(rig["root"] as Node3D)
+		var last: Vector2 = rig.get("last", raider.global_position)
+		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
+		rig["last"] = raider.global_position
+		_pose_person(rig, raider.global_position, velocity, true, false, false, GameEnums.Activity.MOVING, delta)
+	for id: Variant in _enemy_people.keys():
+		if not seen.has(id):
+			(_enemy_people[id]["root"] as Node3D).queue_free()
+			_enemy_people.erase(id)
+
+
+func _pose_person(
+	rig: Dictionary, world_position: Vector2, velocity: Vector2, shown: bool,
+	selected: bool, carrying: bool, activity: int, delta: float
+) -> void:
+	var root: Node3D = rig["root"] as Node3D
+	var target := Vector3(world_position.x * S, 0.0, world_position.y * S)
+	root.position = target
+	root.visible = shown
+	(rig["ring"] as Node3D).visible = selected
+	(rig["sack"] as Node3D).visible = carrying
+	var moving: bool = velocity.length() > 4.0
+	var swing: float = 0.0
+	if moving:
+		rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 10.0, 0.0, 1.0))
+		rig["phase"] = float(rig["phase"]) + delta * 9.0
+		swing = sin(float(rig["phase"])) * 0.75
+	root.rotation.y = float(rig["yaw"])
+	var body: Node3D = rig["body"] as Node3D
+	body.position.y = absf(sin(float(rig["phase"]))) * 0.05 if moving else 0.0
+	(rig["leg_l"] as Node3D).rotation.x = swing
+	(rig["leg_r"] as Node3D).rotation.x = -swing
+	var arm_l: Node3D = rig["arm_l"] as Node3D
+	var arm_r: Node3D = rig["arm_r"] as Node3D
+	if not moving and (activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING):
+		# Chopping or hammering.
+		var strike: float = -0.4 - absf(sin(_time * 6.0 + float(rig["yaw"]))) * 1.5
+		arm_r.rotation.x = strike
+		arm_l.rotation.x = strike * 0.8
+	else:
+		arm_l.rotation.x = -swing * 0.8
+		arm_r.rotation.x = swing * 0.8
+
+
+func _update_ghost() -> void:
+	if placement_manager == null or placement_manager.active_definition_id.is_empty():
+		_ghost.visible = false
+		return
+	var definition: BuildingDefinition = definitions.get(placement_manager.active_definition_id, null) as BuildingDefinition
+	if definition == null:
+		_ghost.visible = false
+		return
+	var cells: Vector2i = placement_manager.footprint
+	var top_left: Vector2 = grid.cell_to_world_top_left(placement_manager.hover_cell)
+	var center: Vector2 = top_left + Vector2(cells) * grid.cell_size * 0.5
+	var height: float = maxf(0.6, float(BUILDING_HEIGHTS.get(definition.id, 2.0)) * 0.75)
+	_ghost.visible = true
+	_ghost.scale = Vector3(float(cells.x) * Models3D.CELL, height, float(cells.y) * Models3D.CELL)
+	_ghost.position = Vector3(center.x * S, height * 0.5, center.y * S)
+	_ghost_material.albedo_color = Color(0.3, 0.9, 0.35, 0.42) if placement_manager.valid else Color(0.95, 0.25, 0.22, 0.45)
+
+
+func _hash01(x: int, y: int, salt: int) -> float:
+	var value: int = (x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)
+	value = (value ^ (value >> 13)) * 1274126177
+	value = value ^ (value >> 16)
+	return float(value & 0xFFFF) / 65535.0

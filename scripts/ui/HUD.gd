@@ -31,6 +31,7 @@ var localization: LocalizationRepository = null
 var workplace_system: WorkplaceSystem = null
 var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
+var view3d_button: Button = null
 var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
@@ -398,6 +399,12 @@ func _build_ui() -> void:
 	_bind_localized(raiders_button, "hud.session.raiders", "Call Raiders")
 	raiders_button.pressed.connect(func() -> void: EventBus.command_spawn_raiders.emit())
 	menu_column.add_child(raiders_button)
+	view3d_button = _make_button("", theme, true)
+	view3d_button.name = "View3DButton"
+	view3d_button.text = "3D View [F3]"
+	view3d_button.custom_minimum_size = Vector2(0, 30)
+	view3d_button.toggled.connect(func(_on: bool) -> void: EventBus.command_toggle_3d.emit())
+	menu_column.add_child(view3d_button)
 	wall_toggle_button = _make_button(
 		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
 	)
@@ -1334,6 +1341,11 @@ func _format_hour(hour: float) -> String:
 func set_workplace_system(system: WorkplaceSystem) -> void:
 	workplace_system = system
 	_update_workplace_panel()
+
+
+func set_view3d_state(enabled: bool) -> void:
+	if view3d_button != null:
+		view3d_button.set_pressed_no_signal(enabled)
 
 
 func set_wall_toggle_state(enabled: bool) -> void:
