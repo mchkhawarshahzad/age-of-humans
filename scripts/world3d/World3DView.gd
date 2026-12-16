@@ -649,6 +649,14 @@ func _build_deposit_formations(cs: float) -> void:
 			var lift: float = 0.0 if ore == "stone" else 0.25 + 0.8 * _hash01(cx, cy, seed_c + 3) * (1.0 - ring * 0.5)
 			var chunk_basis := Basis(Vector3.UP, _hash01(cx, cy, seed_c + 4) * TAU).scaled(Vector3(size_c, size_c * (0.7 + 0.5 * _hash01(cx, cy, seed_c + 5)), size_c))
 			_deposit_piece(batches, 1 + c % 3, chunk_kind if ore != "stone" else "stone", Transform3D(chunk_basis, centre + Vector3(cos(angle) * ring * 0.95, lift, sin(angle) * ring * 0.95)))
+		# Loose rubble scattered around the foot of the formation.
+		for r: int in range(6):
+			var seed_r: int = 400 + r * 7
+			var size_r: float = 0.16 + 0.2 * _hash01(cx, cy, seed_r)
+			var dist_r: float = 1.1 + 0.9 * _hash01(cx, cy, seed_r + 1)
+			var ang_r: float = _hash01(cx, cy, seed_r + 2) * TAU
+			var basis_r := Basis(Vector3.UP, _hash01(cx, cy, seed_r + 3) * TAU).scaled(Vector3(size_r, size_r * 0.7, size_r))
+			_deposit_piece(batches, 1 + r % 3, host, Transform3D(basis_r, centre + Vector3(cos(ang_r) * dist_r, -0.08, sin(ang_r) * dist_r)))
 	for batch_key: String in batches.keys():
 		var parts: PackedStringArray = batch_key.split(":")
 		var group: Array[Transform3D] = batches[batch_key]
