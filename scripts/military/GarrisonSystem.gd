@@ -9,6 +9,8 @@ extends Node
 
 signal garrison_changed(building_id)
 signal bell_changed(active)
+## Emitted only when the player rings the bell (for the sound effect).
+signal bell_rung()
 
 ## Seconds a villager may take to reach shelter before being let in anyway.
 const ARRIVE_TIMEOUT: float = 20.0
@@ -153,6 +155,7 @@ func _worth_resuming(task: VillagerTask) -> bool:
 ## nearest shelter with room; ringing again lets everyone out.
 func ring_bell() -> void:
 	bell_active = not bell_active
+	bell_rung.emit()
 	if bell_active:
 		var sheltered: int = 0
 		var left_out: int = 0

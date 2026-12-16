@@ -422,6 +422,7 @@ func _connect_signals() -> void:
 	garrison_system.setup(building_manager, population_manager, hauling_system, grid)
 	hud.set_garrison_system(garrison_system)
 	defense_system.garrison_system = garrison_system
+	sfx.connect_garrison(garrison_system)
 	EventBus.command_ring_bell.connect(garrison_system.ring_bell)
 	EventBus.command_garrison_release.connect(func(building_id: int, count: int) -> void:
 		garrison_system.release(building_id, count)

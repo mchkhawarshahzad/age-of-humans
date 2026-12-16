@@ -85,6 +85,10 @@ func _process(delta: float) -> void:
 		play("wind", -16.0)
 
 
+func connect_garrison(garrison: GarrisonSystem) -> void:
+	garrison.bell_rung.connect(func() -> void: play("bell", -2.0))
+
+
 func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> void:
 	EventBus.building_completed.connect(func(_id: Variant) -> void: play("thud"))
 	EventBus.resource_gained.connect(func(id: Variant, _amount: Variant, _reason: Variant) -> void:
