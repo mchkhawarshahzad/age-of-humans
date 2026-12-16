@@ -10,6 +10,7 @@ signal soldier_trained(villager_id)
 signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
 signal keep_pillaged(resource_id, amount)
+signal building_breached(building_id)
 
 const SOLDIER_PROFESSION: String = "soldier"
 const CIVILIAN_PROFESSION: String = "woodcutter"
@@ -30,6 +31,7 @@ const RAIDER_SPEED: float = 55.0
 const RAIDER_AGGRO_RANGE: float = 160.0
 const RAID_DISTANCE: float = 520.0
 const LOOT_PER_HIT: int = 6
+const SIEGE_DAMAGE: float = 14.0
 const LOOT_RESOURCES: Array[String] = ["food", "wood", "stone", "iron", "gold"]
 
 var population_manager: PopulationManager = null
@@ -347,13 +349,51 @@ func _tick_enemies(step: float) -> void:
 				damage_villager(victim_id, RAIDER_DAMAGE)
 			continue
 		if to_goal.length() > RAIDER_RANGE:
-			raider.position = _clamp_to_world(
-				raider.position + to_goal.normalized() * RAIDER_SPEED * step
-			)
+			var advance: Vector2 = to_goal.normalized() * RAIDER_SPEED * step
+			var blocker: BuildingInstance = _blocker_on_route(raider.position, advance)
+			if blocker == null:
+				raider.position = _clamp_to_world(raider.position + advance)
+			else:
+				# Walls, towers and gates stop raiders until they are broken down.
+				var slide: Vector2 = _slide_around(raider.position, advance)
+				if slide != Vector2.ZERO:
+					raider.position = _clamp_to_world(raider.position + slide)
+				elif cooldown <= 0.0:
+					_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+					damage_building(blocker.id, SIEGE_DAMAGE)
 		elif victim_id < 0 and cooldown <= 0.0:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+
+
+## The defensive building in the way of a raider's next step, or null.
+func _blocker_on_route(from: Vector2, advance: Vector2) -> BuildingInstance:
+	return building_manager.is_blocking_at(grid.world_to_cell(from + advance.normalized() * 10.0 + advance))
+
+
+## A sideways step along the wall when only one axis is blocked.
+func _slide_around(from: Vector2, advance: Vector2) -> Vector2:
+	for candidate: Vector2 in [Vector2(advance.x, 0.0), Vector2(0.0, advance.y)]:
+		if candidate.length() < 0.01:
+			continue
+		if building_manager.is_blocking_at(grid.world_to_cell(from + candidate.normalized() * 10.0 + candidate)) == null:
+			return candidate
+	return Vector2.ZERO
+
+
+func damage_building(building_id: int, amount: float) -> void:
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance == null:
+		return
+	instance.health = maxf(0.0, instance.health - maxf(0.0, amount))
+	if instance.health > 0.0:
+		return
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	var label: String = definition.display_name if definition != null else instance.definition_id
+	building_manager.remove_building(building_id)
+	building_breached.emit(building_id)
+	EventBus.notify("%s destroyed by raiders!" % label, GameEnums.NotificationKind.ERROR)
 
 
 func _pillage() -> void:

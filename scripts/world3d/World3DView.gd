@@ -807,6 +807,25 @@ func _play_person_animation(player: AnimationPlayer, moving: bool, activity: int
 		player.play(wanted)
 
 
+## Short-lived streak for an arrow fired by a tower.
+func add_tracer(from_position: Vector2, to_position: Vector2) -> void:
+	if not is_active():
+		return
+	var start := Vector3(from_position.x * S, 5.5, from_position.y * S)
+	var end := Vector3(to_position.x * S, 1.2, to_position.y * S)
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.06, 0.06, start.distance_to(end))
+	mesh_instance.mesh = box
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.92, 0.6)
+	mesh_instance.material_override = material
+	add_child(mesh_instance)
+	mesh_instance.look_at_from_position((start + end) * 0.5, end, Vector3.UP)
+	get_tree().create_timer(0.18).timeout.connect(mesh_instance.queue_free)
+
+
 func _update_ghost() -> void:
 	if placement_manager == null or placement_manager.active_definition_id.is_empty():
 		_ghost.visible = false

@@ -24,6 +24,7 @@ var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
+var defense_system: DefenseSystem = null
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var weather_view: WeatherView = null
@@ -252,6 +253,8 @@ func _build_systems() -> void:
 		grid
 	)
 	military_system.soldier_trained.connect(_on_soldier_trained)
+	defense_system = DefenseSystem.new()
+	defense_system.setup(building_manager, military_system, resource_manager, grid)
 	raid_system = RaidSystem.new()
 	raid_system.setup(config, military_system, population_manager, resource_manager)
 	military_system.enemy_killed.connect(_on_enemy_killed)
@@ -291,6 +294,10 @@ func _build_systems() -> void:
 	hud.set_workplace_system(workplace_system)
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
+	hud.set_defense_system(defense_system)
+	defense_system.shot_fired.connect(func(from_pos: Vector2, to_pos: Vector2) -> void:
+		if view3d != null:
+			view3d.add_tracer(from_pos, to_pos))
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
@@ -336,6 +343,7 @@ func _connect_signals() -> void:
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	EventBus.command_demolish.connect(_on_demolish)
+	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_toggle_3d.connect(func() -> void: set_view_3d(not view3d.is_active()))
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_select_idle.connect(_on_select_idle)
@@ -352,6 +360,7 @@ func start_new_game(seed_value: int) -> bool:
 	selection_controller.clear_selection()
 	population_manager.clear()
 	military_system.clear()
+	defense_system.reset()
 	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
@@ -405,6 +414,7 @@ func _on_simulation_tick(step: float) -> void:
 	hauling_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	military_system.on_simulation_tick(step)
+	defense_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
 	hud.refresh()
 
@@ -611,6 +621,15 @@ func _on_demolish(building_id: int) -> bool:
 	EventBus.notify("Building demolished.", GameEnums.NotificationKind.INFO)
 	hud.refresh()
 	return true
+
+
+func _on_repair(building_id: int) -> void:
+	var result: Dictionary = defense_system.repair(building_id)
+	if bool(result.get("ok", false)):
+		EventBus.notify("Repairs finished.", GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+	hud.refresh()
 
 
 func _on_train_villager() -> bool:

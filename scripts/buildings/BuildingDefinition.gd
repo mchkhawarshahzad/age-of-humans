@@ -18,6 +18,12 @@ extends Resource
 # ("materials", "food", "goods"); see ResourceManager.STORAGE_GROUPS.
 @export var storage_capacity: Dictionary = {}
 @export var description: String = ""
+## Combat: structure points, tower fire, and whether friendly villagers can walk through.
+@export var max_health: float = 100.0
+@export var attack_range: float = 0.0
+@export var attack_damage: float = 0.0
+@export var attack_cooldown: float = 1.2
+@export var passable: bool = false
 
 
 static func from_dictionary(data: Dictionary) -> BuildingDefinition:
@@ -32,6 +38,11 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.housing_capacity = maxi(0, int(data.get("housing_capacity", 0)))
 	definition.buildable = bool(data.get("buildable", false))
 	definition.description = String(data.get("description", ""))
+	definition.max_health = maxf(1.0, float(data.get("max_health", 100.0)))
+	definition.attack_range = maxf(0.0, float(data.get("attack_range", 0.0)))
+	definition.attack_damage = maxf(0.0, float(data.get("attack_damage", 0.0)))
+	definition.attack_cooldown = maxf(0.1, float(data.get("attack_cooldown", 1.2)))
+	definition.passable = bool(data.get("passable", false))
 	var raw_storage: Variant = data.get("storage", {})
 	if typeof(raw_storage) == TYPE_DICTIONARY:
 		var storage_data: Dictionary = raw_storage

@@ -252,7 +252,8 @@
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
-    "description": "A one-cell defensive segment; repeat placement stays active."
+    "description": "A one-cell defensive segment; repeat placement stays active. Raiders must break through it.",
+    "max_health": 150.0
   },
   {
     "id": "mill",
@@ -389,5 +390,55 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "Building-linked gold extraction workplace."
+  },
+  {
+    "id": "tower",
+    "display_name": "Watch Tower",
+    "category": "defense",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 50
+    },
+    "construction_time": 10.0,
+    "required_workers": 2,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Archers shoot raiders within range. Place it along your walls.",
+    "max_health": 320.0,
+    "attack_range": 260.0,
+    "attack_damage": 9.0,
+    "attack_cooldown": 1.2
+  },
+  {
+    "id": "gate",
+    "display_name": "Gate",
+    "category": "defense",
+    "footprint": [
+      2,
+      1
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 6
+    },
+    "construction_time": 4.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Your villagers walk through it; raiders must smash it. Weaker than a wall.",
+    "max_health": 90.0,
+    "passable": true
   }
 ]

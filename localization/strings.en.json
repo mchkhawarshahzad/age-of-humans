@@ -74,6 +74,8 @@
     "building.smithy": "Blacksmith",
     "building.market": "Market Stall",
     "building.wall": "Wall Segment",
+    "building.tower": "Watch Tower",
+    "building.gate": "Gate",
     "resource.wood": "Wood",
     "resource.stone": "Stone",
     "resource.iron": "Iron",

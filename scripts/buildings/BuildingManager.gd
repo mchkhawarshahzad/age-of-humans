@@ -121,9 +121,11 @@ func add_building(
 	instance.costs_deducted = costs_deducted
 	instance.progress = clampf(progress, 0.0, 1.0)
 	instance.completion_emitted = state == GameEnums.BuildingState.COMPLETE
+	instance.health = definition.max_health
 	if not grid.occupy_footprint(origin, footprint, instance.id):
 		return null
-	navigation.mark_footprint(origin, footprint, true)
+	if not definition.passable:
+		navigation.mark_footprint(origin, footprint, true)
 	_create_obstacle(instance, footprint)
 	instances[instance.id] = instance
 	_refresh_view()
@@ -194,6 +196,17 @@ func assign_workers(building_id: int, worker_ids: Array[int]) -> bool:
 	instance.assigned_workers = worker_ids.duplicate()
 	_refresh_view()
 	return true
+
+
+## True for finished defensive structures that raiders cannot walk through.
+func is_blocking_at(cell: Vector2i) -> BuildingInstance:
+	var instance: BuildingInstance = get_at_cell(cell)
+	if instance == null or not instance.is_complete():
+		return null
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	if definition == null or definition.category != "defense":
+		return null
+	return instance
 
 
 func get_instance(building_id: int) -> BuildingInstance:

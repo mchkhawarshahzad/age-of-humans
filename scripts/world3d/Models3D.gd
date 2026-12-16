@@ -416,6 +416,10 @@ static func build_building(definition_id: String, cells: Vector2i) -> Dictionary
 			_orchard(st, width, depth)
 		"wall":
 			_wall_piece(st, width, depth)
+		"tower":
+			_tower(st, width, depth)
+		"gate":
+			_gate(st, width, depth)
 		_:
 			_cottage(st, width, depth, Color("#c8b890"), Color("#7a5a3a"))
 	root.add_child(mesh_instance(LowPoly.finish(st)))
@@ -623,6 +627,38 @@ static func _orchard(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(w * 0.4, 0.2, d * 0.42), Vector3(0.6, 0.4, 0.5), Color("#9a7a4a"))
 	for i: int in range(3):
 		LowPoly.sphere(st, Vector3(w * 0.4 - 0.15 + float(i) * 0.15, 0.45, d * 0.42), 0.09, Color("#c8322a"), Vector3.ONE, 3, 5)
+
+
+static func _tower(st: SurfaceTool, w: float, d: float) -> void:
+	var radius: float = minf(w, d) * 0.38
+	LowPoly.cylinder(st, Vector3.ZERO, radius * 1.08, 0.6, 10, Color("#7d786f"))
+	LowPoly.cylinder(st, Vector3(0, 0.6, 0), radius, 5.2, 10, Color("#a39d8e"), Transform3D.IDENTITY, radius * 0.9)
+	LowPoly.cylinder(st, Vector3(0, 5.8, 0), radius * 1.18, 0.5, 10, Color("#8f8a7e"))
+	for i: int in range(8):
+		var angle: float = float(i) * TAU / 8.0
+		LowPoly.box(st, Vector3(cos(angle) * radius * 1.05, 6.6, sin(angle) * radius * 1.05), Vector3(0.45, 0.8, 0.45), Color("#a39d8e"))
+	LowPoly.cone(st, Vector3(0, 6.3, 0), radius * 0.95, 1.5, 10, Color("#8a3b2b"))
+	LowPoly.box(st, Vector3(0, 3.2, radius * 0.9), Vector3(0.22, 0.9, 0.12), Color("#1c1813"))
+	LowPoly.box(st, Vector3(0, 0.9, radius * 0.95), Vector3(0.9, 1.6, 0.12), Color("#4a3524"))
+
+
+static func _gate(st: SurfaceTool, w: float, d: float) -> void:
+	var along_x: bool = w >= d
+	var length: float = maxf(w, d)
+	var thick: float = minf(w, d) * 0.9
+	for side: float in [-1.0, 1.0]:
+		var pos: Vector3 = Vector3(side * length * 0.38, 1.9, 0) if along_x else Vector3(0, 1.9, side * length * 0.38)
+		var size: Vector3 = Vector3(length * 0.24, 3.8, thick) if along_x else Vector3(thick, 3.8, length * 0.24)
+		LowPoly.box(st, pos, size, Color("#a39d8e"))
+		LowPoly.box(st, pos + Vector3(0, 2.0, 0), size * Vector3(1.1, 0.12, 1.1), Color("#8f8a7e"))
+	var lintel_size: Vector3 = Vector3(length * 0.98, 0.7, thick) if along_x else Vector3(thick, 0.7, length * 0.98)
+	LowPoly.box(st, Vector3(0, 3.25, 0), lintel_size, Color("#8f8a7e"))
+	var door_size: Vector3 = Vector3(length * 0.5, 2.6, 0.18) if along_x else Vector3(0.18, 2.6, length * 0.5)
+	LowPoly.box(st, Vector3(0, 1.3, 0), door_size, Color("#6b4a2e"))
+	for i: int in range(3):
+		var offset: float = (float(i) - 1.0) * length * 0.16
+		var rib: Vector3 = Vector3(0.1, 2.6, 0.22) if along_x else Vector3(0.22, 2.6, 0.1)
+		LowPoly.box(st, Vector3(offset, 1.3, 0) if along_x else Vector3(0, 1.3, offset), rib, Color("#3a2c20"))
 
 
 static func _wall_piece(st: SurfaceTool, w: float, d: float) -> void:

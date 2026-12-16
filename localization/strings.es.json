@@ -74,6 +74,8 @@
     "building.smithy": "Herrería",
     "building.market": "Puesto de mercado",
     "building.wall": "Tramo de muralla",
+    "building.tower": "Torre de vigía",
+    "building.gate": "Puerta",
     "resource.wood": "Madera",
     "resource.stone": "Piedra",
     "resource.iron": "Hierro",

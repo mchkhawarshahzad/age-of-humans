@@ -59,6 +59,8 @@ var building_card: PanelContainer = null
 var building_card_title: Label = null
 var building_hint_label: Label = null
 var demolish_button: Button = null
+var repair_button: Button = null
+var defense_system: DefenseSystem = null
 var unassign_button: Button = null
 var placement_panel: PanelContainer = null
 var military_system: MilitarySystem = null
@@ -539,6 +541,13 @@ func _build_ui() -> void:
 	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unassign_button.pressed.connect(Callable(self, "_on_unassign_workers"))
 	card_buttons.add_child(unassign_button)
+	repair_button = Button.new()
+	repair_button.name = "RepairButton"
+	repair_button.theme = theme
+	repair_button.text = "Repair"
+	repair_button.visible = false
+	repair_button.pressed.connect(func() -> void: EventBus.command_repair.emit(_selected_building_id))
+	card_buttons.add_child(repair_button)
 	demolish_button = Button.new()
 	_bind_localized(demolish_button, "hud.building.demolish", "Demolish")
 	demolish_button.theme = theme
@@ -1212,6 +1221,10 @@ func _update_kingdom_panel() -> void:
 	kingdom_label.text = "\n".join(lines)
 
 
+func set_defense_system(system: DefenseSystem) -> void:
+	defense_system = system
+
+
 func set_growth_system(system: GrowthSystem) -> void:
 	growth_system = system
 
@@ -1277,6 +1290,14 @@ func _update_building_card() -> void:
 		hint += localization.translate(
 			"hud.card.hint.train", "Right-click with villagers selected to train soldiers."
 		)
+	elif definition != null and definition.category == "defense":
+		hint = "Health: %d / %d" % [roundi(instance.health), roundi(definition.max_health)]
+		if definition.attack_damage > 0.0:
+			hint += "\nShoots raiders within %d cells." % roundi(definition.attack_range / grid.cell_size)
+		elif definition.passable:
+			hint += "\nVillagers pass through; raiders must break it."
+		else:
+			hint += "\nRaiders must break through it."
 	elif is_workplace:
 		hint = localization.translate(
 			"hud.card.hint.work", "Right-click with villagers selected to assign workers."
@@ -1292,6 +1313,11 @@ func _update_building_card() -> void:
 			. replace("{cost}", str(growth_system.train_food_cost))
 		)
 	demolish_button.visible = instance.definition_id != "keep"
+	repair_button.visible = false
+	if defense_system != null and instance.is_complete():
+		var repair_stone: int = defense_system.repair_cost(instance)
+		repair_button.visible = repair_stone > 0
+		repair_button.text = "Repair (%d stone)" % repair_stone
 	granary_box.visible = instance.definition_id == "granary" and instance.is_complete()
 	keep_box.visible = instance.definition_id == "keep" and instance.is_complete()
 	_update_card_sections()

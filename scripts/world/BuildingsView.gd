@@ -230,6 +230,10 @@ func _draw() -> void:
 				_draw_mill(rect)
 			elif definition.id == "barracks":
 				_draw_barracks(rect)
+			elif definition.id == "tower":
+				_draw_tower(rect)
+			elif definition.id == "gate":
+				_draw_gate(rect)
 			else:
 				_draw_building(rect, base_color)
 		if instance.is_complete() and ANIMATED_WORKPLACES.has(definition.id) and _is_working(instance):
@@ -489,6 +493,41 @@ func _draw_barracks(rect: Rect2) -> void:
 	var rack: Vector2 = Vector2(base.end.x - 12.0, base.end.y - 6.0)
 	draw_line(rack, rack + Vector2(-8, -16), Color("#6b4a2e"), 2.0)
 	draw_line(rack + Vector2(-8, 0), rack + Vector2(0, -16), Color("#6b4a2e"), 2.0)
+
+
+func _draw_tower(rect: Rect2) -> void:
+	# Round stone tower with a crenellated top and an arrow slit.
+	var center: Vector2 = rect.get_center()
+	var radius: float = minf(rect.size.x, rect.size.y) * 0.42
+	draw_circle(center, radius + 2.0, Color("#2f2a26"))
+	draw_circle(center, radius, Color("#9a958a"))
+	draw_circle(center, radius * 0.72, Color("#7d786f"))
+	for i: int in range(8):
+		var angle: float = float(i) * TAU / 8.0
+		draw_rect(Rect2(center + Vector2.from_angle(angle) * radius * 0.86 - Vector2(3, 3), Vector2(6, 6)), Color("#b3ad9f"))
+	draw_rect(Rect2(center - Vector2(1.5, 7), Vector2(3, 12)), Color("#1c1813"))
+
+
+func _draw_gate(rect: Rect2) -> void:
+	# Two stone posts with a timber door between them.
+	var base: Rect2 = rect.grow(-2.0)
+	draw_rect(base, Color("#2f2a26"))
+	var horizontal: bool = rect.size.x >= rect.size.y
+	var post: float = minf(rect.size.x, rect.size.y) * 0.5
+	var door: Rect2 = base.grow(-3.0)
+	if horizontal:
+		door = Rect2(base.position + Vector2(post * 0.6, 3), Vector2(base.size.x - post * 1.2, base.size.y - 6))
+	else:
+		door = Rect2(base.position + Vector2(3, post * 0.6), Vector2(base.size.x - 6, base.size.y - post * 1.2))
+	draw_rect(base.grow(-2.0), Color("#a29b88"))
+	draw_rect(door, Color("#6b4a2e"))
+	for i: int in range(1, 4):
+		if horizontal:
+			var x: float = door.position.x + door.size.x * float(i) / 4.0
+			draw_line(Vector2(x, door.position.y), Vector2(x, door.end.y), Color("#3a2c20"), 1.5)
+		else:
+			var y: float = door.position.y + door.size.y * float(i) / 4.0
+			draw_line(Vector2(door.position.x, y), Vector2(door.end.x, y), Color("#3a2c20"), 1.5)
 
 
 func _draw_building(rect: Rect2, base_color: Color) -> void:
