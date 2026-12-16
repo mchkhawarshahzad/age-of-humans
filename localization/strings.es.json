@@ -314,6 +314,7 @@
     "msg.Raiders approach from the north-west!": "¡Los asaltantes se acercan desde el noroeste!",
     "msg.Raiders approach from the north!": "¡Los asaltantes se acercan desde el norte!",
     "msg.Raiders approach from the north-east!": "¡Los asaltantes se acercan desde el noreste!",
-    "advisor.farms": "Nadie produce comida todavía. Construya una Granja, Cabaña de Caza o de Pesca, y luego un Molino y una Panadería."
+    "advisor.farms": "Nadie produce comida todavía. Construya una Granja, Cabaña de Caza o de Pesca, y luego un Molino y una Panadería.",
+    "hud.food.demand": "Se consumen unas {rate} raciones al día; las reservas duran {days} días."
   }
 }

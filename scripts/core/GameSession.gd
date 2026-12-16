@@ -320,6 +320,7 @@ func _build_systems() -> void:
 	hud.set_growth_system(growth_system)
 	hud.set_defense_system(defense_system)
 	hud.set_ending_system(ending_system)
+	hud.set_subsistence_system(subsistence_system)
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)

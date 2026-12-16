@@ -52,6 +52,14 @@ func set_food_rate(rations_per_villager_per_day: float) -> float:
 	return previous
 
 
+## Rations the settlement eats per day at the current population and season.
+func daily_demand() -> float:
+	if population_manager == null or season_manager == null:
+		return 0.0
+	var count: int = int(population_manager.call("get_population_count"))
+	return float(count) * _food_per_villager * season_manager.get_modifier("food_consumption", 1.0) * ration_factor
+
+
 func on_day_passed(day: int, season_id: String, year: int) -> void:
 	if resource_manager == null or population_manager == null or season_manager == null:
 		return

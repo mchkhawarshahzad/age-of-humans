@@ -62,6 +62,7 @@ var menu_button: Button = null
 var banner_label: Label = null
 var top_labels: Dictionary = {}
 var top_icons: Dictionary = {}
+var subsistence_system: SubsistenceSystem = null
 const ICON_KEYS: Array[String] = ["population", "wood", "stone", "food", "iron", "gold"]
 const ICON_KEYS_ORDER: Array[String] = ["food", "wood", "stone", "iron", "gold", "population"]
 var portrait: PortraitView = null
@@ -1223,6 +1224,10 @@ func _update_top_bar() -> void:
 		var group: String = ResourceManager.storage_group_of(key)
 		var capacity: int = resource_manager.get_group_capacity(group)
 		var label: Label = top_labels[key] as Label
+		if key == "food" and subsistence_system != null:
+			var demand: float = subsistence_system.daily_demand()
+			if demand > 0.0:
+				title += "\n" + localization.translate("hud.food.demand", "Eating about {rate} per day; stores last {days} days.").replace("{rate}", "%.1f" % demand).replace("{days}", "%.0f" % (float(shown) / demand))
 		if capacity < 0:
 			_set_resource_tooltip(key, title)
 			label.add_theme_color_override("font_color", ThemeFactory.INK)
@@ -1625,6 +1630,10 @@ func _update_idle_button() -> void:
 		return
 	var count: int = population_manager.get_idle_ids().size()
 	idle_button.text = localization.translate("hud.idle", "Idle: {count}").replace("{count}", str(count))
+
+
+func set_subsistence_system(system: SubsistenceSystem) -> void:
+	subsistence_system = system
 
 
 func set_military_system(system: MilitarySystem) -> void:
