@@ -196,6 +196,8 @@
     "profession.fisherman": "Fisherman",
     "workplace.fish_catch": "Fishing Hut",
     "resource.fish": "Fish",
-    "placement.reason.shore": "A fishing hut must stand on the shore, touching water."
+    "placement.reason.shore": "A fishing hut must stand on the shore, touching water.",
+    "building.pasture": "Cattle Pasture",
+    "workplace.cattle_meat": "Cattle Pasture"
   }
 }

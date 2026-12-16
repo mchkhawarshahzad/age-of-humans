@@ -463,5 +463,27 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "Fishermen cast nets from the shore. Must touch water."
+  },
+  {
+    "id": "pasture",
+    "display_name": "Cattle Pasture",
+    "category": "agriculture",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 0
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Herders keep cows and horses and deliver meat. Idle in winter."
   }
 ]

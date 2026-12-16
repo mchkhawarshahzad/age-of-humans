@@ -705,6 +705,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_orchard(st, width, depth)
 		"fishing_hut":
 			_fishing_hut(st, width, depth)
+		"pasture":
+			_pasture(st, width, depth)
 		"wall":
 			_wall_piece(st, width, depth, level)
 		"tower":
@@ -716,6 +718,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 	root.add_child(mesh_instance(LowPoly.finish(st)))
 	if definition_id == "sheep_pen":
 		_add_pen_animals(root, width, depth)
+	elif definition_id == "pasture":
+		_add_pasture_animals(root, width, depth)
 	elif definition_id == "fishing_hut":
 		var boat: Node3D = prop_fit("Boat", 2.3)
 		if boat != null:
@@ -730,6 +734,42 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		result["smoke"] = smoke
 	result["root"] = root
 	return result
+
+
+static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), Color("#5f9a3f"))
+	_fence_ring(st, w * 0.96, d * 0.96, 0.9, Color("#7d5c38"))
+	# Water trough and a hay stack.
+	LowPoly.box(st, Vector3(-w * 0.32, 0.2, -d * 0.36), Vector3(1.0, 0.4, 0.4), Color("#6e4a2a"))
+	LowPoly.box(st, Vector3(-w * 0.32, 0.38, -d * 0.36), Vector3(0.84, 0.06, 0.26), Color("#3f7a96"))
+	LowPoly.sphere(st, Vector3(w * 0.34, 0.45, -d * 0.34), 0.7, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
+	if prop_exists("Cow"):
+		return
+	for spot: Vector2 in [Vector2(-0.2, 0.05), Vector2(0.2, 0.2), Vector2(0.0, -0.15)]:
+		var p := Vector3(spot.x * w, 0.0, spot.y * d)
+		LowPoly.box(st, p + Vector3(0, 0.6, 0), Vector3(1.3, 0.7, 0.6), Color("#f1ede0"))
+		LowPoly.box(st, p + Vector3(0.75, 0.8, 0), Vector3(0.4, 0.4, 0.4), Color("#3a2f2a"))
+		for lx: float in [-0.5, 0.5]:
+			for lz: float in [-0.2, 0.2]:
+				LowPoly.box(st, p + Vector3(lx, 0.12, lz), Vector3(0.12, 0.3, 0.12), Color("#3a2f2a"))
+
+
+static func _add_pasture_animals(root: Node3D, w: float, d: float) -> void:
+	if not prop_exists("Cow"):
+		return
+	var spots: Array = [
+		["Cow", Vector2(-0.2, 0.05), 1.7, 0.3], ["Cow", Vector2(0.2, 0.22), 1.7, 2.4],
+		["Horse", Vector2(0.05, -0.18), 1.9, 4.2], ["Cow", Vector2(-0.12, 0.3), 1.6, 5.5],
+	]
+	for spot: Array in spots:
+		var animal: Node3D = prop_fit(String(spot[0]), float(spot[2]))
+		if animal == null:
+			continue
+		var at: Vector2 = spot[1]
+		animal.position = Vector3(at.x * w, 0.04, at.y * d)
+		animal.rotation.y = float(spot[3])
+		root.add_child(animal)
+		play_any(animal, ["eat", "idle"])
 
 
 static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:

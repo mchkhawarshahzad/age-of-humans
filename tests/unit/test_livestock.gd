@@ -14,7 +14,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	resources.credit("apples", 4, "test:apples")
 	a.equal(resources.get_ration_total(), base + 14, "meat and apples count as rations")
 
-	for id: String in ["sheep_pen", "orchard", "gold_mine"]:
+	for id: String in ["sheep_pen", "orchard", "gold_mine", "pasture", "fishing_hut"]:
 		var definition: BuildingDefinition = session.building_manager.get_definition(id)
 		a.check(definition != null and definition.buildable, "%s can be built" % id)
 

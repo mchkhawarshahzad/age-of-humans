@@ -190,6 +190,23 @@
       "shift_start_hour": 0.0,
       "shift_end_hour": 24.0,
       "enabled": true
+    },
+    {
+      "id": "cattle_meat",
+      "display_name": "Cattle Pasture",
+      "building_id": "pasture",
+      "profession_id": "shepherd",
+      "source_kind": "",
+      "season_modifier": "agriculture",
+      "inputs": {},
+      "output_id": "meat",
+      "yield_amount": 6,
+      "cycle_seconds": 12.0,
+      "work_rate": 1.0,
+      "max_workers": 3,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
+      "enabled": true
     }
   ]
 }

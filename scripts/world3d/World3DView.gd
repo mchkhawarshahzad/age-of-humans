@@ -13,7 +13,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
-	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "wall": 3.2,
+	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "pasture": 0.9, "wall": 3.2,
 }
 
 var camera: Camera3D = null

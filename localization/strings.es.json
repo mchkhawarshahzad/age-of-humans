@@ -196,6 +196,8 @@
     "profession.fisherman": "Pescador",
     "workplace.fish_catch": "Cabaña de pesca",
     "resource.fish": "Pescado",
-    "placement.reason.shore": "La cabaña de pesca debe estar en la orilla, junto al agua."
+    "placement.reason.shore": "La cabaña de pesca debe estar en la orilla, junto al agua.",
+    "building.pasture": "Pastizal de ganado",
+    "workplace.cattle_meat": "Pastizal de ganado"
   }
 }
