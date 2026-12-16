@@ -12,6 +12,8 @@ var initial_amount: int = 0
 var harvest_count: int = 0
 ## A regrown young tree: it never blocks building and is cleared by it.
 var sapling: bool = false
+## Seconds a felled tree's stump has stood (runtime only).
+var stump_time: float = 0.0
 
 
 static func create_tree(at_cell: Vector2i, wood_amount: int) -> ResourceNode:

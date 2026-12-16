@@ -297,6 +297,30 @@ func regrow_trees(chance: float, rng: RandomNumberGenerator) -> int:
 	return sprouted
 
 
+## Stumps rot away after `lifetime` seconds so the ground is clear again;
+## now and then one sprouts as a sapling instead. Returns how many changed.
+func decay_stumps(step: float, rng: RandomNumberGenerator, lifetime: float = 30.0) -> int:
+	var changed: int = 0
+	for key: Variant in trees.keys():
+		var node: ResourceNode = trees[key] as ResourceNode
+		if node == null or not node.is_depleted() or node.sapling:
+			continue
+		node.stump_time += step
+		if node.stump_time < lifetime:
+			continue
+		if rng.randf() < 0.25:
+			node.amount = maxi(1, node.initial_amount / 3)
+			node.harvest_count = 0
+			node.sapling = true
+			node.stump_time = 0.0
+		else:
+			trees.erase(key)
+		changed += 1
+	if changed > 0:
+		_refresh_views()
+	return changed
+
+
 func _refresh_views() -> void:
 	if view == null:
 		return

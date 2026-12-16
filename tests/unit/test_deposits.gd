@@ -67,6 +67,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(tree.is_depleted() and not tree.sapling, "building uproots a sapling")
 	world.regrow_trees(1.0, rng)
 	a.check(not tree.is_depleted() and tree.amount < tree.initial_amount, "a stump regrows as a sapling")
+	var stump: ResourceNode = world.get_all_trees()[1]
+	world.harvest_tree(stump.cell, 9999)
+	var decay_rng := RandomNumberGenerator.new()
+	decay_rng.seed = 3
+	world.decay_stumps(10.0, decay_rng)
+	a.check(world.has_tree(stump.cell), "a fresh stump still stands")
+	world.decay_stumps(25.0, decay_rng)
+	a.check(not world.has_tree(stump.cell) or world.get_tree_node(stump.cell).sapling, "an old stump rots away")
 	var state: Dictionary = world.serialize()
 	world.restore(state)
 	var again: ResourceNode = world.get_tree_node(tree.cell)

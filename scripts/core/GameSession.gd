@@ -504,6 +504,7 @@ func _on_simulation_tick(step: float) -> void:
 	calendar_manager.on_simulation_tick(step)
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
+	world_manager.decay_stumps(step, _regrow_rng)
 	hauling_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	military_system.on_simulation_tick(step)
