@@ -18,6 +18,7 @@ var _column: VBoxContainer = null
 var _theme: Theme = null
 var _difficulty: OptionButton = null
 var _seed_edit: LineEdit = null
+var _opponent: OptionButton = null
 
 
 func setup(game_session: Node) -> void:
@@ -170,6 +171,17 @@ func _build_skirmish() -> void:
 	_difficulty.select(1)
 	row.add_child(_difficulty)
 	_column.add_child(row)
+	var opponent_row := HBoxContainer.new()
+	var opponent_label := Label.new()
+	opponent_label.text = _t("menu.opponent", "Opponent")
+	opponent_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	opponent_row.add_child(opponent_label)
+	_opponent = OptionButton.new()
+	_opponent.theme = _theme
+	_opponent.add_item(_t("menu.opponent.waves", "Raid waves"))
+	_opponent.add_item(_t("menu.opponent.rival", "Rival lord (vs AI)"))
+	opponent_row.add_child(_opponent)
+	_column.add_child(opponent_row)
 	var seed_row := HBoxContainer.new()
 	var seed_label := Label.new()
 	seed_label.text = _t("menu.seed", "Map seed")
@@ -277,6 +289,13 @@ func _on_start_skirmish() -> void:
 		seed_value = absi(int(typed))
 	var level: int = _difficulty.selected if _difficulty != null else 1
 	_was_paused = false
+	var versus_ai: bool = _opponent != null and _opponent.selected == 1
+	if versus_ai:
+		if session.start_rival_game(seed_value, level):
+			close()
+		else:
+			_was_paused = true
+		return
 	if GameManager.start_new_game(seed_value):
 		session.raid_system.set_difficulty(level)
 		if session.has_method("_offer_granary"):

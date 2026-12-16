@@ -1081,6 +1081,14 @@ func _sync_enemies(delta: float) -> void:
 			continue
 		seen[id] = true
 		var rig: Dictionary = _enemy_people.get(id, {})
+		if raider.kind == "fort":
+			if rig.is_empty():
+				rig = Models3D.build_fort()
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			_update_bar(rig, true, raider.health / maxf(1.0, raider.max_health))
+			continue
 		if rig.is_empty() and raider.kind == "wolf":
 			rig = Models3D.build_wolf()
 			if not rig.is_empty():

@@ -27,6 +27,7 @@ var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
+var rival_lord: RivalLord = null
 var healing_system: HealingSystem = null
 var stats_history := StatsHistory.new()
 var settlement_rank := SettlementRank.new()
@@ -320,6 +321,8 @@ func _build_systems() -> void:
 	defense_system.research = research_system
 	ending_system = EndingSystem.new()
 	ending_system.setup(config, raid_system, population_manager, military_system)
+	rival_lord = RivalLord.new()
+	rival_lord.setup(military_system, ending_system)
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	military_system.villager_killed.connect(_on_villager_killed)
 
@@ -446,7 +449,10 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
-	EventBus.command_show_status.connect(func() -> void: EventBus.notify(status_text(), GameEnums.NotificationKind.INFO))
+	EventBus.command_show_status.connect(func() -> void:
+		EventBus.notify(status_text(), GameEnums.NotificationKind.INFO)
+		if rival_lord.active:
+			EventBus.notify(rival_status_text(), GameEnums.NotificationKind.WARNING))
 	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
 	EventBus.command_cycle_difficulty.connect(func() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
@@ -455,6 +461,7 @@ func _connect_signals() -> void:
 	military_system.enemy_killed.connect(func(_id: int) -> void: enemies_defeated += 1)
 	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)
 	calendar_manager.day_passed.connect(healing_system.on_day_passed)
+	calendar_manager.day_passed.connect(rival_lord.on_day_passed)
 	EventBus.command_toggle_auto_repair.connect(func() -> void:
 		auto_repair = not auto_repair
 		EventBus.notify("Auto-repair: ON." if auto_repair else "Auto-repair: OFF.", GameEnums.NotificationKind.INFO))
@@ -544,9 +551,12 @@ func start_new_game(seed_value: int) -> bool:
 	workplace_system.reset_state()
 	growth_system.reset()
 	raid_system.reset()
+	raid_system.enabled = config.get_bool("raids.enabled", true)
+	rival_lord.reset()
 	research_system.reset()
 	building_manager.health_bonus = 0.0
 	ending_system.reset()
+	ending_system.rival_mode = false
 	weather_system.reset(seed_value)
 	popularity_system.reset()
 	advisor_system.reset()
@@ -656,6 +666,33 @@ func _on_speed_selected(speed: float) -> void:
 	SimulationManager.set_speed(speed)
 
 
+## Skirmish against a computer-controlled rival lord: its fortress stands in the
+## far corner of the map, raid waves are off, and destroying the fortress wins.
+func start_rival_game(seed_value: int, level: int) -> bool:
+	if not GameManager.start_new_game(seed_value):
+		return false
+	raid_system.set_difficulty(level)
+	var keep: Vector2 = military_system.get_keep_position()
+	var bounds: Rect2 = grid.world_bounds()
+	var corner: Vector2 = bounds.position + bounds.size * 0.14
+	if keep.x < bounds.get_center().x:
+		corner.x = bounds.end.x - bounds.size.x * 0.14
+	if keep.y < bounds.get_center().y:
+		corner.y = bounds.end.y - bounds.size.y * 0.14
+	var site: Vector2 = navigation.get_nearest_walkable_world(corner)
+	if not rival_lord.start(site, level):
+		return false
+	raid_system.enabled = false
+	EventBus.notify("A rival lord has built a stronghold to the %s. Destroy it to win, and hold off his armies." % _compass_word(site - keep), GameEnums.NotificationKind.WARNING)
+	return true
+
+
+func _compass_word(offset: Vector2) -> String:
+	var angle: float = fposmod(rad_to_deg(offset.angle()) + 360.0, 360.0)
+	var names: Array[String] = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	return names[int(round(angle / 45.0)) % 8]
+
+
 func _on_new_game() -> void:
 	GameManager.start_new_game(int(Time.get_unix_time_from_system()))
 	_offer_granary()
@@ -716,6 +753,15 @@ func worn_defences() -> int:
 		if instance.health < building_manager.max_health_of(instance.definition_id) * 0.4:
 			worn += 1
 	return worn
+
+
+## Extra status line while a rival lord exists.
+func rival_status_text() -> String:
+	if not rival_lord.active:
+		return ""
+	return "Rival lord: next attack in %d days with about %d fighters. Stronghold: %s." % [
+		rival_lord.days_until_attack(), rival_lord.planned_army(),
+		_compass_word(rival_lord.fort_position - military_system.get_keep_position())]
 
 
 ## One-line overview for the V key.
@@ -1184,7 +1230,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1264,6 +1310,9 @@ func restore_state(state: Dictionary) -> bool:
 	var popularity_state: Variant = state.get("popularity", {})
 	if typeof(popularity_state) == TYPE_DICTIONARY:
 		popularity_system.restore(popularity_state)
+	rival_lord.reset()
+	ending_system.rival_mode = false
+	raid_system.enabled = config.get_bool("raids.enabled", true)
 	var events_state: Variant = state.get("events", {})
 	if typeof(events_state) == TYPE_DICTIONARY:
 		random_events.restore(events_state.get("random", {}))
@@ -1274,6 +1323,10 @@ func restore_state(state: Dictionary) -> bool:
 			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
 		_bookmarks_from_array(events_state.get("bookmarks", []))
+		var rival_state: Variant = events_state.get("rival", {})
+		if typeof(rival_state) == TYPE_DICTIONARY:
+			rival_lord.restore(rival_state)
+			raid_system.enabled = not rival_lord.active and config.get_bool("raids.enabled", true)
 		stats_history.restore(events_state.get("history", []))
 		settlement_rank.restore(events_state.get("rank", {}))
 		var tally: Variant = events_state.get("tally", {})

@@ -1,0 +1,117 @@
+class_name RivalLord
+extends RefCounted
+## A computer-controlled rival lord (Stronghold-style skirmish opponent).
+## The rival keeps a fortress far across the map. Its (abstract) economy grows
+## each day; every few days it turns that strength into an army that marches on
+## your keep. Destroy the fortress with your soldiers to win.
+
+const FORT_RANGE_FROM_KEEP: float = 1900.0
+const ATTACK_INTERVAL_DAYS: Array[int] = [14, 11, 8]
+const INCOME_PER_DAY: Array[float] = [0.6, 0.9, 1.3]
+const MAX_ARMY: int = 20
+
+var military_system: MilitarySystem = null
+var ending_system: EndingSystem = null
+var active: bool = false
+var fort_id: int = -1
+var fort_position: Vector2 = Vector2.ZERO
+var strength: float = 0.0
+var days: int = 0
+var next_attack_day: int = 0
+var attacks_launched: int = 0
+var difficulty: int = 1
+
+
+func setup(military: MilitarySystem, ending: EndingSystem) -> void:
+	military_system = military
+	ending_system = ending
+	military_system.enemy_killed.connect(_on_enemy_killed)
+
+
+func reset() -> void:
+	active = false
+	fort_id = -1
+	strength = 0.0
+	days = 0
+	next_attack_day = 0
+	attacks_launched = 0
+
+
+## Founds the rival fortress at `position`. Returns false when it could not be placed.
+func start(position: Vector2, level: int) -> bool:
+	reset()
+	difficulty = clampi(level, 0, ATTACK_INTERVAL_DAYS.size() - 1)
+	fort_position = position
+	fort_id = military_system.spawn_fort(position)
+	if fort_id < 0:
+		return false
+	active = true
+	strength = 3.0
+	next_attack_day = ATTACK_INTERVAL_DAYS[difficulty] + 6
+	ending_system.rival_mode = true
+	return true
+
+
+func fort_alive() -> bool:
+	return active and military_system.enemies.has(fort_id)
+
+
+func days_until_attack() -> int:
+	return maxi(0, next_attack_day - days)
+
+
+## Number of fighters the next attack would contain.
+func planned_army() -> int:
+	return clampi(int(strength), 1, MAX_ARMY)
+
+
+func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> void:
+	if not active or not fort_alive():
+		return
+	days += 1
+	strength += INCOME_PER_DAY[difficulty] * (1.0 + float(days) / 60.0)
+	if days >= next_attack_day:
+		launch_attack()
+
+
+## Sends an army from the fortress toward the player's keep. Returns the ids.
+func launch_attack() -> Array[int]:
+	var count: int = planned_army()
+	var archers: int = count / 4 if attacks_launched >= 1 else 0
+	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
+	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, count, toward_keep.angle(), archers)
+	attacks_launched += 1
+	strength = maxf(2.0, strength - float(count) * 0.7)
+	next_attack_day = days + ATTACK_INTERVAL_DAYS[difficulty]
+	EventBus.notify("The rival lord sends an army of %d against you!" % spawned.size(), GameEnums.NotificationKind.ERROR)
+	return spawned
+
+
+func _on_enemy_killed(enemy_id: int) -> void:
+	if not active or enemy_id != fort_id:
+		return
+	active = false
+	EventBus.notify("The rival stronghold has fallen! You have won the skirmish.", GameEnums.NotificationKind.SUCCESS)
+	ending_system.declare_victory()
+
+
+func serialize() -> Dictionary:
+	return {
+		"active": active, "fort_id": fort_id, "x": fort_position.x, "y": fort_position.y,
+		"strength": strength, "days": days, "next_attack_day": next_attack_day,
+		"attacks": attacks_launched, "difficulty": difficulty,
+	}
+
+
+func restore(state: Dictionary) -> void:
+	reset()
+	active = bool(state.get("active", false))
+	fort_id = int(state.get("fort_id", -1))
+	fort_position = Vector2(float(state.get("x", 0.0)), float(state.get("y", 0.0)))
+	strength = float(state.get("strength", 0.0))
+	days = int(state.get("days", 0))
+	next_attack_day = int(state.get("next_attack_day", 0))
+	attacks_launched = int(state.get("attacks", 0))
+	difficulty = clampi(int(state.get("difficulty", 1)), 0, ATTACK_INTERVAL_DAYS.size() - 1)
+	if ending_system != null:
+		ending_system.rival_mode = active

@@ -914,6 +914,29 @@ static func _health_bar(root: Node3D, height: float) -> Dictionary:
 
 
 ## A wolf for the 3D view, or an empty dictionary when the model is missing.
+## The rival lord's fortress: a walled keep with two towers and a red banner.
+static func build_fort() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "RivalFort"
+	var st: SurfaceTool = LowPoly.begin()
+	var stone := Color("#7a7066")
+	var dark := Color("#5a524a")
+	LowPoly.box(st, Vector3(0, 1.4, 0), Vector3(7.0, 2.8, 5.0), stone)
+	LowPoly.box(st, Vector3(0, 3.0, 0), Vector3(7.4, 0.4, 5.4), dark)
+	for tower_x: float in [-3.9, 3.9]:
+		LowPoly.box(st, Vector3(tower_x, 2.4, 0), Vector3(1.8, 4.8, 1.8), stone)
+		LowPoly.box(st, Vector3(tower_x, 5.0, 0), Vector3(2.2, 0.4, 2.2), dark)
+	LowPoly.box(st, Vector3(0, 1.0, 2.6), Vector3(1.6, 2.0, 0.2), Color("#3a2a20"))
+	LowPoly.box(st, Vector3(0, 5.2, 0), Vector3(0.12, 4.0, 0.12), Color("#3a2a20"))
+	LowPoly.box(st, Vector3(0.7, 6.6, 0), Vector3(1.4, 0.9, 0.06), Color("#a02a24"))
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "fort": true}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 8.0), true)
+	return rig
+
+
 static func build_wolf() -> Dictionary:
 	var model: Node3D = prop_fit("Wolf", 1.7)
 	if model == null:

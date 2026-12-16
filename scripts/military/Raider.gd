@@ -48,7 +48,25 @@ func _draw_wolf() -> void:
 		draw_rect(Rect2(-8.0, -14.0, 16.0 * (health / maxf(1.0, max_health)), 3.0), Color("#d9534f"))
 
 
+func _draw_fort() -> void:
+	draw_rect(Rect2(-60.0, -34.0, 120.0, 80.0), Color(0.05, 0.05, 0.05, 0.3))
+	draw_rect(Rect2(-56.0, -44.0, 112.0, 76.0), Color("#6b625a"))
+	draw_rect(Rect2(-56.0, -44.0, 112.0, 10.0), Color("#8a8076"))
+	for tower_x: float in [-62.0, 44.0]:
+		draw_rect(Rect2(tower_x, -66.0, 18.0, 62.0), Color("#7a7066"))
+		draw_rect(Rect2(tower_x - 2.0, -70.0, 22.0, 8.0), Color("#5a524a"))
+	draw_rect(Rect2(-14.0, -22.0, 28.0, 54.0), Color("#3a2a20"))
+	draw_rect(Rect2(-1.0, -110.0, 2.0, 44.0), Color("#3a2a20"))
+	draw_rect(Rect2(1.0, -110.0, 24.0, 14.0), Color("#a02a24"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_rect(Rect2(-50.0, -120.0, 100.0, 7.0), Color("#2a1210"))
+	draw_rect(Rect2(-50.0, -120.0, 100.0 * (health / maxf(1.0, max_health)), 7.0), Color("#d9534f"))
+
+
 func _draw() -> void:
+	if kind == "fort":
+		_draw_fort()
+		return
 	if kind == "wolf":
 		_draw_wolf()
 		return

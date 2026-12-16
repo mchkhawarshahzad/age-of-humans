@@ -2,6 +2,11 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "msg#.The rival lord sends an army of # against you!": "The rival lord sends an army of # against you!",
+    "msg.The rival stronghold has fallen! You have won the skirmish.": "The rival stronghold has fallen! You have won the skirmish.",
+    "menu.opponent": "Opponent",
+    "menu.opponent.waves": "Raid waves",
+    "menu.opponent.rival": "Rival lord (vs AI)",
     "menu.subtitle": "Medieval colony and defence",
     "menu.no_save": "No saved game yet",
     "menu.continue": "Continue",

@@ -10,6 +10,8 @@ var population_manager: PopulationManager = null
 var military_system: MilitarySystem = null
 var victory_population: int = 40
 var victory_waves: int = 3
+## True while a rival lord exists: victory comes from destroying its fortress.
+var rival_mode: bool = false
 var ended: bool = false
 var victory: bool = false
 var dismissed: bool = false
@@ -52,7 +54,12 @@ func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 		return
 	var waves: int = raid_system.wave if raid_system != null else 0
 	var raiders: int = military_system.get_enemy_count() if military_system != null else 0
-	if people >= victory_population and waves >= victory_waves and raiders == 0:
+	if not rival_mode and people >= victory_population and waves >= victory_waves and raiders == 0:
+		_finish(true)
+
+
+func declare_victory() -> void:
+	if not ended:
 		_finish(true)
 
 

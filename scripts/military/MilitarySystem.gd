@@ -61,6 +61,7 @@ const RAIDER_ARCHER_RANGE: float = 170.0
 const RAIDER_ARCHER_COOLDOWN: float = 2.2
 ## Raiders and wolves appear this far from the keep (about 47 cells) and walk in.
 const RAID_DISTANCE: float = 1500.0
+const FORT_HEALTH: float = 1500.0
 ## An "enemies close" alert fires when the nearest enemy comes within this distance.
 const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
@@ -261,6 +262,8 @@ func get_enemy_at(world_position: Vector2, radius: float = 18.0) -> int:
 		if raider == null:
 			continue
 		var distance: float = raider.position.distance_to(world_position)
+		if raider.kind == "fort":
+			distance = maxf(0.0, distance - 60.0)
 		if distance <= best_distance:
 			best_distance = distance
 			best_id = int(id)
@@ -274,7 +277,7 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
 	raider.kind = kind
-	var full: float = WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
+	var full: float = FORT_HEALTH if kind == "fort" else WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
 	raider.max_health = full
 	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
@@ -283,6 +286,27 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.set_camera_rotation(_camera_rotation)
 	enemies[raider.id] = raider
 	return raider.id
+
+
+## The rival lord's stationary fortress (an enemy with a lot of health).
+func spawn_fort(world_position: Vector2) -> int:
+	return spawn_raider(world_position, -1, -1.0, "fort")
+
+
+## An attack force leaving `origin`, spread on a small ring. Returns the ids.
+func spawn_raid_from(origin: Vector2, count: int, direction: float, archer_count: int = 0) -> Array[int]:
+	var spawned: Array[int] = []
+	for i: int in range(maxi(0, count)):
+		var angle: float = direction + float(i) * 0.5
+		var kind: String = "raider_archer" if i >= count - archer_count and count > 1 else "raider"
+		var spawn_id: int = spawn_raider(origin + Vector2.from_angle(angle) * 90.0, -1, -1.0, kind)
+		if spawn_id > 0:
+			spawned.append(spawn_id)
+	return spawned
+
+
+func get_keep_position() -> Vector2:
+	return _get_keep_position()
 
 
 ## A pack of wolves arriving from one side of the map. Returns the ids created.
@@ -527,6 +551,8 @@ func _tick_enemies(step: float) -> void:
 	for enemy_id: int in enemies.keys():
 		var raider: Raider = get_enemy(enemy_id)
 		if raider == null:
+			continue
+		if raider.kind == "fort":
 			continue
 		var wolf: bool = raider.kind == "wolf"
 		var shooter: bool = raider.kind == "raider_archer"
