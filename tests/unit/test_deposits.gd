@@ -183,3 +183,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(healer.on_day_passed() >= 0, "healing runs without errors")
 	session.enemies_defeated = 12
 	a.check(session.milestone_snapshot()["kills"] == 12, "snapshot reports enemies defeated")
+
+	a.section("Morale and production")
+	a.approx(WorkplaceSystem.morale_factor(60.0), 1.0, 0.001, "morale 60 is neutral")
+	a.check(WorkplaceSystem.morale_factor(100.0) > WorkplaceSystem.morale_factor(20.0), "happy workers are faster")
+	a.approx(WorkplaceSystem.morale_factor(-50.0), 0.7, 0.001, "morale factor has a floor")
+
+	a.section("Settler welcome")
+	a.check(not session.welcomes_settlers(5), "settlers only come on every sixth day")
+	var keep_pop: float = session.popularity_system.popularity
+	session.popularity_system.popularity = 10.0
+	a.check(not session.welcomes_settlers(6), "unhappy villages attract no settlers")
+	session.popularity_system.popularity = keep_pop

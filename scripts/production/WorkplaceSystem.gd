@@ -287,6 +287,11 @@ func get_environment_rate(building_id: int, definition: WorkplaceDefinition) -> 
 	return rate
 
 
+## Happy workers work faster: 0.7x at zero morale, 1.0x at 60, 1.2x at 100.
+static func morale_factor(morale: float) -> float:
+	return 0.7 + clampf(morale, 0.0, 100.0) * 0.005
+
+
 func get_progress(building_id: int) -> float:
 	return float(_progress.get(str(building_id), 0.0))
 
@@ -426,6 +431,7 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 		if definition == null:
 			continue
 		var active_workers: int = 0
+		var worker_power: float = 0.0
 		for worker_id: Variant in workers:
 			var data: VillagerData = population_manager.get_villager_data(int(worker_id))
 			if (
@@ -435,6 +441,7 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 				and data.activity == GameEnums.Activity.IDLE
 			):
 				active_workers += 1
+				worker_power += morale_factor(data.morale)
 		if active_workers == 0:
 			continue
 		# Without ingredients (or room for the output) the work simply waits: no
@@ -460,7 +467,7 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 			* definition.work_rate
 			* maxf(0.0, seasonal_rate)
 			* get_environment_rate(building_id, definition)
-			* float(active_workers)
+			* worker_power
 		)
 		var cycles: int = 0
 		while current >= cycle and cycles < 4:

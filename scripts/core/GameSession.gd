@@ -660,6 +660,19 @@ func _on_season_notice(season_id: String, year: int, _day: int) -> void:
 			EventBus.notify("Winter is here: %d food and %d wood in store. Keep the fires burning." % [resource_manager.get_ration_total(), resource_manager.get_quantity("wood")], GameEnums.NotificationKind.WARNING)
 
 
+## A well-loved, well-fed village with spare beds attracts a settler every
+## sixth day (popularity 70+, five rations per villager).
+func welcomes_settlers(total_days: int) -> bool:
+	if total_days <= 0 or total_days % 6 != 0:
+		return false
+	var pop: int = population_manager.get_population_count()
+	return (
+		popularity_system.popularity >= 70.0
+		and pop < building_manager.get_total_housing_capacity()
+		and resource_manager.get_ration_total() >= pop * 5
+	)
+
+
 ## Numbers the milestone checks look at.
 func milestone_snapshot() -> Dictionary:
 	var finished: int = 0
@@ -707,6 +720,10 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 		var fixed: Dictionary = defense_system.repair_all(AUTO_REPAIR_RESERVE)
 		if int(fixed["repaired"]) > 0:
 			EventBus.notify("Repaired %d building(s) for %d stone." % [int(fixed["repaired"]), int(fixed["stone"])], GameEnums.NotificationKind.SUCCESS)
+	if random_events != null and welcomes_settlers(calendar_manager.clock.total_days):
+		var arrival: String = random_events.trigger("wanderer", calendar_manager.clock.total_days)
+		if not arrival.is_empty():
+			EventBus.notify(arrival, GameEnums.NotificationKind.SUCCESS)
 	if day > 0 and random_events != null:
 		var event_text: String = random_events.on_day_passed(calendar_manager.clock.total_days)
 		if not event_text.is_empty():

@@ -106,6 +106,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var saved: Dictionary = SaveSerializer.pack(session.serialize())
 	var clock: GameClock = session.calendar_manager.clock
 	var season_rate: float = session.season_manager.get_modifier("production_speed", 1.0)
+	# Workers' morale scales output; pin it to the neutral value for this check.
+	for node: Villager in session.population_manager.get_all_nodes():
+		if node.data != null:
+			node.data.morale = 60.0
 	var before: float = session.workplace_system.get_progress(bakery_id)
 	var bread_before: int = session.resource_manager.get_quantity("bread")
 	session.workplace_system.on_simulation_tick(1.0, 0.0, 8.0)
