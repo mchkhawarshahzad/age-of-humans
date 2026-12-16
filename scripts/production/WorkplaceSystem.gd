@@ -14,6 +14,8 @@ signal cycle_completed(building_id, definition_id, amount)
 
 var research: ResearchSystem = null
 var definitions: Array[WorkplaceDefinition] = []
+const MINING_REACH: float = 9.0
+
 var world_manager: WorldManager = null
 var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
@@ -513,12 +515,32 @@ func _produce_from_inventory(
 	return _yield_of(definition)
 
 
+## Live deposits of the workplace's output kind near the building, nearest first.
+## Falls back to every deposit of that kind when the building is unknown.
+func _deposits_for(definition: WorkplaceDefinition, building_id: int) -> Array[ResourceNode]:
+	var wanted: Array[ResourceNode] = []
+	for node: ResourceNode in world_manager.get_all_stones():
+		if node != null and not node.is_depleted() and node.resource_id == definition.output_id:
+			wanted.append(node)
+	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
+	if instance == null:
+		return wanted
+	var origin := Vector2(instance.origin)
+	var near: Array[ResourceNode] = []
+	for node: ResourceNode in wanted:
+		if Vector2(node.cell).distance_to(origin) <= MINING_REACH:
+			near.append(node)
+	near.sort_custom(func(a: ResourceNode, b: ResourceNode) -> bool:
+		return Vector2(a.cell).distance_to(origin) < Vector2(b.cell).distance_to(origin))
+	return near
+
+
 func _produce_from_stone(
 	definition: WorkplaceDefinition, building_id: int, cycle_count: int
 ) -> int:
 	if world_manager == null:
 		return 0
-	for node: ResourceNode in world_manager.get_all_stones():
+	for node: ResourceNode in _deposits_for(definition, building_id):
 		if node == null or node.is_depleted():
 			continue
 		var previous_harvest_count: int = node.harvest_count

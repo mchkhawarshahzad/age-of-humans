@@ -134,6 +134,7 @@
     },
     "construction_time": 12.0,
     "required_workers": 1,
+    "requires_deposit": "stone",
     "allowed_terrain": [
       "grass",
       "stone"
@@ -157,6 +158,7 @@
     },
     "construction_time": 15.0,
     "required_workers": 1,
+    "requires_deposit": "iron",
     "allowed_terrain": [
       "grass",
       "stone"
@@ -382,6 +384,7 @@
     },
     "construction_time": 18.0,
     "required_workers": 1,
+    "requires_deposit": "gold",
     "allowed_terrain": [
       "grass",
       "stone"

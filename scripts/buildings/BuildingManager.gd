@@ -8,6 +8,8 @@ signal building_added(instance)
 signal building_completed(instance)
 signal building_removed(building_id)
 
+const DEPOSIT_REACH: int = 2
+
 var definitions: Dictionary = {}
 var instances: Dictionary = {}
 var grid: GridManager = null
@@ -96,6 +98,14 @@ func validate_placement(
 			"ok": false,
 			"reason": "A fishing hut must stand on the shore, touching water.",
 			"reason_code": "shore"
+		}
+	if not definition.requires_deposit.is_empty() and not world_manager.deposit_near(origin, footprint, definition.requires_deposit, DEPOSIT_REACH):
+		var deposit_name: String = {"stone": "stone", "iron": "iron ore", "gold": "gold"}.get(definition.requires_deposit, definition.requires_deposit)
+		return {
+			"ok": false,
+			"reason": "%s must be built beside a %s deposit." % [definition.display_name, deposit_name],
+			"reason_code": "deposit",
+			"reason_params": {"deposit": definition.requires_deposit}
 		}
 	return {"ok": true, "reason": "", "footprint": footprint}
 

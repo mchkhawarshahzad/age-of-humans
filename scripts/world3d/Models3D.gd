@@ -429,6 +429,32 @@ static func rock_mesh() -> Mesh:
 
 
 ## Craggy mountain peak, one per mountain cell; neighbours overlap into a ridge.
+## Deposit rock tinted for its ore: rusty iron, glittering gold, plain grey stone.
+static func ore_mesh(kind: String) -> Mesh:
+	if kind == "stone":
+		return rock_mesh()
+	return cached("ore_" + kind, func() -> Mesh:
+		var base: Mesh = rock_mesh()
+		var copy: Mesh = base.duplicate() as Mesh
+		var tint: Color = Color("#c08a5a") if kind == "iron" else Color("#ffd24a")
+		for surface: int in range(copy.get_surface_count()):
+			var material: Material = copy.surface_get_material(surface)
+			var tinted := StandardMaterial3D.new()
+			if material is BaseMaterial3D:
+				tinted = (material as BaseMaterial3D).duplicate() as StandardMaterial3D
+			tinted.albedo_color = tint
+			if kind == "gold":
+				tinted.metallic = 0.85
+				tinted.roughness = 0.3
+				tinted.emission_enabled = true
+				tinted.emission = Color("#6b4a00")
+				tinted.emission_energy_multiplier = 0.6
+			else:
+				tinted.metallic = 0.2
+			copy.surface_set_material(surface, tinted)
+		return copy)
+
+
 static func peak_mesh() -> Mesh:
 	var custom: Mesh = authored_mesh(["mountain"])
 	if custom != null:

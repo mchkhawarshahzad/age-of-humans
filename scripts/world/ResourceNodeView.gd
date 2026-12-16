@@ -79,7 +79,7 @@ func _draw() -> void:
 		var center: Vector2 = grid.cell_to_world(node.cell)
 		if rock_texture != null:
 			draw_texture_rect(
-				rock_texture, Rect2(center - Vector2(16, 18), Vector2(32, 32)), false, season_tint
+				rock_texture, Rect2(center - Vector2(16, 18), Vector2(32, 32)), false, season_tint * (Color(1.3, 0.8, 0.6) if node.resource_id == "iron" else (Color(1.5, 1.3, 0.5) if node.resource_id == "gold" else Color.WHITE))
 			)
 			continue
 		var rock: PackedVector2Array = PackedVector2Array(
@@ -91,7 +91,12 @@ func _draw() -> void:
 				center + Vector2(5, 8),
 			]
 		)
-		draw_colored_polygon(rock, Color("#777b74"))
+		var rock_color := Color("#777b74")
+		if node.resource_id == "iron":
+			rock_color = Color("#9a5f3e")
+		elif node.resource_id == "gold":
+			rock_color = Color("#c9a227")
+		draw_colored_polygon(rock, rock_color)
 		draw_colored_polygon(
 			PackedVector2Array(
 				[

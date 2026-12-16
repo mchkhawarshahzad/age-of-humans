@@ -209,6 +209,16 @@ func refund_stone(cell: Vector2i, amount: int, previous_harvest_count: int) -> v
 	_refresh_views()
 
 
+## True when a live deposit of `deposit_id` lies within `radius` cells of the footprint.
+func deposit_near(origin: Vector2i, footprint: Vector2i, deposit_id: String, radius: int) -> bool:
+	for y: int in range(origin.y - radius, origin.y + footprint.y + radius):
+		for x: int in range(origin.x - radius, origin.x + footprint.x + radius):
+			var node: ResourceNode = get_stone_node(Vector2i(x, y))
+			if node != null and not node.is_depleted() and node.resource_id == deposit_id:
+				return true
+	return false
+
+
 func get_all_stones() -> Array[ResourceNode]:
 	var result: Array[ResourceNode] = []
 	for key: Variant in stones.keys():

@@ -93,7 +93,12 @@ func _draw() -> void:
 		if node == null or node.is_depleted():
 			continue
 		var point: Vector2 = map_rect.position + Vector2(node.cell) * scale
-		draw_rect(Rect2(point, Vector2(1.5, 1.5)), Color("#8b8e86"))
+		var dot: Color = Color("#8b8e86")
+		if node.resource_id == "iron":
+			dot = Color("#b5734a")
+		elif node.resource_id == "gold":
+			dot = Color("#f2c52e")
+		draw_rect(Rect2(point, Vector2(2.0, 2.0)), dot)
 	if building_manager != null:
 		for instance: BuildingInstance in building_manager.get_all():
 			var definition: BuildingDefinition = building_manager.get_definition(

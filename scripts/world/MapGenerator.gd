@@ -120,7 +120,51 @@ func generate(seed_value: int) -> Dictionary:
 				island_budget -= 1
 	for _m: int in range(maxi(0, config.get_int("world.mountain_ranges", 3))):
 		_raise_mountains(terrain, trees, stones, geo, anchors)
+	_place_deposit_clusters(terrain, trees, stones, seed_value, keep_origin)
 	return {"terrain": terrain, "trees": trees, "stones": stones}
+
+
+## Outcrops of stone, iron ore and gold, each a small cluster of deposits.
+## Mines may only be built beside the matching kind. Own random stream, so the
+## rest of the map for a seed is unchanged.
+func _place_deposit_clusters(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary, seed_value: int, keep_origin: Vector2i
+) -> void:
+	var ore := RandomNumberGenerator.new()
+	ore.seed = seed_value ^ 0x0BE5
+	var plan: Array = [
+		["stone", config.get_int("world.stone_clusters", 5), 100, 10, 36],
+		["iron", config.get_int("world.iron_clusters", 3), 70, 14, 46],
+		["gold", config.get_int("world.gold_clusters", 2), 45, 16, 56],
+	]
+	for entry: Array in plan:
+		var placed_clusters: int = 0
+		var attempts: int = 0
+		while placed_clusters < int(entry[1]) and attempts < 400:
+			attempts += 1
+			var centre := Vector2i(ore.randi_range(6, size.x - 7), ore.randi_range(6, size.y - 7))
+			var away: float = Vector2(centre - keep_origin).length()
+			# The first outcrop of each kind lies within an early expedition's reach.
+			var far_limit: float = minf(float(entry[4]), 26.0) if placed_clusters == 0 else float(entry[4])
+			if away < float(entry[3]) or away > far_limit:
+				continue
+			var nodes: int = 0
+			var wanted: int = ore.randi_range(4, 7)
+			for _n: int in range(wanted * 4):
+				var cell: Vector2i = centre + Vector2i(ore.randi_range(-2, 2), ore.randi_range(-2, 2))
+				if not _inside(cell) or terrain[_index(cell)] != GameEnums.Terrain.GRASS:
+					continue
+				var key: String = _key(cell)
+				if stones.has(key):
+					continue
+				trees.erase(key)
+				terrain[_index(cell)] = GameEnums.Terrain.STONE
+				stones[key] = ResourceNode.create_deposit(cell, String(entry[0]), int(entry[2]))
+				nodes += 1
+				if nodes >= wanted:
+					break
+			if nodes >= 3:
+				placed_clusters += 1
 
 
 ## A winding river from one map edge to the opposite one. Short fords stay

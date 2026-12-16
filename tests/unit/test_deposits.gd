@@ -1,0 +1,37 @@
+class_name TestDeposits
+extends RefCounted
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Stone, iron and gold deposits")
+	session.start_new_game(5151)
+	var world: WorldManager = session.world_manager
+	var kinds: Dictionary = {}
+	for node: ResourceNode in world.get_all_stones():
+		kinds[node.resource_id] = int(kinds.get(node.resource_id, 0)) + 1
+	a.check(int(kinds.get("stone", 0)) > 0, "stone deposits exist")
+	a.check(int(kinds.get("iron", 0)) >= 3, "iron deposits exist")
+	a.check(int(kinds.get("gold", 0)) >= 3, "gold deposits exist")
+	var buildings: BuildingManager = session.building_manager
+	for pair: Array in [["quarry", "stone"], ["iron_mine", "iron"], ["gold_mine", "gold"]]:
+		var definition: BuildingDefinition = buildings.get_definition(String(pair[0]))
+		a.equal(definition.requires_deposit, String(pair[1]), "%s needs a %s deposit" % [pair[0], pair[1]])
+	# A mine is refused away from its ore and accepted beside it.
+	var iron_cell := Vector2i(-1, -1)
+	for node: ResourceNode in world.get_all_stones():
+		if node.resource_id == "iron":
+			iron_cell = node.cell
+			break
+	var accepted: Vector2i = Vector2i(-1, -1)
+	for radius: int in range(1, 4):
+		for dy: int in range(-radius, radius + 1):
+			for dx: int in range(-radius, radius + 1):
+				var cell: Vector2i = iron_cell + Vector2i(dx, dy)
+				if accepted.x < 0 and bool(buildings.validate_placement("iron_mine", cell, 0).get("ok", false)):
+					accepted = cell
+	a.check(accepted.x >= 0, "an iron mine fits beside iron ore")
+	var keep: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	var elsewhere: Dictionary = buildings.validate_placement("gold_mine", keep + Vector2i(8, 8), 0)
+	a.check(not bool(elsewhere.get("ok", true)) and String(elsewhere.get("reason_code", "")) in ["deposit", "terrain", "occupied", "resource_node"], "a gold mine is refused away from gold")
+	var wrong: Dictionary = buildings.validate_placement("quarry", accepted, 0)
+	a.check(not bool(wrong.get("ok", true)) or world.deposit_near(accepted, Vector2i(2, 2), "stone", 2), "a quarry beside iron ore needs stone nearby too")

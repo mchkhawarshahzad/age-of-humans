@@ -32,6 +32,18 @@ static func create_stone(at_cell: Vector2i, stone_amount: int) -> ResourceNode:
 	return node
 
 
+## A mineable deposit: stone, iron or gold. All share kind "stone" so storage,
+## saving and rendering treat them alike; `resource_id` tells them apart.
+static func create_deposit(at_cell: Vector2i, deposit_id: String, ore_amount: int) -> ResourceNode:
+	var node := ResourceNode.new()
+	node.cell = at_cell
+	node.kind = "stone"
+	node.resource_id = deposit_id
+	node.amount = ore_amount
+	node.initial_amount = ore_amount
+	return node
+
+
 func is_depleted() -> bool:
 	return amount <= 0
 

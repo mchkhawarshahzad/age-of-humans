@@ -93,8 +93,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"a villager cannot take two workplaces"
 	)
 
-	var first_stone: ResourceNode = session.world_manager.get_all_stones()[0]
-	var harvest_before: int = first_stone.harvest_count
+	var harvest_before: int = _stone_harvests(session)
 	var stone_before: int = session.resource_manager.get_quantity("stone")
 	session.workplace_system.on_simulation_tick(8.0, 0.0, 8.0)
 	a.equal(
@@ -112,7 +111,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"busy worker does not produce remotely"
 	)
 	miner.activity = GameEnums.Activity.IDLE
-	a.check(first_stone.harvest_count > harvest_before, "quarry consumes a stone resource node")
+	a.check(_stone_harvests(session) > harvest_before, "quarry consumes a nearby stone deposit")
 	a.check(
 		session.workplace_system.get_progress(quarry.id) >= 0.0,
 		"quarry progress remains nonnegative"
@@ -227,3 +226,11 @@ func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:
 				):
 					return cell
 	return Vector2i(-1, -1)
+
+
+func _stone_harvests(session: GameSession) -> int:
+	var total: int = 0
+	for node: ResourceNode in session.world_manager.get_all_stones():
+		if node.resource_id == "stone":
+			total += node.harvest_count
+	return total

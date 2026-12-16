@@ -364,8 +364,8 @@ void fragment() {
 const WATER_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
-uniform vec4 shallow : source_color = vec4(0.20, 0.55, 0.64, 1.0);
-uniform vec4 deep : source_color = vec4(0.03, 0.20, 0.38, 1.0);
+uniform vec4 shallow : source_color = vec4(0.22, 0.74, 0.78, 1.0);
+uniform vec4 deep : source_color = vec4(0.04, 0.36, 0.66, 1.0);
 varying vec3 world_pos;
 // Sum of travelling waves; returns height and writes the slope.
 float waves(vec2 p, float t, out vec2 slope) {
@@ -512,6 +512,25 @@ func _rebuild_terrain() -> void:
 					if int(_terrain[grid.index(Vector2i(cx, cy))]) == GameEnums.Terrain.WATER:
 						wet += 1
 			depths[vy * (width + 1) + vx] = 0.0 if wet == 0 else (-0.55 if wet == total else -0.2)
+	# Sandy beaches ring every shore, as in the reference art: wet-edge corners turn
+	# to sand and the land just behind them is lightly dusted.
+	var beach := Color("#d2bd88")
+	for vy2: int in range(height + 1):
+		for vx2: int in range(width + 1):
+			var idx: int = vy2 * (width + 1) + vx2
+			var dust: float = 0.0
+			if is_equal_approx(depths[idx], -0.2):
+				dust = 0.92
+			elif is_equal_approx(depths[idx], 0.0):
+				for nb: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+					var nx: int = vx2 + nb.x
+					var ny: int = vy2 + nb.y
+					if nx >= 0 and ny >= 0 and nx <= width and ny <= height and is_equal_approx(depths[ny * (width + 1) + nx], -0.2):
+						dust = 0.55
+						break
+			if dust > 0.0:
+				var grain: float = 0.94 + 0.1 * _hash01(vx2, vy2, 77)
+				corner_colors[idx] = corner_colors[idx].lerp(beach * grain, dust)
 	var water_st: SurfaceTool = LowPoly.begin()
 	for y: int in range(height):
 		for x: int in range(width):
@@ -735,20 +754,26 @@ func _rebuild_resources() -> void:
 		(colors[kind] as Array[Color]).append(Color(tone, tone, tone))
 	for kind: String in Models3D.TREE_KINDS:
 		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind], 170.0)
-	var rock_transforms: Array[Transform3D] = []
-	var rock_colors: Array[Color] = []
+	var rock_groups: Dictionary = {"stone": [] as Array[Transform3D], "iron": [] as Array[Transform3D], "gold": [] as Array[Transform3D]}
 	for key: Variant in _stones.keys():
 		var stone: ResourceNode = _stones[key] as ResourceNode
 		if stone == null or stone.is_depleted():
 			continue
 		var ratio_s: float = clampf(float(stone.amount) / maxf(1.0, float(stone.initial_amount)), 0.0, 1.0)
 		var size_s: float = (0.55 + 0.3 * _hash01(stone.cell.x, stone.cell.y, 37)) * (0.55 + 0.45 * ratio_s)
+		if stone.resource_id != "stone":
+			size_s *= 1.15
 		var rock_basis := Basis(Vector3.UP, _hash01(stone.cell.x, stone.cell.y, 41) * TAU).scaled(Vector3.ONE * size_s)
-		rock_transforms.append(
+		var group: String = stone.resource_id if rock_groups.has(stone.resource_id) else "stone"
+		(rock_groups[group] as Array[Transform3D]).append(
 			Transform3D(rock_basis, Vector3((float(stone.cell.x) + 0.5) * cs, 0.0, (float(stone.cell.y) + 0.5) * cs))
 		)
-		rock_colors.append(Color.WHITE)
-	_add_multimesh(_resource_root, Models3D.rock_mesh(), rock_transforms, rock_colors)
+	for group_id: String in rock_groups.keys():
+		var group_transforms: Array[Transform3D] = rock_groups[group_id]
+		var group_colors: Array[Color] = []
+		group_colors.resize(group_transforms.size())
+		group_colors.fill(Color.WHITE)
+		_add_multimesh(_resource_root, Models3D.ore_mesh(group_id), group_transforms, group_colors)
 
 
 func _tree_kind(cell: Vector2i) -> String:
