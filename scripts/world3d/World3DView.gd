@@ -447,6 +447,16 @@ func _rebuild_terrain() -> void:
 			var n: float = float(maxi(1, count))
 			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)
 			var shade: float = 0.9 + 0.14 * broad + 0.04 * _hash01(vx, vy, 3)
+			# Meadow patches: broad dry-straw and lush-green drifts break up the plain lawn.
+			var patch: float = sin(float(vx) * 0.09 + 1.3) * sin(float(vy) * 0.11 + sin(float(vx) * 0.05) * 2.0)
+			var patch_tint := Color(1.0, 1.0, 1.0)
+			if patch > 0.35:
+				patch_tint = Color(1.12, 1.04, 0.78).lerp(Color.WHITE, 1.0 - (patch - 0.35) * 1.4)
+			elif patch < -0.4:
+				patch_tint = Color(0.86, 1.0, 0.86).lerp(Color.WHITE, 1.0 - (-patch - 0.4) * 1.5)
+			sum.r *= patch_tint.r
+			sum.g *= patch_tint.g
+			sum.b *= patch_tint.b
 			var dirt: int = 0
 			for oy2: int in range(-1, 1):
 				for ox2: int in range(-1, 1):
