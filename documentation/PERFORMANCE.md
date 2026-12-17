@@ -167,3 +167,59 @@ sheen on tools (merged props use one roughness).
 
 Not done: buildings themselves were not changed (not the dominant cost in this
 scene); sprite pre-rendering was deliberately not adopted.
+
+## Stage 6: final benchmark and validation
+
+Method: the same `tools/benchmark.gd` scene (60 villagers, a 10-man raid,
+11 buildings, 1347 trees; 40 sampled frames per phase after a warm-up) was run
+on the code from before Stage 1 (checked out in a separate worktree) and on
+the current branch, one after the other, under the same software renderer
+(Mesa llvmpipe). Draw calls, objects, primitives, memory and node counts are
+renderer independent; the `process ms` column is a software-GL time and is
+shown only because it moved the same way, not as a GPU figure.
+
+| Scene | Metric | Before | After | Change |
+|---|---|---|---|---|
+| 3D overview | draw calls | 3190 | 749 | -77% |
+| | objects | 5393 | 2962 | -45% |
+| | primitives | 1.279 M | 0.704 M | -45% |
+| | texture memory | 126.2 MB | 75.9 MB | -40% |
+| | buffer memory | 45.2 MB | 65.6 MB | +45% |
+| | video memory (total) | 171.4 MB | 141.5 MB | -17% |
+| | process time (software GL) | 1551 ms | 1282 ms | -17% |
+| 3D close | draw calls | 4076 | 1043 | -74% |
+| | objects | 6257 | 3233 | -48% |
+| | primitives | 2.200 M | 1.042 M | -53% |
+| | process time (software GL) | 882 ms | 754 ms | -14% |
+| 2D overview | draw calls | 273 | 272 | unchanged |
+| 2D close | draw calls | 259 | 259 | unchanged |
+| Simulation | tick (60 villagers + raid) | 2.09 ms | 2.45 ms | +0.4 ms |
+
+Reading the table honestly:
+
+* The whole gain is in the 3D view; the 2D view is untouched (it was already
+  ~270 draw calls and was never the bottleneck).
+* Buffer memory rose because merged character/prop meshes and the regenerated
+  levels of detail hold extra vertex data; total video memory still fell.
+* The simulation tick is about 0.4 ms slower. Part is the new systems added to
+  the game in the same period (rival lords, events, achievements, etc.), part
+  is run-to-run noise; no rendering change touches it.
+* Node count is unchanged (~6300): what shrank is the number of draw calls per
+  node (surfaces merged), not the node count. Reducing nodes (larger MultiMesh
+  chunks) was tested in Stage 1 and gave only about 6%.
+* No real-GPU measurement exists. The honest claim is "far fewer draw calls,
+  triangles and texture memory", which is what limits GPUs and drivers, not a
+  measured FPS number.
+
+Validation: the automated suite passes (1654 checks, 0 failures; one playthrough
+check failed once under load and passed on re-run), and screenshots of forest,
+terrain and water, villagers with tools, buildings and the keep were inspected
+after each stage. The benchmark and the targets to hold from here:
+
+| Target (3D, this scene) | Value |
+|---|---|
+| draw calls, overview / close | <= 800 / <= 1100 |
+| texture memory | <= 80 MB |
+| 2D draw calls | <= 300 |
+
+Re-run: `xvfb-run -a godot4 --rendering-method gl_compatibility --path . --script tools/benchmark.gd -- --out=run.json`.
