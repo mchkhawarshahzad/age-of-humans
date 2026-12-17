@@ -684,6 +684,7 @@ func _tick_enemies(step: float) -> void:
 	if enemies.is_empty():
 		return
 	var keep_position: Vector2 = _get_keep_position()
+	_outlying_age += step
 	for enemy_id: int in enemies.keys():
 		var raider: Raider = get_enemy(enemy_id)
 		if raider == null:
@@ -718,6 +719,18 @@ func _tick_enemies(step: float) -> void:
 		var goal: Vector2 = keep_position
 		if victim_id >= 0:
 			goal = population_manager.get_villager_node(victim_id).global_position
+		# With nobody to fight, raiders burn the outlying farms and woodcutters they pass.
+		var target_farm: BuildingInstance = null
+		if victim_id < 0 and not wolf:
+			target_farm = _outlying_target(raider.position)
+			if target_farm != null:
+				goal = _building_centre(target_farm)
+				if raider.position.distance_to(goal) <= OUTLYING_REACH:
+					if cooldown <= 0.0:
+						_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+						attack_performed.emit("raider", enemy_id, goal)
+						damage_building(target_farm.id, SIEGE_DAMAGE)
+					continue
 		var to_goal: Vector2 = goal - raider.position
 		if victim_id >= 0 and to_goal.length() <= attack_range:
 			if cooldown <= 0.0:
@@ -742,10 +755,52 @@ func _tick_enemies(step: float) -> void:
 					_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
 					attack_performed.emit("raider", enemy_id, grid.cell_to_world(blocker.origin))
 					damage_building(blocker.id, SIEGE_DAMAGE)
-		elif victim_id < 0 and cooldown <= 0.0 and not wolf:
+		elif victim_id < 0 and target_farm == null and cooldown <= 0.0 and not wolf:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+
+
+const OUTLYING_BUILDINGS: Array[String] = ["farm", "woodcutter"]
+## A farm or woodcutter this far from the keep counts as outside the settlement.
+const OUTLYING_FROM_KEEP: float = 280.0
+const OUTLYING_AGGRO: float = 380.0
+const OUTLYING_REACH: float = 46.0
+var _outlying_cache: Array[BuildingInstance] = []
+var _outlying_age: float = 99.0  ## sim seconds since the list was built
+
+
+func _building_centre(instance: BuildingInstance) -> Vector2:
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	var footprint: Vector2i = instance.get_footprint(definition) if definition != null else Vector2i.ONE
+	return grid.cell_to_world(instance.origin) + Vector2(footprint) * float(grid.cell_size) * 0.5
+
+
+## Finished farms and woodcutters outside the settlement, refreshed about once a second.
+func outlying_buildings() -> Array[BuildingInstance]:
+	if _outlying_age < 1.0:
+		return _outlying_cache
+	_outlying_age = 0.0
+	_outlying_cache = []
+	var keep: Vector2 = _get_keep_position()
+	for instance: BuildingInstance in building_manager.get_all():
+		if OUTLYING_BUILDINGS.has(instance.definition_id) and instance.is_complete() and _building_centre(instance).distance_to(keep) > OUTLYING_FROM_KEEP:
+			_outlying_cache.append(instance)
+	return _outlying_cache
+
+
+## The nearest outlying farm or woodcutter within reach of `origin`, or null.
+func _outlying_target(origin: Vector2) -> BuildingInstance:
+	var best: BuildingInstance = null
+	var best_distance: float = OUTLYING_AGGRO
+	for instance: BuildingInstance in outlying_buildings():
+		if building_manager.get_instance(instance.id) == null:
+			continue
+		var distance: float = _building_centre(instance).distance_to(origin)
+		if distance < best_distance:
+			best_distance = distance
+			best = instance
+	return best
 
 
 ## Position of the nearest player soldier within `radius`, or Vector2.INF.

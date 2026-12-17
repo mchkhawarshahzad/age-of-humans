@@ -1513,3 +1513,40 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(of_crossed >= 1, "peasants get through the gate and work outside (%d of %d maps)" % [of_crossed, of_seeds_tried])
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Raiders burn outlying farms and woodcutters.
+	session.start_new_game(1)
+	var fm_keep: Vector2 = session.military_system.get_keep_position()
+	var fm_keep_cell: Vector2i = session.grid.world_to_cell(fm_keep)
+	var fm_far: BuildingInstance = null
+	var fm_near: BuildingInstance = null
+	for fm_dist: int in range(15, 24):
+		for fm_dir: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if fm_far == null:
+				fm_far = session.building_manager.add_building("farm", fm_keep_cell + fm_dir * fm_dist, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	for fm_dist2: int in range(4, 8):
+		for fm_dir2: Vector2i in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			if fm_near == null:
+				fm_near = session.building_manager.add_building("farm", fm_keep_cell + fm_dir2 * fm_dist2, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	a.check(fm_far != null, "an outlying farm was placed")
+	if fm_far != null:
+		session.military_system._outlying_age = 99.0
+		a.check(session.military_system.outlying_buildings().has(fm_far), "a distant farm counts as outlying")
+		if fm_near != null:
+			a.check(not session.military_system.outlying_buildings().has(fm_near), "a farm by the keep does not")
+		var fm_centre: Vector2 = session.military_system._building_centre(fm_far)
+		var fm_health: float = fm_far.health
+		for fm_villager: Villager in session.population_manager.get_all_nodes():
+			fm_villager.global_position = fm_keep
+		var fm_id: int = session.military_system.spawn_raider(fm_centre + (fm_centre - fm_keep).normalized() * 120.0, -1, -1.0, "raider")
+		a.check(fm_id > 0, "a raider spawned by the farm")
+		var fm_gone: bool = false
+		for fm_tick: int in range(400):
+			session.navigation._requests_in_window = 0
+			session.military_system.on_simulation_tick(0.1)
+			if session.building_manager.get_instance(fm_far.id) == null:
+				fm_gone = true
+				break
+		a.check(fm_gone or fm_far.health < fm_health, "the raider attacks the outlying farm")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

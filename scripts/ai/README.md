@@ -204,3 +204,11 @@ Without peasants, nothing is rebuilt: kill the workers and the ruins stay ruins.
   `MilitarySystem._cross_palisade` walks them to the near side and across. With the
   gate destroyed the cells are free and they simply walk. Terrain (rivers) can still
   cut a site off; those peasants wait instead of wading.
+
+## Raiders burn outlying farms and woodcutters
+
+Raiders (not wolves) with no villager in reach look for the player's finished farms
+and woodcutters more than `OUTLYING_FROM_KEEP` px from the keep, within
+`OUTLYING_AGGRO` px of themselves, walk up and hit them with siege-strength blows
+until they fall. Buildings near the keep are left to the normal march on the keep.
+The candidate list is rebuilt once per simulated second (`outlying_buildings`).
