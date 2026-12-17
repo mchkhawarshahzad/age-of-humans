@@ -306,6 +306,7 @@ func _build_systems() -> void:
 		world_view.units_layer,
 		grid
 	)
+	military_system.navigation = navigation
 	military_system.soldier_trained.connect(_on_soldier_trained)
 	world_view.effects2d = Effects2D.new()
 	world_view.effects2d.name = "Effects2D"

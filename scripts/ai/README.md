@@ -138,3 +138,21 @@ barracks per day, paid in wood, food and a little stone):
   with a wider reach (320 px aggro, 460 px leash), and a war horn sounds. Then
   the gate closes again and the lord waits 75 s before the next sally. Your
   soldiers can storm through the open gate while it lasts.
+
+### Visible peasants
+
+The lord's workers are on the map. Up to 14 `peasant` units (30 health, saved
+with the game, never counted as raiders) walk from the fortress to their jobs:
+builders to buildings and wall pieces under construction, workers to woodcutters,
+quarries and farms (two per building), the rest loiter by the fort. Gatherers
+work for 6 s, then carry the load to the fortress and back (a sack or logs
+appears in 3D, a bundle in 2D). Killing a peasant costs the lord a worker (and a
+bit of income): raid the farms. Attacks now leave just outside the gate.
+
+### Terrain and rivers
+
+Raiders, siege weapons, defenders and peasants no longer walk through water,
+mountains or trees: they move in a straight line until the next step would enter
+blocked terrain, then follow an A* path around it (through fords). Buildings are
+still handled by the siege logic (raiders attack what is in their way). Fords are
+short walkable gaps in every river (4 cells in 38) so the land is never cut in two.

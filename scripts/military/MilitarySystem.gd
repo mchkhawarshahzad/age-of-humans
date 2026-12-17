@@ -78,6 +78,9 @@ const TOWER_DAMAGE: float = 5.0
 const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
 const SIEGE_DAMAGE: float = 14.0
+const PEASANT_HEALTH: float = 30.0
+const PEASANT_SPEED: float = 46.0
+const PEASANT_WORK_SECONDS: float = 6.0
 const DEFENDER_HEALTH: float = 90.0
 const DEFENDER_DAMAGE: float = 7.0
 const DEFENDER_COOLDOWN: float = 1.4
@@ -114,6 +117,9 @@ var workplace_system: WorkplaceSystem = null
 var id_generator: IdGenerator = null
 var units_layer: Node2D = null
 var grid: GridManager = null
+## Set by the session: raiders walk around rivers, lakes and mountains with it.
+var navigation: AStarNavigationService = null
+var _detours: Dictionary = {}
 
 var projectiles: ProjectileSystem = null
 var research: ResearchSystem = null
@@ -299,6 +305,7 @@ func discard_enemy(enemy_id: int) -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	enemies.erase(enemy_id)
 	_enemy_cooldowns.erase(enemy_id)
+	_detours.erase(enemy_id)
 	if raider != null and is_instance_valid(raider):
 		raider.queue_free()
 
@@ -336,6 +343,8 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	id_generator.observe(raider.id)
 	raider.kind = kind
 	raider.home = world_position
+	if kind == "peasant":
+		raider.depot = world_position
 	if kind == "defender":
 		raider.self_modulate = Color("#9fb4d8")
 	elif kind == "wall_archer":
@@ -359,6 +368,7 @@ func _full_health(kind: String) -> float:
 	match kind:
 		"ram": return RAM_HEALTH
 		"catapult": return CATAPULT_HEALTH
+		"peasant": return PEASANT_HEALTH
 		"defender": return DEFENDER_HEALTH
 		"wall_archer": return WALL_ARCHER_HEALTH
 		"wolf": return WOLF_HEALTH
@@ -450,6 +460,7 @@ func clear() -> void:
 	_enemy_cooldowns.clear()
 	_chase_destinations.clear()
 	_resume_orders.clear()
+	_detours.clear()
 
 
 # --- Combat ----------------------------------------------------------------
@@ -532,6 +543,7 @@ func kill_enemy(enemy_id: int) -> void:
 		_leave_corpse(raider.position, Color("#7a2f2a"))
 	enemies.erase(enemy_id)
 	_enemy_cooldowns.erase(enemy_id)
+	_detours.erase(enemy_id)
 	for villager_id: Variant in orders.keys():
 		if int(orders[villager_id]) == enemy_id:
 			orders.erase(villager_id)
@@ -680,6 +692,9 @@ func _tick_enemies(step: float) -> void:
 		if raider.is_siege():
 			_tick_siege(enemy_id, raider, step)
 			continue
+		if raider.kind == "peasant":
+			_tick_peasant(raider, step)
+			continue
 		if raider.is_garrison():
 			_tick_garrison(enemy_id, raider, step)
 			continue
@@ -711,7 +726,7 @@ func _tick_enemies(step: float) -> void:
 			var advance: Vector2 = to_goal.normalized() * speed * step
 			var blocker: BuildingInstance = _blocker_on_route(raider.position, advance)
 			if blocker == null:
-				raider.position = _clamp_to_world(raider.position + advance)
+				_walk_toward(raider, goal, speed, step)
 			else:
 				# Walls, towers and gates stop raiders until they are broken down.
 				var slide: Vector2 = _slide_around(raider.position, advance)
@@ -725,6 +740,83 @@ func _tick_enemies(step: float) -> void:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+
+
+## Rival peasants walk to their job site, work for a few seconds and carry the
+## goods home to the fortress: builders stay at their site.
+func _tick_peasant(unit: Raider, step: float) -> void:
+	var target: Vector2 = unit.depot if unit.carrying else unit.home
+	var close: float = 26.0
+	if unit.position.distance_to(target) > close:
+		unit.working = false
+		_walk_toward(unit, target, PEASANT_SPEED, step)
+		return
+	if unit.job == "idle":
+		unit.working = false
+		return
+	unit.working = not unit.carrying
+	unit.work_timer += step
+	if unit.work_timer < PEASANT_WORK_SECONDS and not unit.carrying:
+		return
+	unit.work_timer = 0.0
+	if unit.job == "build":
+		return
+	unit.carrying = not unit.carrying
+	unit.queue_redraw()
+
+
+## True when the cell under `point` is terrain nobody can walk on (water, mountain,
+## trees...), not a building (buildings are handled by the siege logic).
+func _terrain_blocked(point: Vector2) -> bool:
+	if navigation == null or grid == null:
+		return false
+	var cell: Vector2i = grid.world_to_cell(point)
+	if not grid.is_inside(cell):
+		return false
+	return not grid.is_occupied(cell) and navigation.astar.is_point_solid(cell)
+
+
+## One step toward `goal`. Walks straight, but when water or other terrain is in
+## the way follows an A* path around it (and through fords) instead of wading in.
+func _walk_toward(unit: Raider, goal: Vector2, speed: float, step: float) -> void:
+	var direction: Vector2 = goal - unit.position
+	if direction.length() < 0.5:
+		return
+	var move: Vector2 = direction.normalized() * minf(speed * step, direction.length())
+	var detour: Dictionary = _detours.get(unit.id, {})
+	if detour.is_empty():
+		if not _terrain_blocked(unit.position + move.normalized() * 14.0 + move):
+			unit.position = _clamp_to_world(unit.position + move)
+			return
+		detour = {"path": PackedVector2Array(), "index": 1, "age": 99.0, "goal": goal}
+	var age: float = float(detour["age"]) + step
+	var path: PackedVector2Array = detour["path"]
+	if path.is_empty() and age < 2.0:
+		detour["age"] = age
+		_detours[unit.id] = detour
+		return
+	if path.is_empty() or age > 4.0 or (detour["goal"] as Vector2).distance_to(goal) > 100.0:
+		if not navigation.can_request_path():
+			_detours[unit.id] = detour
+			return
+		path = navigation.find_path(unit.position, goal)
+		age = 0.0
+		detour = {"path": path, "index": 1, "age": 0.0, "goal": goal}
+		if path.is_empty():
+			# No way round (an island, a walled-in site): wait and look again soon.
+			_detours[unit.id] = detour
+			return
+	detour["age"] = age
+	var index: int = int(detour["index"])
+	while index < path.size() and unit.position.distance_to(path[index]) < 6.0:
+		index += 1
+	if index >= path.size():
+		_detours.erase(unit.id)
+		return
+	detour["index"] = index
+	_detours[unit.id] = detour
+	var way: Vector2 = path[index] - unit.position
+	unit.position = _clamp_to_world(unit.position + way.normalized() * minf(speed * step, way.length()))
 
 
 ## Rival defenders guard their post and fight whoever comes near; wall
@@ -742,7 +834,7 @@ func _tick_garrison(enemy_id: int, unit: Raider, step: float) -> void:
 		victim = null
 	if victim == null:
 		if not archer and unit.position.distance_to(unit.home) > 6.0:
-			unit.position += (unit.home - unit.position).normalized() * minf(DEFENDER_SPEED * step, unit.position.distance_to(unit.home))
+			_walk_toward(unit, unit.home, DEFENDER_SPEED, step)
 		return
 	var to_victim: Vector2 = victim.global_position - unit.position
 	if archer or to_victim.length() <= DEFENDER_RANGE:
@@ -754,7 +846,7 @@ func _tick_garrison(enemy_id: int, unit: Raider, step: float) -> void:
 			else:
 				damage_villager(victim_id, WALL_ARCHER_DAMAGE if archer else DEFENDER_DAMAGE)
 		return
-	unit.position = _clamp_to_world(unit.position + to_victim.normalized() * DEFENDER_SPEED * step)
+	_walk_toward(unit, victim.global_position, DEFENDER_SPEED, step)
 
 
 ## Rams and catapults roll on the nearest building and batter it. A ram has to
@@ -782,7 +874,7 @@ func _tick_siege(enemy_id: int, unit: Raider, step: float) -> void:
 	var advance: Vector2 = to_goal.normalized() * (CATAPULT_SPEED if catapult else RAM_SPEED) * step
 	var blocker: BuildingInstance = _blocker_on_route(unit.position, advance)
 	if blocker == null:
-		unit.position = _clamp_to_world(unit.position + advance)
+		_walk_toward(unit, goal, CATAPULT_SPEED if catapult else RAM_SPEED, step)
 	elif cooldown <= 0.0:
 		_enemy_cooldowns[enemy_id] = RAM_COOLDOWN
 		attack_performed.emit(unit.kind, enemy_id, grid.cell_to_world(blocker.origin))

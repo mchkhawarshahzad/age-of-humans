@@ -187,7 +187,7 @@ func repair_fort() -> void:
 ## One or two raiders that probe the defences (more on harder levels).
 func send_scouts() -> Array[int]:
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
-	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, 1 + difficulty, toward_keep.angle(), 0)
+	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), 1 + difficulty, toward_keep.angle(), 0)
 	_toughen(spawned)
 	EventBus.notify("Rival scouts have been seen approaching." if lone else "%s's scouts have been seen approaching." % lord_name(), GameEnums.NotificationKind.WARNING)
 	return spawned
@@ -206,7 +206,7 @@ func launch_attack() -> Array[int]:
 	var count: int = planned_army()
 	var archers: int = archers_for_attack(count)
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
-	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, count, toward_keep.angle(), archers)
+	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, toward_keep.angle(), archers)
 	_toughen(spawned)
 	var siege: Array[int] = _launch_siege(toward_keep.angle())
 	attacks_launched += 1
@@ -223,7 +223,7 @@ func _launch_siege(direction: float) -> Array[int]:
 	var ids: Array[int] = []
 	var kinds: Array[String] = base.take_siege(1 + tier())
 	for i: int in range(kinds.size()):
-		var at: Vector2 = fort_position + Vector2.from_angle(direction + 0.35 * float(i + 1)) * 120.0
+		var at: Vector2 = base.exit_point(fort_position) + Vector2.from_angle(direction + 0.35 * float(i + 1)) * 120.0
 		var id: int = military_system.spawn_raider(at, -1, -1.0, kinds[i])
 		if id > 0:
 			ids.append(id)
@@ -232,6 +232,9 @@ func _launch_siege(direction: float) -> Array[int]:
 
 
 func _on_enemy_killed(enemy_id: int) -> void:
+	if active and base.is_peasant(enemy_id):
+		base.on_peasant_killed(enemy_id)
+		return
 	if active and base.has_structure(enemy_id):
 		var type: String = base.lose(enemy_id)
 		if ["wall", "wallv"].has(type):

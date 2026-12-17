@@ -800,7 +800,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		if not base_seen:
 			break
 	a.check(base_seen, "every building is a real target on the map")
-	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - rb.walls_standing() - rb.garrison.size() - 1, "buildings, walls, garrison and the fortress do not count as raiders")
+	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - rb.walls_standing() - rb.garrison.size() - rb.crew.size() - 1, "buildings, walls, garrison, peasants and the fortress do not count as raiders")
 	var fort_d: int = int(session.military_system.get_enemy(rl.fort_id).position.distance_to(Vector2(rb.structures[0]["x"], rb.structures[0]["y"])))
 	a.check(fort_d >= 120 and fort_d <= 560, "buildings stand around the fortress (%d px)" % fort_d)
 	a.check(rb.count_of("barracks") >= 1 or rb.next_build(40, 2, 2) != "", "a barracks is part of the build order")
@@ -1150,5 +1150,87 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		session.military_system.damage_enemy(int(gate_p["id"]), 99999.0)
 		var breach: Vector2 = bb.choke_point(gate_pos)
 		a.check(is_finite(breach.x) and breach.distance_to(gate_pos) < 40.0, "a broken gate becomes the choke point")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	a.section("Rival peasants and river crossing")
+	session.start_rival_game(5151, 1)
+	var pl: RivalLord = session.rival_lord
+	var pb: RivalBase = pl.base
+	for pday: int in range(14):
+		pl.on_day_passed()
+	a.check(pb.crew.size() >= 4, "the lord's peasants walk the map (%d)" % pb.crew.size())
+	a.check(pb.crew.size() <= RivalBase.MAX_VISIBLE_PEASANTS and pb.crew.size() <= pb.workers, "no more peasants on the map than the lord has workers")
+	var jobs_seen: Dictionary = {}
+	for peasant_id: int in pb.crew:
+		var peasant: Raider = session.military_system.get_enemy(peasant_id)
+		a.check(peasant != null and peasant.kind == "peasant" and peasant.is_garrison() and not peasant.is_structure(), "a rival peasant is a harmless worker unit")
+		if peasant != null:
+			jobs_seen[peasant.job] = true
+			break
+	for peasant_id2: int in pb.crew:
+		jobs_seen[session.military_system.get_enemy(peasant_id2).job] = true
+	a.check(jobs_seen.has("build") or jobs_seen.has("wood") or jobs_seen.has("food"), "peasants get building and gathering jobs (%s)" % str(jobs_seen.keys()))
+	var worker: Raider = null
+	for peasant_id3: int in pb.crew:
+		var candidate: Raider = session.military_system.get_enemy(peasant_id3)
+		if candidate.job != "idle":
+			worker = candidate
+			break
+	if worker != null:
+		var start_dist: float = worker.position.distance_to(worker.home)
+		for walk_tick2: int in range(120):
+			session.navigation._requests_in_window = 0
+			session.military_system.on_simulation_tick(0.1)
+		a.check(worker.position.distance_to(worker.home) < maxf(start_dist, 30.0) or worker.working or worker.carrying, "peasants walk to their work")
+	var workers_before: int = pb.workers
+	var crew_before: int = pb.crew.size()
+	var victim_peasant: int = pb.crew[0]
+	session.military_system.damage_enemy(victim_peasant, 9999.0)
+	a.equal(pb.workers, workers_before - 1, "killing a peasant costs the lord a worker")
+	a.equal(pb.crew.size(), crew_before - 1, "and removes it from the crew")
+	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - pb.structures.size() - pb.walls_standing() - pb.garrison.size() - pb.crew.size() - 1, "peasants are not raiders")
+	var saved_peasants: Dictionary = session.serialize()
+	var crew_saved: int = pb.crew.size()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(saved_peasants)), "a game with rival peasants loads")
+	a.equal(session.rival_lord.base.crew.size(), crew_saved, "the crew survives save and load")
+	# Raiders do not wade through water.
+	session.start_new_game(1)
+	var nav: AStarNavigationService = session.navigation
+	var wgrid: GridManager = session.grid
+	var found_x: int = -1
+	var found_y: int = -1
+	var found_n: int = 0
+	for scan_y: int in range(8, wgrid.size.y - 8):
+		for scan_x: int in range(8, wgrid.size.x - 14):
+			var here := Vector2i(scan_x, scan_y)
+			if not nav.is_walkable_cell(here):
+				continue
+			var run: int = 0
+			while run < 6 and not wgrid.is_occupied(Vector2i(scan_x + 1 + run, scan_y)) and nav.astar.is_point_solid(Vector2i(scan_x + 1 + run, scan_y)):
+				run += 1
+			if run >= 2 and run <= 5 and nav.is_walkable_cell(Vector2i(scan_x + 1 + run, scan_y)):
+				found_x = scan_x
+				found_y = scan_y
+				found_n = run
+				break
+		if found_x >= 0:
+			break
+	a.check(found_x >= 0, "the map has water to cross (%d,%d)" % [found_x, found_y])
+	if found_x >= 0:
+		var ms_w: MilitarySystem = session.military_system
+		var wade_id: int = ms_w.spawn_raider(nav.cell_to_world(Vector2i(found_x, found_y)), -1, -1.0, "raider")
+		var wader: Raider = ms_w.get_enemy(wade_id)
+		var goal_w: Vector2 = nav.cell_to_world(Vector2i(found_x + 1 + found_n, found_y))
+		var waded: bool = false
+		for wade_tick: int in range(400):
+			nav._requests_in_window = 0
+			ms_w._walk_toward(wader, goal_w, 55.0, 0.1)
+			if ms_w._terrain_blocked(wader.position):
+				waded = true
+				break
+		a.check(not waded, "a raider never stands in water or other blocked terrain")
+		ms_w.kill_enemy(wade_id)
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)

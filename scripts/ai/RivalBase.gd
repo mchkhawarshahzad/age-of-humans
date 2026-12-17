@@ -66,6 +66,9 @@ var structures: Array[Dictionary] = []
 var trained_total: int = 0
 ## Garrison units: {unit: enemy id, role: "archer"/"defender", slot: int, piece: wall piece id or -1, x, y}
 var garrison: Array[Dictionary] = []
+## Visible peasants (enemy ids of kind "peasant"): they build, gather and carry.
+var crew: Array[int] = []
+const MAX_VISIBLE_PEASANTS: int = 14
 ## Seconds left of the current sally (0 = gate closed) and until the next one may start.
 var sally_left: float = 0.0
 var sally_cooldown: float = 0.0
@@ -87,6 +90,7 @@ func reset() -> void:
 	structures.clear()
 	wall_plan.clear()
 	garrison.clear()
+	crew.clear()
 	sally_left = 0.0
 	sally_cooldown = 0.0
 	sallies = 0
@@ -213,6 +217,7 @@ func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, pro
 	_produce_siege()
 	_upgrade_towers(tier)
 	_staff_garrison(anchor, tier)
+	_staff_peasants(anchor)
 	return _train_soldiers(rate)
 
 
@@ -389,6 +394,9 @@ func dismantle() -> void:
 	for member: Dictionary in garrison:
 		military_system.discard_enemy(int(member["unit"]))
 	garrison.clear()
+	for peasant_id: int in crew:
+		military_system.discard_enemy(peasant_id)
+	crew.clear()
 	for entry: Dictionary in structures:
 		military_system.discard_enemy(int(entry["id"]))
 	structures.clear()
@@ -902,6 +910,88 @@ func _close_gate() -> void:
 		_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
 
 
+# --- Peasants --------------------------------------------------------------
+
+
+func is_peasant(enemy_id: int) -> bool:
+	return crew.has(enemy_id)
+
+
+## A peasant was killed: the lord has one worker fewer.
+func on_peasant_killed(enemy_id: int) -> void:
+	crew.erase(enemy_id)
+	workers = maxi(1, workers - 1)
+
+
+## Where an attack leaves the fortress: just outside the gate when there is one.
+func exit_point(anchor: Vector2) -> Vector2:
+	var gate: Dictionary = gate_piece()
+	if gate.is_empty() or int(gate["id"]) < 0:
+		return anchor
+	var gate_pos := Vector2(float(gate["x"]), float(gate["y"]))
+	return gate_pos + (gate_pos - anchor).normalized() * 70.0
+
+
+## Keeps up to MAX_VISIBLE_PEASANTS walking peasants on the map and hands out jobs:
+## builders to sites under construction, workers to woodcutters, quarries and farms.
+func _staff_peasants(anchor: Vector2) -> void:
+	var alive: Array[int] = []
+	for id: int in crew:
+		if military_system.enemies.has(id):
+			alive.append(id)
+	crew = alive
+	var wanted: int = mini(workers, MAX_VISIBLE_PEASANTS)
+	var spawned: int = 0
+	while crew.size() < wanted and spawned < 3:
+		var angle: float = float(crew.size() * 7 + built_total) * 2.399963
+		var spot: Vector2 = anchor + Vector2.from_angle(angle) * 70.0
+		for tries: int in range(8):
+			var try_spot: Vector2 = anchor + Vector2.from_angle(angle + float(tries) * 0.8) * (60.0 + 10.0 * float(tries % 3))
+			if not site_check.is_valid() or bool(site_check.call(try_spot)):
+				spot = try_spot
+				break
+		var id: int = military_system.spawn_raider(spot, -1, -1.0, "peasant")
+		if id < 0:
+			break
+		crew.append(id)
+		spawned += 1
+	_assign_jobs(anchor)
+
+
+func _assign_jobs(anchor: Vector2) -> void:
+	var jobs: Array[Dictionary] = []
+	for entry: Dictionary in structures:
+		if int(entry["left"]) > 0:
+			jobs.append({"job": "build", "pos": Vector2(float(entry["x"]), float(entry["y"]))})
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) >= 0 and int(piece["left"]) > 0:
+			jobs.append({"job": "build", "pos": Vector2(float(piece["x"]), float(piece["y"]))})
+	for entry: Dictionary in structures:
+		if int(entry["left"]) > 0 or not YIELD.has(String(entry["type"])):
+			continue
+		var job: String = String((YIELD[String(entry["type"])] as Array)[0])
+		for seat: int in range(SLOTS_PER_BUILDING):
+			jobs.append({"job": job, "pos": Vector2(float(entry["x"]), float(entry["y"]))})
+	var index: int = 0
+	for id: int in crew:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit == null:
+			continue
+		var new_job: String = "idle"
+		var spot: Vector2 = anchor + Vector2.from_angle(float(index) * 1.1) * 70.0
+		if index < jobs.size():
+			new_job = String(jobs[index]["job"])
+			var site: Vector2 = jobs[index]["pos"]
+			spot = site + (anchor - site).normalized() * (float(Raider.STRUCTURE_SIZE.get("house", 56.0)) * 0.6)
+		if unit.job != new_job:
+			unit.carrying = false
+			unit.work_timer = 0.0
+		unit.job = new_job
+		unit.home = spot
+		unit.depot = anchor + Vector2(0.0, 60.0) + Vector2.from_angle(float(index)) * 14.0
+		index += 1
+
+
 # --- Persistence -----------------------------------------------------------
 
 
@@ -913,7 +1003,7 @@ func serialize() -> Dictionary:
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
-		"garrison": garrison.duplicate(true), "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
+		"garrison": garrison.duplicate(true), "crew": crew.duplicate(), "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
 
 
@@ -925,6 +1015,10 @@ func restore(state: Dictionary) -> void:
 	trained_total = int(state.get("trained", 0))
 	built_total = int(state.get("built", 0))
 	_training_progress = float(state.get("progress", 0.0))
+	var saved_crew: Variant = state.get("crew", [])
+	if typeof(saved_crew) == TYPE_ARRAY:
+		for crew_id: Variant in saved_crew:
+			crew.append(int(crew_id))
 	sallies = int(state.get("sallies", 0))
 	siege_built_total = int(state.get("siege_built", 0))
 	_siege_progress = float(state.get("siege_progress", 0.0))
@@ -992,8 +1086,8 @@ func refresh_nodes() -> void:
 
 ## One-line summary for the status panel.
 func summary() -> String:
-	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); %d defenders, %d wall archers; wall %d/%d%s" % [
+	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); %d defenders, %d wall archers, %d peasants at work; wall %d/%d%s" % [
 		workers, int(stock["wood"]), int(stock["stone"]), int(stock["food"]),
-		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(), defenders_count(), archers_count(),
+		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(), defenders_count(), archers_count(), crew.size(),
 		walls_standing(), walls_total(), ", gate up" if gate_standing() else "",
 	]

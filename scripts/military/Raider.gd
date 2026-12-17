@@ -22,6 +22,12 @@ var perch: float = 3.3
 var sally: float = 0.0
 ## True while a rival gate stands open for a sally.
 var gate_open: bool = false
+## Rival peasants: "build", "wood", "stone", "food" or "idle"; where the goods are dropped; work state.
+var job: String = "idle"
+var depot: Vector2 = Vector2.ZERO
+var work_timer: float = 0.0
+var carrying: bool = false
+var working: bool = false
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
 const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0}
@@ -55,7 +61,7 @@ static func structure_health(structure_kind: String) -> float:
 ## Radius within which a click or a soldier's blow counts as hitting this.
 ## Defenders and wall archers hold their post instead of marching on the keep.
 func is_garrison() -> bool:
-	return kind == "defender" or kind == "wall_archer"
+	return kind == "defender" or kind == "wall_archer" or kind == "peasant"
 
 
 func is_siege() -> bool:
@@ -195,7 +201,26 @@ func _draw_siege() -> void:
 		draw_rect(Rect2(-14.0, -30.0, 28.0 * (health / maxf(1.0, max_health)), 4.0), Color("#d9534f"))
 
 
+func _draw_peasant() -> void:
+	draw_circle(Vector2(1.5, 5.0), 8.0, Color(0.05, 0.05, 0.05, 0.35))
+	var art: Texture2D = CharacterSprites.sprite("villager")
+	_walk.apply(self)
+	if art != null:
+		draw_texture_rect(art, Rect2(-20.0, -34.0, 40.0, 44.0), false)
+	else:
+		draw_circle(Vector2(0.0, -4.0), 6.0, Color("#b59a54"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if carrying:
+		draw_rect(Rect2(-5.0, -12.0, 10.0, 6.0), Color("#8a6a3f") if job == "wood" else Color("#9a9a94") if job == "stone" else Color("#d4b95a"))
+	if health < max_health:
+		draw_rect(Rect2(-8.0, -40.0, 16.0, 3.0), Color("#2a1210"))
+		draw_rect(Rect2(-8.0, -40.0, 16.0 * (health / maxf(1.0, max_health)), 3.0), Color("#d9534f"))
+
+
 func _draw() -> void:
+	if kind == "peasant":
+		_draw_peasant()
+		return
 	if is_siege():
 		_draw_siege()
 		return
