@@ -10,6 +10,7 @@ var camera_controller: CameraController = null
 var building_manager: BuildingManager = null
 var season_tint: Color = Color.WHITE
 var military_system: MilitarySystem = null
+var fog: FogOfWar = null
 var _panning: bool = false
 
 
@@ -120,6 +121,8 @@ func _draw() -> void:
 			var raider: Raider = military_system.enemies[id] as Raider
 			if raider == null:
 				continue
+			if not raider.visible:
+				continue
 			var spot: Vector2 = map_rect.position + Vector2(grid.world_to_cell(raider.position)) * scale
 			if raider.kind == "fort":
 				draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("#e0392d"))
@@ -131,6 +134,8 @@ func _draw() -> void:
 				draw_rect(Rect2(spot - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color("#c9742c"))
 				continue
 			draw_rect(Rect2(spot - Vector2(1.5, 1.5), Vector2(3.5, 3.5)), Color("#e0392d"))
+	if fog != null and fog.enabled and fog.texture != null:
+		draw_texture_rect(fog.texture, map_rect, false)
 	if camera_controller != null:
 		var view_rect: Rect2 = _camera_view_rect(map_rect)
 		draw_rect(view_rect, Color(0.95, 0.85, 0.55, 0.08), true)

@@ -26,6 +26,16 @@ var days: int = 0
 var next_attack_day: int = 0
 var attacks_launched: int = 0
 var border_raids: int = 0
+## What this lord has explored: its own land plus everything its units have walked
+## past. It cannot march on the keep until its scouts have found it.
+var intel: FogOfWar = FogOfWar.new()
+var knows_keep: bool = false
+var field_ids: Array[int] = []
+## Days a lord waits for scouts before sending its army out to search anyway.
+const SEARCH_PATIENCE_DAYS: int = 20
+const SIGHT_FORT: int = 14
+const SIGHT_UNIT: int = 8
+const SIGHT_SITE: int = 6
 var difficulty: int = 1
 ## Which of the council's lords this is (0..2); picks name and personality.
 var index: int = 0
@@ -81,6 +91,10 @@ func reset() -> void:
 	days = 0
 	next_attack_day = 0
 	attacks_launched = 0
+	knows_keep = false
+	field_ids.clear()
+	intel.render = false
+	intel.reset()
 	base.reset()
 
 
@@ -99,6 +113,7 @@ func start(position: Vector2, level: int, lord_index: int = 0, only_lord: bool =
 	strength = 3.0
 	next_attack_day = attack_interval() + 6
 	ending_system.rival_mode = true
+	_explore()
 	return true
 
 
@@ -141,8 +156,40 @@ func on_tick(step: float) -> void:
 	if _tick_clock < 1.0:
 		return
 	base.update_rebuild(_tick_clock, fort_position)
+	_explore()
 	base.update_posture(fort_position, _tick_clock, float(profile()["sally"]), tier())
 	_tick_clock = 0.0
+
+
+## The lord's own eyes: fortress, buildings, peasants, garrison and units in the field.
+func _explore() -> void:
+	if intel.size != military_system.grid.size:
+		intel.setup(military_system.grid.size, military_system.grid.cell_size)
+		intel.render = false
+	var sources: Array = [[fort_position, SIGHT_FORT]]
+	for entry: Dictionary in base.structures:
+		sources.append([Vector2(float(entry["x"]), float(entry["y"])), SIGHT_SITE])
+	for id: int in base.crew:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null:
+			sources.append([unit.position, SIGHT_UNIT])
+	var alive: Array[int] = []
+	for id: int in field_ids:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null:
+			alive.append(id)
+			sources.append([unit.position, SIGHT_UNIT])
+	field_ids = alive
+	intel.update(sources)
+	if not knows_keep and intel.is_explored_at(military_system.get_keep_position()):
+		knows_keep = true
+
+
+func _scouts_out() -> bool:
+	for id: int in field_ids:
+		if military_system.get_enemy(id) != null:
+			return true
+	return false
 
 
 func fort_alive() -> bool:
@@ -166,7 +213,10 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_PER_DAY[difficulty], tier()))
 	repair_fort()
 	if days >= next_attack_day:
-		launch_attack()
+		if knows_keep or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
+			launch_attack()
+		elif not _scouts_out():
+			send_scouts()
 	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1:
 		send_scouts()
 
@@ -193,6 +243,7 @@ func send_scouts() -> Array[int]:
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), 1 + difficulty, toward_keep.angle(), 0)
 	_toughen(spawned)
+	field_ids.append_array(spawned)
 	EventBus.notify("Rival scouts have been seen approaching." if lone else "%s's scouts have been seen approaching." % lord_name(), GameEnums.NotificationKind.WARNING)
 	return spawned
 
@@ -212,6 +263,7 @@ func launch_attack() -> Array[int]:
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, toward_keep.angle(), archers)
 	_toughen(spawned)
+	field_ids.append_array(spawned)
 	var siege: Array[int] = _launch_siege(toward_keep.angle())
 	attacks_launched += 1
 	strength = maxf(2.0, strength - float(count) * 0.7)
@@ -293,7 +345,7 @@ func serialize() -> Dictionary:
 		"active": active, "fort_id": fort_id, "x": fort_position.x, "y": fort_position.y,
 		"strength": strength, "days": days, "next_attack_day": next_attack_day,
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
-		"base": base.serialize(),
+		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep,
 	}
 
 
@@ -310,6 +362,12 @@ func restore(state: Dictionary) -> void:
 	difficulty = clampi(int(state.get("difficulty", 1)), 0, ATTACK_INTERVAL_DAYS.size() - 1)
 	index = clampi(int(state.get("index", 0)), 0, NAMES.size() - 1)
 	lone = bool(state.get("lone", true))
+	knows_keep = bool(state.get("knows_keep", true))
+	var saved_intel: Variant = state.get("intel", null)
+	if typeof(saved_intel) == TYPE_DICTIONARY and military_system != null and military_system.grid != null:
+		intel.setup(military_system.grid.size, military_system.grid.cell_size)
+		intel.render = false
+		intel.restore(saved_intel)
 	var saved_base: Variant = state.get("base", {})
 	if typeof(saved_base) == TYPE_DICTIONARY:
 		base.restore(saved_base)

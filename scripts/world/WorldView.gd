@@ -14,6 +14,12 @@ var obstacles_layer: Node2D = null
 var units_layer: Node2D = null
 var view3d: World3DView = null
 var effects2d: Effects2D = null
+var fog_view: FogView2D = null
+var fog: FogOfWar = null:
+	set(value):
+		fog = value
+		if fog_view != null:
+			fog_view.fog = value
 
 
 func setup(
@@ -56,6 +62,12 @@ func setup(
 	placement_preview.name = "PlacementPreview"
 	add_child(placement_preview)
 	placement_preview.setup(grid)
+
+	fog_view = FogView2D.new()
+	fog_view.name = "FogView"
+	fog_view.world_size = grid.world_bounds().size
+	fog_view.fog = fog
+	add_child(fog_view)
 	return true
 
 

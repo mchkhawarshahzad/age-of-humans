@@ -125,6 +125,8 @@ var units_layer: Node2D = null
 var grid: GridManager = null
 ## Set by the session: raiders walk around rivers, lakes and mountains with it.
 var navigation: AStarNavigationService = null
+## Fog of war: enemy units are drawn only where the player can see; buildings where explored.
+var fog: FogOfWar = null
 var _detours: Dictionary = {}
 
 var projectiles: ProjectileSystem = null
@@ -363,6 +365,7 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.position = _clamp_to_world(world_position)
 	raider.set_camera_rotation(_camera_rotation)
 	enemies[raider.id] = raider
+	_apply_fog_to(raider)
 	return raider.id
 
 
@@ -397,6 +400,22 @@ func spawn_raid_from(origin: Vector2, count: int, direction: float, archer_count
 		if spawn_id > 0:
 			spawned.append(spawn_id)
 	return spawned
+
+
+func _apply_fog_to(raider: Raider) -> void:
+	if fog == null or not fog.enabled:
+		raider.visible = true
+	elif raider.is_structure() or raider.kind == "fort":
+		raider.visible = fog.is_explored_at(raider.position)
+	else:
+		raider.visible = fog.is_visible_at(raider.position)
+
+
+func apply_fog() -> void:
+	for value: Variant in enemies.values():
+		var raider: Raider = value as Raider
+		if raider != null:
+			_apply_fog_to(raider)
 
 
 ## True when any trained soldier stands within `radius` of `point`.
@@ -864,6 +883,10 @@ func _nearest_soldier_position(origin: Vector2, radius: float) -> Vector2:
 ## goods home to the fortress: builders stay at their site.
 func _tick_peasant(unit: Raider, step: float) -> void:
 	var soldier: Vector2 = _nearest_soldier_position(unit.position, PEASANT_FLEE_RANGE)
+	# Another lord's border raiders scare peasants just like the player's soldiers do.
+	var intruder: Raider = _nearest_intruder(unit, PEASANT_FLEE_RANGE)
+	if intruder != null and (not is_finite(soldier.x) or intruder.position.distance_to(unit.position) < soldier.distance_to(unit.position)):
+		soldier = intruder.position
 	if is_finite(soldier.x):
 		unit.fear = PEASANT_FLEE_SECONDS
 	if unit.fear > 0.0:

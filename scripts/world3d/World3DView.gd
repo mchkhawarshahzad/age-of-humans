@@ -6,6 +6,8 @@ extends Node3D
 ## 2 unit square. Nothing in this node changes game state.
 
 const S: float = 1.0 / 16.0
+## Height of the fog sheet above the ground, in 3D units (just over the tree tops).
+const FOG_HEIGHT: float = 4.5
 const PITCH_DEGREES: float = 52.0
 const BASE_DISTANCE: float = 38.0
 ## Beyond this camera distance (zoomed out) the shadow pass is skipped.
@@ -19,6 +21,9 @@ const BUILDING_HEIGHTS: Dictionary = {
 }
 
 var camera: Camera3D = null
+var fog: FogOfWar = null
+var _fog_plane: MeshInstance3D = null
+var _fog_revision: int = -1
 var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
 var _deposit_marks: Node3D = null
@@ -88,6 +93,7 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 	camera.near = 0.5
 	camera.far = 700.0
 	add_child(camera)
+	_build_fog_plane()
 	_decor_root = Node3D.new()
 	_decor_root.name = "Decor"
 	add_child(_decor_root)
@@ -354,6 +360,29 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 90.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
+
+
+## A dark sheet above the ground whose alpha comes from the fog-of-war texture.
+func _build_fog_plane() -> void:
+	if fog == null or fog.texture == null:
+		return
+	var world: Vector2 = grid.world_bounds().size
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(world.x * S, world.y * S)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture = fog.texture
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = 20
+	_fog_plane = MeshInstance3D.new()
+	_fog_plane.name = "FogOfWar"
+	_fog_plane.mesh = mesh
+	_fog_plane.material_override = material
+	_fog_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fog_plane.position = Vector3(world.x * S * 0.5, FOG_HEIGHT, world.y * S * 0.5)
+	add_child(_fog_plane)
 
 
 func _build_overlays() -> void:
@@ -940,6 +969,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if _fog_plane != null and fog != null:
+		_fog_plane.visible = fog.enabled
 	_update_sun()
 	_update_birds(delta)
 	if not is_equal_approx(_snow, _snow_target):
@@ -1251,6 +1282,11 @@ func _sync_enemies(delta: float) -> void:
 			(rig["root"] as Node3D).position.y = raider.perch
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+	# Fog of war: hide what the player has not seen.
+	for id: Variant in _enemy_people.keys():
+		var fogged: Raider = military_system.enemies.get(id) as Raider
+		if fogged != null:
+			((_enemy_people[id] as Dictionary)["root"] as Node3D).visible = fogged.visible
 	for id: Variant in _enemy_people.keys():
 		if not seen.has(id):
 			if bool((_enemy_people[id] as Dictionary).get("structure", false)):

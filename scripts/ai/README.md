@@ -235,3 +235,12 @@ turn out `INTRUDER_AGGRO` px away and chase up to `INTRUDER_LEASH` from their po
 leaving and re-entering through the gate (`_cross_palisade`, now used by defenders
 too); archers shoot from the wall. The nearer of an intruder and a player villager
 is fought first.
+
+## Fog of war and lord intel
+
+- Peasants also flee from another lord's border raiders (`_nearest_intruder`).
+- Each lord keeps its own `intel` map (a `FogOfWar` with no texture): its fortress,
+  building sites, peasants and units in the field reveal ground. Until `knows_keep`
+  (the player's keep lies on explored ground) the lord sends scouts instead of an army
+  when an attack is due; after `SEARCH_PATIENCE_DAYS` it marches anyway. Saved with
+  the lord (old saves count as knowing the keep).

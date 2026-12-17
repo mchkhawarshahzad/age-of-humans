@@ -9,6 +9,7 @@ var id_generator: IdGenerator = null
 var grid: GridManager = null
 var navigation: AStarNavigationService = null
 var world_view: WorldView = null
+var fog: FogOfWar = FogOfWar.new()
 var world_manager: WorldManager = null
 var resource_manager: ResourceManager = null
 var season_manager: SeasonManager = null
@@ -168,7 +169,10 @@ func _build_systems() -> void:
 	world_view.name = "WorldView"
 	add_child(world_view)
 	world_view.setup(grid, terrain_definitions, building_definition_map)
+	fog.setup(grid.size, grid.cell_size)
+	world_view.fog = fog
 	view3d = World3DView.new()
+	view3d.fog = fog
 	add_child(view3d)
 	view3d.setup(grid, building_definition_map, terrain_definitions)
 	world_view.view3d = view3d
@@ -307,6 +311,7 @@ func _build_systems() -> void:
 		grid
 	)
 	military_system.navigation = navigation
+	military_system.fog = fog
 	military_system.soldier_trained.connect(_on_soldier_trained)
 	world_view.effects2d = Effects2D.new()
 	world_view.effects2d.name = "Effects2D"
@@ -389,6 +394,7 @@ func _build_systems() -> void:
 		hud
 	)
 	add_child(hud)
+	hud.minimap.fog = fog
 	hud.set_workplace_system(workplace_system)
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
@@ -589,6 +595,7 @@ func start_new_game(seed_value: int) -> bool:
 	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
+	fog.reset()
 	id_generator.restore(1)
 	if world_view != null and world_view.effects2d != null:
 		world_view.effects2d.reset()
@@ -636,6 +643,7 @@ func start_new_game(seed_value: int) -> bool:
 	}
 	camera_controller.restore(initial_camera)
 	population_manager.set_camera_rotation(camera_controller.rotation)
+	fog.update(_fog_sources())
 	_refresh_world_tint()
 	hud.set_active_building("")
 	hud.refresh()
@@ -660,7 +668,31 @@ func _on_simulation_tick(step: float) -> void:
 	construction_manager.on_simulation_tick(step)
 	training_queue.on_simulation_tick(step)
 	rival_council.on_tick(step)
+	if fog.tick(step, _fog_sources):
+		military_system.apply_fog()
 	hud.refresh()
+
+
+## Everything of the player's that sees: [position, radius in cells].
+func _fog_sources() -> Array:
+	var sources: Array = []
+	for instance: BuildingInstance in building_manager.get_all():
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		var centre: Vector2 = grid.cell_to_world(instance.origin)
+		if definition != null:
+			centre += Vector2(instance.get_footprint(definition)) * grid.cell_size * 0.5
+		var radius: int = FogOfWar.SIGHT_BUILDING
+		if instance.definition_id == "keep":
+			radius = FogOfWar.SIGHT_KEEP
+		elif instance.definition_id == "tower":
+			radius = FogOfWar.SIGHT_TOWER
+		sources.append([centre, radius])
+	var soldiers: Dictionary = {}
+	for id: int in military_system.get_soldier_ids():
+		soldiers[id] = true
+	for node: Villager in population_manager.get_all_nodes():
+		sources.append([node.global_position, FogOfWar.SIGHT_SOLDIER if soldiers.has(node.data.id) else FogOfWar.SIGHT_VILLAGER])
+	return sources
 
 
 func _movement_factor(world_position: Vector2) -> float:
@@ -1601,6 +1633,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
+		"fog": fog.serialize(),
 		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
 		"weather": weather_system.serialize(),
 		"settings":
@@ -1727,6 +1760,13 @@ func restore_state(state: Dictionary) -> bool:
 		hauling_system.restore(hauling_state)
 	if not camera_controller.restore(state["camera"]):
 		return false
+	var fog_state: Variant = state.get("fog", null)
+	if typeof(fog_state) == TYPE_DICTIONARY:
+		fog.restore(fog_state)
+	else:
+		fog.reset()
+		fog.reveal_everything()
+	fog.update(_fog_sources())
 	population_manager.set_camera_rotation(camera_controller.rotation)
 	military_system.set_camera_rotation(camera_controller.rotation)
 	_refresh_world_tint()

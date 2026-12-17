@@ -413,25 +413,24 @@ func _build_ui() -> void:
 	idle_button.text = "Idle: 0"
 	idle_button.tooltip_text = "Select the next idle villager"
 	idle_button.add_theme_font_size_override("font_size", 12)
-	idle_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	idle_button.offset_left = -92.0
-	idle_button.offset_right = -6.0
-	idle_button.offset_top = 6.0
-	idle_button.offset_bottom = 30.0
+	idle_button.custom_minimum_size = Vector2(0, 24)
+	idle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	idle_button.pressed.connect(func() -> void: EventBus.command_select_idle.emit())
-	minimap.add_child(idle_button)
+	# The buttons sit under the map so they never hide a fortress marker.
+	var minimap_buttons := HBoxContainer.new()
+	minimap_buttons.name = "MinimapButtons"
+	minimap_buttons.add_theme_constant_override("separation", 4)
+	left_column.add_child(minimap_buttons)
+	minimap_buttons.add_child(idle_button)
 	popularity_button = _make_button("", theme, true)
 	popularity_button.name = "PopularityButton"
 	popularity_button.text = "Popularity: 50"
 	popularity_button.tooltip_text = "Mood of your people"
 	popularity_button.add_theme_font_size_override("font_size", 12)
-	popularity_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	popularity_button.offset_left = -128.0
-	popularity_button.offset_right = -6.0
-	popularity_button.offset_top = -30.0
-	popularity_button.offset_bottom = -6.0
+	popularity_button.custom_minimum_size = Vector2(0, 24)
+	popularity_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	popularity_button.toggled.connect(Callable(self, "_on_popularity_toggled"))
-	minimap.add_child(popularity_button)
+	minimap_buttons.add_child(popularity_button)
 
 	# Objectives and toast notifications stack in one column at the top right.
 	top_right_column = VBoxContainer.new()

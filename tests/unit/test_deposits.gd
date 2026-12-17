@@ -1035,7 +1035,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		for shot_tick: int in range(40):
 			ms_g.on_simulation_tick(0.1)
 			session.projectile_system.on_simulation_tick(0.1)
-		var hp_after: float = session.population_manager.get_villager_data(int(villagers_g[0])).health
+		var victim_after: VillagerData = session.population_manager.get_villager_data(int(villagers_g[0]))
+		var hp_after: float = victim_after.health if victim_after != null else 0.0
 		a.check(hp_after < victim_hp, "wall archers shoot villagers in range")
 		var far_before: Vector2 = defender_unit.position
 		victim_node.global_position = defender_unit.home + Vector2(120, 0)
@@ -1675,5 +1676,110 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(df_dead, "the defenders kill the other lord's raider")
 		var df_friend_after: Raider = df_ms.get_enemy(df_friend_id)
 		a.check(df_friend_after != null and df_friend_after.health >= df_friend_hp, "but leave their own lord's raiders alone")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	# Rival peasants flee from border raiders.
+	session.start_rival_game(5151, 1, 2)
+	var fl2_council: RivalCouncil = session.rival_council
+	for fl2_day: int in range(30):
+		fl2_council.on_day_passed()
+	var fl2_victim: RivalLord = fl2_council.lords[1]
+	var fl2_attacker: RivalLord = fl2_council.lords[0]
+	var fl2_peasant: Raider = null
+	for fl2_id: int in fl2_victim.base.crew:
+		fl2_peasant = session.military_system.get_enemy(fl2_id)
+		if fl2_peasant != null:
+			break
+	a.check(fl2_peasant != null, "the victim has a peasant")
+	if fl2_peasant != null:
+		var fl2_ms: MilitarySystem = session.military_system
+		var fl2_foe_id: int = fl2_ms.spawn_raider(fl2_peasant.position + Vector2(80, 0), -1, -1.0, "raider")
+		var fl2_foe: Raider = fl2_ms.get_enemy(fl2_foe_id)
+		fl2_foe.strike_ids = [fl2_victim.fort_id]
+		fl2_foe.strike_from = fl2_attacker.fort_position
+		var fl2_before: float = fl2_peasant.position.distance_to(fl2_foe.position)
+		fl2_peasant.fear = 0.0
+		session.navigation._requests_in_window = 0
+		fl2_ms._tick_peasant(fl2_peasant, 0.1)
+		a.check(fl2_peasant.fear > 0.0, "a peasant fears a border raider")
+		# A raider of its own lord does not frighten it.
+		fl2_foe.strike_from = fl2_victim.fort_position
+		fl2_peasant.fear = 0.0
+		fl2_ms._tick_peasant(fl2_peasant, 0.1)
+		a.equal(fl2_peasant.fear, 0.0, "its own lord's raiders do not")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	# Fog of war.
+	session.start_new_game(1)
+	var fg: FogOfWar = session.fog
+	var fg_keep: Vector2 = session.military_system.get_keep_position()
+	a.check(fg.is_visible_at(fg_keep), "the keep is in sight")
+	a.check(not fg.is_explored_at(Vector2(100, 100)), "a far corner is unexplored")
+	a.check(fg.explored_fraction() > 0.01 and fg.explored_fraction() < 0.3, "only part of the map is explored (%.3f)" % fg.explored_fraction())
+	var fg_far: Vector2 = Vector2(600, 600)
+	var fg_foe_id: int = session.military_system.spawn_raider(fg_far, -1, -1.0, "raider")
+	a.check(not session.military_system.get_enemy(fg_foe_id).visible, "an enemy in the fog is hidden")
+	var fg_near_id: int = session.military_system.spawn_raider(fg_keep + Vector2(60, 0), -1, -1.0, "raider")
+	a.check(session.military_system.get_enemy(fg_near_id).visible, "an enemy in sight is shown")
+	# Walking a villager out explores new ground; the old ground is remembered.
+	var fg_nodes: Array = session.population_manager.get_all_nodes()
+	(fg_nodes[0] as Villager).global_position = fg_far
+	var fg_count: int = fg.explored_count()
+	fg.update(session._fog_sources())
+	a.check(fg.explored_count() > fg_count, "exploring reveals new ground")
+	a.check(fg.is_visible_at(fg_far) and fg.is_explored_at(fg_far), "the villager sees where it stands")
+	(fg_nodes[0] as Villager).global_position = fg_keep
+	fg.update(session._fog_sources())
+	a.check(fg.is_explored_at(fg_far) and not fg.is_visible_at(fg_far), "it stays explored but no longer in sight")
+	session.military_system.apply_fog()
+	a.check(not session.military_system.get_enemy(fg_foe_id).visible, "enemy units there are hidden again")
+	# Rival buildings stay on the map once seen.
+	var fg_state: Dictionary = session.serialize()
+	var fg_saved: int = fg.explored_count()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(fg_state)), "a game with fog loads")
+	a.check(session.fog.explored_count() >= fg_saved - 5, "explored ground survives save and load")
+	var fg_old: Dictionary = fg_state.duplicate()
+	fg_old.erase("fog")
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(fg_old)), "an old save without fog loads")
+	a.check(session.fog.explored_fraction() > 0.9, "and shows the whole map")
+	session.fog.set_enabled(false)
+	a.check(session.fog.is_visible_at(Vector2(100, 100)), "with fog off everything is visible")
+	session.fog.set_enabled(true)
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	# Rival lords must explore before they can march on the keep.
+	session.start_rival_game(5151, 1)
+	var ai_lord: RivalLord = session.rival_lord
+	a.check(not ai_lord.knows_keep, "a new lord has not found the keep")
+	a.check(ai_lord.intel.is_explored_at(ai_lord.fort_position), "it knows its own land")
+	a.check(not ai_lord.intel.is_explored_at(session.military_system.get_keep_position()), "but not the player's")
+	var ai_guard: int = 0
+	while ai_lord.days < ai_lord.next_attack_day and ai_guard < 200:
+		ai_lord.on_day_passed()
+		ai_guard += 1
+	ai_lord.on_day_passed()
+	a.equal(ai_lord.attacks_launched, 0, "no army marches on a keep it cannot find")
+	a.check(ai_lord._scouts_out(), "scouts go looking for it")
+	var ai_found: bool = false
+	for ai_tick: int in range(9000):
+		session.navigation._requests_in_window = 0
+		session.military_system.on_simulation_tick(0.1)
+		ai_lord.on_tick(1.0 if ai_tick % 10 == 0 else 0.0)
+		if ai_lord.knows_keep:
+			ai_found = true
+			break
+	a.check(ai_found, "the scouts find the keep")
+	if ai_found:
+		ai_lord.on_day_passed()
+		a.check(ai_lord.attacks_launched >= 1, "then the army marches")
+		var ai_state: Dictionary = session.serialize()
+		session.start_new_game(1)
+		a.check(session.restore_state(SaveSerializer.pack(ai_state)), "a game with rival intel loads")
+		a.check(session.rival_lord.knows_keep, "the lord still knows where the keep is")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
