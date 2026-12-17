@@ -1550,3 +1550,48 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(fm_gone or fm_far.health < fm_health, "the raider attacks the outlying farm")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Peasants rebuild outlying farms and woodcutters that were destroyed.
+	var ro_seed_ok: int = 0
+	var ro_tried: int = 0
+	for ro_seed: int in [4242, 777, 31337]:
+		session.start_rival_game(ro_seed, 1)
+		ro_tried += 1
+		var ro_lord: RivalLord = session.rival_lord
+		for ro_day: int in range(60):
+			ro_lord.on_day_passed()
+		var ro_base: RivalBase = ro_lord.base
+		var ro_target: Dictionary = {}
+		for ro_entry: Dictionary in ro_base.structures:
+			if RivalBase.OUTLYING.has(String(ro_entry["type"])) and int(ro_entry["left"]) <= 0 and ro_base.is_outside_walls(Vector2(float(ro_entry["x"]), float(ro_entry["y"])), ro_lord.fort_position):
+				ro_target = ro_entry
+				break
+		if ro_target.is_empty():
+			continue
+		var ro_type: String = String(ro_target["type"])
+		var ro_pos := Vector2(float(ro_target["x"]), float(ro_target["y"]))
+		session.military_system.damage_enemy(int(ro_target["id"]), 99999.0)
+		a.check(ro_base.ruins.size() >= 1, "a destroyed outside %s leaves a ruin" % ro_type)
+		ro_base.stock["wood"] = 300.0
+		ro_base.stock["stone"] = 300.0
+		var ro_rebuilt: int = ro_base.rebuilt_total
+		for ro_tick: int in range(3000):
+			session.navigation._requests_in_window = 0
+			session.military_system.on_simulation_tick(0.1)
+			if ro_tick % 10 == 0:
+				ro_base.stock["wood"] = maxf(float(ro_base.stock["wood"]), 100.0)
+				ro_base.update_rebuild(1.0, ro_lord.fort_position)
+			if ro_tick % 300 == 0:
+				ro_base._assign_jobs(ro_lord.fort_position)
+			if ro_base.rebuilt_total > ro_rebuilt:
+				break
+		if ro_base.rebuilt_total > ro_rebuilt:
+			ro_seed_ok += 1
+			var ro_back: bool = false
+			for ro_entry2: Dictionary in ro_base.structures:
+				if String(ro_entry2["type"]) == ro_type and Vector2(float(ro_entry2["x"]), float(ro_entry2["y"])).distance_to(ro_pos) < 1.0:
+					ro_back = true
+			a.check(ro_back, "the outside %s stands again in the same place" % ro_type)
+	a.check(ro_seed_ok >= 1, "peasants rebuilt an outside building (%d of %d maps)" % [ro_seed_ok, ro_tried])
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

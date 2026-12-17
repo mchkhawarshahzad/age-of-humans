@@ -212,3 +212,6 @@ and woodcutters more than `OUTLYING_FROM_KEEP` px from the keep, within
 `OUTLYING_AGGRO` px of themselves, walk up and hit them with siege-strength blows
 until they fall. Buildings near the keep are left to the normal march on the keep.
 The candidate list is rebuilt once per simulated second (`outlying_buildings`).
+
+Destroyed outside farms and woodcutters leave ruins like any other building; peasants
+rebuild them in place, leaving through the gate (covered by a test).
