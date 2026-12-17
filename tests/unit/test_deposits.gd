@@ -749,3 +749,33 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.world_manager.map_type, "highlands", "loading restores the map type")
 	session.start_new_game(1)
 	a.check(MapTypes.is_valid("classic") and not MapTypes.is_valid("moon"), "unknown map types are rejected")
+
+	a.section("2D unit effects")
+	session.start_new_game(1)
+	session.set_view_3d(false)
+	var fx2d: Effects2D = session.world_view.effects2d
+	a.check(fx2d != null, "the 2D effects layer exists")
+	fx2d.muted_until_msec = 0
+	var before_2d: int = fx2d.burst_count
+	fx2d.burst("chips", Vector2(900, 900))
+	a.equal(fx2d.burst_count, before_2d + 1, "a burst is recorded in the flat view")
+	a.check(fx2d._particles.size() > 0, "a burst creates particles")
+	for _i: int in range(Effects2D.MAX_PARTICLES * 2):
+		fx2d.burst("dust", Vector2(900, 900), 3.0)
+	a.check(fx2d._particles.size() <= Effects2D.MAX_PARTICLES, "particles are capped")
+	fx2d.reset(5.0)
+	var muted_count: int = fx2d.burst_count
+	fx2d.burst("hit", Vector2(900, 900))
+	a.equal(fx2d.burst_count, muted_count, "nothing is emitted right after a new game or load")
+	fx2d.muted_until_msec = 0
+	session.military_system.attack_performed.emit("raider", 1, Vector2(950, 950))
+	a.equal(fx2d.last_kind, "hit", "a fight produces hit sparks")
+	fx2d._work_timers.clear()
+	for kind_2d: String in Effects2D.KINDS.keys():
+		a.check(Effects2D.KINDS[kind_2d].has("colors"), "2D effect %s is defined" % kind_2d)
+	session.set_view_3d(true)
+	var after_switch: int = fx2d.burst_count
+	fx2d.burst("hit", Vector2(900, 900))
+	a.equal(fx2d.burst_count, after_switch, "the 2D layer stays quiet in the 3D view")
+	session.set_view_3d(false)
+	session.start_new_game(1)

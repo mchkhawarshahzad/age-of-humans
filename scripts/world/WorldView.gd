@@ -13,6 +13,7 @@ var placement_preview: PlacementPreview = null
 var obstacles_layer: Node2D = null
 var units_layer: Node2D = null
 var view3d: World3DView = null
+var effects2d: Effects2D = null
 
 
 func setup(

@@ -307,6 +307,10 @@ func _build_systems() -> void:
 		grid
 	)
 	military_system.soldier_trained.connect(_on_soldier_trained)
+	world_view.effects2d = Effects2D.new()
+	world_view.effects2d.name = "Effects2D"
+	world_view.add_child(world_view.effects2d)
+	world_view.effects2d.setup(population_manager, military_system, world_view)
 	projectile_system = ProjectileSystem.new()
 	projectile_system.setup(military_system, population_manager)
 	var projectile_view := ProjectileView.new()
@@ -576,6 +580,8 @@ func start_new_game(seed_value: int) -> bool:
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(1)
+	if world_view != null and world_view.effects2d != null:
+		world_view.effects2d.reset()
 	world_manager.map_type = next_map_type if MapTypes.is_valid(next_map_type) else "classic"
 	next_map_type = "classic"
 	if not world_manager.generate(seed_value):
@@ -1586,6 +1592,8 @@ func serialize() -> Dictionary:
 
 
 func restore_state(state: Dictionary) -> bool:
+	if world_view != null and world_view.effects2d != null:
+		world_view.effects2d.reset()
 	var validation: Dictionary = SaveValidator.validate(state)
 	if not bool(validation.get("ok", false)):
 		push_warning(
