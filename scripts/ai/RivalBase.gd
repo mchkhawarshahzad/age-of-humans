@@ -68,6 +68,14 @@ var trained_total: int = 0
 var garrison: Array[Dictionary] = []
 ## Visible peasants (enemy ids of kind "peasant"): they build, gather and carry.
 var crew: Array[int] = []
+## Destroyed buildings waiting for peasants to rebuild them: {seq, type, x, y}.
+var ruins: Array[Dictionary] = []
+var ruin_seq: int = 0
+var rebuilt_total: int = 0
+## Seconds of peasant work to raise a destroyed building again (wall piece keys are 100000 + plan index).
+const REBUILD_SECONDS: float = 8.0
+const WALL_KEY: int = 100000
+var _rebuild_progress: Dictionary = {}
 const MAX_VISIBLE_PEASANTS: int = 14
 ## Seconds left of the current sally (0 = gate closed) and until the next one may start.
 var sally_left: float = 0.0
@@ -91,6 +99,10 @@ func reset() -> void:
 	wall_plan.clear()
 	garrison.clear()
 	crew.clear()
+	ruins.clear()
+	ruin_seq = 0
+	rebuilt_total = 0
+	_rebuild_progress.clear()
 	sally_left = 0.0
 	sally_cooldown = 0.0
 	sallies = 0
@@ -113,6 +125,10 @@ func count_of(type: String, include_building: bool = false) -> int:
 	for entry: Dictionary in structures:
 		if String(entry["type"]) == type and (include_building or int(entry["left"]) <= 0):
 			total += 1
+	if include_building:
+		for ruin: Dictionary in ruins:
+			if String(ruin["type"]) == type:
+				total += 1
 	return total
 
 
@@ -374,6 +390,8 @@ func lose(enemy_id: int) -> String:
 	for i: int in range(structures.size()):
 		if int(structures[i]["id"]) == enemy_id:
 			var type: String = String(structures[i]["type"])
+			ruin_seq += 1
+			ruins.append({"seq": ruin_seq, "type": type, "x": float(structures[i]["x"]), "y": float(structures[i]["y"])})
 			structures.remove_at(i)
 			return type
 	return ""
@@ -397,6 +415,7 @@ func dismantle() -> void:
 	for peasant_id: int in crew:
 		military_system.discard_enemy(peasant_id)
 	crew.clear()
+	ruins.clear()
 	for entry: Dictionary in structures:
 		military_system.discard_enemy(int(entry["id"]))
 	structures.clear()
@@ -545,7 +564,8 @@ func _build_walls(day: int, anchor: Vector2) -> void:
 	for piece: Dictionary in wall_plan:
 		if started >= limit:
 			break
-		if int(piece["id"]) >= 0 or bool(piece["skip"]):
+		# Pieces that stood before and were destroyed wait for peasants to rebuild them.
+		if int(piece["id"]) >= 0 or bool(piece["skip"]) or bool(piece["built"]):
 			continue
 		var kind: String = String(piece["kind"])
 		var costs: Dictionary = _piece_cost(kind)
@@ -554,37 +574,44 @@ func _build_walls(day: int, anchor: Vector2) -> void:
 		# Keep some stone back for houses, barracks and towers.
 		if kind != "tower" and float(stock["stone"]) - float(costs.get("stone", 0)) < 35.0:
 			break
-		var spot := Vector2(float(piece["x"]), float(piece["y"]))
-		# Do not rebuild under the enemy's swords.
-		if military_system.soldier_near(spot, 260.0):
+		if military_system.soldier_near(Vector2(float(piece["x"]), float(piece["y"])), 260.0):
 			continue
-		var blocked: Array = []
-		for pair: Variant in piece["cells"]:
-			var cell := Vector2i(int((pair as Array)[0]), int((pair as Array)[1]))
-			if kind != "tower" and site_check.is_valid() and not bool(site_check.call(military_system.grid.cell_to_world(cell))):
-				continue
-			blocked.append([cell.x, cell.y])
-		if blocked.is_empty() or (kind == "tower" and site_check.is_valid() and not bool(site_check.call(spot))):
-			piece["skip"] = true
+		if _raise_piece(piece):
+			started += 1
+
+
+## Puts a wall piece on the map as a new site (cost paid now). False if it cannot be placed.
+func _raise_piece(piece: Dictionary) -> bool:
+	var kind: String = String(piece["kind"])
+	var costs: Dictionary = _piece_cost(kind)
+	var spot := Vector2(float(piece["x"]), float(piece["y"]))
+	var blocked: Array = []
+	for pair: Variant in piece["cells"]:
+		var cell := Vector2i(int((pair as Array)[0]), int((pair as Array)[1]))
+		if kind != "tower" and site_check.is_valid() and not bool(site_check.call(military_system.grid.cell_to_world(cell))):
 			continue
-		var id: int = military_system.spawn_structure(kind, spot)
-		if id < 0:
-			continue
-		for resource: Variant in costs.keys():
-			stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
-		piece["id"] = id
-		piece["built"] = true
-		piece["total"] = _piece_days(kind)
-		piece["left"] = int(piece["total"])
-		piece["blocked"] = blocked
-		var raider: Raider = military_system.get_enemy(id)
-		if raider != null:
-			raider.build_progress = 0.0
-			raider.health = raider.max_health * 0.1
-		if kind != "tower":
-			for pair: Variant in blocked:
-				_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
-		started += 1
+		blocked.append([cell.x, cell.y])
+	if blocked.is_empty() or (kind == "tower" and site_check.is_valid() and not bool(site_check.call(spot))):
+		piece["skip"] = true
+		return false
+	var id: int = military_system.spawn_structure(kind, spot)
+	if id < 0:
+		return false
+	for resource: Variant in costs.keys():
+		stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
+	piece["id"] = id
+	piece["built"] = true
+	piece["total"] = _piece_days(kind)
+	piece["left"] = int(piece["total"])
+	piece["blocked"] = blocked
+	var raider: Raider = military_system.get_enemy(id)
+	if raider != null:
+		raider.build_progress = 0.0
+		raider.health = raider.max_health * 0.1
+	if kind != "tower":
+		for pair: Variant in blocked:
+			_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
+	return true
 
 
 func _set_blocked(cell: Vector2i, solid: bool) -> void:
@@ -910,6 +937,78 @@ func _close_gate() -> void:
 		_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
 
 
+# --- Rebuilding ------------------------------------------------------------
+
+
+## Destroyed buildings and wall pieces the peasants can rebuild:
+## {job: "rebuild", pos, target (ruin seq or WALL_KEY + plan index)}.
+func rebuild_jobs() -> Array[Dictionary]:
+	var jobs: Array[Dictionary] = []
+	for ruin: Dictionary in ruins:
+		var spot := Vector2(float(ruin["x"]), float(ruin["y"]))
+		if can_afford(String(ruin["type"])) and not military_system.soldier_near(spot, 260.0):
+			jobs.append({"job": "rebuild", "pos": spot, "target": int(ruin["seq"])})
+	for index: int in range(wall_plan.size()):
+		var piece: Dictionary = wall_plan[index]
+		if not bool(piece["built"]) or int(piece["id"]) >= 0 or bool(piece["skip"]):
+			continue
+		var spot := Vector2(float(piece["x"]), float(piece["y"]))
+		if _afford_cost(_piece_cost(String(piece["kind"]))) and not military_system.soldier_near(spot, 260.0):
+			jobs.append({"job": "rebuild", "pos": spot, "target": WALL_KEY + index})
+	return jobs
+
+
+## Real-time: peasants working at a ruin raise it again after a few seconds.
+func update_rebuild(seconds: float) -> void:
+	var worked: Dictionary = {}
+	for id: int in crew:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null and unit.job == "rebuild" and unit.working:
+			worked[unit.repair_target] = int(worked.get(unit.repair_target, 0)) + 1
+	for key: Variant in worked.keys():
+		_rebuild_progress[key] = float(_rebuild_progress.get(key, 0.0)) + seconds * float(worked[key])
+		if float(_rebuild_progress[key]) >= REBUILD_SECONDS and _complete_rebuild(int(key)):
+			_rebuild_progress.erase(key)
+
+
+func _complete_rebuild(key: int) -> bool:
+	if key >= WALL_KEY:
+		var index: int = key - WALL_KEY
+		if index >= wall_plan.size() or int(wall_plan[index]["id"]) >= 0:
+			return false
+		if not _afford_cost(_piece_cost(String(wall_plan[index]["kind"]))):
+			return false
+		var ok: bool = _raise_piece(wall_plan[index])
+		if ok:
+			rebuilt_total += 1
+		return ok
+	for i: int in range(ruins.size()):
+		if int(ruins[i]["seq"]) != key:
+			continue
+		var type: String = String(ruins[i]["type"])
+		if not can_afford(type):
+			return false
+		var spot := Vector2(float(ruins[i]["x"]), float(ruins[i]["y"]))
+		var id: int = military_system.spawn_structure(type, spot)
+		if id < 0:
+			return false
+		var costs: Dictionary = COSTS[type]
+		for resource: Variant in costs.keys():
+			stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
+		var total: int = int(BUILD_DAYS[type])
+		structures.append({"id": id, "type": type, "x": spot.x, "y": spot.y, "left": maxi(1, total / 2), "total": total})
+		var raider: Raider = military_system.get_enemy(id)
+		if raider != null:
+			raider.build_progress = 0.0
+			raider.health = raider.max_health * 0.1
+			raider.queue_redraw()
+		ruins.remove_at(i)
+		rebuilt_total += 1
+		return true
+	# The ruin is gone (rebuilt already): nothing to do.
+	return true
+
+
 # --- Peasants --------------------------------------------------------------
 
 
@@ -994,6 +1093,9 @@ func _assign_jobs(anchor: Vector2) -> void:
 	var repairs: Array[Dictionary] = repair_jobs()
 	for repair: Dictionary in repairs.slice(0, 6):
 		jobs.append(repair)
+	var rebuilds: Array[Dictionary] = rebuild_jobs()
+	for rebuild: Dictionary in rebuilds.slice(0, 6):
+		jobs.append(rebuild)
 	for entry: Dictionary in structures:
 		if int(entry["left"]) > 0 or not YIELD.has(String(entry["type"])):
 			continue
@@ -1016,7 +1118,7 @@ func _assign_jobs(anchor: Vector2) -> void:
 			unit.carrying = false
 			unit.work_timer = 0.0
 		unit.job = new_job
-		unit.repair_target = int(jobs[index].get("target", -1)) if new_job == "repair" else -1
+		unit.repair_target = int(jobs[index].get("target", -1)) if new_job == "repair" or new_job == "rebuild" else -1
 		unit.home = spot
 		unit.depot = anchor + Vector2(0.0, 60.0) + Vector2.from_angle(float(index)) * 14.0
 		if new_job == "repair":
@@ -1037,7 +1139,7 @@ func serialize() -> Dictionary:
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
-		"garrison": garrison.duplicate(true), "crew": crew.duplicate(), "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
+		"garrison": garrison.duplicate(true), "crew": crew.duplicate(), "ruins": ruins.duplicate(true), "ruin_seq": ruin_seq, "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
 
 
@@ -1049,6 +1151,13 @@ func restore(state: Dictionary) -> void:
 	trained_total = int(state.get("trained", 0))
 	built_total = int(state.get("built", 0))
 	_training_progress = float(state.get("progress", 0.0))
+	ruin_seq = int(state.get("ruin_seq", 0))
+	var saved_ruins: Variant = state.get("ruins", [])
+	if typeof(saved_ruins) == TYPE_ARRAY:
+		for ruin_value: Variant in saved_ruins:
+			if typeof(ruin_value) == TYPE_DICTIONARY and COSTS.has(String((ruin_value as Dictionary).get("type", ""))):
+				var saved_ruin: Dictionary = ruin_value
+				ruins.append({"seq": int(saved_ruin.get("seq", 0)), "type": String(saved_ruin["type"]), "x": float(saved_ruin.get("x", 0.0)), "y": float(saved_ruin.get("y", 0.0))})
 	var saved_crew: Variant = state.get("crew", [])
 	if typeof(saved_crew) == TYPE_ARRAY:
 		for crew_id: Variant in saved_crew:
@@ -1120,8 +1229,8 @@ func refresh_nodes() -> void:
 
 ## One-line summary for the status panel.
 func summary() -> String:
-	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); %d defenders, %d wall archers, %d peasants at work; wall %d/%d%s" % [
+	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); %d defenders, %d wall archers, %d peasants at work, %d ruins; wall %d/%d%s" % [
 		workers, int(stock["wood"]), int(stock["stone"]), int(stock["food"]),
-		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(), defenders_count(), archers_count(), crew.size(),
+		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(), defenders_count(), archers_count(), crew.size(), ruins.size(),
 		walls_standing(), walls_total(), ", gate up" if gate_standing() else "",
 	]

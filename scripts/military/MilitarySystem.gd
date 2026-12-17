@@ -803,7 +803,7 @@ func _tick_peasant(unit: Raider, step: float) -> void:
 	if unit.work_timer < PEASANT_WORK_SECONDS and not unit.carrying:
 		return
 	unit.work_timer = 0.0
-	if unit.job == "build":
+	if unit.job == "build" or unit.job == "rebuild":
 		return
 	unit.carrying = not unit.carrying
 	unit.queue_redraw()

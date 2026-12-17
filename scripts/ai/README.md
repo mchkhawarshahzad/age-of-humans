@@ -168,3 +168,14 @@ peasant who walks there and restores 8 health a second (hammering in 3D). It
 costs 2 wood per repairing peasant per day, needs at least 20 wood in stock and
 is not done while your soldiers are within 260 px. Killing the menders (or
 keeping soldiers at the walls) keeps the damage.
+
+### Rebuilding
+
+A destroyed building no longer pops back by itself. It leaves a **ruin** (saved
+with the lord; it still counts towards the lord's build order, so it does not
+build a copy elsewhere), and a broken wall piece, gate or tower becomes a breach.
+Peasants take these as `rebuild` jobs (after builders and menders, up to six at
+once, only with the materials in stock and no soldiers within 260 px). A peasant
+who stands at the site for 8 seconds (several peasants add up) raises it again
+as a new construction site, paying the full cost; other peasants then build it.
+Without peasants, nothing is rebuilt: kill the workers and the ruins stay ruins.

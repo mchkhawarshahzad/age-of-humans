@@ -1309,3 +1309,79 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.equal(rpb.repair_jobs().size(), 0, "no repairs under the enemy's swords")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	a.section("Rival peasants rebuild")
+	session.start_rival_game(5151, 1)
+	var bl2: RivalLord = session.rival_lord
+	for bday2: int in range(40):
+		bl2.on_day_passed()
+	var bb2: RivalBase = bl2.base
+	var bm2: MilitarySystem = session.military_system
+	var rb_doomed: Dictionary = {}
+	for entry_d2: Dictionary in bb2.structures:
+		if int(entry_d2["left"]) <= 0 and String(entry_d2["type"]) == "farm":
+			rb_doomed = entry_d2
+			break
+	a.check(not rb_doomed.is_empty(), "a finished farm exists to destroy")
+	if not rb_doomed.is_empty():
+		var rb_doomed_type: String = String(rb_doomed["type"])
+		var rb_doomed_pos := Vector2(float(rb_doomed["x"]), float(rb_doomed["y"]))
+		var farms_before: int = bb2.count_of("farm", true)
+		bm2.damage_enemy(int(rb_doomed["id"]), 99999.0)
+		a.equal(bb2.ruins.size(), 1, "a destroyed building leaves a ruin")
+		a.equal(bb2.count_of("farm", true), farms_before, "the ruin still counts, so the lord does not build a copy elsewhere")
+		bb2.stock["wood"] = 200.0
+		a.check(bb2.rebuild_jobs().size() >= 1, "the ruin is offered to peasants as a rebuild job")
+		bl2.on_day_passed()
+		a.equal(bb2.ruins.size(), 1, "nothing is rebuilt on its own - peasants must do it")
+		var rb_builders: int = 0
+		for rid2: int in bb2.crew:
+			if bm2.get_enemy(rid2).job == "rebuild":
+				rb_builders += 1
+		a.check(rb_builders >= 1, "a peasant is sent to rebuild (%d)" % rb_builders)
+		var rb_wood_before: float = float(bb2.stock["wood"])
+		for rb_tick: int in range(900):
+			session.navigation._requests_in_window = 0
+			bm2.on_simulation_tick(0.1)
+			bl2.on_tick(0.1)
+			if bb2.ruins.is_empty():
+				break
+		a.equal(bb2.ruins.size(), 0, "peasants raise the ruin rb_again")
+		var rb_again: Dictionary = {}
+		for entry_r: Dictionary in bb2.structures:
+			if Vector2(float(entry_r["x"]), float(entry_r["y"])).distance_to(rb_doomed_pos) < 1.0 and String(entry_r["type"]) == rb_doomed_type:
+				rb_again = entry_r
+		a.check(not rb_again.is_empty() and int(rb_again["left"]) > 0, "the new building is a site under construction in the same place")
+		a.check(float(bb2.stock["wood"]) < rb_wood_before, "rebuilding costs materials")
+		a.check(bb2.rebuilt_total >= 1, "the rebuilt counter grows")
+	# Walls: a breach waits for peasants.
+	var rb_piece: Dictionary = {}
+	for plan_b: Dictionary in bb2.wall_plan:
+		if int(plan_b["id"]) >= 0 and String(plan_b["kind"]) != "tower" and int(plan_b["left"]) <= 0:
+			rb_piece = plan_b
+			break
+	if not rb_piece.is_empty():
+		bm2.damage_enemy(int(rb_piece["id"]), 99999.0)
+		a.equal(int(rb_piece["id"]), -1, "the wall piece is destroyed")
+		bb2.stock["wood"] = 300.0
+		bb2.stock["stone"] = 300.0
+		bb2._build_walls(60, bl2.fort_position)
+		a.equal(int(rb_piece["id"]), -1, "the wall is not rebuilt by the daily tick alone")
+		var rb_wall_jobs: int = 0
+		for job_b: Dictionary in bb2.rebuild_jobs():
+			if int(job_b["target"]) >= RivalBase.WALL_KEY:
+				rb_wall_jobs += 1
+		a.check(rb_wall_jobs >= 1, "the breach is a rebuild job")
+		var rb_index: int = bb2.wall_plan.find(rb_piece)
+		bb2._rebuild_progress[RivalBase.WALL_KEY + rb_index] = RivalBase.REBUILD_SECONDS
+		a.check(bb2._complete_rebuild(RivalBase.WALL_KEY + rb_index), "finishing the work raises the wall piece")
+		a.check(int(rb_piece["id"]) >= 0 and int(rb_piece["left"]) > 0, "as a new site under construction")
+	# Ruins are saved.
+	bb2.ruins.append({"seq": 77, "type": "house", "x": bl2.fort_position.x + 150.0, "y": bl2.fort_position.y, })
+	var ruin_state: Dictionary = session.serialize()
+	var ruins_saved: int = bb2.ruins.size()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(ruin_state)), "a game with rival ruins loads")
+	a.equal(session.rival_lord.base.ruins.size(), ruins_saved, "ruins survive save and load")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

@@ -1238,11 +1238,11 @@ func _sync_enemies(delta: float) -> void:
 			_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.kind == "peasant":
-			var peasant_job: String = {"build": "builder", "repair": "builder", "wood": "woodcutter", "stone": "stone_miner", "food": "farmer"}.get(raider.job, "farmer")
+			var peasant_job: String = {"build": "builder", "repair": "builder", "rebuild": "builder", "wood": "woodcutter", "stone": "stone_miner", "food": "farmer"}.get(raider.job, "farmer")
 			rig["profession"] = peasant_job
 			var peasant_activity: int = GameEnums.Activity.MOVING
 			if raider.working:
-				peasant_activity = GameEnums.Activity.BUILDING if raider.job == "build" or raider.job == "repair" else GameEnums.Activity.GATHERING
+				peasant_activity = GameEnums.Activity.BUILDING if raider.job == "build" or raider.job == "repair" or raider.job == "rebuild" else GameEnums.Activity.GATHERING
 			_pose_person(rig, raider.global_position, velocity, true, false, raider.job if raider.carrying else "", peasant_activity, delta)
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
