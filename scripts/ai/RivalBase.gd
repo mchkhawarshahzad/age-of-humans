@@ -18,9 +18,21 @@ const BUILD_DAYS: Dictionary = {"house": 2, "woodcutter": 2, "farm": 2, "quarry"
 ## Which resource a production building yields, per peasant per day.
 const YIELD: Dictionary = {"woodcutter": ["wood", 4.0], "quarry": ["stone", 3.0], "farm": ["food", 4.0]}
 const SLOTS_PER_BUILDING: int = 2
-const SOLDIER_COST: Dictionary = {"wood": 8.0, "food": 6.0}
-const PEASANT_FOOD: float = 10.0
-const BASE_HOUSING: int = 4
+## Same rules as the player: a soldier is a villager trained at a barracks for 10 wood in
+## 10 seconds (a barracks holds 5); a villager costs 50 food and 8 seconds at the keep;
+## the keep houses 2 and a house 4.
+const SOLDIER_COST: Dictionary = {"wood": 10.0}
+const SOLDIER_SECONDS: float = 10.0
+const VILLAGER_SECONDS: float = 8.0
+const SECONDS_PER_DAY: float = 8.0
+const SOLDIERS_PER_BARRACKS: int = 5
+## The lord never drafts the last of its workers, nor trains soldiers while food is short.
+const MIN_WORKERS: int = 5
+## A scout is a villager too; the lord keeps at least this many at home.
+const MIN_SCOUT_WORKERS: int = 3
+const DRAFT_FOOD_RESERVE: float = 20.0
+const PEASANT_FOOD: float = 50.0
+const BASE_HOUSING: int = 2
 const HOUSING_PER_HOUSE: int = 4
 const MAX_STRUCTURES: int = 32
 ## Each expansion of the settlement lifts the caps below.
@@ -79,6 +91,9 @@ var workers: int = 4
 ## Each: {"id": enemy id, "type": String, "x": float, "y": float, "left": int, "total": int}
 var structures: Array[Dictionary] = []
 var trained_total: int = 0
+## Trained men waiting for orders (spent when an army marches).
+var soldiers: int = 0
+var _villager_progress: float = 0.0
 ## Garrison units: {unit: enemy id, role: "archer"/"defender", slot: int, piece: wall piece id or -1, x, y}
 var garrison: Array[Dictionary] = []
 ## Visible peasants (enemy ids of kind "peasant"): they build, gather and carry.
@@ -111,8 +126,9 @@ var _failed_sites: int = 0
 
 
 func reset() -> void:
-	stock = {"wood": 60.0, "stone": 20.0, "food": 40.0}
-	workers = 4
+	# The same starting purse and people as the player (5 villagers, 100 wood, 50 stone, 196 food).
+	stock = {"wood": 100.0, "stone": 50.0, "food": 196.0}
+	workers = 5
 	structures.clear()
 	wall_plan.clear()
 	garrison.clear()
@@ -131,6 +147,8 @@ func reset() -> void:
 	siege_built_total = 0
 	_siege_progress = 0.0
 	trained_total = 0
+	soldiers = 0
+	_villager_progress = 0.0
 	built_total = 0
 	_training_progress = 0.0
 	_failed_sites = 0
@@ -326,29 +344,42 @@ func _upgrade_towers(tier: int) -> void:
 
 
 func _grow_population() -> void:
-	if workers < housing() and float(stock["food"]) >= PEASANT_FOOD * 1.5:
-		stock["food"] = float(stock["food"]) - PEASANT_FOOD
-		workers += 1
+	# The keep trains one villager at a time: VILLAGER_SECONDS each, so a day allows
+	# SECONDS_PER_DAY / VILLAGER_SECONDS of them (one, with a little to spare).
+	_villager_progress += SECONDS_PER_DAY / VILLAGER_SECONDS
+	while _villager_progress >= 1.0:
+		_villager_progress -= 1.0
+		if workers < housing() and float(stock["food"]) >= PEASANT_FOOD:
+			stock["food"] = float(stock["food"]) - PEASANT_FOOD
+			workers += 1
+		else:
+			_villager_progress = minf(_villager_progress, 1.0)
+			break
 
 
-func _train_soldiers(rate: float) -> int:
+## Soldiers waiting in barracks (they join the lord's strength); `soldiers` is that count.
+## Each finished barracks trains one man at a time for SOLDIER_SECONDS, paid in wood,
+## and he is taken from the working population.
+func _train_soldiers(_rate: float) -> int:
 	var barracks: int = count_of("barracks")
 	if barracks <= 0:
 		return 0
-	_training_progress += float(barracks) * rate
+	_training_progress += float(barracks) * SECONDS_PER_DAY / SOLDIER_SECONDS
 	var trained: int = 0
 	while _training_progress >= 1.0:
-		var affordable: bool = true
+		var blocked: bool = workers <= MIN_WORKERS or float(stock["food"]) < DRAFT_FOOD_RESERVE or soldiers + trained >= barracks * SOLDIERS_PER_BARRACKS
 		for resource: Variant in SOLDIER_COST.keys():
 			if float(stock[String(resource)]) < float(SOLDIER_COST[resource]):
-				affordable = false
-		if not affordable:
-			_training_progress = minf(_training_progress, 1.0)
+				blocked = true
+		if blocked:
+			_training_progress = minf(_training_progress, float(barracks))
 			break
 		for resource: Variant in SOLDIER_COST.keys():
 			stock[String(resource)] = float(stock[String(resource)]) - float(SOLDIER_COST[resource])
 		_training_progress -= 1.0
+		workers -= 1
 		trained += 1
+	soldiers += trained
 	trained_total += trained
 	return trained
 
@@ -1236,7 +1267,7 @@ func serialize() -> Dictionary:
 		list.append(entry.duplicate())
 	return {
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
-		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
+		"workers": workers, "structures": list, "trained": trained_total, "soldiers": soldiers, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
 		"garrison": garrison.duplicate(true), "crew": crew.duplicate(), "ruins": ruins.duplicate(true), "ruin_seq": ruin_seq, "expansion": expansion, "peasant_built": peasant_built, "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
@@ -1248,6 +1279,7 @@ func restore(state: Dictionary) -> void:
 		stock[resource] = maxf(0.0, float(state.get(resource, stock[resource])))
 	workers = clampi(int(state.get("workers", 4)), 1, 200)
 	trained_total = int(state.get("trained", 0))
+	soldiers = int(state.get("soldiers", 0))
 	built_total = int(state.get("built", 0))
 	_training_progress = float(state.get("progress", 0.0))
 	ruin_seq = int(state.get("ruin_seq", 0))

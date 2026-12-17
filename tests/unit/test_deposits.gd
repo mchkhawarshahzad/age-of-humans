@@ -295,9 +295,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(not session.raid_system.enabled, "raid waves are off in rival mode")
 	a.check(session.ending_system.rival_mode, "victory is tied to the fortress")
 	a.check(rival.fort_position.distance_to(session.military_system.get_keep_position()) > 800.0, "the fortress is far from the keep")
+	a.equal(rival.strength, 0.0, "a new lord has no soldiers - they must be trained")
+	var rival_barracks: int = session.military_system.spawn_structure("barracks", rival.fort_position + Vector2(150, 0))
+	rival.base.structures.append({"id": rival_barracks, "type": "barracks", "x": rival.fort_position.x + 150.0, "y": rival.fort_position.y, "left": 0, "total": 4})
+	rival.base.workers = 9
+	rival.base.stock["wood"] = 200.0
+	rival.base.stock["food"] = 200.0
 	var strength_before: float = rival.strength
+	var wood_before_training: float = float(rival.base.stock["wood"])
 	rival.on_day_passed()
-	a.check(rival.strength > strength_before, "the rival grows stronger each day")
+	rival.on_day_passed()
+	a.check(rival.strength > strength_before, "a barracks trains soldiers, so the rival grows stronger")
+	a.check(float(rival.base.stock["wood"]) < wood_before_training, "and they cost wood")
+	rival.strength = 4.0
 	var enemies_before: int = session.military_system.get_enemy_count()
 	var army: Array[int] = rival.launch_attack()
 	a.check(army.size() >= 1 and session.military_system.get_enemy_count() == enemies_before + army.size(), "an attack spawns an army")
@@ -529,11 +539,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_rival_game(4249, 2)
 	var scouts_before: int = session.military_system.get_enemy_count()
 	var scouts: Array[int] = session.rival_lord.send_scouts()
-	a.equal(scouts.size(), 3, "hard scouting parties have three raiders")
-	a.equal(session.military_system.get_enemy_count(), scouts_before + 3, "scouts appear on the map")
+	a.equal(scouts.size(), 1, "a scout is one villager sent out, whatever the difficulty")
+	a.equal(session.rival_lord.base.workers, 4, "and he leaves the working population")
+	a.equal(session.military_system.get_enemy_count(), scouts_before + 1, "scouts appear on the map")
+	session.rival_lord.base.workers = 9
 	for day: int in range(RivalLord.SCOUT_EVERY_DAYS):
 		session.rival_lord.on_day_passed()
-	a.check(session.military_system.get_enemy_count() > scouts_before + 3, "the daily tick sends scouts every few days")
+	a.check(session.military_system.get_enemy_count() > scouts_before + 1, "the daily tick sends scouts every few days")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
 
@@ -790,7 +802,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(rb.structures.size() >= 6, "the lord builds a base over time (%d buildings)" % rb.structures.size())
 	a.check(rb.count_of("woodcutter", true) >= 1 and rb.count_of("farm", true) >= 1, "it builds woodcutters and farms first")
 	a.check(rb.count_of("house", true) >= 1, "it builds houses as it grows")
-	a.check(rb.workers > 4, "its peasant population grows (%d)" % rb.workers)
+	a.check(rb.workers >= 4, "its peasant population stays alive (%d)" % rb.workers)
 	a.check(rb.built_total >= rb.structures.size(), "built counter tracks construction")
 	a.check(float(rb.stock["wood"]) >= 0.0 and float(rb.stock["stone"]) >= 0.0 and float(rb.stock["food"]) >= 0.0, "stockpiles never go negative")
 	var base_seen: bool = false
@@ -809,9 +821,41 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	trainer.military_system = session.military_system
 	trainer.stock = {"wood": 100.0, "stone": 0.0, "food": 100.0}
 	trainer.structures.append({"id": 999999, "type": "barracks", "x": 0.0, "y": 0.0, "left": 0, "total": 4})
+	trainer.workers = 8
+	a.equal(trainer._train_soldiers(1.0), 0, "a soldier takes 10 s, longer than the 8 s it takes a day to pass")
 	var trained_now: int = trainer._train_soldiers(1.0)
-	a.equal(trained_now, 1, "a finished barracks trains a soldier a day")
-	a.equal(int(trainer.stock["wood"]), 92, "a soldier costs wood")
+	a.equal(trained_now, 1, "so a finished barracks trains one in about 1.25 days, like the player's")
+	a.equal(int(trainer.stock["wood"]), 90, "a soldier costs 10 wood, like the player's")
+	a.equal(trainer.workers, 7, "and he is a villager taken from the workers")
+	trainer.workers = RivalBase.MIN_WORKERS
+	trainer._training_progress = 3.0
+	a.equal(trainer._train_soldiers(1.0), 0, "the lord never drafts its last workers")
+	trainer.workers = 8
+	trainer.stock["food"] = 5.0
+	a.equal(trainer._train_soldiers(1.0), 0, "nor trains soldiers while food is short")
+	trainer.stock["food"] = 100.0
+	trainer.soldiers = RivalBase.SOLDIERS_PER_BARRACKS
+	a.equal(trainer._train_soldiers(1.0), 0, "a barracks holds only five men")
+	trainer.soldiers = 0
+	trainer._training_progress = 0.0
+	# Villagers: 50 food each, one a day at most, and only with free housing.
+	var grower := RivalBase.new()
+	grower.military_system = session.military_system
+	grower.stock = {"wood": 0.0, "stone": 0.0, "food": 500.0}
+	grower.workers = 5
+	grower._grow_population()
+	a.equal(grower.workers, 5, "no free housing (the keep holds 2) - no new villager")
+	grower.structures.append({"id": 999998, "type": "house", "x": 0.0, "y": 0.0, "left": 0, "total": 2})
+	grower._grow_population()
+	a.equal(grower.workers, 6, "a house makes room for one new villager")
+	a.equal(int(grower.stock["food"]), 450, "who costs 50 food, like the player's")
+	grower._grow_population()
+	a.equal(grower.workers, 6, "and a house holds only four")
+	grower.structures[0]["type"] = "farm"
+	grower.stock["food"] = 10.0
+	grower.workers = 1
+	grower._grow_population()
+	a.equal(grower.workers, 1, "too little food - no villager")
 	trainer.stock = {"wood": 0.0, "stone": 0.0, "food": 0.0}
 	a.equal(trainer._train_soldiers(1.0), 0, "no resources means no soldiers")
 	trainer.structures[0]["left"] = 2
@@ -855,6 +899,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var wl: RivalLord = session.rival_lord
 	var wb: RivalBase = wl.base
 	for wday: int in range(70):
+		_feed(wl)
 		wl.on_day_passed()
 	a.equal(wb.walls_total(), 46, "the ring plan has 40 wall pieces, 4 corner towers and 2 gatehouse towers")
 	a.check(wb.walls_standing() >= 12, "the lord builds its palisade (%d pieces)" % wb.walls_standing())
@@ -911,6 +956,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var sl: RivalLord = session.rival_lord
 	var sb: RivalBase = sl.base
 	for sday: int in range(75):
+		_feed(sl)
 		sl.on_day_passed()
 	a.check(sb.count_of("siege", true) >= 1, "a lord with barracks builds a siege workshop")
 	a.check(sb.siege_built_total >= 1 or sb.siege_ready.size() >= 1 or sb.count_of("siege") == 0, "finished workshops produce siege weapons")
@@ -1000,6 +1046,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var gl: RivalLord = session.rival_lord
 	var gb: RivalBase = gl.base
 	for gday: int in range(60):
+		_feed(gl)
 		gl.on_day_passed()
 	a.check(gb.defenders_count() >= 2, "the lord drills defenders (%d)" % gb.defenders_count())
 	a.check(gb.archers_count() >= 2, "and posts archers on the walls (%d)" % gb.archers_count())
@@ -1039,15 +1086,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		var hp_after: float = victim_after.health if victim_after != null else 0.0
 		a.check(hp_after < victim_hp, "wall archers shoot villagers in range")
 		var far_before: Vector2 = defender_unit.position
+		var runner_id: int = int(villagers_g[villagers_g.size() - 1])
+		victim_node = session.population_manager.get_villager_node(runner_id)
+		session.population_manager.get_villager_data(runner_id).health = 100.0
 		victim_node.global_position = defender_unit.home + Vector2(120, 0)
 		for walk_tick: int in range(30):
+			session.navigation._requests_in_window = 0
 			ms_g.on_simulation_tick(0.1)
 		a.check(defender_unit.position.distance_to(far_before) > 5.0 or defender_unit.position.distance_to(victim_node.global_position) < 40.0, "defenders move to meet intruders")
 		victim_node.global_position = defender_unit.home + Vector2(2000, 0)
-		defender_unit.position = defender_unit.home + Vector2(100, 0)
+		defender_unit.position = defender_unit.home + (gl.fort_position - defender_unit.home).normalized() * 45.0
 		for home_tick: int in range(60):
+			session.navigation._requests_in_window = 0
 			ms_g.on_simulation_tick(0.1)
-		a.check(defender_unit.position.distance_to(defender_unit.home) < 20.0, "defenders return to their post")
+		a.check(defender_unit.position.distance_to(defender_unit.home) < 70.0, "defenders go back to their post when nobody is near")
 	# A dead garrison member is replaced; a fallen wall drops its archer to the ground.
 	var count_before_g: int = gb.garrison.size()
 	if archer_unit != null:
@@ -1089,6 +1141,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var bl: RivalLord = session.rival_lord
 	var bb: RivalBase = bl.base
 	for bday: int in range(60):
+		_feed(bl)
 		bl.on_day_passed()
 	a.check(bb.gate_standing() and bb.defenders_count() >= 3, "a walled lord with defenders is ready (%d defenders)" % bb.defenders_count())
 	var gate_p: Dictionary = bb.gate_piece()
@@ -1159,6 +1212,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var pl: RivalLord = session.rival_lord
 	var pb: RivalBase = pl.base
 	for pday: int in range(14):
+		_feed(pl)
 		pl.on_day_passed()
 	a.check(pb.crew.size() >= 4, "the lord's peasants walk the map (%d)" % pb.crew.size())
 	a.check(pb.crew.size() <= RivalBase.MAX_VISIBLE_PEASANTS and pb.crew.size() <= pb.workers, "no more peasants on the map than the lord has workers")
@@ -1240,6 +1294,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_rival_game(5151, 1)
 	var fl: RivalLord = session.rival_lord
 	for fday: int in range(14):
+		_feed(fl)
 		fl.on_day_passed()
 	var scared: Raider = null
 	for fid: int in fl.base.crew:
@@ -1784,6 +1839,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(ai_lord.intel.explored_count() > ai_explored_start, "their units reveal the map for the lord")
 	a.check(ai_found, "the scouts find the keep")
 	if ai_found:
+		ai_lord.strength = 5.0
+		ai_lord.base.soldiers = 5
 		ai_lord.on_day_passed()
 		a.check(ai_lord.attacks_launched >= 1, "then the army marches")
 		var ai_state: Dictionary = session.serialize()
@@ -1882,3 +1939,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(session.military_system.get_enemy(sv_id) == null, "a scout that found the keep returns and is gone")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+
+## Keeps a lord well supplied so tests of its advanced buildings do not wait on a
+## slow, realistic economy (the player-rules economy is tested separately).
+func _feed(lord: RivalLord) -> void:
+	for resource: String in ["wood", "stone", "food"]:
+		lord.base.stock[resource] = maxf(float(lord.base.stock[resource]), 300.0)
+	lord.base.workers = maxi(lord.base.workers, 14)

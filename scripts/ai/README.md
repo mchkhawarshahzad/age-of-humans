@@ -286,3 +286,14 @@ A lord starts with `START_STRENGTH` 1.0 (household guard) and gains only `LEVY_P
 each from the stockpile. The first attack comes `FIRST_ATTACK_DELAY` days later than
 before and an army under `MIN_ARMY` men stays home (until `SEARCH_PATIENCE_DAYS` pass).
 Measured on one map: first attack day 21-26 (was 13-18), with 4-6 raiders.
+
+### Same rules as the player
+
+A rival lord now plays by the player's numbers: it starts with the player's purse
+(100 wood, 50 stone, 196 food) and 5 villagers; the keep houses 2 and a house 4; a
+villager costs 50 food and 8 s (so at most one a day) and needs a free bed; a soldier
+is a villager trained at a barracks for 10 wood in 10 s, a barracks holds 5, and he leaves
+the workers. Scouts are single villagers too. `strength` is simply the soldiers waiting
+in barracks (no free start strength, no daily levy), an army never exceeds it, men who
+march are gone, and the lord never drafts its last 5 workers or trains while food is under
+20. The `difficulty` income multiplier is the only handicap left.

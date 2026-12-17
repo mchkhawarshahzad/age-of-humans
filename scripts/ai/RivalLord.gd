@@ -10,7 +10,7 @@ const ATTACK_INTERVAL_DAYS: Array[int] = [14, 11, 8]
 const INCOME_PER_DAY: Array[float] = [0.6, 0.9, 1.3]
 const MAX_ARMY: int = 20
 ## A new lord has only its household guard; armies come from barracks and levies.
-const START_STRENGTH: float = 1.0
+const START_STRENGTH: float = 0.0
 ## Extra days before the first attack (on top of the attack interval).
 const FIRST_ATTACK_DELAY: int = 14
 ## An army smaller than this stays home and waits for more men.
@@ -44,7 +44,7 @@ var scout_ids: Array[int] = []
 const SEARCH_PATIENCE_DAYS: int = 20
 const SIGHT_FORT: int = 14
 ## At most this many scouts are out at once; once the keep is found they go home.
-const MAX_SCOUTS: int = 6
+const MAX_SCOUTS: int = 2
 ## No scouts leave before this day: a new game starts quietly.
 const FIRST_SCOUT_DAY: int = 4
 const SIGHT_UNIT: int = 8
@@ -59,7 +59,7 @@ var fallen_callback: Callable = Callable()
 ## The lord's working economy and buildings (peasants, stockpile, build order).
 var base := RivalBase.new()
 ## Soldiers the fortress's own guards add every day, with or without barracks.
-const LEVY_PER_DAY: float = 0.08
+const LEVY_PER_DAY: float = 0.0
 
 const NAMES: Array[String] = ["Lord Aldric", "Lady Maren", "Lord Corvin"]
 ## Personalities: attack rhythm, army size, scouting and repair multipliers.
@@ -199,6 +199,12 @@ func _explore() -> void:
 	_steer_scouts()
 
 
+## Men who march away are gone from the barracks (they are not free to replace).
+func _spend_soldiers(count: int) -> void:
+	strength = maxf(0.0, strength - float(count))
+	base.soldiers = maxi(0, base.soldiers - count)
+
+
 func check_keep_known() -> void:
 	if not knows_keep and intel.is_explored_at(military_system.get_keep_position()):
 		knows_keep = true
@@ -275,7 +281,7 @@ func days_until_attack() -> int:
 
 ## Number of fighters the next attack would contain.
 func planned_army() -> int:
-	return clampi(int(strength * float(profile()["army"])), 1, MAX_ARMY)
+	return clampi(int(strength * minf(1.0, float(profile()["army"]))), 0, MAX_ARMY)
 
 
 func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> void:
@@ -287,12 +293,12 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	repair_fort()
 	if days >= next_attack_day:
 		if knows_keep or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
-			if planned_army() >= MIN_ARMY or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
+			if planned_army() >= MIN_ARMY or (days >= next_attack_day + SEARCH_PATIENCE_DAYS and planned_army() >= 1):
 				launch_attack()
 		elif not _scouts_out():
 			send_scouts()
 	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1 \
-			and days >= FIRST_SCOUT_DAY and not knows_keep and _scouts_alive() + 1 + difficulty <= MAX_SCOUTS:
+			and days >= FIRST_SCOUT_DAY and not knows_keep and _scouts_alive() < MAX_SCOUTS:
 		send_scouts()
 
 
@@ -315,8 +321,12 @@ func repair_fort() -> void:
 
 ## One or two raiders that probe the defences (more on harder levels).
 func send_scouts() -> Array[int]:
+	# A scout is a villager sent out to look around: he leaves the working population.
+	if base.workers <= RivalBase.MIN_SCOUT_WORKERS:
+		return []
+	base.workers -= 1
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
-	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), 1 + difficulty, toward_keep.angle(), 0)
+	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), 1, toward_keep.angle(), 0)
 	_toughen(spawned)
 	field_ids.append_array(spawned)
 	scout_ids.append_array(spawned)
@@ -335,6 +345,8 @@ func archers_for_attack(count: int) -> int:
 ## Sends an army from the fortress toward the player's keep. Returns the ids.
 func launch_attack() -> Array[int]:
 	var count: int = planned_army()
+	if count <= 0:
+		return []
 	var archers: int = archers_for_attack(count)
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, toward_keep.angle(), archers)
@@ -342,7 +354,7 @@ func launch_attack() -> Array[int]:
 	field_ids.append_array(spawned)
 	var siege: Array[int] = _launch_siege(toward_keep.angle())
 	attacks_launched += 1
-	strength = maxf(2.0, strength - float(count) * 0.7)
+	_spend_soldiers(count)
 	next_attack_day = days + attack_interval()
 	if not siege.is_empty():
 		EventBus.notify("%s siege weapons roll out with the army!" % ("Rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.ERROR)
@@ -364,7 +376,9 @@ func outlying_ids() -> Array[int]:
 
 ## A small party that sets out to burn `targets` (another lord's outlying buildings).
 func launch_border_raid(targets: Array[int], victim_name: String) -> Array[int]:
-	var count: int = clampi(2 + tier() + int(strength / 6.0), 2, 6)
+	var count: int = mini(clampi(2 + tier() + int(strength / 6.0), 2, 6), int(strength))
+	if count < 2:
+		return []
 	var anchor: Vector2 = military_system.get_enemy(targets[0]).position if military_system.get_enemy(targets[0]) != null else fort_position
 	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, (anchor - fort_position).angle(), 0)
 	_toughen(spawned)
@@ -373,7 +387,7 @@ func launch_border_raid(targets: Array[int], victim_name: String) -> Array[int]:
 		if unit != null:
 			unit.strike_ids = targets.duplicate()
 			unit.strike_from = fort_position
-	strength = maxf(1.0, strength - float(count) * 0.4)
+	_spend_soldiers(count)
 	border_raids += 1
 	EventBus.notify("%s's raiders are burning %s's outlying farms!" % [lord_name(), victim_name], GameEnums.NotificationKind.WARNING)
 	return spawned
