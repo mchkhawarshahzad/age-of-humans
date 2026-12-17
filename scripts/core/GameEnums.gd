@@ -19,6 +19,7 @@ enum Tool {
 	MOVE = 1,
 	GATHER = 2,
 	BUILD = 3,
+	DEMOLISH = 4,
 }
 
 enum Activity {

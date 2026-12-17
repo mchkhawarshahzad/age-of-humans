@@ -103,11 +103,18 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 	_people_root = Node3D.new()
 	_people_root.name = "People"
 	add_child(_people_root)
+	_effects = Effects3D.new()
+	_effects.name = "Effects"
+	add_child(_effects)
 	_build_overlays()
 	visible = false
 
 
 var projectile_system: ProjectileSystem = null
+var _effects: Effects3D = null
+## False until the first sync of people / buildings: whatever exists at load time is not "created".
+var _people_synced: bool = false
+var _buildings_synced: bool = false
 var _attacks: Dictionary = {}
 var _dying: Dictionary = {}
 var _corpses: Array[Dictionary] = []
@@ -850,6 +857,12 @@ func _rebuild_buildings() -> void:
 	if grid == null:
 		return
 	var alive: Dictionary = {}
+	var shared: int = 0
+	for instance: BuildingInstance in _buildings:
+		if instance != null and _building_nodes.has(instance.id):
+			shared += 1
+	# A wholesale change (new game, load) shares no ids and starts no effects.
+	var effects_on: bool = _buildings_synced and (shared > 0 or _building_nodes.is_empty())
 	for instance: BuildingInstance in _buildings:
 		if instance == null:
 			continue
@@ -861,12 +874,31 @@ func _rebuild_buildings() -> void:
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty() and String(entry["signature"]) == signature:
 			continue
+		var was_complete: bool = bool(entry.get("complete", false))
 		if not entry.is_empty():
 			(entry["root"] as Node3D).queue_free()
-		_building_nodes[instance.id] = _make_building_entry(instance, definition, signature)
+		var fresh: Dictionary = _make_building_entry(instance, definition, signature)
+		_building_nodes[instance.id] = fresh
+		if effects_on and _effects != null:
+			var spot: Vector3 = fresh["position"] as Vector3
+			var reach: float = float(fresh["half_size"])
+			if entry.is_empty():
+				_effects.burst_area("dust", spot, reach, 4, 0.9)
+			elif bool(fresh["complete"]) and not was_complete:
+				_effects.burst_area("build", spot + Vector3(0, 0.5, 0), reach, 6, 1.2)
+				_effects.burst_area("dust", spot, reach, 4, 1.0)
+			elif not bool(fresh["complete"]):
+				_effects.burst("dust", spot + Vector3(reach * 0.6, 0.0, reach * 0.6), 0.5)
+	_buildings_synced = true
 	for id: Variant in _building_nodes.keys():
 		if not alive.has(id):
-			(_building_nodes[id]["root"] as Node3D).queue_free()
+			var gone: Dictionary = _building_nodes[id]
+			if effects_on and _effects != null:
+				var at: Vector3 = gone["position"] as Vector3
+				var span: float = float(gone["half_size"])
+				_effects.burst_area("debris", at + Vector3(0, 0.4, 0), span, 6, 1.0 + span * 0.2)
+				_effects.burst_area("dust", at, span, 6, 1.6)
+			(gone["root"] as Node3D).queue_free()
 			_building_nodes.erase(id)
 
 
@@ -897,6 +929,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"smoke": built.get("smoke", null),
 		"definition_id": instance.definition_id,
 		"complete": instance.state == GameEnums.BuildingState.COMPLETE,
+		"position": holder.position,
+		"half_size": maxf(float(cells.x), float(cells.y)) * grid.cell_size * S * 0.5,
 	}
 
 
@@ -1106,6 +1140,8 @@ func _sync_people(delta: float) -> void:
 			rig["yaw"] = 0.0
 			_people[id] = rig
 			_people_root.add_child(rig["root"] as Node3D)
+			if _people_synced:
+				_effects.burst("poof", Vector3(node.global_position.x * S, 0.2, node.global_position.y * S), 1.3)
 		var held: String = ""
 		if hauling_system != null and hauling_system.get_load_amount(id) > 0:
 			held = hauling_system.get_load_resource(id)
@@ -1114,6 +1150,7 @@ func _sync_people(delta: float) -> void:
 		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, node.data.activity, delta)
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
+	_people_synced = true
 	for id: Variant in _people.keys():
 		if not seen.has(id):
 			_retire_rig(_people[id], _dying.has("p:%d" % int(id)))
@@ -1154,6 +1191,8 @@ func _sync_enemies(delta: float) -> void:
 			rig["yaw"] = 0.0
 			_enemy_people[id] = rig
 			_people_root.add_child(rig["root"] as Node3D)
+			if _people_synced:
+				_effects.burst("dust", Vector3(raider.global_position.x * S, 0.2, raider.global_position.y * S), 0.8)
 		var last: Vector2 = rig.get("last", raider.global_position)
 		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
 		rig["last"] = raider.global_position
@@ -1266,6 +1305,8 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 		wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
 	_play_clip(rig, wanted)
 	var clip_player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+	if working and clip_player != null:
+		_work_effects(rig, root, tool_name, clip_player)
 	if clip_player != null:
 		# Feet keep pace with the ground: faster travel, faster stride.
 		clip_player.speed_scale = clampf(velocity.length() / (150.0 if velocity.length() > 135.0 else 75.0), 0.6, 2.2) if moving else 1.0
@@ -1277,6 +1318,32 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 
 
 const GRIP_TILT: float = 0.0
+
+
+## Chips, sparks or dust at the moment a swing lands: once per animation loop,
+## in front of the worker.
+func _work_effects(rig: Dictionary, root: Node3D, tool_name: String, player: AnimationPlayer) -> void:
+	if _effects == null or not visible:
+		return
+	var length: float = maxf(0.2, player.current_animation_length)
+	var position_in_clip: float = player.current_animation_position / length
+	var previous: float = float(rig.get("fx_phase", 0.0))
+	rig["fx_phase"] = position_in_clip
+	var impact: float = 0.5
+	if not ((previous < impact and position_in_clip >= impact) or position_in_clip < previous - 0.5 and impact <= position_in_clip):
+		return
+	var yaw: float = float(rig["yaw"])
+	var spot: Vector3 = root.position + Vector3(sin(yaw), 0.0, cos(yaw)) * 1.0 + Vector3(0.0, 0.7, 0.0)
+	match tool_name:
+		"axe":
+			_effects.burst("chips", spot, 1.0)
+		"pick":
+			_effects.burst("stone", spot, 1.0)
+			_effects.burst("spark", spot, 0.7)
+		"hammer":
+			_effects.burst("spark", spot, 0.6)
+			_effects.burst("dust", spot - Vector3(0, 0.5, 0), 0.4)
+
 const CLIP_WORDS: Dictionary = {
 	"idle": ["idle"], "walk": ["walk"], "run": ["run"], "slash": ["slash", "punch"], "punch": ["punch"],
 	"death": ["death"],
@@ -1363,6 +1430,8 @@ func _on_cycle_completed(building_id: int, definition_id: String, _amount: int) 
 
 func _on_attack(kind: String, attacker_id: int, target_position: Vector2) -> void:
 	_attacks["%s:%d" % [kind, attacker_id]] = {"target": target_position, "left": ATTACK_SECONDS}
+	if _effects != null and visible:
+		_effects.burst("hit", Vector3(target_position.x * S, 0.9, target_position.y * S), 1.0)
 
 
 const ATTACK_SECONDS: float = 0.5

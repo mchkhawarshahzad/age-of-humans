@@ -461,6 +461,7 @@ func _connect_signals() -> void:
 		if garrison_system.bell_active and military_system.get_enemy_count() == 0:
 			EventBus.notify("All clear: no enemies remain. Press K to let the villagers out.", GameEnums.NotificationKind.SUCCESS))
 	EventBus.command_demolish.connect(_on_demolish)
+	EventBus.command_demolish_many.connect(_on_demolish_many)
 	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)
 	EventBus.command_convert_gate.connect(_on_convert_gate)
@@ -1263,11 +1264,31 @@ func _train_soldiers(barracks_id: int, ids: Array[int]) -> int:
 
 
 func _on_demolish(building_id: int) -> bool:
+	return _demolish(building_id, false)
+
+
+## Demolishes several buildings at once (the demolish tool). The keep is
+## skipped. Returns how many were removed.
+func _on_demolish_many(building_ids: Array) -> int:
+	var removed: int = 0
+	for building_id: Variant in building_ids:
+		if _demolish(int(building_id), true):
+			removed += 1
+	if removed > 0:
+		EventBus.notify("%d building(s) demolished." % removed, GameEnums.NotificationKind.INFO)
+		hud.refresh()
+	elif not building_ids.is_empty():
+		EventBus.notify("Nothing to demolish there (the keep cannot be removed).", GameEnums.NotificationKind.WARNING)
+	return removed
+
+
+func _demolish(building_id: int, quiet: bool) -> bool:
 	var instance: BuildingInstance = building_manager.get_instance(building_id)
 	if instance == null:
 		return false
 	if instance.definition_id == "keep":
-		EventBus.notify("The keep cannot be demolished.", GameEnums.NotificationKind.WARNING)
+		if not quiet:
+			EventBus.notify("The keep cannot be demolished.", GameEnums.NotificationKind.WARNING)
 		return false
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	population_manager.cancel_tasks(population_manager.get_assigned_builder_ids(building_id))
@@ -1282,8 +1303,9 @@ func _on_demolish(building_id: int) -> bool:
 	building_manager.remove_building(building_id)
 	selection_controller.deselect_building()
 	construction_manager.reconcile_assignments()
-	EventBus.notify("Building demolished.", GameEnums.NotificationKind.INFO)
-	hud.refresh()
+	if not quiet:
+		EventBus.notify("Building demolished.", GameEnums.NotificationKind.INFO)
+		hud.refresh()
 	return true
 
 

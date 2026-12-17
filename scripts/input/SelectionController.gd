@@ -47,7 +47,9 @@ func setup(
 
 
 func set_tool(new_tool: int) -> void:
-	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.BUILD)
+	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.DEMOLISH)
+	if tool == GameEnums.Tool.DEMOLISH:
+		EventBus.notify("Demolish tool: click a building or drag over several to remove them (Esc cancels).", GameEnums.NotificationKind.INFO)
 	if tool != GameEnums.Tool.BUILD:
 		placement_manager.cancel()
 	EventBus.tool_changed.emit(tool)
@@ -153,7 +155,14 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			_dragging = false
 			hud.set_drag_rect(Rect2(), false)
 			var drag_size: Vector2 = (event.position - _drag_start).abs()
-			if drag_size.x >= DRAG_THRESHOLD or drag_size.y >= DRAG_THRESHOLD:
+			if tool == GameEnums.Tool.DEMOLISH:
+				if drag_size.x >= DRAG_THRESHOLD or drag_size.y >= DRAG_THRESHOLD:
+					EventBus.command_demolish_many.emit(buildings_in_rect(_rect_from_points(_drag_start, event.position)))
+				else:
+					var target: BuildingInstance = building_manager.get_at_cell(grid.clamp_cell(grid.world_to_cell(camera_controller.pick_world(event.position))))
+					if target != null:
+						EventBus.command_demolish_many.emit([target.id])
+			elif drag_size.x >= DRAG_THRESHOLD or drag_size.y >= DRAG_THRESHOLD:
 				_select_villagers_in_rect(
 					_rect_from_points(_drag_start, event.position), event.shift_pressed
 				)
@@ -253,6 +262,19 @@ func _deposit_near(world_position: Vector2) -> ResourceNode:
 				best_distance = distance
 				best = node
 	return best
+
+
+## Ids of the buildings whose centre lies inside a screen rectangle.
+func buildings_in_rect(rect: Rect2) -> Array[int]:
+	var found: Array[int] = []
+	for instance: BuildingInstance in building_manager.get_all():
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		if definition == null:
+			continue
+		var centre: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(instance.get_footprint(definition)) * grid.cell_size * 0.5
+		if rect.has_point(camera_controller.world_to_screen(centre)):
+			found.append(instance.id)
+	return found
 
 
 func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:

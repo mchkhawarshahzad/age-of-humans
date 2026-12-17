@@ -105,6 +105,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_tool_selected.emit(GameEnums.Tool.GATHER)
 		KEY_4:
 			EventBus.command_tool_selected.emit(GameEnums.Tool.BUILD)
+		KEY_X, KEY_5:
+			EventBus.command_tool_selected.emit(GameEnums.Tool.DEMOLISH)
 		KEY_F1:
 			EventBus.command_speed_selected.emit(1.0)
 		KEY_F2:

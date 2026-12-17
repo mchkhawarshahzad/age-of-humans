@@ -693,3 +693,31 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(restored_queue.queued_at(9), TrainingQueue.MAX_PER_BUILDING - 1, "queued jobs survive save and load")
 	a.equal(queue_test.cancel_building(9), TrainingQueue.MAX_PER_BUILDING - 1, "demolishing cancels the queue")
 	session.start_new_game(1)
+
+	a.section("Bulk demolition")
+	session.start_new_game(1)
+	var spot_origin: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position()) + Vector2i(-8, 6)
+	var wall_ids: Array[int] = []
+	for step: int in range(6):
+		var wall_cell: Vector2i = spot_origin + Vector2i(step, 0)
+		if bool(session.building_manager.validate_placement("wall", wall_cell, 0).get("ok", false)):
+			var wall_instance: BuildingInstance = session.building_manager.add_building("wall", wall_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+			if wall_instance != null:
+				wall_ids.append(wall_instance.id)
+	a.check(wall_ids.size() >= 4, "a row of walls was built for the test")
+	var keep_id: int = -1
+	for built_one: BuildingInstance in session.building_manager.get_all():
+		if built_one.definition_id == "keep":
+			keep_id = built_one.id
+	var batch: Array = wall_ids.duplicate()
+	batch.append(keep_id)
+	var gone: int = session._on_demolish_many(batch)
+	a.equal(gone, wall_ids.size(), "every wall goes and the keep stays")
+	a.check(session.building_manager.get_instance(keep_id) != null, "the keep survives a bulk demolition")
+	a.equal(session._on_demolish_many([keep_id]), 0, "the keep alone cannot be demolished")
+	a.check(GameEnums.Tool.DEMOLISH > GameEnums.Tool.BUILD, "the demolish tool exists")
+	session.selection_controller.set_tool(GameEnums.Tool.DEMOLISH)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.DEMOLISH, "the demolish tool can be selected")
+	session.selection_controller.set_tool(GameEnums.Tool.SELECT)
+	a.check(session.view3d._effects != null and session.view3d._effects.KINDS.has("debris"), "3D effects know debris and dust bursts")
+	session.start_new_game(1)
