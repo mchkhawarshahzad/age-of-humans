@@ -583,3 +583,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.main_menu.show_page(MainMenu.PAGE_SETTINGS)
 	a.equal(session.main_menu.page, MainMenu.PAGE_SETTINGS, "settings page builds with the 3D option")
 	session.main_menu.show_page(MainMenu.PAGE_MAIN)
+
+	a.section("Peaceful mode")
+	a.check(session.start_peaceful_game(4250) and session.peaceful, "a peaceful game can be started")
+	a.check(not session.raid_system.enabled, "raids are off in peaceful mode")
+	var peace_save: Dictionary = session.serialize()
+	a.check(bool(peace_save["events"]["peaceful"]), "peaceful mode is saved")
+	session.start_new_game(1)
+	a.check(not session.peaceful and session.raid_system.enabled, "a normal game turns raids back on")

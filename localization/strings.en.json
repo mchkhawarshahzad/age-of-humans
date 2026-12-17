@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "menu.opponent.none": "Peaceful (no enemies)",
+    "msg.Peaceful mode: no raiders will come. Build at your leisure.": "Peaceful mode: no raiders will come. Build at your leisure.",
     "menu.start_3d": "Start in the 3D view",
     "campaign.quiet_start.tip": "Tip: build houses for beds, farms and a granary for food, then train villagers at the keep.",
     "campaign.first_winter.tip": "Tip: stock wood and food before winter; farms stop growing in the cold.",

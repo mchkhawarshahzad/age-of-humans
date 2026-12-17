@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "menu.opponent.none": "Pacífico (sin enemigos)",
+    "msg.Peaceful mode: no raiders will come. Build at your leisure.": "Modo pacífico: no vendrán asaltantes. Construye con calma.",
     "menu.start_3d": "Empezar en la vista 3D",
     "campaign.quiet_start.tip": "Consejo: construye casas para las camas, granjas y un granero para la comida, y entrena aldeanos en el castillo.",
     "campaign.first_winter.tip": "Consejo: almacena madera y comida antes del invierno; las granjas no producen con el frío.",

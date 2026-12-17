@@ -186,6 +186,7 @@ func _build_skirmish() -> void:
 	_opponent.theme = _theme
 	_opponent.add_item(_t("menu.opponent.waves", "Raid waves"))
 	_opponent.add_item(_t("menu.opponent.rival", "Rival lord (vs AI)"))
+	_opponent.add_item(_t("menu.opponent.none", "Peaceful (no enemies)"))
 	opponent_row.add_child(_opponent)
 	_column.add_child(opponent_row)
 	var resources_row := HBoxContainer.new()
@@ -338,6 +339,13 @@ func _on_start_skirmish() -> void:
 	_was_paused = false
 	var versus_ai: bool = _opponent != null and _opponent.selected == 1
 	var wealth: int = _resources.selected if _resources != null else 1
+	if _opponent != null and _opponent.selected == 2:
+		if session.start_peaceful_game(seed_value):
+			session.apply_start_resources(wealth)
+			close()
+		else:
+			_was_paused = true
+		return
 	if versus_ai:
 		if session.start_rival_game(seed_value, level):
 			session.apply_start_resources(wealth)

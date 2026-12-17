@@ -28,6 +28,8 @@ var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
 var rival_lord: RivalLord = null
+## Peaceful skirmish: no raid waves and no wolves.
+var peaceful: bool = false
 var campaign := CampaignSystem.new()
 var healing_system: HealingSystem = null
 var stats_history := StatsHistory.new()
@@ -586,6 +588,7 @@ func start_new_game(seed_value: int) -> bool:
 	workplace_system.reset_state()
 	growth_system.reset()
 	raid_system.reset()
+	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	rival_lord.reset()
 	campaign.active = -1
@@ -700,6 +703,16 @@ func _on_assign_builders() -> void:
 
 func _on_speed_selected(speed: float) -> void:
 	SimulationManager.set_speed(speed)
+
+
+## A skirmish with no enemies at all: build and grow in peace.
+func start_peaceful_game(seed_value: int) -> bool:
+	if not GameManager.start_new_game(seed_value):
+		return false
+	peaceful = true
+	raid_system.enabled = false
+	EventBus.notify("Peaceful mode: no raiders will come. Build at your leisure.", GameEnums.NotificationKind.INFO)
+	return true
 
 
 ## Skirmish start: 0 = poor (half the wood and stone), 1 = normal, 2 = rich
@@ -1435,7 +1448,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1517,6 +1530,7 @@ func restore_state(state: Dictionary) -> bool:
 		popularity_system.restore(popularity_state)
 	rival_lord.reset()
 	campaign.active = -1
+	peaceful = false
 	ending_system.rival_mode = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	var events_state: Variant = state.get("events", {})
@@ -1532,6 +1546,9 @@ func restore_state(state: Dictionary) -> bool:
 			soldier_target = clampi(int((toggles as Dictionary).get("soldier_target", 0)), 0, 60)
 		_bookmarks_from_array(events_state.get("bookmarks", []))
 		campaign.active = int(events_state.get("campaign_active", -1))
+		peaceful = bool(events_state.get("peaceful", false))
+		if peaceful:
+			raid_system.enabled = false
 		var rival_state: Variant = events_state.get("rival", {})
 		if typeof(rival_state) == TYPE_DICTIONARY:
 			rival_lord.restore(rival_state)
