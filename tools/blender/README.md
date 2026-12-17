@@ -18,7 +18,7 @@ godot4 --headless --import --path .
 | `aoh_common.py` | shared | palette texture, flat-shaded primitives, UV-to-palette, exporter wrapper |
 | `build_house_wooden.py` | `house_wooden.glb` | 2x2 cells (4x4 m), 1924 triangles, 1 material |
 | `build_watchtower.py` | `watchtower.glb` | 2x2 cells, 1582 triangles, 1 material |
-| `build_villager.py` | `villager_pilot.glb` | 16 bones, 892 triangles, 10 clips |
+| `build_villager.py` | `villager_pilot.glb` | 16 bones, 1848 triangles, 10 clips |
 
 ## Conventions (same as `assets/ART_GUIDE.md`)
 * Metres, origin at the ground centre of the footprint, front towards Godot +Z

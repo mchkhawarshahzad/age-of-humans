@@ -23,7 +23,7 @@ OUT_DIR = os.path.join(ROOT, "assets", "models_pilot")
 
 # name -> sRGB hex. 8 columns x 4 rows of 16 px cells.
 PALETTE = [
-    ("skin", "#d9a679"), ("hair", "#4a3322"), ("tunic", "#a9854e"), ("trousers", "#5b4631"),
+    ("skin", "#d9a679"), ("hair", "#4a3322"), ("tunic", "#76865a"), ("trousers", "#5b4631"),
     ("belt", "#3b2a1c"), ("boots", "#33261b"), ("eye", "#1c1612"), ("sleeve", "#8a6f4a"),
     ("plank", "#b48e5c"), ("plank_dark", "#8f6c42"), ("wood", "#5e4026"), ("wood_dark", "#3f2a18"),
     ("stone", "#8f8c85"), ("stone_dark", "#6f6c66"), ("stone_light", "#aaa79f"), ("shingle", "#6b4630"),
@@ -99,6 +99,7 @@ class Builder:
         self.bm = bmesh.new()
         self.col = self.bm.faces.layers.int.new("col")
         self.groups = {}
+        self.smooth_next = False
 
     # -- low level ---------------------------------------------------------
     def solid(self, verts, faces, color, group=None):
@@ -114,6 +115,7 @@ class Builder:
             except ValueError:
                 continue
             face[self.col] = idx
+            face.smooth = self.smooth_next
             made.append(face)
         return made
 
@@ -130,7 +132,7 @@ class Builder:
         faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         return self.solid(pts, faces, color, group)
 
-    def prism(self, base, r0, r1, height, sides, color, scale=(1.0, 1.0), rot=(0, 0, 0), group=None, start=0.0):
+    def prism(self, base, r0, r1, height, sides, color, scale=(1.0, 1.0), rot=(0, 0, 0), group=None, start=0.0, smooth=False):
         """Vertical cylinder / cone / frustum; r1 == 0 gives a cone."""
         m = Matrix.Translation(Vector(base)) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
         bottom, top = [], []
@@ -149,11 +151,17 @@ class Builder:
         for i in range(sides):
             j = (i + 1) % sides
             faces.append((i, j, sides + j, sides + i))
+        if smooth:
+            self.smooth_next = True
+            made = self.solid(pts, faces, color, group)
+            self.smooth_next = False
+            made += self.solid(bottom + top, [tuple(reversed(range(sides))), tuple(range(sides, 2 * sides))], color, group)
+            return made
         faces.append(tuple(reversed(range(sides))))
         faces.append(tuple(range(sides, 2 * sides)))
         return self.solid(pts, faces, color, group)
 
-    def ellipsoid(self, centre, radii, color, rings=5, segs=8, group=None):
+    def ellipsoid(self, centre, radii, color, rings=5, segs=8, group=None, smooth=False):
         """Low-poly UV sphere scaled by radii (x, y, z)."""
         cx, cy, cz = centre
         rx, ry, rz = radii
@@ -176,7 +184,10 @@ class Builder:
         a = 1 + (rings - 2) * segs
         for sgm in range(segs):
             faces.append((last, a + (sgm + 1) % segs, a + sgm))
-        return self.solid(pts, faces, color, group)
+        self.smooth_next = smooth
+        made = self.solid(pts, faces, color, group)
+        self.smooth_next = False
+        return made
 
     def frustum(self, z0, z1, size0, size1, color, centre=(0, 0), group=None):
         """Rectangular tapered block; size = (x, y)."""
@@ -241,8 +252,6 @@ class Builder:
         bm.free()
         obj = bpy.data.objects.new(self.name, mesh)
         (parent_collection or bpy.context.scene.collection).objects.link(obj)
-        for p in mesh.polygons:
-            p.use_smooth = False
         mesh.materials.append(material)
         for name, indices in self.groups.items():
             vg = obj.vertex_groups.new(name=name)
