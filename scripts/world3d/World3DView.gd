@@ -8,6 +8,8 @@ extends Node3D
 const S: float = 1.0 / 16.0
 const PITCH_DEGREES: float = 52.0
 const BASE_DISTANCE: float = 38.0
+## Beyond this camera distance (zoomed out) the shadow pass is skipped.
+const SHADOWS_OFF_DISTANCE: float = 60.0
 const PERSON_SCALE: float = 1.45
 const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
@@ -199,6 +201,21 @@ func set_view(center: Vector2, zoom_value: float, rotation_radians: float) -> vo
 	var forward := Vector3(sin(rotation_radians), 0.0, -cos(rotation_radians))
 	var position_3d: Vector3 = target - forward * distance * cos(pitch) + Vector3.UP * distance * sin(pitch)
 	camera.look_at_from_position(position_3d, target, Vector3.UP)
+	_fit_shadows(distance)
+
+
+## Shadows are the most expensive part of this view: every tree and building
+## is drawn a second time per shadow split. The shadow range follows the camera
+## distance, and zoomed far out, where shadows are only a few pixels wide, the
+## pass is skipped entirely. Measured in tools/benchmark.gd (see
+## documentation/PERFORMANCE.md).
+func _fit_shadows(camera_distance: float) -> void:
+	if sun == null:
+		return
+	var wanted: bool = camera_distance < SHADOWS_OFF_DISTANCE
+	if sun.shadow_enabled != wanted:
+		sun.shadow_enabled = wanted
+	sun.directional_shadow_max_distance = clampf(camera_distance * 1.8, 50.0, 90.0)
 
 
 ## Where a screen point lands on flat ground, in 2D world coordinates.
@@ -328,6 +345,7 @@ func _build_environment() -> void:
 	sun.light_color = Color(1.0, 0.92, 0.78)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 
 
