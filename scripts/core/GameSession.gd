@@ -798,6 +798,9 @@ func goal_lines() -> Array[Dictionary]:
 	if campaign.is_running():
 		return campaign.progress_lines(_campaign_snapshot())
 	var lines: Array[Dictionary] = []
+	if peaceful:
+		var rank_now: int = SettlementRank.rank_for_population(population_manager.get_population_count())
+		lines.append({"text": "Grow into a City (%d villagers)" % SettlementRank.POPULATION_FOR_RANK[SettlementRank.TITLES.size() - 1], "done": settlement_rank.best_rank >= SettlementRank.TITLES.size() - 1 or rank_now >= SettlementRank.TITLES.size() - 1})
 	if rival_lord.active:
 		lines.append({"text": "Destroy the rival fortress", "done": false})
 	return lines
@@ -1025,6 +1028,9 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 	if not promoted.is_empty():
 		resource_manager.credit("gold", int(promoted["gold"]), "rank:%s" % promoted["title"], "Settlement rank")
 		popularity_system.tax_multiplier = 1.0 + 0.1 * float(settlement_rank.best_rank)
+		if peaceful and int(promoted["rank"]) >= SettlementRank.TITLES.size() - 1:
+			EventBus.notify("Your peaceful city is complete. You win!", GameEnums.NotificationKind.SUCCESS)
+			ending_system.declare_victory()
 		EventBus.notify("Your settlement is now a %s! The crown grants %d gold." % [String(promoted["title"]).to_lower(), int(promoted["gold"])], GameEnums.NotificationKind.SUCCESS)
 	if not _stock_yesterday.is_empty():
 		var delta_text: String = "Since yesterday: wood %+d, stone %+d, gold %+d." % [

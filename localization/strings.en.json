@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "msg.Your peaceful city is complete. You win!": "Your peaceful city is complete. You win!",
+    "goal#.Grow into a City (# villagers)": "Grow into a City (# villagers)",
     "menu.opponent.none": "Peaceful (no enemies)",
     "msg.Peaceful mode: no raiders will come. Build at your leisure.": "Peaceful mode: no raiders will come. Build at your leisure.",
     "menu.start_3d": "Start in the 3D view",

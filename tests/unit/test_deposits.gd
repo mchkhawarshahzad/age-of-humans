@@ -591,3 +591,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(bool(peace_save["events"]["peaceful"]), "peaceful mode is saved")
 	session.start_new_game(1)
 	a.check(not session.peaceful and session.raid_system.enabled, "a normal game turns raids back on")
+
+	a.section("Peaceful goal")
+	session.start_peaceful_game(4251)
+	var peace_lines: Array[Dictionary] = session.goal_lines()
+	a.equal(peace_lines.size(), 1, "peaceful mode lists one goal")
+	a.check(not bool(peace_lines[0]["done"]), "the city goal starts unmet")
+	while session.population_manager.get_population_count() < 80:
+		session.population_manager.create_villager(-1, session.military_system.get_keep_position())
+	session._on_day_passed_autosave(10, "spring", 1)
+	a.check(session.ending_system.ended and session.ending_system.victory, "reaching a City in peaceful mode wins")
+	session.start_new_game(1)

@@ -2,6 +2,8 @@
   "schema_version": 1,
   "locale": "es",
   "strings": {
+    "msg.Your peaceful city is complete. You win!": "Tu ciudad pacífica está completa. ¡Has ganado!",
+    "goal#.Grow into a City (# villagers)": "Conviértete en una ciudad (# aldeanos)",
     "menu.opponent.none": "Pacífico (sin enemigos)",
     "msg.Peaceful mode: no raiders will come. Build at your leisure.": "Modo pacífico: no vendrán asaltantes. Construye con calma.",
     "menu.start_3d": "Empezar en la vista 3D",
