@@ -82,10 +82,15 @@ func _ready() -> void:
 	_connect_signals()
 	GameManager.register_session(self)
 	if start_new_game(GameSettings.get_default_seed()):
-		if DisplayServer.get_name() != "headless" and config.get_bool("view.start_in_3d", true):
+		if DisplayServer.get_name() != "headless" and wants_3d_on_start():
 			set_view_3d(true)
 		_offer_granary()
 	_create_main_menu()
+
+
+## The 3D view is on at start unless the config or the player's preference turns it off.
+func wants_3d_on_start() -> bool:
+	return config.get_bool("view.start_in_3d", true) and GameSettings.preferences.get_float("start_in_3d", 1.0) >= 0.5
 
 
 ## The home screen sits on top of the (paused) settlement. Skipped headless so

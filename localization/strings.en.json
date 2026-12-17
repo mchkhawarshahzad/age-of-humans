@@ -2,6 +2,7 @@
   "schema_version": 1,
   "locale": "en",
   "strings": {
+    "menu.start_3d": "Start in the 3D view",
     "campaign.quiet_start.tip": "Tip: build houses for beds, farms and a granary for food, then train villagers at the keep.",
     "campaign.first_winter.tip": "Tip: stock wood and food before winter; farms stop growing in the cold.",
     "campaign.hold_the_line.tip": "Tip: raise walls and towers, train soldiers at a barracks and ring the bell (K) when raiders come.",

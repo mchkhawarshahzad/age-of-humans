@@ -577,3 +577,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for tip_info: Dictionary in CampaignSystem.SCENARIOS:
 		a.check(String(tip_info.get("tip", "")) != "", "scenario has a tip: " + String(tip_info["id"]))
 		a.check(session.hud.localization.has_key("campaign.%s.tip" % tip_info["id"]), "scenario tip is localized: " + String(tip_info["id"]))
+
+	a.section("Start-in-3D preference")
+	a.check(session.has_method("wants_3d_on_start"), "the session exposes the 3D start preference")
+	session.main_menu.show_page(MainMenu.PAGE_SETTINGS)
+	a.equal(session.main_menu.page, MainMenu.PAGE_SETTINGS, "settings page builds with the 3D option")
+	session.main_menu.show_page(MainMenu.PAGE_MAIN)

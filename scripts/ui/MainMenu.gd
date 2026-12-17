@@ -282,6 +282,13 @@ func _build_settings() -> void:
 		slider.value_changed.connect(func(value: float) -> void: session.hud._on_volume_changed(value, channel))
 		row.add_child(slider)
 		_column.add_child(row)
+	var view_row := CheckButton.new()
+	view_row.text = _t("menu.start_3d", "Start in the 3D view")
+	view_row.theme = _theme
+	view_row.button_pressed = session.wants_3d_on_start()
+	view_row.toggled.connect(func(pressed: bool) -> void:
+		GameSettings.preferences.set_value("start_in_3d", 1.0 if pressed else 0.0))
+	_column.add_child(view_row)
 	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
 
 
