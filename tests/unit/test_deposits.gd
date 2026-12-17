@@ -800,7 +800,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		if not base_seen:
 			break
 	a.check(base_seen, "every building is a real target on the map")
-	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - rb.walls_standing() - 1, "buildings, walls and the fortress do not count as raiders")
+	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - rb.walls_standing() - rb.garrison.size() - 1, "buildings, walls, garrison and the fortress do not count as raiders")
 	var fort_d: int = int(session.military_system.get_enemy(rl.fort_id).position.distance_to(Vector2(rb.structures[0]["x"], rb.structures[0]["y"])))
 	a.check(fort_d >= 120 and fort_d <= 560, "buildings stand around the fortress (%d px)" % fort_d)
 	a.check(rb.count_of("barracks") >= 1 or rb.next_build(40, 2, 2) != "", "a barracks is part of the build order")
@@ -992,5 +992,93 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		if (enemy_s2 as Raider).is_siege():
 			siege_alive += 1
 	a.check(siege_alive >= 3, "siege units on the map survive save and load")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	a.section("Rival defenders and wall archers")
+	session.start_rival_game(5151, 1)
+	var gl: RivalLord = session.rival_lord
+	var gb: RivalBase = gl.base
+	for gday: int in range(60):
+		gl.on_day_passed()
+	a.check(gb.defenders_count() >= 2, "the lord drills defenders (%d)" % gb.defenders_count())
+	a.check(gb.archers_count() >= 2, "and posts archers on the walls (%d)" % gb.archers_count())
+	a.check(gb.archers_count() <= RivalBase.MAX_ARCHERS and gb.defenders_count() <= RivalBase.MAX_DEFENDERS, "garrison size is capped")
+	var archer_unit: Raider = null
+	var defender_unit: Raider = null
+	for member: Dictionary in gb.garrison:
+		var unit_node: Raider = session.military_system.get_enemy(int(member["unit"]))
+		if unit_node == null:
+			continue
+		if String(member["role"]) == "archer" and archer_unit == null:
+			archer_unit = unit_node
+		elif String(member["role"]) == "defender" and defender_unit == null:
+			defender_unit = unit_node
+	a.check(archer_unit != null and archer_unit.kind == "wall_archer" and archer_unit.on_wall, "wall archers stand on the wall")
+	a.check(defender_unit != null and defender_unit.kind == "defender", "defenders are real units")
+	a.check(archer_unit != null and archer_unit.is_garrison() and not archer_unit.is_structure(), "garrison units are fighters, not buildings")
+	var raiders_now: int = 0
+	for enemy_g: Variant in session.military_system.enemies.values():
+		var en: Raider = enemy_g as Raider
+		if not en.is_structure() and not en.is_garrison():
+			raiders_now += 1
+	a.equal(session.military_system.get_enemy_count(), raiders_now, "garrison units are not counted as raiders")
+	if defender_unit != null and archer_unit != null:
+		var villagers_g: Array = []
+		for vnode: Villager in session.population_manager.get_all_nodes():
+			villagers_g.append(vnode.data.id)
+		a.check(villagers_g.size() > 0, "villagers exist to be fought")
+		var ms_g: MilitarySystem = session.military_system
+		var victim_node: Villager = session.population_manager.get_villager_node(int(villagers_g[0]))
+		var victim_hp: float = session.population_manager.get_villager_data(int(villagers_g[0])).health
+		victim_node.global_position = archer_unit.position + Vector2(90, 0)
+		for shot_tick: int in range(40):
+			ms_g.on_simulation_tick(0.1)
+			session.projectile_system.on_simulation_tick(0.1)
+		var hp_after: float = session.population_manager.get_villager_data(int(villagers_g[0])).health
+		a.check(hp_after < victim_hp, "wall archers shoot villagers in range")
+		var far_before: Vector2 = defender_unit.position
+		victim_node.global_position = defender_unit.home + Vector2(120, 0)
+		for walk_tick: int in range(30):
+			ms_g.on_simulation_tick(0.1)
+		a.check(defender_unit.position.distance_to(far_before) > 5.0 or defender_unit.position.distance_to(victim_node.global_position) < 40.0, "defenders move to meet intruders")
+		victim_node.global_position = defender_unit.home + Vector2(2000, 0)
+		defender_unit.position = defender_unit.home + Vector2(100, 0)
+		for home_tick: int in range(60):
+			ms_g.on_simulation_tick(0.1)
+		a.check(defender_unit.position.distance_to(defender_unit.home) < 20.0, "defenders return to their post")
+	# A dead garrison member is replaced; a fallen wall drops its archer to the ground.
+	var count_before_g: int = gb.garrison.size()
+	if archer_unit != null:
+		var piece_id_g: int = -1
+		for member2: Dictionary in gb.garrison:
+			if session.military_system.get_enemy(int(member2["unit"])) == archer_unit:
+				piece_id_g = int(member2["piece"])
+		if piece_id_g >= 0:
+			session.military_system.damage_enemy(piece_id_g, 99999.0)
+			a.check(not archer_unit.on_wall, "an archer whose wall falls is left on the ground")
+		session.military_system.damage_enemy(archer_unit.id, 99999.0)
+		gb._prune_garrison()
+		a.equal(gb.garrison.size(), count_before_g - 1, "a dead garrison member leaves its post empty")
+	gl.on_day_passed()
+	a.check(gb.garrison.size() >= count_before_g - 1, "the barracks refill empty posts")
+	var garrison_state: Dictionary = session.serialize()
+	var garrison_saved: int = gb.garrison.size()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(garrison_state)), "a game with a rival garrison loads")
+	a.equal(session.rival_lord.base.garrison.size(), garrison_saved, "the garrison list survives save and load")
+	var loaded_on_wall: int = 0
+	for enemy_l: Variant in session.military_system.enemies.values():
+		if (enemy_l as Raider).on_wall:
+			loaded_on_wall += 1
+	a.check(loaded_on_wall >= 1, "archers are still on the wall after loading")
+	var ids_g: Array[int] = []
+	for member3: Dictionary in session.rival_lord.base.garrison:
+		ids_g.append(int(member3["unit"]))
+	session.military_system.damage_enemy(session.rival_lord.fort_id, 99999.0)
+	var all_gone_g: bool = true
+	for gid2: int in ids_g:
+		all_gone_g = all_gone_g and session.military_system.get_enemy(gid2) == null
+	a.check(all_gone_g, "the garrison disperses when the fortress falls")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)

@@ -102,3 +102,22 @@ water or cliffs leave no room. Walls are saved with the lord.
   go for the nearest building, battering anything in their way. Kill them with
   soldiers before they reach your walls. They are saved with the game, and the
   workshop's output is saved with the lord.
+
+### Defenders and wall archers
+
+Once a lord has a barracks it also drills a **garrison** (one recruit per
+barracks per day, paid in wood, food and a little stone):
+
+- **Defenders** (90 health, melee 7 damage, up to 8) stand in two rows behind the
+  gate (or in a ring round the fortress while there is no gate). They charge
+  anything that comes within 150 px but never chase more than 230 px from their
+  post, and walk back when the intruder is gone.
+- **Wall archers** (45 health, up to 14) stand on top of the towers (two each) and
+  on every fourth wall piece, and shoot villagers and soldiers within 200 px.
+  In 3D they are drawn on the wall walk (`Raider.perch`). If their wall piece is
+  destroyed they fall to the ground, hurt (30% health), and fight from there.
+- Caps grow with the number of barracks. Troops get the lord's tier bonus. Dead
+  members are replaced from the barracks (the post is refilled the next day).
+- Garrison units are real enemies (`defender`, `wall_archer`) saved with the game
+  but not counted as raiders, so they never ring the bell. The garrison is
+  disbanded when the fortress falls.

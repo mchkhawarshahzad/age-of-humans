@@ -78,6 +78,18 @@ const TOWER_DAMAGE: float = 5.0
 const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
 const SIEGE_DAMAGE: float = 14.0
+const DEFENDER_HEALTH: float = 90.0
+const DEFENDER_DAMAGE: float = 7.0
+const DEFENDER_COOLDOWN: float = 1.4
+const DEFENDER_SPEED: float = 58.0
+const DEFENDER_RANGE: float = 24.0
+const DEFENDER_AGGRO: float = 150.0
+## A defender never chases further than this from its post.
+const DEFENDER_LEASH: float = 230.0
+const WALL_ARCHER_HEALTH: float = 45.0
+const WALL_ARCHER_DAMAGE: float = 4.0
+const WALL_ARCHER_COOLDOWN: float = 2.0
+const WALL_ARCHER_RANGE: float = 200.0
 const RAM_HEALTH: float = 240.0
 const RAM_DAMAGE: float = 45.0
 const RAM_COOLDOWN: float = 2.5
@@ -274,7 +286,7 @@ func clear_orders(villager_ids: Array) -> void:
 func get_enemy_count() -> int:
 	var total: int = 0
 	for raider: Variant in enemies.values():
-		if raider != null and not (raider as Raider).is_structure():
+		if raider != null and not (raider as Raider).is_structure() and not (raider as Raider).is_garrison():
 			total += 1
 	return total
 
@@ -320,7 +332,12 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
 	raider.kind = kind
-	var full: float = FORT_HEALTH if kind == "fort" else Raider.structure_health(kind) if kind.begins_with("r_") else RAM_HEALTH if kind == "ram" else CATAPULT_HEALTH if kind == "catapult" else WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
+	raider.home = world_position
+	if kind == "defender":
+		raider.self_modulate = Color("#9fb4d8")
+	elif kind == "wall_archer":
+		raider.self_modulate = Color("#b9d89f")
+	var full: float = _full_health(kind)
 	raider.max_health = full
 	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
@@ -329,6 +346,21 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.set_camera_rotation(_camera_rotation)
 	enemies[raider.id] = raider
 	return raider.id
+
+
+func _full_health(kind: String) -> float:
+	if kind == "fort":
+		return FORT_HEALTH
+	if kind.begins_with("r_"):
+		return Raider.structure_health(kind)
+	match kind:
+		"ram": return RAM_HEALTH
+		"catapult": return CATAPULT_HEALTH
+		"defender": return DEFENDER_HEALTH
+		"wall_archer": return WALL_ARCHER_HEALTH
+		"wolf": return WOLF_HEALTH
+		"raider_archer": return RAIDER_ARCHER_HEALTH
+	return RAIDER_HEALTH
 
 
 ## The rival lord's stationary fortress (an enemy with a lot of health).
@@ -438,7 +470,7 @@ func _check_close_alert() -> void:
 	var keep: Vector2 = _get_keep_position()
 	for id: Variant in enemies.keys():
 		var raider: Raider = enemies[id] as Raider
-		if raider != null and not raider.is_structure() and raider.position.distance_to(keep) <= CLOSE_ALERT_DISTANCE:
+		if raider != null and not raider.is_structure() and not raider.is_garrison() and raider.position.distance_to(keep) <= CLOSE_ALERT_DISTANCE:
 			_close_alerted = true
 			enemies_close.emit()
 			return
@@ -645,6 +677,9 @@ func _tick_enemies(step: float) -> void:
 		if raider.is_siege():
 			_tick_siege(enemy_id, raider, step)
 			continue
+		if raider.is_garrison():
+			_tick_garrison(enemy_id, raider, step)
+			continue
 		if raider.is_structure():
 			continue
 		var wolf: bool = raider.kind == "wolf"
@@ -687,6 +722,33 @@ func _tick_enemies(step: float) -> void:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+
+
+## Rival defenders guard their post and fight whoever comes near; wall
+## archers stay on the wall and shoot anyone in bow range.
+func _tick_garrison(enemy_id: int, unit: Raider, step: float) -> void:
+	var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
+	_enemy_cooldowns[enemy_id] = cooldown
+	var archer: bool = unit.kind == "wall_archer"
+	var victim_id: int = _nearest_villager(unit.position, WALL_ARCHER_RANGE if archer else DEFENDER_AGGRO)
+	var victim: Villager = population_manager.get_villager_node(victim_id) if victim_id >= 0 else null
+	if victim != null and not archer and victim.global_position.distance_to(unit.home) > DEFENDER_LEASH:
+		victim = null
+	if victim == null:
+		if not archer and unit.position.distance_to(unit.home) > 6.0:
+			unit.position += (unit.home - unit.position).normalized() * minf(DEFENDER_SPEED * step, unit.position.distance_to(unit.home))
+		return
+	var to_victim: Vector2 = victim.global_position - unit.position
+	if archer or to_victim.length() <= DEFENDER_RANGE:
+		if cooldown <= 0.0:
+			_enemy_cooldowns[enemy_id] = WALL_ARCHER_COOLDOWN if archer else DEFENDER_COOLDOWN
+			attack_performed.emit("raider", enemy_id, victim.global_position)
+			if archer and projectiles != null:
+				projectiles.fire(unit.position, "villager", victim_id, WALL_ARCHER_DAMAGE)
+			else:
+				damage_villager(victim_id, WALL_ARCHER_DAMAGE if archer else DEFENDER_DAMAGE)
+		return
+	unit.position = _clamp_to_world(unit.position + to_victim.normalized() * DEFENDER_SPEED * step)
 
 
 ## Rams and catapults roll on the nearest building and batter it. A ram has to
@@ -874,6 +936,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch,
 				}
 			)
 	var archer_ids: Array = []
@@ -916,5 +979,10 @@ func restore(state: Dictionary) -> bool:
 		var position := Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0)))
 		if not is_finite(position.x) or not is_finite(position.y):
 			continue
-		spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)), String(entry.get("kind", "raider")))
+		var restored_id: int = spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)), String(entry.get("kind", "raider")))
+		var restored: Raider = get_enemy(restored_id)
+		if restored != null and entry.has("hx"):
+			restored.home = Vector2(float(entry["hx"]), float(entry["hy"]))
+			restored.on_wall = bool(entry.get("wall", false))
+			restored.perch = float(entry.get("ph", 3.3))
 	return true

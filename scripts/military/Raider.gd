@@ -13,11 +13,16 @@ var kind: String = "raider"
 var build_progress: float = 1.0
 ## Strength multiplier for rival towers (grows with the lord's tier).
 var power: float = 1.0
+## Rival garrison: where a defender stands guard, and whether an archer stands on a wall.
+var home: Vector2 = Vector2.ZERO
+var on_wall: bool = false
+## Height (3D units) of the wall walk or tower top an archer stands on.
+var perch: float = 3.3
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
 const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0}
 ## Side length in pixels, for drawing and for hit testing.
-const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 84.0, "quarry": 84.0, "barracks": 88.0, "tower": 52.0, "siege": 90.0}
+const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 72.0, "quarry": 72.0, "barracks": 76.0, "tower": 52.0, "siege": 76.0}
 const STRUCTURE_COLOURS: Dictionary = {
 	"house": Color("#b79a6b"), "woodcutter": Color("#8a6a3f"), "farm": Color("#a9b24a"),
 	"quarry": Color("#8c8f94"), "barracks": Color("#7a4a3a"), "tower": Color("#7f7a74"), "siege": Color("#5a4636"),
@@ -44,6 +49,11 @@ static func structure_health(structure_kind: String) -> float:
 
 
 ## Radius within which a click or a soldier's blow counts as hitting this.
+## Defenders and wall archers hold their post instead of marching on the keep.
+func is_garrison() -> bool:
+	return kind == "defender" or kind == "wall_archer"
+
+
 func is_siege() -> bool:
 	return kind == "ram" or kind == "catapult"
 

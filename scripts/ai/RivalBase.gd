@@ -22,7 +22,7 @@ const SOLDIER_COST: Dictionary = {"wood": 8.0, "food": 6.0}
 const PEASANT_FOOD: float = 10.0
 const BASE_HOUSING: int = 4
 const HOUSING_PER_HOUSE: int = 4
-const MAX_STRUCTURES: int = 26
+const MAX_STRUCTURES: int = 32
 ## Palisade: a square ring this many cells from the fortress, with one gate
 ## on the side facing the player's keep and a tower in every corner.
 const WALL_HALF: int = 10
@@ -37,6 +37,11 @@ const SIEGE_COSTS: Dictionary = {"ram": {"wood": 40.0, "stone": 5.0}, "catapult"
 const SIEGE_STOCK_MAX: int = 4
 ## First day a lord starts a siege workshop.
 const SIEGE_FROM_DAY: int = 22
+## Garrison: defenders guard the gate, archers stand on towers and walls.
+const ARCHER_COST: Dictionary = {"wood": 8.0, "food": 4.0}
+const DEFENDER_COST: Dictionary = {"wood": 8.0, "food": 6.0, "stone": 2.0}
+const MAX_ARCHERS: int = 14
+const MAX_DEFENDERS: int = 8
 
 var military_system: MilitarySystem = null
 ## Supplied by the session: Callable(world_position: Vector2) -> bool, true when a building fits there.
@@ -50,6 +55,8 @@ var workers: int = 4
 ## Each: {"id": enemy id, "type": String, "x": float, "y": float, "left": int, "total": int}
 var structures: Array[Dictionary] = []
 var trained_total: int = 0
+## Garrison units: {unit: enemy id, role: "archer"/"defender", slot: int, piece: wall piece id or -1, x, y}
+var garrison: Array[Dictionary] = []
 ## Finished siege weapons waiting at the fortress ("ram" / "catapult").
 var siege_ready: Array[String] = []
 var siege_built_total: int = 0
@@ -64,6 +71,7 @@ func reset() -> void:
 	workers = 4
 	structures.clear()
 	wall_plan.clear()
+	garrison.clear()
 	siege_ready.clear()
 	siege_built_total = 0
 	_siege_progress = 0.0
@@ -146,6 +154,8 @@ func wanted_builds(day: int, towers: int, barracks: int) -> Array[String]:
 	var food_wanted: float = float(workers) * 0.5 + 4.0 + 6.0 * float(count_of("barracks", true))
 	if count_of("farm", true) >= 1 and count_of("farm", true) < 10 and float(daily_income()["food"]) < food_wanted:
 		wants.append("farm")
+	if count_of("quarry", true) >= 1 and count_of("quarry", true) < 4 and float(stock["stone"]) < 40.0 and day >= 15:
+		wants.append("quarry")
 	var order: Array = [
 		["woodcutter", 1], ["farm", 1], ["quarry", 1], ["woodcutter", 2],
 		["barracks", 1], ["farm", 2], ["tower", 1], ["quarry", 2], ["woodcutter", 3], ["farm", 3],
@@ -183,6 +193,7 @@ func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, pro
 	_build_walls(day, anchor)
 	_produce_siege()
 	_upgrade_towers(tier)
+	_staff_garrison(anchor, tier)
 	return _train_soldiers(rate)
 
 
@@ -323,6 +334,7 @@ func _prune() -> void:
 		if military_system.enemies.has(int(entry["id"])):
 			kept.append(entry)
 	structures = kept
+	_prune_garrison()
 	for piece: Dictionary in wall_plan:
 		if int(piece["id"]) >= 0 and not military_system.enemies.has(int(piece["id"])):
 			_release_piece(piece)
@@ -355,6 +367,9 @@ func has_structure(enemy_id: int) -> bool:
 
 ## Removes every building (the lord's stronghold fell).
 func dismantle() -> void:
+	for member: Dictionary in garrison:
+		military_system.discard_enemy(int(member["unit"]))
+	garrison.clear()
 	for entry: Dictionary in structures:
 		military_system.discard_enemy(int(entry["id"]))
 	structures.clear()
@@ -393,7 +408,7 @@ func _site_free(spot: Vector2, size: float, anchor: Vector2) -> bool:
 		return false
 	for entry: Dictionary in structures:
 		var other: float = float(Raider.STRUCTURE_SIZE.get(String(entry["type"]), 56.0))
-		if spot.distance_to(Vector2(float(entry["x"]), float(entry["y"]))) < (size + other) * 0.5 + 24.0:
+		if spot.distance_to(Vector2(float(entry["x"]), float(entry["y"]))) < (size + other) * 0.5 + 14.0:
 			return false
 	if site_check.is_valid():
 		for corner: Vector2 in [Vector2.ZERO, Vector2(size, 0.0) * 0.5, Vector2(-size, 0.0) * 0.5, Vector2(0.0, size) * 0.5, Vector2(0.0, -size) * 0.5]:
@@ -551,11 +566,175 @@ func _set_blocked(cell: Vector2i, solid: bool) -> void:
 
 ## A wall piece is gone: free its cells so the way is open.
 func _release_piece(piece: Dictionary) -> void:
+	_drop_wall_units(int(piece["id"]))
 	for pair: Variant in piece["blocked"]:
 		_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), false)
 	piece["blocked"] = []
 	piece["id"] = -1
 	piece["left"] = 0
+
+
+# --- Garrison --------------------------------------------------------------
+
+
+func archers_count() -> int:
+	return _role_count("archer")
+
+
+func defenders_count() -> int:
+	return _role_count("defender")
+
+
+func _role_count(role: String) -> int:
+	var total: int = 0
+	for entry: Dictionary in garrison:
+		if String(entry["role"]) == role:
+			total += 1
+	return total
+
+
+func archer_cap() -> int:
+	return mini(MAX_ARCHERS, 2 + 3 * count_of("barracks"))
+
+
+func defender_cap() -> int:
+	return mini(MAX_DEFENDERS, 2 + 2 * count_of("barracks"))
+
+
+## Archer posts: two on every finished tower, one on every fourth wall piece.
+func archer_posts() -> Array[Dictionary]:
+	var posts: Array[Dictionary] = []
+	for index: int in range(wall_plan.size()):
+		var piece: Dictionary = wall_plan[index]
+		if int(piece["id"]) < 0 or int(piece["left"]) > 0:
+			continue
+		var kind: String = String(piece["kind"])
+		var base_pos := Vector2(float(piece["x"]), float(piece["y"]))
+		if kind == "tower":
+			for slot: int in range(2):
+				posts.append({"tower": true, "piece": int(piece["id"]), "slot": slot, "pos": base_pos + Vector2(float(slot) * 14.0 - 7.0, 0.0)})
+		elif index % 4 == 0:
+			posts.append({"piece": int(piece["id"]), "slot": 0, "pos": base_pos})
+	return posts
+
+
+## Defender posts: two rows behind the gate, or a ring round the fortress without one.
+func defender_posts(anchor: Vector2) -> Array[Vector2]:
+	var posts: Array[Vector2] = []
+	var gate: Dictionary = {}
+	for piece: Dictionary in wall_plan:
+		if String(piece["kind"]).begins_with("gate") and int(piece["id"]) >= 0:
+			gate = piece
+			break
+	if gate.is_empty():
+		for i: int in range(MAX_DEFENDERS):
+			posts.append(anchor + Vector2.from_angle(float(i) * TAU / float(MAX_DEFENDERS)) * 100.0)
+		return posts
+	var gate_pos := Vector2(float(gate["x"]), float(gate["y"]))
+	var inward: Vector2 = (anchor - gate_pos).normalized()
+	var lateral: Vector2 = inward.orthogonal()
+	for row: int in range(1, 3):
+		for column: Array in [[-1.5], [-0.5], [0.5], [1.5]]:
+			posts.append(gate_pos + inward * 44.0 * float(row) + lateral * 30.0 * float(column[0]))
+	return posts
+
+
+func _afford_unit(costs: Dictionary) -> bool:
+	for resource: Variant in costs.keys():
+		if float(stock.get(String(resource), 0.0)) < float(costs[resource]):
+			return false
+	return true
+
+
+func _pay(costs: Dictionary) -> void:
+	for resource: Variant in costs.keys():
+		stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
+
+
+## Barracks drill a few garrison troops a day (one per barracks), filling empty posts.
+func _staff_garrison(anchor: Vector2, tier: int) -> void:
+	var recruiters: int = count_of("barracks")
+	if recruiters <= 0:
+		return
+	var archer_slots: Array[Dictionary] = archer_posts()
+	var defender_slots: Array[Vector2] = defender_posts(anchor)
+	for _n: int in range(recruiters):
+		var want_archer: bool = archers_count() < archer_cap() and (archers_count() <= defenders_count() * 2 or defenders_count() >= defender_cap())
+		if want_archer:
+			if not _recruit_archer(archer_slots, tier):
+				_recruit_defender(defender_slots, tier)
+		elif not _recruit_defender(defender_slots, tier):
+			_recruit_archer(archer_slots, tier)
+
+
+func _recruit_archer(posts: Array[Dictionary], tier: int) -> bool:
+	if archers_count() >= archer_cap() or not _afford_unit(ARCHER_COST):
+		return false
+	for post: Dictionary in posts:
+		var taken: bool = false
+		for entry: Dictionary in garrison:
+			if String(entry["role"]) == "archer" and int(entry["piece"]) == int(post["piece"]) and int(entry["slot"]) == int(post["slot"]):
+				taken = true
+		if taken:
+			continue
+		var pos: Vector2 = post["pos"]
+		var id: int = military_system.spawn_raider(pos, -1, -1.0, "wall_archer")
+		if id < 0:
+			return false
+		_pay(ARCHER_COST)
+		var unit: Raider = military_system.get_enemy(id)
+		unit.on_wall = true
+		unit.perch = 6.6 if bool(post.get("tower", false)) else 3.3
+		_toughen_unit(unit, tier)
+		garrison.append({"unit": id, "role": "archer", "slot": int(post["slot"]), "piece": int(post["piece"]), "x": pos.x, "y": pos.y})
+		return true
+	return false
+
+
+func _recruit_defender(posts: Array[Vector2], tier: int) -> bool:
+	if defenders_count() >= defender_cap() or not _afford_unit(DEFENDER_COST):
+		return false
+	for slot: int in range(posts.size()):
+		var taken: bool = false
+		for entry: Dictionary in garrison:
+			if String(entry["role"]) == "defender" and int(entry["slot"]) == slot:
+				taken = true
+		if taken:
+			continue
+		var id: int = military_system.spawn_raider(posts[slot], -1, -1.0, "defender")
+		if id < 0:
+			return false
+		_pay(DEFENDER_COST)
+		_toughen_unit(military_system.get_enemy(id), tier)
+		garrison.append({"unit": id, "role": "defender", "slot": slot, "piece": -1, "x": posts[slot].x, "y": posts[slot].y})
+		return true
+	return false
+
+
+func _toughen_unit(unit: Raider, tier: int) -> void:
+	if unit != null and tier > 0:
+		unit.max_health *= 1.0 + 0.2 * float(tier)
+		unit.health = unit.max_health
+
+
+## Drops garrison entries whose unit died, so the post is staffed again.
+func _prune_garrison() -> void:
+	var kept: Array[Dictionary] = []
+	for entry: Dictionary in garrison:
+		if military_system.enemies.has(int(entry["unit"])):
+			kept.append(entry)
+	garrison = kept
+
+
+## A wall piece fell: archers on it are left standing on the ground.
+func _drop_wall_units(piece_id: int) -> void:
+	for entry: Dictionary in garrison:
+		if int(entry["piece"]) == piece_id:
+			entry["piece"] = -1
+			var unit: Raider = military_system.get_enemy(int(entry["unit"]))
+			if unit != null:
+				unit.on_wall = false
+				unit.take_damage(unit.max_health * 0.3)
 
 
 # --- Persistence -----------------------------------------------------------
@@ -569,7 +748,7 @@ func serialize() -> Dictionary:
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
-		"siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
+		"garrison": garrison.duplicate(true), "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
 
 
@@ -583,6 +762,17 @@ func restore(state: Dictionary) -> void:
 	_training_progress = float(state.get("progress", 0.0))
 	siege_built_total = int(state.get("siege_built", 0))
 	_siege_progress = float(state.get("siege_progress", 0.0))
+	var saved_garrison: Variant = state.get("garrison", [])
+	if typeof(saved_garrison) == TYPE_ARRAY:
+		for value: Variant in saved_garrison:
+			if typeof(value) == TYPE_DICTIONARY and (value as Dictionary).has("unit"):
+				var member: Dictionary = (value as Dictionary).duplicate()
+				for key: String in ["unit", "slot", "piece"]:
+					member[key] = int(member.get(key, -1))
+				member["role"] = String(member.get("role", "defender"))
+				member["x"] = float(member.get("x", 0.0))
+				member["y"] = float(member.get("y", 0.0))
+				garrison.append(member)
 	var saved_siege: Variant = state.get("siege", [])
 	if typeof(saved_siege) == TYPE_ARRAY:
 		for kind_value: Variant in saved_siege:
@@ -635,8 +825,8 @@ func refresh_nodes() -> void:
 
 ## One-line summary for the status panel.
 func summary() -> String:
-	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); wall %d/%d%s" % [
+	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); %d defenders, %d wall archers; wall %d/%d%s" % [
 		workers, int(stock["wood"]), int(stock["stone"]), int(stock["food"]),
-		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(),
+		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(), defenders_count(), archers_count(),
 		walls_standing(), walls_total(), ", gate up" if gate_standing() else "",
 	]

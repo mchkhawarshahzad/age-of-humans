@@ -1215,7 +1215,7 @@ func _sync_enemies(delta: float) -> void:
 				_people_root.add_child(rig["root"] as Node3D)
 		if rig.is_empty():
 			rig = Models3D.build_person("raider", int(id))
-			rig["profession"] = "archer" if raider.kind == "raider_archer" else "raider"
+			rig["profession"] = "archer" if raider.kind == "raider_archer" or raider.kind == "wall_archer" else "raider"
 			rig["phase"] = 0.0
 			rig["yaw"] = 0.0
 			_enemy_people[id] = rig
@@ -1238,6 +1238,8 @@ func _sync_enemies(delta: float) -> void:
 			_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
+		if raider.on_wall:
+			(rig["root"] as Node3D).position.y = raider.perch
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 	for id: Variant in _enemy_people.keys():
