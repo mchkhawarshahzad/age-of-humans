@@ -1176,6 +1176,23 @@ func _sync_enemies(delta: float) -> void:
 			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
 			_update_bar(rig, true, raider.health / maxf(1.0, raider.max_health))
 			continue
+		if raider.is_siege():
+			if rig.is_empty():
+				rig = Models3D.build_siege(raider.kind)
+				rig["last"] = raider.global_position
+				rig["yaw"] = 0.0
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+			var siege_root: Node3D = rig["root"] as Node3D
+			var siege_last: Vector2 = rig.get("last", raider.global_position)
+			var siege_move: Vector2 = raider.global_position - siege_last
+			if siege_move.length() > 0.05:
+				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(siege_move.x, siege_move.y), clampf(delta * 4.0, 0.0, 1.0))
+			rig["last"] = raider.global_position
+			siege_root.position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			siege_root.rotation.y = float(rig["yaw"])
+			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
 		if raider.kind.begins_with("r_"):
 			if rig.is_empty():
 				rig = Models3D.build_rival_structure(raider.structure_type())

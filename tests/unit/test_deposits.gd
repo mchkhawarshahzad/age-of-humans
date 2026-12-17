@@ -856,7 +856,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var wb: RivalBase = wl.base
 	for wday: int in range(70):
 		wl.on_day_passed()
-	a.equal(wb.walls_total(), 44, "the ring plan has 40 wall pieces and 4 corner towers")
+	a.equal(wb.walls_total(), 46, "the ring plan has 40 wall pieces, 4 corner towers and 2 gatehouse towers")
 	a.check(wb.walls_standing() >= 12, "the lord builds its palisade (%d pieces)" % wb.walls_standing())
 	var gate_found: bool = false
 	var gates_planned: int = 0
@@ -903,5 +903,94 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for cell_f: Vector2i in freed_cells:
 		all_free = all_free and session.navigation.is_walkable_cell(cell_f)
 	a.check(all_free, "when the fortress falls the walls stop blocking")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	a.section("Rival towers and siege weapons")
+	session.start_rival_game(5151, 1)
+	var sl: RivalLord = session.rival_lord
+	var sb: RivalBase = sl.base
+	for sday: int in range(75):
+		sl.on_day_passed()
+	a.check(sb.count_of("siege", true) >= 1, "a lord with barracks builds a siege workshop")
+	a.check(sb.siege_built_total >= 1 or sb.siege_ready.size() >= 1 or sb.count_of("siege") == 0, "finished workshops produce siege weapons")
+	var tower_nodes: int = 0
+	for piece_s: Dictionary in sb.wall_plan:
+		if String(piece_s["kind"]) == "tower" and int(piece_s["id"]) >= 0:
+			tower_nodes += 1
+	a.check(tower_nodes >= 1, "wall and gatehouse towers stand (%d)" % tower_nodes)
+	# Tower strength grows with tier.
+	sb._upgrade_towers(3)
+	var strongest: float = 1.0
+	for entry_s: Dictionary in sb.structures:
+		if String(entry_s["type"]) == "tower":
+			strongest = maxf(strongest, session.military_system.get_enemy(int(entry_s["id"])).power)
+	for piece_s2: Dictionary in sb.wall_plan:
+		if String(piece_s2["kind"]) == "tower" and int(piece_s2["id"]) >= 0:
+			strongest = maxf(strongest, session.military_system.get_enemy(int(piece_s2["id"])).power)
+	a.check(is_equal_approx(strongest, 1.45), "towers gain 15% strength per tier")
+	# Weapons leave with the army.
+	sb.siege_ready.clear()
+	sb.siege_ready.append("ram")
+	sb.siege_ready.append("catapult")
+	sb.siege_ready.append("ram")
+	sl.days = 0
+	var siege_earlier: int = 0
+	for enemy_e: Variant in session.military_system.enemies.values():
+		if (enemy_e as Raider).is_siege():
+			siege_earlier += 1
+	var before_siege: int = session.military_system.get_enemy_count()
+	var launched_s: Array[int] = sl.launch_attack()
+	var siege_units: int = 0
+	for enemy_s: Variant in session.military_system.enemies.values():
+		if (enemy_s as Raider).is_siege():
+			siege_units += 1
+	a.equal(siege_units - siege_earlier, 1, "an attack takes one siege weapon at tier 0")
+	a.equal(sb.siege_ready.size(), 2, "the rest wait for the next attack")
+	a.check(session.military_system.get_enemy_count() > before_siege + launched_s.size() - 1, "siege weapons count as attackers")
+	# A ram batters buildings; arrows and towers glance off it.
+	var ms: MilitarySystem = session.military_system
+	for house_s: BuildingInstance in session.building_manager.get_all():
+		if house_s.definition_id != "keep":
+			session.building_manager.remove_building(house_s.id)
+	var keep_pos: Vector2 = ms.get_keep_position()
+	var target_cell: Vector2i = session.grid.world_to_cell(keep_pos) + Vector2i(8, 0)
+	var placed_s: Variant = null
+	for dx_s: int in range(0, 10):
+		var try_cell: Vector2i = target_cell + Vector2i(dx_s, 0)
+		if session.building_manager.validate_placement("house", try_cell, 0).get("ok", false):
+			placed_s = session.building_manager.add_building("house", try_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+			break
+	a.check(placed_s != null, "a house stands as the ram's target")
+	if placed_s != null:
+		var house_pos: Vector2 = session.grid.cell_to_world((placed_s as BuildingInstance).origin)
+		var ram_id: int = ms.spawn_raider(house_pos + Vector2(60, 0), -1, -1.0, "ram")
+		var ram: Raider = ms.get_enemy(ram_id)
+		a.check(ram != null and ram.is_siege() and ram.max_health == MilitarySystem.RAM_HEALTH, "a ram is a tough siege unit")
+		var health_before: float = (placed_s as BuildingInstance).health
+		for ram_tick: int in range(150):
+			ms.on_simulation_tick(0.1)
+		var house_now: BuildingInstance = session.building_manager.get_instance((placed_s as BuildingInstance).id)
+		a.check(house_now == null or house_now.health < health_before, "the ram batters the nearest building")
+		var ram_health: float = ram.health
+		ms.damage_enemy(ram_id, 40.0)
+		a.check(is_equal_approx(ram_health - ram.health, 20.0), "arrows and towers do half damage to a ram")
+		ms.damage_enemy(ram_id, 40.0, 1)
+		a.check(is_equal_approx(ram_health - ram.health, 60.0), "soldiers hit a ram at full strength")
+		var cat_id: int = ms.spawn_raider(keep_pos + Vector2(400, 0), -1, -1.0, "catapult")
+		a.equal(ms.get_enemy(cat_id).max_health, MilitarySystem.CATAPULT_HEALTH, "a catapult is fragile")
+		a.check(not ms.get_enemy(cat_id).is_structure(), "siege weapons are units, not buildings")
+	# Save and load keep the waiting weapons.
+	sb.siege_ready.clear()
+	sb.siege_ready.append("catapult")
+	var siege_state: Dictionary = session.serialize()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(siege_state)), "a game with siege weapons loads")
+	a.equal(session.rival_lord.base.siege_ready, ["catapult"] as Array[String], "waiting siege weapons survive save and load")
+	var siege_alive: int = 0
+	for enemy_s2: Variant in session.military_system.enemies.values():
+		if (enemy_s2 as Raider).is_siege():
+			siege_alive += 1
+	a.check(siege_alive >= 3, "siege units on the map survive save and load")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)

@@ -154,6 +154,9 @@ static func fight_sounds(kind: String, roll: float) -> Array[String]:
 			sounds.append("shield")
 		if fmod(roll * 7.0, 1.0) < 0.3:
 			sounds.append("grunt")
+	elif kind == "ram" or kind == "catapult":
+		sounds.append("thud")
+		sounds.append("hit" if kind == "ram" else "swing")
 	elif kind == "raider":
 		sounds.append("hit")
 		sounds.append("shield" if roll < 0.3 else "swing")

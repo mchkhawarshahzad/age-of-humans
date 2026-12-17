@@ -83,3 +83,22 @@ it (the wall becomes the target) and resumes the original order when it falls.
 Destroying a piece frees its cells at once; when the fortress falls the whole
 ring is removed. Buildings are placed inside the ring first, then outside where
 water or cliffs leave no room. Walls are saved with the lord.
+
+### Towers and siege weapons
+
+- **Towers:** corner towers, two gatehouse towers beside the gate (46 wall
+  pieces in all) and ordinary towers inside the base. They shoot villagers and
+  soldiers within 230 px, and their range and damage grow 15% per troop tier
+  (`Raider.power`).
+- **Siege workshop:** from day 22, once two barracks stand, a lord builds one
+  (60 wood, 25 stone, 5 days). A finished workshop makes a weapon every 7 days
+  (up to 4 waiting): rams (40 wood, 5 stone) and catapults (50 wood, 25 stone)
+  alternately.
+- **In attacks:** each attack takes up to `1 + tier` waiting siege weapons with
+  the army (`The rival ... siege weapons roll out`). A **ram** (240 health, slow,
+  melee) has to touch its target and does 45 damage to a building every 2.5 s;
+  towers and arrows only do half damage to it, soldiers full damage. A
+  **catapult** (100 health) stops 270 px away and lobs 32 damage every 4 s. Both
+  go for the nearest building, battering anything in their way. Kill them with
+  soldiers before they reach your walls. They are saved with the game, and the
+  workshop's output is saved with the lord.

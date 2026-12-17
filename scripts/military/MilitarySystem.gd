@@ -78,6 +78,18 @@ const TOWER_DAMAGE: float = 5.0
 const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
 const SIEGE_DAMAGE: float = 14.0
+const RAM_HEALTH: float = 240.0
+const RAM_DAMAGE: float = 45.0
+const RAM_COOLDOWN: float = 2.5
+const RAM_SPEED: float = 34.0
+const RAM_RANGE: float = 30.0
+const CATAPULT_HEALTH: float = 100.0
+const CATAPULT_DAMAGE: float = 32.0
+const CATAPULT_COOLDOWN: float = 4.0
+const CATAPULT_SPEED: float = 28.0
+const CATAPULT_RANGE: float = 270.0
+## Towers and arrows do half damage to a battering ram.
+const RAM_RANGED_FACTOR: float = 0.5
 const LOOT_RESOURCES: Array[String] = ["food", "wood", "stone", "iron", "gold"]
 
 var population_manager: PopulationManager = null
@@ -293,7 +305,7 @@ func get_enemy_at(world_position: Vector2, radius: float = 18.0) -> int:
 		if raider == null:
 			continue
 		var distance: float = raider.position.distance_to(world_position)
-		if raider.is_structure():
+		if raider.hit_radius() > 0.0:
 			distance = maxf(0.0, distance - raider.hit_radius())
 		if distance <= best_distance:
 			best_distance = distance
@@ -308,7 +320,7 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
 	raider.kind = kind
-	var full: float = FORT_HEALTH if kind == "fort" else Raider.structure_health(kind) if kind.begins_with("r_") else WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
+	var full: float = FORT_HEALTH if kind == "fort" else Raider.structure_health(kind) if kind.begins_with("r_") else RAM_HEALTH if kind == "ram" else CATAPULT_HEALTH if kind == "catapult" else WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
 	raider.max_health = full
 	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
@@ -436,7 +448,8 @@ func damage_enemy(enemy_id: int, amount: float, attacker_id: int = -1) -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	if raider == null:
 		return
-	raider.take_damage(amount)
+	# Towers (no attacker) and arrows glance off a battering ram's hide.
+	raider.take_damage(amount * (RAM_RANGED_FACTOR if raider.kind == "ram" and attacker_id < 0 else 1.0))
 	if raider.is_dead():
 		if attacker_id >= 0:
 			_credit_kill(attacker_id)
@@ -627,7 +640,10 @@ func _tick_enemies(step: float) -> void:
 			continue
 		if raider.kind == "r_tower":
 			if raider.build_progress >= 1.0:
-				_tick_fort(enemy_id, raider, step, TOWER_RANGE, TOWER_DAMAGE)
+				_tick_fort(enemy_id, raider, step, TOWER_RANGE * raider.power, TOWER_DAMAGE * raider.power)
+			continue
+		if raider.is_siege():
+			_tick_siege(enemy_id, raider, step)
 			continue
 		if raider.is_structure():
 			continue
@@ -671,6 +687,49 @@ func _tick_enemies(step: float) -> void:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+
+
+## Rams and catapults roll on the nearest building and batter it. A ram has to
+## touch its target; a catapult stops at long range and lobs stones.
+func _tick_siege(enemy_id: int, unit: Raider, step: float) -> void:
+	var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
+	_enemy_cooldowns[enemy_id] = cooldown
+	var target: BuildingInstance = _nearest_building(unit.position)
+	var goal: Vector2 = grid.cell_to_world(target.origin) if target != null else _get_keep_position()
+	var catapult: bool = unit.kind == "catapult"
+	var reach: float = CATAPULT_RANGE if catapult else RAM_RANGE
+	var to_goal: Vector2 = goal - unit.position
+	var half_size: float = 0.0
+	if target != null:
+		var definition: BuildingDefinition = building_manager.get_definition(target.definition_id)
+		if definition != null:
+			var footprint: Vector2i = target.get_footprint(definition)
+			half_size = float(maxi(footprint.x, footprint.y)) * grid.cell_size * 0.5
+	if target != null and to_goal.length() <= reach + half_size:
+		if cooldown <= 0.0:
+			_enemy_cooldowns[enemy_id] = CATAPULT_COOLDOWN if catapult else RAM_COOLDOWN
+			attack_performed.emit(unit.kind, enemy_id, goal)
+			damage_building(target.id, CATAPULT_DAMAGE if catapult else RAM_DAMAGE)
+		return
+	var advance: Vector2 = to_goal.normalized() * (CATAPULT_SPEED if catapult else RAM_SPEED) * step
+	var blocker: BuildingInstance = _blocker_on_route(unit.position, advance)
+	if blocker == null:
+		unit.position = _clamp_to_world(unit.position + advance)
+	elif cooldown <= 0.0:
+		_enemy_cooldowns[enemy_id] = RAM_COOLDOWN
+		attack_performed.emit(unit.kind, enemy_id, grid.cell_to_world(blocker.origin))
+		damage_building(blocker.id, RAM_DAMAGE)
+
+
+func _nearest_building(from: Vector2) -> BuildingInstance:
+	var best: BuildingInstance = null
+	var best_distance: float = INF
+	for instance: BuildingInstance in building_manager.get_all():
+		var distance: float = grid.cell_to_world(instance.origin).distance_to(from)
+		if distance < best_distance:
+			best_distance = distance
+			best = instance
+	return best
 
 
 ## The defensive building in the way of a raider's next step, or null.

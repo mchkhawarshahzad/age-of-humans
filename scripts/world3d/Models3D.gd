@@ -1224,6 +1224,37 @@ static func build_fort() -> Dictionary:
 	return rig
 
 
+## A battering ram or catapult for rival armies.
+static func build_siege(kind: String) -> Dictionary:
+	var root := Node3D.new()
+	root.name = "Siege_" + kind
+	var st: SurfaceTool = LowPoly.begin()
+	var wood := Color("#7a5a38")
+	var dark := Color("#4a3622")
+	if kind == "ram":
+		LowPoly.box(st, Vector3(0, 0.55, 0), Vector3(0.9, 0.1, 2.2), dark)
+		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(1.0, 0.08, 2.3), wood)
+		for side: float in [-0.5, 0.5]:
+			LowPoly.box(st, Vector3(side, 0.95, 0.4), Vector3(0.08, 0.8, 0.08), dark)
+			LowPoly.box(st, Vector3(side, 0.95, -0.4), Vector3(0.08, 0.8, 0.08), dark)
+		LowPoly.box(st, Vector3(0, 0.8, 0.2), Vector3(0.25, 0.25, 2.6), Color("#6a4a2e"))
+		LowPoly.box(st, Vector3(0, 0.8, 1.55), Vector3(0.3, 0.3, 0.3), Color("#9a9ea4"))
+	else:
+		LowPoly.box(st, Vector3(0, 0.5, 0), Vector3(1.0, 0.18, 1.7), wood)
+		LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.16, 1.2, 0.16), dark)
+		LowPoly.box(st, Vector3(0, 1.8, 0.45), Vector3(0.14, 0.14, 1.7), dark)
+		LowPoly.box(st, Vector3(0, 2.0, 1.25), Vector3(0.4, 0.3, 0.4), Color("#6b6b6b"))
+	for wheel_x: float in [-0.6, 0.6]:
+		for wheel_z: float in [-0.6, 0.6]:
+			LowPoly.box(st, Vector3(wheel_x, 0.3, wheel_z), Vector3(0.1, 0.6, 0.6), dark)
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "siege": true}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 3.2), true)
+	return rig
+
+
 ## A rival lord's base building: the usual model for its type with a red banner.
 static func build_rival_structure(type: String) -> Dictionary:
 	var cells: Vector2i = Vector2i(2, 2)
@@ -1235,6 +1266,9 @@ static func build_rival_structure(type: String) -> Dictionary:
 	if wall:
 		definition = type.trim_suffix("v")
 		cells = Vector2i(1, 2) if vertical else Vector2i(2, 1)
+	if type == "siege":
+		definition = "smithy"
+		cells = Vector2i(3, 3)
 	var built: Dictionary = build_building(definition, cells)
 	var root := Node3D.new()
 	root.name = "RivalStructure_" + type

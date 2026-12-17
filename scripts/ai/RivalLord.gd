@@ -143,7 +143,7 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 		return
 	days += 1
 	strength += LEVY_PER_DAY
-	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_PER_DAY[difficulty]))
+	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_PER_DAY[difficulty], tier()))
 	repair_fort()
 	if days >= next_attack_day:
 		launch_attack()
@@ -192,11 +192,27 @@ func launch_attack() -> Array[int]:
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, count, toward_keep.angle(), archers)
 	_toughen(spawned)
+	var siege: Array[int] = _launch_siege(toward_keep.angle())
 	attacks_launched += 1
 	strength = maxf(2.0, strength - float(count) * 0.7)
 	next_attack_day = days + attack_interval()
+	if not siege.is_empty():
+		EventBus.notify("%s siege weapons roll out with the army!" % ("Rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.ERROR)
 	EventBus.notify(("The rival lord sends an army of %d against you!" if lone else lord_name() + " sends an army of %d against you!") % spawned.size(), GameEnums.NotificationKind.ERROR)
 	return spawned
+
+
+## Rams and catapults that left the workshop go with the attack (at most 1 plus the tier).
+func _launch_siege(direction: float) -> Array[int]:
+	var ids: Array[int] = []
+	var kinds: Array[String] = base.take_siege(1 + tier())
+	for i: int in range(kinds.size()):
+		var at: Vector2 = fort_position + Vector2.from_angle(direction + 0.35 * float(i + 1)) * 120.0
+		var id: int = military_system.spawn_raider(at, -1, -1.0, kinds[i])
+		if id > 0:
+			ids.append(id)
+	_toughen(ids)
+	return ids
 
 
 func _on_enemy_killed(enemy_id: int) -> void:

@@ -11,10 +11,10 @@ extends RefCounted
 ## Resource costs (match the player's building costs in data/buildings).
 const COSTS: Dictionary = {
 	"house": {"wood": 25, "stone": 5}, "woodcutter": {"wood": 20}, "farm": {"wood": 20},
-	"quarry": {"wood": 20}, "barracks": {"wood": 40, "stone": 30}, "tower": {"wood": 20, "stone": 50},
+	"quarry": {"wood": 20}, "barracks": {"wood": 40, "stone": 30}, "tower": {"wood": 20, "stone": 50}, "siege": {"wood": 60, "stone": 25},
 }
 ## Days a construction crew needs.
-const BUILD_DAYS: Dictionary = {"house": 2, "woodcutter": 2, "farm": 2, "quarry": 3, "barracks": 4, "tower": 4}
+const BUILD_DAYS: Dictionary = {"house": 2, "woodcutter": 2, "farm": 2, "quarry": 3, "barracks": 4, "tower": 4, "siege": 5}
 ## Which resource a production building yields, per peasant per day.
 const YIELD: Dictionary = {"woodcutter": ["wood", 4.0], "quarry": ["stone", 3.0], "farm": ["food", 4.0]}
 const SLOTS_PER_BUILDING: int = 2
@@ -31,6 +31,12 @@ const WALL_BUILD_DAYS: Dictionary = {"wall": 1, "gate": 2}
 ## Buildings stay inside the wall.
 const INNER_RADIUS: float = 250.0
 const MAX_HOUSES: int = 10
+## Siege workshop: one weapon every few days, rams first, catapults after.
+const SIEGE_DAYS_PER_WEAPON: float = 7.0
+const SIEGE_COSTS: Dictionary = {"ram": {"wood": 40.0, "stone": 5.0}, "catapult": {"wood": 50.0, "stone": 25.0}}
+const SIEGE_STOCK_MAX: int = 4
+## First day a lord starts a siege workshop.
+const SIEGE_FROM_DAY: int = 22
 
 var military_system: MilitarySystem = null
 ## Supplied by the session: Callable(world_position: Vector2) -> bool, true when a building fits there.
@@ -44,6 +50,10 @@ var workers: int = 4
 ## Each: {"id": enemy id, "type": String, "x": float, "y": float, "left": int, "total": int}
 var structures: Array[Dictionary] = []
 var trained_total: int = 0
+## Finished siege weapons waiting at the fortress ("ram" / "catapult").
+var siege_ready: Array[String] = []
+var siege_built_total: int = 0
+var _siege_progress: float = 0.0
 var built_total: int = 0
 var _training_progress: float = 0.0
 var _failed_sites: int = 0
@@ -54,6 +64,9 @@ func reset() -> void:
 	workers = 4
 	structures.clear()
 	wall_plan.clear()
+	siege_ready.clear()
+	siege_built_total = 0
+	_siege_progress = 0.0
 	trained_total = 0
 	built_total = 0
 	_training_progress = 0.0
@@ -116,31 +129,39 @@ func daily_income() -> Dictionary:
 ## The next building the lord wants, following the build order. "" when none.
 ## `towers` and `barracks` are personality caps.
 func next_build(day: int, towers: int, barracks: int) -> String:
+	var wants: Array[String] = wanted_builds(day, towers, barracks)
+	return wants[0] if not wants.is_empty() else ""
+
+
+## Every building the lord would like right now, most urgent first.
+func wanted_builds(day: int, towers: int, barracks: int) -> Array[String]:
+	var wants: Array[String] = []
 	if structures.size() >= MAX_STRUCTURES:
-		return ""
+		return wants
 	var houses: int = count_of("house", true)
 	var capacity: int = BASE_HOUSING + HOUSING_PER_HOUSE * houses
 	if workers + 2 >= capacity and houses < MAX_HOUSES:
-		return "house"
+		wants.append("house")
 	# Keep food ahead of the mouths (peasants eat half a ration, soldiers are paid in food).
 	var food_wanted: float = float(workers) * 0.5 + 4.0 + 6.0 * float(count_of("barracks", true))
 	if count_of("farm", true) >= 1 and count_of("farm", true) < 10 and float(daily_income()["food"]) < food_wanted:
-		return "farm"
+		wants.append("farm")
 	var order: Array = [
 		["woodcutter", 1], ["farm", 1], ["quarry", 1], ["woodcutter", 2],
 		["barracks", 1], ["farm", 2], ["tower", 1], ["quarry", 2], ["woodcutter", 3], ["farm", 3],
 	]
 	for step: Array in order:
-		var type: String = String(step[0])
-		if count_of(type, true) < int(step[1]):
-			return type
+		if count_of(String(step[0]), true) < int(step[1]):
+			wants.append(String(step[0]))
 	if count_of("barracks", true) < barracks and day >= 12:
-		return "barracks"
+		wants.append("barracks")
+	if day >= SIEGE_FROM_DAY and count_of("barracks") >= 2 and count_of("siege", true) < 1:
+		wants.append("siege")
 	if count_of("tower", true) < towers:
-		return "tower"
+		wants.append("tower")
 	if count_of("woodcutter", true) < 4:
-		return "woodcutter"
-	return ""
+		wants.append("woodcutter")
+	return wants
 
 
 # --- Daily simulation ------------------------------------------------------
@@ -148,7 +169,7 @@ func next_build(day: int, towers: int, barracks: int) -> String:
 
 ## One day passes. `profile_towers` / `profile_barracks` are personality caps,
 ## `rate` the training rate multiplier from the difficulty. Returns soldiers trained.
-func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, profile_barracks: int, rate: float) -> int:
+func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, profile_barracks: int, rate: float, tier: int = 0) -> int:
 	_prune()
 	_progress_construction()
 	var income: Dictionary = daily_income()
@@ -160,7 +181,54 @@ func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, pro
 	_grow_population()
 	_start_construction(day, anchor, lord_index, profile_towers, profile_barracks)
 	_build_walls(day, anchor)
+	_produce_siege()
+	_upgrade_towers(tier)
 	return _train_soldiers(rate)
+
+
+## Finished workshops turn wood and stone into rams and catapults.
+func _produce_siege() -> void:
+	var workshops: int = count_of("siege")
+	if workshops <= 0 or siege_ready.size() >= SIEGE_STOCK_MAX:
+		return
+	_siege_progress += float(workshops) / SIEGE_DAYS_PER_WEAPON
+	if _siege_progress < 1.0:
+		return
+	var kind: String = "ram" if siege_built_total % 2 == 0 else "catapult"
+	var costs: Dictionary = SIEGE_COSTS[kind]
+	for resource: Variant in costs.keys():
+		if float(stock[String(resource)]) < float(costs[resource]):
+			_siege_progress = 1.0
+			return
+	for resource: Variant in costs.keys():
+		stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
+	_siege_progress -= 1.0
+	siege_ready.append(kind)
+	siege_built_total += 1
+
+
+## Up to `limit` waiting siege weapons leave with the army.
+func take_siege(limit: int) -> Array[String]:
+	var taken: Array[String] = []
+	while taken.size() < limit and not siege_ready.is_empty():
+		taken.append(siege_ready.pop_front())
+	return taken
+
+
+## Towers grow stronger as the lord's troops advance in tier.
+func _upgrade_towers(tier: int) -> void:
+	var power: float = 1.0 + 0.15 * float(tier)
+	var ids: Array[int] = []
+	for entry: Dictionary in structures:
+		if String(entry["type"]) == "tower":
+			ids.append(int(entry["id"]))
+	for piece: Dictionary in wall_plan:
+		if String(piece["kind"]) == "tower" and int(piece["id"]) >= 0:
+			ids.append(int(piece["id"]))
+	for id: int in ids:
+		var tower: Raider = military_system.get_enemy(id)
+		if tower != null:
+			tower.power = power
 
 
 func _grow_population() -> void:
@@ -200,11 +268,20 @@ func _start_construction(day: int, anchor: Vector2, lord_index: int, profile_tow
 			busy += 1
 	if busy >= crews:
 		return
-	var type: String = next_build(day, profile_towers, profile_barracks)
-	if type.is_empty() or not can_afford(type):
+	var wants: Array[String] = wanted_builds(day, profile_towers, profile_barracks)
+	if wants.is_empty() or not can_afford(wants[0]):
 		return
-	var spot: Vector2 = pick_site(type, anchor, lord_index)
-	if not is_finite(spot.x):
+	# If the most urgent building has no room, try the next ones.
+	var type: String = ""
+	var spot := Vector2(INF, INF)
+	for candidate: String in wants:
+		if not can_afford(candidate):
+			continue
+		spot = pick_site(candidate, anchor, lord_index)
+		if is_finite(spot.x):
+			type = candidate
+			break
+	if type.is_empty():
 		return
 	var id: int = military_system.spawn_structure(type, spot)
 	if id < 0:
@@ -295,12 +372,12 @@ func dismantle() -> void:
 func pick_site(type: String, anchor: Vector2, lord_index: int) -> Vector2:
 	var size: float = float(Raider.STRUCTURE_SIZE.get(type, 56.0))
 	var base_index: int = structures.size() + _failed_sites
-	for attempt: int in range(120):
+	for attempt: int in range(200):
 		var k: int = base_index + attempt
 		var angle: float = float(k) * 2.399963 + float(lord_index) * 1.3
 		# First try inside the palisade; when the land there is full (water,
 		# cliffs) spill out to a wider ring.
-		var outer: float = INNER_RADIUS if attempt < 80 else 520.0
+		var outer: float = INNER_RADIUS if attempt < 80 else 680.0
 		var radius: float = 110.0 + (outer - 110.0) * sqrt(fposmod(float(k) * 0.381966, 1.0))
 		if type == "tower":
 			radius = 190.0 + float(attempt % 3) * 25.0
@@ -372,6 +449,13 @@ func plan_walls(anchor: Vector2, toward: Vector2) -> void:
 	for corner_x: int in [-half, half]:
 		for corner_y: int in [-half, half]:
 			pieces.append(_piece("tower", grid, [centre + Vector2i(corner_x, corner_y)]))
+	# Gatehouse towers stand either side of the gate.
+	for flank: int in [-3, 3]:
+		match gate_side:
+			"top": pieces.append(_piece("tower", grid, [centre + Vector2i(flank, -half)]))
+			"bottom": pieces.append(_piece("tower", grid, [centre + Vector2i(flank, half)]))
+			"left": pieces.append(_piece("tower", grid, [centre + Vector2i(-half, flank)]))
+			_: pieces.append(_piece("tower", grid, [centre + Vector2i(half, flank)]))
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return Vector2(float(a["x"]), float(a["y"])).distance_to(toward) < Vector2(float(b["x"]), float(b["y"])).distance_to(toward))
 	wall_plan = pieces
@@ -485,6 +569,7 @@ func serialize() -> Dictionary:
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
+		"siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
 
 
@@ -496,6 +581,13 @@ func restore(state: Dictionary) -> void:
 	trained_total = int(state.get("trained", 0))
 	built_total = int(state.get("built", 0))
 	_training_progress = float(state.get("progress", 0.0))
+	siege_built_total = int(state.get("siege_built", 0))
+	_siege_progress = float(state.get("siege_progress", 0.0))
+	var saved_siege: Variant = state.get("siege", [])
+	if typeof(saved_siege) == TYPE_ARRAY:
+		for kind_value: Variant in saved_siege:
+			if ["ram", "catapult"].has(String(kind_value)):
+				siege_ready.append(String(kind_value))
 	var saved_walls: Variant = state.get("walls", [])
 	if typeof(saved_walls) == TYPE_ARRAY:
 		for value: Variant in saved_walls:
@@ -543,8 +635,8 @@ func refresh_nodes() -> void:
 
 ## One-line summary for the status panel.
 func summary() -> String:
-	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers); wall %d/%d%s" % [
+	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers, %d siege workshops, %d siege weapons ready); wall %d/%d%s" % [
 		workers, int(stock["wood"]), int(stock["stone"]), int(stock["food"]),
-		structures.size(), count_of("barracks"), count_of("tower"),
+		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(),
 		walls_standing(), walls_total(), ", gate up" if gate_standing() else "",
 	]

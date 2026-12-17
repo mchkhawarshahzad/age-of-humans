@@ -11,14 +11,16 @@ var max_health: float = 60.0
 var kind: String = "raider"
 ## 0..1 for a rival structure still being built (1 = finished).
 var build_progress: float = 1.0
+## Strength multiplier for rival towers (grows with the lord's tier).
+var power: float = 1.0
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
-const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0}
+const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0}
 ## Side length in pixels, for drawing and for hit testing.
-const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 84.0, "quarry": 84.0, "barracks": 88.0, "tower": 52.0}
+const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 84.0, "quarry": 84.0, "barracks": 88.0, "tower": 52.0, "siege": 90.0}
 const STRUCTURE_COLOURS: Dictionary = {
 	"house": Color("#b79a6b"), "woodcutter": Color("#8a6a3f"), "farm": Color("#a9b24a"),
-	"quarry": Color("#8c8f94"), "barracks": Color("#7a4a3a"), "tower": Color("#7f7a74"),
+	"quarry": Color("#8c8f94"), "barracks": Color("#7a4a3a"), "tower": Color("#7f7a74"), "siege": Color("#5a4636"),
 }
 
 
@@ -42,7 +44,13 @@ static func structure_health(structure_kind: String) -> float:
 
 
 ## Radius within which a click or a soldier's blow counts as hitting this.
+func is_siege() -> bool:
+	return kind == "ram" or kind == "catapult"
+
+
 func hit_radius() -> float:
+	if is_siege():
+		return 16.0
 	if kind == "fort":
 		return 60.0
 	if is_wall():
@@ -145,7 +153,33 @@ func _draw_structure() -> void:
 		draw_rect(Rect2(-half, half + 4.0, size * (health / maxf(1.0, max_health)), 5.0), Color("#d9534f"))
 
 
+func _draw_siege() -> void:
+	draw_circle(Vector2(2.0, 8.0), 15.0, Color(0.05, 0.05, 0.05, 0.3))
+	var wood := Color("#7a5a38")
+	var dark := Color("#4a3622")
+	if kind == "ram":
+		draw_rect(Rect2(-16.0, -4.0, 32.0, 10.0), wood)
+		draw_rect(Rect2(-16.0, -12.0, 32.0, 8.0), Color("#6a4a2e"))
+		draw_rect(Rect2(14.0, -7.0, 8.0, 8.0), Color("#9a9ea4"))
+		draw_circle(Vector2(-10.0, 8.0), 4.0, dark)
+		draw_circle(Vector2(8.0, 8.0), 4.0, dark)
+	else:
+		draw_rect(Rect2(-14.0, -2.0, 28.0, 8.0), wood)
+		draw_line(Vector2(-12.0, -2.0), Vector2(10.0, -22.0), dark, 3.0)
+		draw_circle(Vector2(10.0, -22.0), 4.0, Color("#6b6b6b"))
+		draw_rect(Rect2(-4.0, -12.0, 3.0, 10.0), dark)
+		draw_circle(Vector2(-9.0, 8.0), 4.0, dark)
+		draw_circle(Vector2(9.0, 8.0), 4.0, dark)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if health < max_health:
+		draw_rect(Rect2(-14.0, -30.0, 28.0, 4.0), Color("#2a1210"))
+		draw_rect(Rect2(-14.0, -30.0, 28.0 * (health / maxf(1.0, max_health)), 4.0), Color("#d9534f"))
+
+
 func _draw() -> void:
+	if is_siege():
+		_draw_siege()
+		return
 	if kind.begins_with("r_"):
 		_draw_structure()
 		return
