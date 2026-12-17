@@ -207,15 +207,24 @@ static func play_any(model: Node, wanted: Array) -> void:
 	var names: PackedStringArray = player.get_animation_list()
 	# Whole-word matches first: "eat" must not select "Death".
 	for keyword: String in wanted:
-		for mode: int in range(2):
+		# Clip names look like "HumanArmature|Man_Walk": match the last word first,
+		# then a prefix, then any part ("SwordSlash" for "slash").
+		for mode: int in range(3):
 			for clip: String in names:
 				var short: String = clip.get_slice("|", clip.get_slice_count("|") - 1).to_lower()
-				var hit: bool = short == keyword if mode == 0 else short.begins_with(keyword)
+				var hit: bool = false
+				match mode:
+					0:
+						hit = short == keyword or short.ends_with("_" + keyword)
+					1:
+						hit = short.begins_with(keyword) or short.contains("_" + keyword)
+					_:
+						hit = short.contains(keyword)
 				if not hit:
 					continue
 				var animation: Animation = player.get_animation(clip)
 				if animation != null:
-					animation.loop_mode = Animation.LOOP_LINEAR
+					animation.loop_mode = Animation.LOOP_NONE if keyword == "death" else Animation.LOOP_LINEAR
 				player.play(clip)
 				return
 	for clip: String in names:

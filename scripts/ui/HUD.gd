@@ -99,6 +99,9 @@ var placement_panel: PanelContainer = null
 var military_system: MilitarySystem = null
 var growth_system: GrowthSystem = null
 var train_button: Button = null
+var training_label: Label = null
+## Called with a building id; returns what it is training ("" when nothing).
+var training_provider: Callable = Callable()
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var popularity_button: Button = null
@@ -640,6 +643,11 @@ func _build_ui() -> void:
 			EventBus.command_train_villager.emit())
 	train_button.tooltip_text = localization.translate("hud.train.tooltip", "Shift-click: train up to 5")
 	card_buttons.add_child(train_button)
+	training_label = Label.new()
+	training_label.name = "TrainingLabel"
+	training_label.add_theme_color_override("font_color", Color("#e8c868"))
+	training_label.visible = false
+	card_buttons.add_child(training_label)
 	unassign_button = Button.new()
 	_bind_localized(unassign_button, "hud.building.unassign_workers", "Unassign Selected")
 	unassign_button.theme = theme
@@ -1858,6 +1866,9 @@ func _update_building_card() -> void:
 			. translate("hud.card.train_villager", "Train Villager ({cost} food)")
 			. replace("{cost}", str(growth_system.train_food_cost))
 		)
+	var training: String = String(training_provider.call(instance.id)) if training_provider.is_valid() else ""
+	training_label.text = training
+	training_label.visible = not training.is_empty()
 	demolish_button.visible = instance.definition_id != "keep"
 	repair_button.visible = false
 	recruit_button.visible = instance.definition_id == "barracks" and instance.is_complete() and military_system != null

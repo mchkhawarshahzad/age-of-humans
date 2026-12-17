@@ -659,3 +659,37 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.raid_system.set_difficulty(1)
 	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
 	session.raid_system.next_raid_day = session.raid_system.first_raid_day
+
+	a.section("Timed training")
+	session.start_new_game(1)
+	var tq: TrainingQueue = session.training_queue
+	var people_before: int = session.population_manager.get_population_count()
+	session.hud.refresh()
+	var keep_building: BuildingInstance = null
+	for built: BuildingInstance in session.building_manager.get_all():
+		if built.definition_id == "keep":
+			keep_building = built
+	var housing_free: int = session.growth_system.get_free_housing()
+	if housing_free > 0:
+		a.check(session._on_train_villager(), "a villager can be queued")
+		a.equal(tq.queued_at(keep_building.id), 1, "the job waits in the keep's queue")
+		a.equal(session.population_manager.get_population_count(), people_before, "nobody appears at once")
+		a.check(session.training_text(keep_building.id).contains("In training"), "the card shows training progress")
+		tq.on_simulation_tick(TrainingQueue.VILLAGER_SECONDS - 1.0)
+		a.equal(session.population_manager.get_population_count(), people_before, "still training before the timer ends")
+		tq.on_simulation_tick(1.5)
+		a.equal(session.population_manager.get_population_count(), people_before + 1, "the villager appears when training ends")
+		a.equal(tq.queued_at(keep_building.id), 0, "the queue is empty again")
+	var queue_test := TrainingQueue.new()
+	queue_test.finish = func(_job: Dictionary) -> Dictionary: return {"ok": true, "reason": ""}
+	for i: int in range(TrainingQueue.MAX_PER_BUILDING):
+		a.check(queue_test.enqueue("spearman", 9), "queue slot %d" % i)
+	a.check(not queue_test.enqueue("spearman", 9), "a full queue refuses more")
+	queue_test.on_simulation_tick(TrainingQueue.SPEARMAN_SECONDS + 0.1)
+	a.equal(queue_test.queued_at(9), TrainingQueue.MAX_PER_BUILDING - 1, "one job at a time finishes")
+	var saved_jobs: Array = queue_test.serialize()
+	var restored_queue := TrainingQueue.new()
+	restored_queue.restore(saved_jobs)
+	a.equal(restored_queue.queued_at(9), TrainingQueue.MAX_PER_BUILDING - 1, "queued jobs survive save and load")
+	a.equal(queue_test.cancel_building(9), TrainingQueue.MAX_PER_BUILDING - 1, "demolishing cancels the queue")
+	session.start_new_game(1)

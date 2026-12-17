@@ -29,6 +29,7 @@ var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
 var rival_lord: RivalLord = null  # the first lord of the council
 var rival_council: RivalCouncil = null
+var training_queue: TrainingQueue = null
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
 var campaign := CampaignSystem.new()
@@ -335,6 +336,9 @@ func _build_systems() -> void:
 	ending_system = EndingSystem.new()
 	ending_system.setup(config, raid_system, population_manager, military_system)
 	ending_system.extra_provider = Callable(self, "ending_extras")
+	training_queue = TrainingQueue.new()
+	training_queue.finish = Callable(self, "_finish_training")
+	training_queue.job_completed.connect(_on_training_done)
 	rival_council = RivalCouncil.new()
 	rival_council.setup(military_system, ending_system)
 	rival_lord = rival_council.lords[0]
@@ -348,6 +352,7 @@ func _build_systems() -> void:
 
 	hud = HUD.new()
 	hud.goal_provider = Callable(self, "goal_lines")
+	hud.training_provider = Callable(self, "training_text")
 	hud.name = "HUD"
 	hud.setup(
 		resource_manager,
@@ -594,6 +599,7 @@ func start_new_game(seed_value: int) -> bool:
 	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	rival_council.reset()
+	training_queue.reset()
 	campaign.active = -1
 	research_system.reset()
 	building_manager.health_bonus = 0.0
@@ -631,6 +637,7 @@ func _on_simulation_tick(step: float) -> void:
 	defense_system.on_simulation_tick(step)
 	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
+	training_queue.on_simulation_tick(step)
 	hud.refresh()
 
 
@@ -1271,6 +1278,7 @@ func _on_demolish(building_id: int) -> bool:
 			var refund: int = int(definition.costs[resource_id]) / 2
 			if refund > 0:
 				resource_manager.credit(String(resource_id), refund, "demolish:%d:%s" % [building_id, String(resource_id)])
+	training_queue.cancel_building(building_id)
 	building_manager.remove_building(building_id)
 	selection_controller.deselect_building()
 	construction_manager.reconcile_assignments()
@@ -1311,15 +1319,30 @@ func _on_repair(building_id: int) -> void:
 	hud.refresh()
 
 
+## Queues a villager at the keep; the person appears when training ends.
 func _on_train_villager() -> bool:
-	var result: Dictionary = growth_system.train_villager()
-	if not bool(result.get("ok", false)):
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+	var keep: BuildingInstance = null
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "keep":
+			keep = instance
+			break
+	if keep == null:
+		EventBus.notify("A keep is needed to train villagers.", GameEnums.NotificationKind.WARNING)
 		return false
-	var keep_id: int = selection_controller.get_selected_building_id()
-	var newest: int = int(result.get("id", -1))
-	if newest > 0 and keep_id >= 0:
-		military_system.send_to_rally(keep_id, newest)
+	var check: Dictionary = growth_system.can_train()
+	if not bool(check.get("ok", false)):
+		EventBus.notify(String(check.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		return false
+	var pending: int = training_queue.queued_at(keep.id)
+	if resource_manager.get_ration_total() < growth_system.train_food_cost * (pending + 1):
+		EventBus.notify("Training a villager costs %d food." % growth_system.train_food_cost, GameEnums.NotificationKind.WARNING)
+		return false
+	if growth_system.get_free_housing() <= pending:
+		EventBus.notify("No free housing. Build more houses.", GameEnums.NotificationKind.WARNING)
+		return false
+	if not training_queue.enqueue("villager", keep.id):
+		EventBus.notify("The training queue is full.", GameEnums.NotificationKind.WARNING)
+		return false
 	hud.refresh()
 	return true
 
@@ -1331,12 +1354,54 @@ func _on_train_villagers(count: int) -> void:
 
 
 func _on_train_soldier(building_id: int, archer: bool) -> void:
-	var result: Dictionary = military_system.train_from_idle(building_id, archer)
-	if bool(result.get("ok", false)):
-		EventBus.notify("Soldier trained.", GameEnums.NotificationKind.SUCCESS)
-	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+	var barracks: BuildingInstance = building_manager.get_instance(building_id)
+	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
+		EventBus.notify("A finished barracks is needed to train soldiers.", GameEnums.NotificationKind.WARNING)
+		return
+	var pending: int = training_queue.queued_at(building_id)
+	if population_manager.get_idle_ids().size() <= pending:
+		EventBus.notify("No idle villager to train. Free one up first.", GameEnums.NotificationKind.WARNING)
+		return
+	if military_system.get_soldier_ids().size() + pending >= military_system.get_soldier_capacity():
+		EventBus.notify("Barracks are full. Build another barracks.", GameEnums.NotificationKind.WARNING)
+		return
+	var unit_cost: int = int((MilitarySystem.ARCHER_COST if archer else MilitarySystem.TRAIN_COST)["wood"])
+	if resource_manager.get_quantity("wood") < unit_cost * (pending + 1):
+		EventBus.notify("Training costs %d wood." % unit_cost, GameEnums.NotificationKind.WARNING)
+		return
+	if not training_queue.enqueue("archer" if archer else "spearman", building_id):
+		EventBus.notify("The training queue is full.", GameEnums.NotificationKind.WARNING)
+		return
 	hud.refresh()
+
+
+## Called when a job's timer ends: creates the person (costs are taken now).
+func _finish_training(job: Dictionary) -> Dictionary:
+	var building_id: int = int(job["building"])
+	if String(job["kind"]) == "villager":
+		var result: Dictionary = growth_system.train_villager()
+		if bool(result.get("ok", false)):
+			var newest: int = int(result.get("id", -1))
+			if newest > 0:
+				military_system.send_to_rally(building_id, newest)
+		return result
+	return military_system.train_from_idle(building_id, String(job["kind"]) == "archer")
+
+
+func _on_training_done(job: Dictionary, result: Dictionary) -> void:
+	if bool(result.get("ok", false)):
+		EventBus.notify("Villager trained." if String(job["kind"]) == "villager" else "Soldier trained.", GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify(String(result.get("reason", "Training failed.")), GameEnums.NotificationKind.WARNING)
+	hud.refresh()
+
+
+## Text for a building card: what is in training and for how long.
+func training_text(building_id: int) -> String:
+	var count: int = training_queue.queued_at(building_id)
+	if count <= 0:
+		return ""
+	return "In training: %d (next in %d s)" % [count, int(ceil(training_queue.seconds_left(building_id)))]
 
 
 func _on_rally_set(building_id: int, world_position: Vector2) -> void:
@@ -1482,7 +1547,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1563,6 +1628,7 @@ func restore_state(state: Dictionary) -> bool:
 	if typeof(popularity_state) == TYPE_DICTIONARY:
 		popularity_system.restore(popularity_state)
 	rival_council.reset()
+	training_queue.reset()
 	campaign.active = -1
 	peaceful = false
 	ending_system.rival_mode = false
@@ -1583,6 +1649,7 @@ func restore_state(state: Dictionary) -> bool:
 		peaceful = bool(events_state.get("peaceful", false))
 		if peaceful:
 			raid_system.enabled = false
+		training_queue.restore(events_state.get("training", []))
 		var council_state: Variant = events_state.get("rivals", null)
 		var rival_state: Variant = events_state.get("rival", {})
 		if typeof(council_state) == TYPE_DICTIONARY:

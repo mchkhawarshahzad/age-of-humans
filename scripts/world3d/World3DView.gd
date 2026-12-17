@@ -1261,14 +1261,14 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 	if int(rig.get("attack_frame", -10)) >= Engine.get_process_frames() - 3:
 		wanted = "punch" if String(rig.get("profession", "")) == "archer" else "slash"
 	elif moving:
-		wanted = "run" if velocity.length() > 85.0 else "walk"
+		wanted = "run" if velocity.length() > 135.0 else "walk"
 	elif working:
 		wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
 	_play_clip(rig, wanted)
 	var clip_player: AnimationPlayer = rig.get("anim") as AnimationPlayer
 	if clip_player != null:
 		# Feet keep pace with the ground: faster travel, faster stride.
-		clip_player.speed_scale = clampf(velocity.length() / 96.0, 0.5, 2.2) if moving else 1.0
+		clip_player.speed_scale = clampf(velocity.length() / (150.0 if velocity.length() > 135.0 else 75.0), 0.6, 2.2) if moving else 1.0
 	var attach: BoneAttachment3D = rig.get("attach") as BoneAttachment3D
 	var grip: Node3D = rig.get("grip") as Node3D
 	if attach != null and grip != null and attach.is_inside_tree():
