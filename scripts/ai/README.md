@@ -272,3 +272,9 @@ the cargo minus `TRADE_TOLL` (10%); a caravan killed on the road loses everythin
 (your soldiers can hunt them). One caravan per receiver and resource at a time.
 Caravans are in `council.caravans` and saved with the game; they are not counted as
 raiders. Needs two living lords.
+
+### Scout limits
+
+At most `MAX_SCOUTS` scouts per lord are out at once, none before `FIRST_SCOUT_DAY`, and
+none are sent once the keep is known; scouts that learn it walk home and vanish rather
+than staying to attack. (Scout goals use -1 in saves for "none" - `inf` breaks JSON.)

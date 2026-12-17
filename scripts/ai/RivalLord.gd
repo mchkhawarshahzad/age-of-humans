@@ -37,6 +37,10 @@ var scout_ids: Array[int] = []
 ## Days a lord waits for scouts before sending its army out to search anyway.
 const SEARCH_PATIENCE_DAYS: int = 20
 const SIGHT_FORT: int = 14
+## At most this many scouts are out at once; once the keep is found they go home.
+const MAX_SCOUTS: int = 6
+## No scouts leave before this day: a new game starts quietly.
+const FIRST_SCOUT_DAY: int = 4
 const SIGHT_UNIT: int = 8
 const SIGHT_SITE: int = 6
 var difficulty: int = 1
@@ -204,7 +208,13 @@ func _steer_scouts() -> void:
 			continue
 		alive.append(id)
 		if knows_keep:
-			unit.scout_goal = Vector2(INF, INF)
+			# The keep is found: report home instead of staying to fight alone.
+			var home_gate: Vector2 = base.exit_point(fort_position)
+			if unit.position.distance_to(home_gate) < 90.0:
+				military_system.discard_enemy(id)
+				alive.erase(id)
+				continue
+			unit.scout_goal = home_gate
 			continue
 		var goal: Vector2 = unit.scout_goal
 		if not is_finite(goal.x) or unit.position.distance_to(goal) < 70.0 or intel.is_explored_at(goal):
@@ -232,6 +242,14 @@ func pick_frontier(from: Vector2) -> Vector2:
 			best = spot
 	scouted_picks += 1
 	return best
+
+
+func _scouts_alive() -> int:
+	var total: int = 0
+	for id: int in scout_ids:
+		if military_system.get_enemy(id) != null:
+			total += 1
+	return total
 
 
 func _scouts_out() -> bool:
@@ -266,7 +284,8 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 			launch_attack()
 		elif not _scouts_out():
 			send_scouts()
-	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1:
+	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1 \
+			and days >= FIRST_SCOUT_DAY and not knows_keep and _scouts_alive() + 1 + difficulty <= MAX_SCOUTS:
 		send_scouts()
 
 

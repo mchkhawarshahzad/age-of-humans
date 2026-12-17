@@ -1286,7 +1286,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
-					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y if is_finite(raider.scout_goal.y) else -1.0, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y,
 				}
 			)
 	var archer_ids: Array = []

@@ -1859,3 +1859,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(float(tr_council2.lords[1].base.stock["wood"]), tr_wood_b, "its cargo never arrives")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Saves never contain inf/nan (they break the JSON round trip) and scouts are limited.
+	session.start_rival_game(5151, 1, 2)
+	for sv_day: int in range(12):
+		session.rival_council.on_day_passed()
+	for sv_tick: int in range(50):
+		session.navigation._requests_in_window = 0
+		session.military_system.on_simulation_tick(0.1)
+	var sv_text: String = JSON.stringify(session.serialize())
+	a.check(not sv_text.contains("inf") and not sv_text.contains("nan"), "the save has no inf or nan")
+	for sv_lord: RivalLord in session.rival_council.lords:
+		a.check(sv_lord._scouts_alive() <= RivalLord.MAX_SCOUTS, "a lord never has more than %d scouts out" % RivalLord.MAX_SCOUTS)
+	# Scouts that found the keep go home and vanish.
+	var sv_a: RivalLord = session.rival_council.lords[0]
+	if sv_a._scouts_alive() > 0:
+		sv_a.knows_keep = true
+		var sv_id: int = sv_a.scout_ids[0]
+		var sv_unit: Raider = session.military_system.get_enemy(sv_id)
+		sv_unit.position = sv_a.base.exit_point(sv_a.fort_position)
+		sv_a._steer_scouts()
+		a.check(session.military_system.get_enemy(sv_id) == null, "a scout that found the keep returns and is gone")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
