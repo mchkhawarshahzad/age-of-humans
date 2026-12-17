@@ -7,7 +7,7 @@ extends RefCounted
 const RATE: int = 22050
 static var _cache: Dictionary = {}
 
-const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell"]
+const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell"]
 
 
 static func get_stream(name: String) -> AudioStreamWAV:
@@ -157,6 +157,40 @@ static func _synth(name: String) -> PackedFloat32Array:
 			s = _buffer(0.4)
 			_tone(s, 0.0, 0.35, 320.0, 70.0, 0.7, 2)
 			_noise(s, 0.0, 0.08, 0.3, 0.4, 51)
+		"clash":
+			s = _buffer(0.45)
+			_noise(s, 0.0, 0.025, 0.7, 0.85, 101)
+			for partial: Array in [[1850.0, 0.3], [2930.0, 0.22], [4710.0, 0.14], [6200.0, 0.08]]:
+				_tone(s, 0.0, 0.4, float(partial[0]), float(partial[0]) * 0.99, float(partial[1]))
+		"stab":
+			s = _buffer(0.25)
+			_noise(s, 0.0, 0.1, 0.3, 0.3, 111)
+			_tone(s, 0.07, 0.15, 130.0, 55.0, 0.6)
+			_noise(s, 0.07, 0.05, 0.4, 0.55, 112)
+		"shield":
+			s = _buffer(0.3)
+			_tone(s, 0.0, 0.25, 210.0, 120.0, 0.7, 1)
+			_tone(s, 0.0, 0.2, 640.0, 380.0, 0.2)
+			_noise(s, 0.0, 0.04, 0.45, 0.45, 121)
+		"twang":
+			s = _buffer(0.4)
+			_tone(s, 0.0, 0.35, 360.0, 300.0, 0.4, 2)
+			_tone(s, 0.0, 0.2, 720.0, 600.0, 0.15)
+			_noise(s, 0.0, 0.03, 0.3, 0.6, 131)
+		"grunt":
+			s = _buffer(0.28)
+			_tone(s, 0.0, 0.24, 150.0, 95.0, 0.6, 1)
+			_noise(s, 0.0, 0.2, 0.18, 0.12, 141)
+		"cry":
+			s = _buffer(0.7)
+			_tone(s, 0.0, 0.6, 420.0, 150.0, 0.5, 1)
+			_tone(s, 0.0, 0.6, 840.0, 300.0, 0.15)
+			_noise(s, 0.0, 0.5, 0.15, 0.2, 151)
+		"warcry":
+			s = _buffer(0.9)
+			_tone(s, 0.0, 0.8, 140.0, 230.0, 0.5, 1)
+			_tone(s, 0.0, 0.8, 280.0, 460.0, 0.2, 2)
+			_noise(s, 0.0, 0.75, 0.2, 0.15, 161)
 		"horn":
 			s = _buffer(1.1)
 			_tone(s, 0.0, 0.5, 196.0, 190.0, 0.55, 1)

@@ -6,7 +6,7 @@ extends Node
 ## Press M to mute.
 
 const POOL_SIZE: int = 10
-const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15}
+const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0}
 
 var muted: bool = false
 var volume_db: float = -9.0
@@ -100,10 +100,38 @@ func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> vo
 	EventBus.game_ended.connect(func(won: bool, _progress: Variant) -> void: play("win" if won else "lose"))
 	EventBus.command_save_game.connect(func() -> void: play("click"))
 	military.attack_performed.connect(func(kind: String, _id: Variant, _target: Variant) -> void:
-		play("hit" if kind == "raider" else "swing"))
-	military.enemy_killed.connect(func(_id: Variant) -> void: play("kill"))
-	military.villager_killed.connect(func(_id: Variant) -> void: play("kill"))
-	projectiles.arrow_fired.connect(func() -> void: play("arrow"))
+		for sound: String in fight_sounds(kind, randf()):
+			play(sound))
+	military.enemy_killed.connect(func(_id: Variant) -> void:
+		play("kill")
+		play("cry", -3.0))
+	military.villager_killed.connect(func(_id: Variant) -> void:
+		play("kill")
+		play("cry", -6.0))
+	projectiles.arrow_fired.connect(func() -> void:
+		play("arrow")
+		play("twang", -4.0))
+
+
+## Which sounds a blow makes, by attacker kind; roll (0..1) picks the variant.
+## Soldiers alternate sword clashes and spear thrusts, sometimes against a
+## shield or with a grunt; raiders hit harder; villagers just thump.
+static func fight_sounds(kind: String, roll: float) -> Array[String]:
+	var sounds: Array[String] = []
+	if kind == "soldier":
+		sounds.append("clash" if roll < 0.45 else "stab")
+		if roll > 0.85:
+			sounds.append("shield")
+		if fmod(roll * 7.0, 1.0) < 0.3:
+			sounds.append("grunt")
+	elif kind == "raider":
+		sounds.append("hit")
+		sounds.append("shield" if roll < 0.3 else "swing")
+		if fmod(roll * 5.0, 1.0) < 0.25:
+			sounds.append("warcry")
+	else:
+		sounds.append("hit")
+	return sounds
 
 
 func _on_notification(text: Variant, kind: Variant) -> void:
@@ -131,7 +159,8 @@ func play(name: String, offset_db: float = 0.0) -> void:
 	for player: AudioStreamPlayer in _players:
 		if not player.playing:
 			player.stream = SfxBank.get_stream(name)
-			player.volume_db = volume_db + offset_db
+			player.volume_db = volume_db + offset_db + randf_range(-1.5, 1.0)
+			player.pitch_scale = randf_range(0.92, 1.08)
 			player.play()
 			played += 1
 			return
