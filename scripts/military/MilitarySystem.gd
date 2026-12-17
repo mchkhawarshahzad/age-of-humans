@@ -19,6 +19,9 @@ signal keep_pillaged(resource_id, amount)
 signal building_breached(building_id)
 signal attack_performed(attacker_kind, attacker_id, target_position)
 
+## Where the latest kill happened (read by sound code in the kill signal handlers).
+var last_death_position: Vector2 = Vector2.INF
+
 const SOLDIER_PROFESSION: String = "soldier"
 const CIVILIAN_PROFESSION: String = "woodcutter"
 const SOLDIERS_PER_BARRACKS: int = 5
@@ -455,6 +458,7 @@ func kill_enemy(enemy_id: int) -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	if raider == null:
 		return
+	last_death_position = raider.position
 	_leave_corpse(raider.position, Color("#7a2f2a"))
 	enemies.erase(enemy_id)
 	_enemy_cooldowns.erase(enemy_id)
@@ -485,6 +489,7 @@ func kill_villager(villager_id: int) -> void:
 	_chase_destinations.erase(villager_id)
 	var fallen: Villager = population_manager.get_villager_node(villager_id)
 	if fallen != null:
+		last_death_position = fallen.global_position
 		_leave_corpse(fallen.global_position, Color("#3f5f8a"))
 	if workplace_system != null:
 		workplace_system.unassign(villager_id)

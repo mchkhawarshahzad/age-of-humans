@@ -99,18 +99,48 @@ func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> vo
 	EventBus.notification.connect(_on_notification)
 	EventBus.game_ended.connect(func(won: bool, _progress: Variant) -> void: play("win" if won else "lose"))
 	EventBus.command_save_game.connect(func() -> void: play("click"))
-	military.attack_performed.connect(func(kind: String, _id: Variant, _target: Variant) -> void:
+	military.attack_performed.connect(func(kind: String, _id: Variant, target: Variant) -> void:
+		var near_db: float = distance_db(target)
+		if near_db <= SILENT_DB:
+			return
 		for sound: String in fight_sounds(kind, randf()):
-			play(sound))
+			play(sound, near_db))
 	military.enemy_killed.connect(func(_id: Variant) -> void:
-		play("kill")
-		play("cry", -3.0))
+		var near_db: float = distance_db(military.last_death_position)
+		if near_db > SILENT_DB:
+			play("kill", near_db)
+			play("cry", near_db - 3.0))
 	military.villager_killed.connect(func(_id: Variant) -> void:
-		play("kill")
-		play("cry", -6.0))
+		var near_db: float = distance_db(military.last_death_position)
+		if near_db > SILENT_DB:
+			play("kill", near_db)
+			play("cry", near_db - 6.0))
 	projectiles.arrow_fired.connect(func() -> void:
-		play("arrow")
-		play("twang", -4.0))
+		var near_db: float = distance_db(projectiles.last_shot_position)
+		if near_db > SILENT_DB:
+			play("arrow", near_db)
+			play("twang", near_db - 4.0))
+
+
+const SILENT_DB: float = -30.0
+## Callable returning the listener: a Vector3 (world x, y, camera zoom), or unset.
+var listener_probe: Callable = Callable()
+
+
+## Volume offset for a sound at a world position, from the camera. Full volume
+## within the view (about 480 px / zoom), then -6 dB per doubling of distance,
+## and silent past SILENT_DB. No listener or an unknown position means full volume.
+func distance_db(position: Variant) -> float:
+	if not listener_probe.is_valid() or not position is Vector2 or (position as Vector2).x == INF:
+		return 0.0
+	var listener: Vector3 = listener_probe.call()
+	return attenuation_db((position as Vector2).distance_to(Vector2(listener.x, listener.y)), 480.0 / maxf(0.2, listener.z))
+
+
+static func attenuation_db(distance: float, reference: float) -> float:
+	if distance <= reference:
+		return 0.0
+	return -6.0 * log(distance / reference) / log(2.0)
 
 
 ## Which sounds a blow makes, by attacker kind; roll (0..1) picks the variant.

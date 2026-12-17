@@ -16,6 +16,9 @@ var _next_id: int = 1
 
 signal arrow_fired
 
+## Where the latest arrow was loosed.
+var last_shot_position: Vector2 = Vector2.INF
+
 
 func setup(military: MilitarySystem, population: PopulationManager) -> void:
 	military_system = military
@@ -36,6 +39,7 @@ func fire(from_position: Vector2, target_kind: String, target_id: int, damage: f
 		"total": maxf(1.0, from_position.distance_to(target)),
 	})
 	_next_id += 1
+	last_shot_position = from_position
 	arrow_fired.emit()
 
 
