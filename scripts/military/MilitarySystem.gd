@@ -783,6 +783,8 @@ func _tick_peasant(unit: Raider, step: float) -> void:
 	var close: float = 26.0
 	if unit.position.distance_to(target) > close:
 		unit.working = false
+		if _cross_palisade(unit, target, step):
+			return
 		_walk_toward(unit, target, PEASANT_SPEED, step)
 		return
 	if unit.job == "idle":
@@ -807,6 +809,33 @@ func _tick_peasant(unit: Raider, step: float) -> void:
 		return
 	unit.carrying = not unit.carrying
 	unit.queue_redraw()
+
+
+const PALISADE_HALF: float = 320.0
+
+
+## Peasants on one side of the palisade bound for the other go through the gate:
+## walk to the near side, then step straight across. True while handled here.
+func _cross_palisade(unit: Raider, goal: Vector2, step: float) -> bool:
+	if not is_finite(unit.gate_inner.x) or not is_finite(unit.wall_centre.x):
+		return false
+	var here_out: bool = _outside_palisade(unit.position, unit.wall_centre)
+	if here_out == _outside_palisade(goal, unit.wall_centre):
+		return false
+	var near: Vector2 = unit.gate_outer if here_out else unit.gate_inner
+	var far: Vector2 = unit.gate_inner if here_out else unit.gate_outer
+	# On the gate line already: keep going. Otherwise walk up to the near side first.
+	var on_line: Vector2 = Geometry2D.get_closest_point_to_segment(unit.position, near, far)
+	if unit.position.distance_to(on_line) > 10.0:
+		_walk_toward(unit, near, PEASANT_SPEED, step)
+		return true
+	unit.position = unit.position.move_toward(far, PEASANT_SPEED * step)
+	return true
+
+
+func _outside_palisade(point: Vector2, centre: Vector2) -> bool:
+	var offset: Vector2 = point - centre
+	return maxf(absf(offset.x), absf(offset.y)) > PALISADE_HALF
 
 
 ## True when the cell under `point` is terrain nobody can walk on (water, mountain,

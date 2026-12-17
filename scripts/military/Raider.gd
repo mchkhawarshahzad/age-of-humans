@@ -31,6 +31,10 @@ var working: bool = false
 ## Seconds a peasant keeps running after seeing a soldier.
 var fear: float = 0.0
 ## The building or wall piece a repairing peasant looks after (enemy id).
+## Palisade crossing for peasants: wall centre, and the two sides of the standing gate (INF = none).
+var wall_centre: Vector2 = Vector2(INF, INF)
+var gate_inner: Vector2 = Vector2(INF, INF)
+var gate_outer: Vector2 = Vector2(INF, INF)
 var repair_target: int = -1
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.

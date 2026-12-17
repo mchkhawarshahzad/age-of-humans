@@ -1460,3 +1460,56 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.rival_lord.base.expansion, 1, "expansion survives save and load")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Farms and woodcutters beyond the first are raised outside the walls.
+	var of_out: int = 0
+	var of_first_in: int = 0
+	var of_first_total: int = 0
+	var of_working_out: int = 0
+	var of_crossed: int = 0
+	var of_seeds_tried: int = 0
+	for of_seed: int in [5151, 4242, 777, 31337]:
+		session.start_rival_game(of_seed, 1)
+		of_seeds_tried += 1
+		var of_lord: RivalLord = session.rival_lord
+		for of_day: int in range(60):
+			of_lord.on_day_passed()
+		var of_base: RivalBase = of_lord.base
+		var of_seen: Dictionary = {}
+		for of_entry: Dictionary in of_base.structures:
+			var of_type: String = String(of_entry["type"])
+			if not RivalBase.OUTLYING.has(of_type):
+				continue
+			var of_pos := Vector2(float(of_entry["x"]), float(of_entry["y"]))
+			if of_seen.has(of_type):
+				if of_base.is_outside_walls(of_pos, of_lord.fort_position):
+					of_out += 1
+			else:
+				of_seen[of_type] = true
+				of_first_total += 1
+				if not of_base.is_outside_walls(of_pos, of_lord.fort_position):
+					of_first_in += 1
+		for of_id: int in of_base.crew:
+			var of_unit: Raider = session.military_system.get_enemy(of_id)
+			if of_unit != null and (of_unit.job == "wood" or of_unit.job == "food") and of_base.is_outside_walls(of_unit.home, of_lord.fort_position):
+				of_working_out += 1
+		var of_reached: bool = false
+		for of_tick: int in range(2400):
+			session.navigation._requests_in_window = 0
+			session.military_system.on_simulation_tick(0.1)
+			if of_tick % 10 == 0:
+				of_base.update_rebuild(1.0, of_lord.fort_position)
+				for of_id2: int in of_base.crew:
+					var of_unit2: Raider = session.military_system.get_enemy(of_id2)
+					if of_unit2 != null and of_unit2.working and of_base.is_outside_walls(of_unit2.position, of_lord.fort_position):
+						of_reached = true
+			if of_reached:
+				break
+		if of_reached:
+			of_crossed += 1
+	a.check(of_out >= 1, "later farms and woodcutters stand outside the palisade (%d)" % of_out)
+	a.equal(of_first_in, of_first_total, "the first farm and woodcutter stay inside")
+	a.check(of_working_out >= 1, "peasants are sent to work outside (%d)" % of_working_out)
+	a.check(of_crossed >= 1, "peasants get through the gate and work outside (%d of %d maps)" % [of_crossed, of_seeds_tried])
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

@@ -192,3 +192,15 @@ Without peasants, nothing is rebuilt: kill the workers and the ruins stay ruins.
   `EXPAND_COST` and `expansion` rises (max `MAX_EXPANSIONS`). Each level adds
   `EXPAND_STRUCTURES` building slots, `EXPAND_HOUSES` house slots and two visible
   peasants. `expanded` is emitted and the lord posts a notification. Saved in the game.
+
+## Farms and woodcutters outside the walls
+
+- Farms and woodcutters beyond the first of each are placed on the square ring
+  `OUTSIDE_NEAR`..`OUTSIDE_FAR` px from the keep, i.e. outside the palisade. Nothing
+  else leaves the walls; the first of each stays inside. The way in from the gate is
+  kept free of new buildings.
+- Peasants bound for the other side of the palisade go through the standing gate:
+  `RivalBase._tell_gate` hands each peasant the two sides of the gate, and
+  `MilitarySystem._cross_palisade` walks them to the near side and across. With the
+  gate destroyed the cells are free and they simply walk. Terrain (rivers) can still
+  cut a site off; those peasants wait instead of wading.

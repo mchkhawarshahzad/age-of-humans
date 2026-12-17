@@ -139,7 +139,7 @@ func on_tick(step: float) -> void:
 	_tick_clock += step
 	if _tick_clock < 1.0:
 		return
-	base.update_rebuild(_tick_clock)
+	base.update_rebuild(_tick_clock, fort_position)
 	base.update_posture(fort_position, _tick_clock, float(profile()["sally"]), tier())
 	_tick_clock = 0.0
 

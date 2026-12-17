@@ -36,6 +36,10 @@ const BUILDERS_PER_SITE: int = 2
 ## Palisade: a square ring this many cells from the fortress, with one gate
 ## on the side facing the player's keep and a tower in every corner.
 const WALL_HALF: int = 10
+## Buildings that spill out beyond the palisade, and how far (square distance from the keep).
+const OUTLYING: Array[String] = ["farm", "woodcutter"]
+const OUTSIDE_NEAR: float = 380.0
+const OUTSIDE_FAR: float = 560.0
 const WALL_COSTS: Dictionary = {"wall": {"wood": 5, "stone": 2}, "gate": {"wood": 40, "stone": 12}}
 const WALL_BUILD_DAYS: Dictionary = {"wall": 1, "gate": 2}
 ## Buildings stay inside the wall.
@@ -504,6 +508,17 @@ func dismantle() -> void:
 func pick_site(type: String, anchor: Vector2, lord_index: int) -> Vector2:
 	var size: float = float(Raider.STRUCTURE_SIZE.get(type, 56.0))
 	var base_index: int = structures.size() + _failed_sites
+	# Farms and woodcutters beyond the first of each work the land outside the palisade.
+	if OUTLYING.has(type) and count_of(type, true) >= 1:
+		for attempt: int in range(120):
+			var k2: int = base_index + attempt
+			var angle2: float = float(k2) * 2.399963 + float(lord_index) * 1.3
+			var reach: float = OUTSIDE_NEAR + (OUTSIDE_FAR - OUTSIDE_NEAR) * sqrt(fposmod(float(k2) * 0.381966, 1.0))
+			var dir2: Vector2 = Vector2.from_angle(angle2)
+			# Scale so the point sits `reach` away in the square-ring (Chebyshev) sense.
+			var spot2: Vector2 = anchor + dir2 * (reach / maxf(absf(dir2.x), absf(dir2.y)))
+			if _site_free(spot2, size, anchor):
+				return spot2
 	for attempt: int in range(200):
 		var k: int = base_index + attempt
 		var angle: float = float(k) * 2.399963 + float(lord_index) * 1.3
@@ -522,6 +537,10 @@ func pick_site(type: String, anchor: Vector2, lord_index: int) -> Vector2:
 
 func _site_free(spot: Vector2, size: float, anchor: Vector2) -> bool:
 	if spot.distance_to(anchor) < 120.0:
+		return false
+	# Keep the way in from the gate open.
+	var gate: Dictionary = gate_piece()
+	if not gate.is_empty() and spot.distance_to(Vector2(float(gate["x"]), float(gate["y"]))) < 110.0 + size * 0.5:
 		return false
 	for entry: Dictionary in structures:
 		var other: float = float(Raider.STRUCTURE_SIZE.get(String(entry["type"]), 56.0))
@@ -1030,8 +1049,10 @@ func rebuild_jobs() -> Array[Dictionary]:
 
 
 ## Real-time: peasants working at a ruin raise it again after a few seconds.
-func update_rebuild(seconds: float) -> void:
+func update_rebuild(seconds: float, anchor: Vector2 = Vector2(INF, INF)) -> void:
 	_update_building(seconds)
+	if is_finite(anchor.x):
+		_tell_gate(anchor)
 	var worked: Dictionary = {}
 	for id: int in crew:
 		var unit: Raider = military_system.get_enemy(id)
@@ -1314,3 +1335,28 @@ func summary() -> String:
 		structures.size(), count_of("barracks"), count_of("tower"), count_of("siege"), siege_ready.size(), defenders_count(), archers_count(), crew.size(), ruins.size(),
 		walls_standing(), walls_total(), ", gate up" if gate_standing() else "",
 	]
+
+
+## True when a position lies outside the palisade square.
+func is_outside_walls(point: Vector2, anchor: Vector2) -> bool:
+	var offset: Vector2 = point - anchor
+	return maxf(absf(offset.x), absf(offset.y)) > float(WALL_HALF) * 32.0
+
+
+## Peasants learn where the gate is so they can work the land outside the palisade.
+func _tell_gate(anchor: Vector2) -> void:
+	var inner := Vector2(INF, INF)
+	var outer := Vector2(INF, INF)
+	var gate: Dictionary = gate_piece()
+	if not gate.is_empty() and int(gate["id"]) >= 0:
+		var spot := Vector2(float(gate["x"]), float(gate["y"]))
+		var out: Vector2 = spot - anchor
+		out = Vector2(signf(out.x), 0.0) if absf(out.x) >= absf(out.y) else Vector2(0.0, signf(out.y))
+		inner = spot - out * 30.0
+		outer = spot + out * 30.0
+	for id: int in crew:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null:
+			unit.wall_centre = anchor
+			unit.gate_inner = inner
+			unit.gate_outer = outer
