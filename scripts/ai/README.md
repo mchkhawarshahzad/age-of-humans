@@ -17,3 +17,21 @@ and the fourth campaign scenario.
 
 Keys: **O** sends every soldier against the fortress, **I** recalls them, **V**
 shows the countdown, army size, fortress health and compass direction.
+
+## Several rival lords (`RivalCouncil`)
+
+`RivalCouncil` owns up to three `RivalLord`s (Skirmish menu: "Rival lords"
+1-3). Each lord takes a different map corner (farthest from your keep first)
+and has its own name, personality, economy and troop tier:
+
+| Lord | Personality | Attacks | Army | Scouts | Repairs |
+|---|---|---|---|---|---|
+| Lord Aldric | warlord | -15% interval | +15% | normal | normal |
+| Lady Maren | raider | -10% interval | -20% | twice as often | normal |
+| Lord Corvin | turtle | +30% interval | +50% | half as often | double |
+
+Every 25 days a lord's new troops gain +20% health (max 3 tiers). With two or
+more lords alive, every 35 days they launch a joint offensive. You win only
+when every stronghold has fallen (`O` sends your soldiers to the nearest one).
+Saves keep all lords (`events.rivals`); older single-rival saves still load.
+`session.rival_lord` remains the first lord.

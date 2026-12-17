@@ -1,0 +1,141 @@
+class_name RivalCouncil
+extends RefCounted
+## Up to three computer lords playing against the player at once. Each lord has
+## its own fortress, economy, personality and troop tier; the player wins only
+## when every stronghold has fallen. While two or more lords live they
+## occasionally strike together in a joint offensive.
+
+const MAX_LORDS: int = 3
+const JOINT_EVERY_DAYS: int = 35
+
+var lords: Array[RivalLord] = []
+var military_system: MilitarySystem = null
+var ending_system: EndingSystem = null
+var days: int = 0
+var joint_offensives: int = 0
+
+
+func setup(military: MilitarySystem, ending: EndingSystem) -> void:
+	military_system = military
+	ending_system = ending
+	for i: int in range(MAX_LORDS):
+		var lord := RivalLord.new()
+		lord.setup(military, ending)
+		lord.index = i
+		lord.fallen_callback = _on_lord_fallen
+		lords.append(lord)
+
+
+func reset() -> void:
+	for lord: RivalLord in lords:
+		lord.reset()
+	days = 0
+	joint_offensives = 0
+
+
+## Founds one fortress per site (at most MAX_LORDS). False if the first fails.
+func start(sites: Array[Vector2], level: int) -> bool:
+	reset()
+	var count: int = clampi(sites.size(), 1, MAX_LORDS)
+	var founded: int = 0
+	for i: int in range(count):
+		if lords[i].start(sites[i], level, i, count == 1):
+			founded += 1
+	for lord: RivalLord in lords:
+		lord.lone = founded <= 1
+	return founded > 0
+
+
+func any_active() -> bool:
+	for lord: RivalLord in lords:
+		if lord.active:
+			return true
+	return false
+
+
+func active_count() -> int:
+	var total: int = 0
+	for lord: RivalLord in lords:
+		if lord.active:
+			total += 1
+	return total
+
+
+func started_count() -> int:
+	var total: int = 0
+	for lord: RivalLord in lords:
+		if lord.started:
+			total += 1
+	return total
+
+
+## Every lord that was founded this game has fallen.
+func all_fallen() -> bool:
+	return started_count() > 0 and not any_active()
+
+
+func is_fort(enemy_id: int) -> bool:
+	for lord: RivalLord in lords:
+		if lord.started and lord.fort_id == enemy_id:
+			return true
+	return false
+
+
+## The living lord whose fortress is closest to `position`, or null.
+func nearest(position: Vector2) -> RivalLord:
+	var best: RivalLord = null
+	for lord: RivalLord in lords:
+		if lord.fort_alive() and (best == null or lord.fort_position.distance_to(position) < best.fort_position.distance_to(position)):
+			best = lord
+	return best
+
+
+func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> void:
+	for lord: RivalLord in lords:
+		lord.on_day_passed()
+	if active_count() < 2:
+		return
+	days += 1
+	if days % JOINT_EVERY_DAYS == 0:
+		joint_offensive()
+
+
+## All living lords attack at once. Returns how many launched.
+func joint_offensive() -> int:
+	var launched: int = 0
+	for lord: RivalLord in lords:
+		if lord.fort_alive() and lord.strength >= 3.0:
+			lord.launch_attack()
+			launched += 1
+	if launched >= 2:
+		joint_offensives += 1
+		EventBus.notify("The rival lords join forces for a joint offensive!", GameEnums.NotificationKind.ERROR)
+	return launched
+
+
+func _on_lord_fallen(lord: RivalLord) -> void:
+	if not any_active():
+		EventBus.notify("The rival stronghold has fallen! You have won the skirmish.", GameEnums.NotificationKind.SUCCESS)
+		ending_system.declare_victory()
+		return
+	EventBus.notify("%s's stronghold has fallen!" % lord.lord_name(), GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify("Rival strongholds remaining: %d" % active_count(), GameEnums.NotificationKind.INFO)
+
+
+func serialize() -> Dictionary:
+	var list: Array = []
+	for lord: RivalLord in lords:
+		list.append(lord.serialize())
+	return {"lords": list, "days": days, "joint": joint_offensives}
+
+
+func restore(state: Dictionary) -> void:
+	reset()
+	var list: Variant = state.get("lords", [])
+	if typeof(list) == TYPE_ARRAY:
+		for i: int in range(mini((list as Array).size(), lords.size())):
+			if typeof((list as Array)[i]) == TYPE_DICTIONARY:
+				lords[i].restore((list as Array)[i])
+	days = int(state.get("days", 0))
+	joint_offensives = int(state.get("joint", 0))
+	ending_system.rival_mode = any_active()

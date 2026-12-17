@@ -602,3 +602,60 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session._on_day_passed_autosave(10, "spring", 1)
 	a.check(session.ending_system.ended and session.ending_system.victory, "reaching a City in peaceful mode wins")
 	session.start_new_game(1)
+
+	a.section("Multiple AI opponents")
+	a.check(session.start_rival_game(4260, 1, 3), "a skirmish against three lords starts")
+	var council: RivalCouncil = session.rival_council
+	a.equal(council.active_count(), 3, "three lords are active")
+	var fort_ids: Dictionary = {}
+	for ruler: RivalLord in council.lords:
+		fort_ids[ruler.fort_id] = true
+		a.check(session.military_system.enemies.has(ruler.fort_id), "lord %d has a fortress" % ruler.index)
+	a.equal(fort_ids.size(), 3, "the lords hold different fortresses")
+	var sites: Dictionary = {}
+	for ruler: RivalLord in council.lords:
+		sites[Vector2i(ruler.fort_position / 64.0)] = true
+	a.equal(sites.size(), 3, "the fortresses stand in different places")
+	a.check(council.lords[0].attack_interval() < council.lords[2].attack_interval(), "the warlord attacks more often than the turtle")
+	a.check(council.lords[2].planned_army() >= council.lords[1].planned_army(), "the turtle raises bigger armies than the raider")
+	a.equal(session.goal_lines().size(), 1, "one goal line covers all rivals")
+	a.check(String(session.goal_lines()[0]["text"]).contains("3"), "the goal line counts the strongholds left")
+	a.equal(session.rival_status_lines().size(), 3, "status lists every lord")
+	var nearest: RivalLord = council.nearest(session.military_system.get_keep_position())
+	a.check(nearest != null, "the nearest living fortress is found")
+	# Tier upgrades toughen the lord's troops.
+	var tough: RivalLord = council.lords[0]
+	tough.days = RivalLord.TIER_DAYS * 2
+	var soldiers_out: Array[int] = session.military_system.spawn_raid_from(tough.fort_position, 2, 0.0, 0)
+	tough._toughen(soldiers_out)
+	a.approx(session.military_system.get_enemy(soldiers_out[0]).max_health, 60.0 * 1.4, 0.5, "tier 2 troops have +40% health")
+	# Save and load keep all lords.
+	var multi_save: Dictionary = session.serialize()
+	a.equal(multi_save["events"]["rivals"]["lords"].size(), 3, "all lords are saved")
+	session.rival_council.reset()
+	a.equal(session.rival_council.active_count(), 0, "reset clears every lord")
+	session.start_rival_game(4260, 1, 3)
+	council.restore(multi_save["events"]["rivals"])
+	a.equal(council.active_count(), 3, "restoring brings the lords back")
+	# One fallen lord does not end the game; the last one does.
+	var first: RivalLord = council.lords[0]
+	session.military_system.damage_enemy(first.fort_id, 1e9)
+	a.check(not first.active, "a destroyed fortress retires its lord")
+	a.equal(council.active_count(), 2, "two lords remain")
+	a.check(not session.ending_system.ended, "victory waits for the other lords")
+	session.military_system.damage_enemy(council.lords[1].fort_id, 1e9)
+	a.check(not session.ending_system.ended, "still waiting for the last lord")
+	session.military_system.damage_enemy(council.lords[2].fort_id, 1e9)
+	a.check(session.ending_system.ended and session.ending_system.victory, "destroying every fortress wins")
+	a.check(council.all_fallen(), "the council reports all lords fallen")
+	# Joint offensive.
+	session.start_rival_game(4261, 1, 2)
+	for ruler: RivalLord in session.rival_council.lords:
+		ruler.strength = 6.0
+	var before_enemies: int = session.military_system.get_enemy_count()
+	a.equal(session.rival_council.joint_offensive(), 2, "both living lords join the offensive")
+	a.check(session.military_system.get_enemy_count() > before_enemies + 2, "the joint offensive raises armies")
+	session.start_new_game(1)
+	session.raid_system.set_difficulty(1)
+	session.raid_system.first_raid_day = session.config.get_int("raids.first_raid_day", 30)
+	session.raid_system.next_raid_day = session.raid_system.first_raid_day

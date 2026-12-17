@@ -17,6 +17,8 @@ const DAILY_REPAIR_FRACTION: float = 0.03
 var military_system: MilitarySystem = null
 var ending_system: EndingSystem = null
 var active: bool = false
+## True once a fortress was founded this game (stays true after it falls).
+var started: bool = false
 var fort_id: int = -1
 var fort_position: Vector2 = Vector2.ZERO
 var strength: float = 0.0
@@ -24,6 +26,25 @@ var days: int = 0
 var next_attack_day: int = 0
 var attacks_launched: int = 0
 var difficulty: int = 1
+## Which of the council's lords this is (0..2); picks name and personality.
+var index: int = 0
+## True when this lord is the only opponent (messages stay name-less).
+var lone: bool = true
+## Called with this lord when its stronghold falls; the council decides victory.
+var fallen_callback: Callable = Callable()
+
+const NAMES: Array[String] = ["Lord Aldric", "Lady Maren", "Lord Corvin"]
+## Personalities: attack rhythm, army size, scouting and repair multipliers.
+## Aldric is a warlord (frequent big attacks), Maren a raider (many small
+## probes), Corvin a turtle (rare, huge armies, fast repairs).
+const PERSONALITIES: Array[Dictionary] = [
+	{"label": "warlord", "interval": 0.85, "army": 1.15, "scout": 1.0, "repair": 1.0},
+	{"label": "raider", "interval": 0.9, "army": 0.8, "scout": 0.5, "repair": 1.0},
+	{"label": "turtle", "interval": 1.3, "army": 1.5, "scout": 2.0, "repair": 2.0},
+]
+## Every 25 days the lord's troops get tougher (best 3 tiers: +20% health each).
+const TIER_DAYS: int = 25
+const MAX_TIER: int = 3
 
 
 func setup(military: MilitarySystem, ending: EndingSystem) -> void:
@@ -34,6 +55,7 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 
 func reset() -> void:
 	active = false
+	started = false
 	fort_id = -1
 	strength = 0.0
 	days = 0
@@ -42,18 +64,49 @@ func reset() -> void:
 
 
 ## Founds the rival fortress at `position`. Returns false when it could not be placed.
-func start(position: Vector2, level: int) -> bool:
+func start(position: Vector2, level: int, lord_index: int = 0, only_lord: bool = true) -> bool:
 	reset()
+	index = clampi(lord_index, 0, NAMES.size() - 1)
+	lone = only_lord
 	difficulty = clampi(level, 0, ATTACK_INTERVAL_DAYS.size() - 1)
 	fort_position = position
 	fort_id = military_system.spawn_fort(position)
 	if fort_id < 0:
 		return false
 	active = true
+	started = true
 	strength = 3.0
-	next_attack_day = ATTACK_INTERVAL_DAYS[difficulty] + 6
+	next_attack_day = attack_interval() + 6
 	ending_system.rival_mode = true
 	return true
+
+
+func lord_name() -> String:
+	return NAMES[index]
+
+
+func profile() -> Dictionary:
+	return PERSONALITIES[index]
+
+
+## Days between attacks for this lord's personality (never under 5).
+func attack_interval() -> int:
+	return maxi(5, int(round(float(ATTACK_INTERVAL_DAYS[difficulty]) * float(profile()["interval"]))))
+
+
+func tier() -> int:
+	return mini(MAX_TIER, days / TIER_DAYS)
+
+
+func _toughen(ids: Array[int]) -> void:
+	var factor: float = 1.0 + 0.2 * float(tier())
+	if factor <= 1.0:
+		return
+	for id: int in ids:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null:
+			unit.max_health *= factor
+			unit.health = unit.max_health
 
 
 func fort_alive() -> bool:
@@ -66,7 +119,7 @@ func days_until_attack() -> int:
 
 ## Number of fighters the next attack would contain.
 func planned_army() -> int:
-	return clampi(int(strength), 1, MAX_ARMY)
+	return clampi(int(strength * float(profile()["army"])), 1, MAX_ARMY)
 
 
 func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> void:
@@ -77,7 +130,7 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	repair_fort()
 	if days >= next_attack_day:
 		launch_attack()
-	elif days % SCOUT_EVERY_DAYS == 0 and days < next_attack_day - 1:
+	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1:
 		send_scouts()
 
 
@@ -94,7 +147,7 @@ func repair_fort() -> void:
 		return
 	if military_system.soldier_near(fort.position, 400.0):
 		return
-	fort.health = minf(fort.max_health, fort.health + fort.max_health * DAILY_REPAIR_FRACTION)
+	fort.health = minf(fort.max_health, fort.health + fort.max_health * DAILY_REPAIR_FRACTION * float(profile()["repair"]))
 	fort.queue_redraw()
 
 
@@ -102,7 +155,8 @@ func repair_fort() -> void:
 func send_scouts() -> Array[int]:
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, 1 + difficulty, toward_keep.angle(), 0)
-	EventBus.notify("Rival scouts have been seen approaching.", GameEnums.NotificationKind.WARNING)
+	_toughen(spawned)
+	EventBus.notify("Rival scouts have been seen approaching." if lone else "%s's scouts have been seen approaching." % lord_name(), GameEnums.NotificationKind.WARNING)
 	return spawned
 
 
@@ -120,10 +174,11 @@ func launch_attack() -> Array[int]:
 	var archers: int = archers_for_attack(count)
 	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
 	var spawned: Array[int] = military_system.spawn_raid_from(fort_position, count, toward_keep.angle(), archers)
+	_toughen(spawned)
 	attacks_launched += 1
 	strength = maxf(2.0, strength - float(count) * 0.7)
-	next_attack_day = days + ATTACK_INTERVAL_DAYS[difficulty]
-	EventBus.notify("The rival lord sends an army of %d against you!" % spawned.size(), GameEnums.NotificationKind.ERROR)
+	next_attack_day = days + attack_interval()
+	EventBus.notify(("The rival lord sends an army of %d against you!" if lone else lord_name() + " sends an army of %d against you!") % spawned.size(), GameEnums.NotificationKind.ERROR)
 	return spawned
 
 
@@ -131,6 +186,9 @@ func _on_enemy_killed(enemy_id: int) -> void:
 	if not active or enemy_id != fort_id:
 		return
 	active = false
+	if fallen_callback.is_valid():
+		fallen_callback.call(self)
+		return
 	EventBus.notify("The rival stronghold has fallen! You have won the skirmish.", GameEnums.NotificationKind.SUCCESS)
 	ending_system.declare_victory()
 
@@ -139,13 +197,14 @@ func serialize() -> Dictionary:
 	return {
 		"active": active, "fort_id": fort_id, "x": fort_position.x, "y": fort_position.y,
 		"strength": strength, "days": days, "next_attack_day": next_attack_day,
-		"attacks": attacks_launched, "difficulty": difficulty,
+		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
 	}
 
 
 func restore(state: Dictionary) -> void:
 	reset()
 	active = bool(state.get("active", false))
+	started = active or bool(state.get("started", false))
 	fort_id = int(state.get("fort_id", -1))
 	fort_position = Vector2(float(state.get("x", 0.0)), float(state.get("y", 0.0)))
 	strength = float(state.get("strength", 0.0))
@@ -153,5 +212,7 @@ func restore(state: Dictionary) -> void:
 	next_attack_day = int(state.get("next_attack_day", 0))
 	attacks_launched = int(state.get("attacks", 0))
 	difficulty = clampi(int(state.get("difficulty", 1)), 0, ATTACK_INTERVAL_DAYS.size() - 1)
-	if ending_system != null:
-		ending_system.rival_mode = active
+	index = clampi(int(state.get("index", 0)), 0, NAMES.size() - 1)
+	lone = bool(state.get("lone", true))
+	if ending_system != null and active:
+		ending_system.rival_mode = true

@@ -20,6 +20,7 @@ var _theme: Theme = null
 var _difficulty: OptionButton = null
 var _seed_edit: LineEdit = null
 var _opponent: OptionButton = null
+var _lords: OptionButton = null
 var _resources: OptionButton = null
 
 
@@ -189,6 +190,17 @@ func _build_skirmish() -> void:
 	_opponent.add_item(_t("menu.opponent.none", "Peaceful (no enemies)"))
 	opponent_row.add_child(_opponent)
 	_column.add_child(opponent_row)
+	var lords_row := HBoxContainer.new()
+	var lords_label := Label.new()
+	lords_label.text = _t("menu.lords", "Rival lords (vs AI)")
+	lords_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lords_row.add_child(lords_label)
+	_lords = OptionButton.new()
+	_lords.theme = _theme
+	for i: int in range(1, RivalCouncil.MAX_LORDS + 1):
+		_lords.add_item(str(i))
+	lords_row.add_child(_lords)
+	_column.add_child(lords_row)
 	var resources_row := HBoxContainer.new()
 	var resources_label := Label.new()
 	resources_label.text = _t("menu.resources", "Starting resources")
@@ -347,7 +359,7 @@ func _on_start_skirmish() -> void:
 			_was_paused = true
 		return
 	if versus_ai:
-		if session.start_rival_game(seed_value, level):
+		if session.start_rival_game(seed_value, level, (_lords.selected + 1) if _lords != null else 1):
 			session.apply_start_resources(wealth)
 			close()
 		else:

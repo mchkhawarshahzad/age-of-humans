@@ -27,7 +27,8 @@ var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
 var festival_system: FestivalSystem = null
 var achievements: AchievementSystem = null
-var rival_lord: RivalLord = null
+var rival_lord: RivalLord = null  # the first lord of the council
+var rival_council: RivalCouncil = null
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
 var campaign := CampaignSystem.new()
@@ -334,8 +335,9 @@ func _build_systems() -> void:
 	ending_system = EndingSystem.new()
 	ending_system.setup(config, raid_system, population_manager, military_system)
 	ending_system.extra_provider = Callable(self, "ending_extras")
-	rival_lord = RivalLord.new()
-	rival_lord.setup(military_system, ending_system)
+	rival_council = RivalCouncil.new()
+	rival_council.setup(military_system, ending_system)
+	rival_lord = rival_council.lords[0]
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	military_system.villager_killed.connect(_on_villager_killed)
 
@@ -481,8 +483,9 @@ func _connect_signals() -> void:
 	EventBus.command_assault_rival.connect(func() -> void: assault_rival())
 	EventBus.command_show_status.connect(func() -> void:
 		EventBus.notify(status_text(), GameEnums.NotificationKind.INFO)
-		if rival_lord.active:
-			EventBus.notify(rival_status_text(), GameEnums.NotificationKind.WARNING)
+		if rival_council.any_active():
+			for line: String in rival_status_lines():
+				EventBus.notify(line, GameEnums.NotificationKind.WARNING)
 		if campaign.is_running():
 			EventBus.notify(campaign_status_text(), GameEnums.NotificationKind.INFO))
 	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
@@ -494,11 +497,11 @@ func _connect_signals() -> void:
 	military_system.enemy_killed.connect(func(_id: int) -> void:
 		enemies_defeated += 1
 		_check_campaign_goal()
-		if rival_lord.active and _id != rival_lord.fort_id:
+		if rival_council.any_active() and not rival_council.is_fort(_id):
 			resource_manager.credit("gold", 3, "rival_kill:%d" % _id, "Rival soldier slain"))
 	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)
 	calendar_manager.day_passed.connect(healing_system.on_day_passed)
-	calendar_manager.day_passed.connect(rival_lord.on_day_passed)
+	calendar_manager.day_passed.connect(rival_council.on_day_passed)
 	EventBus.command_toggle_auto_repair.connect(func() -> void:
 		auto_repair = not auto_repair
 		EventBus.notify("Auto-repair: ON." if auto_repair else "Auto-repair: OFF.", GameEnums.NotificationKind.INFO))
@@ -590,7 +593,7 @@ func start_new_game(seed_value: int) -> bool:
 	raid_system.reset()
 	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
-	rival_lord.reset()
+	rival_council.reset()
 	campaign.active = -1
 	research_system.reset()
 	building_manager.health_bonus = 0.0
@@ -734,22 +737,28 @@ func apply_start_resources(level: int) -> void:
 
 ## Skirmish against a computer-controlled rival lord: its fortress stands in the
 ## far corner of the map, raid waves are off, and destroying the fortress wins.
-func start_rival_game(seed_value: int, level: int) -> bool:
+func start_rival_game(seed_value: int, level: int, lord_count: int = 1) -> bool:
 	if not GameManager.start_new_game(seed_value):
 		return false
 	raid_system.set_difficulty(level)
 	var keep: Vector2 = military_system.get_keep_position()
 	var bounds: Rect2 = grid.world_bounds()
-	var corner: Vector2 = bounds.position + bounds.size * 0.14
-	if keep.x < bounds.get_center().x:
-		corner.x = bounds.end.x - bounds.size.x * 0.14
-	if keep.y < bounds.get_center().y:
-		corner.y = bounds.end.y - bounds.size.y * 0.14
-	var site: Vector2 = navigation.get_nearest_walkable_world(corner)
-	if not rival_lord.start(site, level):
+	# Map corners, the farthest from the keep first: each lord takes one.
+	var corners: Array[Vector2] = []
+	for fx: float in [0.14, 0.86]:
+		for fy: float in [0.14, 0.86]:
+			corners.append(navigation.get_nearest_walkable_world(bounds.position + bounds.size * Vector2(fx, fy)))
+	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(keep) > b.distance_to(keep))
+	var sites: Array[Vector2] = []
+	for i: int in range(clampi(lord_count, 1, RivalCouncil.MAX_LORDS)):
+		sites.append(corners[i])
+	if not rival_council.start(sites, level):
 		return false
 	raid_system.enabled = false
-	EventBus.notify(_loc("msg.rival_start", "A rival lord has built a stronghold to the {direction}. Destroy it to win, and hold off his armies.", {"direction": _compass_name(site - keep)}), GameEnums.NotificationKind.WARNING)
+	if sites.size() == 1:
+		EventBus.notify(_loc("msg.rival_start", "A rival lord has built a stronghold to the {direction}. Destroy it to win, and hold off his armies.", {"direction": _compass_name(sites[0] - keep)}), GameEnums.NotificationKind.WARNING)
+	else:
+		EventBus.notify("%d rival lords have built strongholds across the map. Destroy them all to win." % sites.size(), GameEnums.NotificationKind.WARNING)
 	return true
 
 
@@ -789,7 +798,7 @@ func _campaign_snapshot() -> Dictionary:
 		"population": population_manager.get_population_count(),
 		"waves": raid_system.wave,
 		"raiders": military_system.get_enemy_count(),
-		"rival_fallen": rival_lord.fort_id >= 0 and not rival_lord.active,
+		"rival_fallen": rival_council.all_fallen(),
 	}
 
 
@@ -801,7 +810,9 @@ func goal_lines() -> Array[Dictionary]:
 	if peaceful:
 		var rank_now: int = SettlementRank.rank_for_population(population_manager.get_population_count())
 		lines.append({"text": "Grow into a City (%d villagers)" % SettlementRank.POPULATION_FOR_RANK[SettlementRank.TITLES.size() - 1], "done": settlement_rank.best_rank >= SettlementRank.TITLES.size() - 1 or rank_now >= SettlementRank.TITLES.size() - 1})
-	if rival_lord.active:
+	if rival_council.active_count() > 1:
+		lines.append({"text": "Destroy all rival strongholds (%d left)" % rival_council.active_count(), "done": false})
+	elif rival_council.any_active():
 		lines.append({"text": "Destroy the rival fortress", "done": false})
 	return lines
 
@@ -905,15 +916,19 @@ func recall_soldiers() -> int:
 
 ## Orders every soldier to attack the rival fortress. Returns how many obey.
 func assault_rival() -> int:
-	if not rival_lord.fort_alive():
+	var target: RivalLord = rival_council.nearest(military_system.get_keep_position())
+	if target == null:
 		EventBus.notify("There is no rival fortress to attack.", GameEnums.NotificationKind.INFO)
 		return 0
 	var soldiers: Array[int] = military_system.get_soldier_ids()
 	if soldiers.is_empty():
 		EventBus.notify("Train soldiers first: you have none to send.", GameEnums.NotificationKind.WARNING)
 		return 0
-	var ordered: int = military_system.order_attack(soldiers, rival_lord.fort_id)
-	EventBus.notify("%d soldiers march on the rival fortress!" % ordered, GameEnums.NotificationKind.SUCCESS)
+	var ordered: int = military_system.order_attack(soldiers, target.fort_id)
+	if target.lone:
+		EventBus.notify("%d soldiers march on the rival fortress!" % ordered, GameEnums.NotificationKind.SUCCESS)
+	else:
+		EventBus.notify("%d soldiers march on %s's stronghold!" % [ordered, target.lord_name()], GameEnums.NotificationKind.SUCCESS)
 	return ordered
 
 
@@ -957,13 +972,26 @@ func campaign_status_text() -> String:
 		"day": calendar_manager.clock.total_days})
 
 
+func rival_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var keep: Vector2 = military_system.get_keep_position()
+	for lord: RivalLord in rival_council.lords:
+		if not lord.active:
+			continue
+		if lord.lone:
+			lines.append(_loc("status.rival", "Rival lord: next attack in {days} days with about {army} fighters. Stronghold ({health}% health): {direction}.", {
+				"days": lord.days_until_attack(), "army": lord.planned_army(),
+				"health": int(lord.fort_health_ratio() * 100.0),
+				"direction": _compass_name(lord.fort_position - keep)}))
+		else:
+			lines.append("%s (%s, tier %d): next attack in %d days with about %d fighters. Stronghold (%d%% health): %s." % [
+				lord.lord_name(), lord.profile()["label"], lord.tier(), lord.days_until_attack(), lord.planned_army(),
+				int(lord.fort_health_ratio() * 100.0), _compass_name(lord.fort_position - keep)])
+	return lines
+
+
 func rival_status_text() -> String:
-	if not rival_lord.active:
-		return ""
-	return _loc("status.rival", "Rival lord: next attack in {days} days with about {army} fighters. Stronghold ({health}% health): {direction}.", {
-		"days": rival_lord.days_until_attack(), "army": rival_lord.planned_army(),
-		"health": int(rival_lord.fort_health_ratio() * 100.0),
-		"direction": _compass_name(rival_lord.fort_position - military_system.get_keep_position())})
+	return "\n".join(rival_status_lines())
 
 
 ## Translated text with {placeholders}; falls back to the English default.
@@ -1454,7 +1482,7 @@ func serialize() -> Dictionary:
 		"research": research_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1534,7 +1562,7 @@ func restore_state(state: Dictionary) -> bool:
 	var popularity_state: Variant = state.get("popularity", {})
 	if typeof(popularity_state) == TYPE_DICTIONARY:
 		popularity_system.restore(popularity_state)
-	rival_lord.reset()
+	rival_council.reset()
 	campaign.active = -1
 	peaceful = false
 	ending_system.rival_mode = false
@@ -1555,8 +1583,12 @@ func restore_state(state: Dictionary) -> bool:
 		peaceful = bool(events_state.get("peaceful", false))
 		if peaceful:
 			raid_system.enabled = false
+		var council_state: Variant = events_state.get("rivals", null)
 		var rival_state: Variant = events_state.get("rival", {})
-		if typeof(rival_state) == TYPE_DICTIONARY:
+		if typeof(council_state) == TYPE_DICTIONARY:
+			rival_council.restore(council_state)
+			raid_system.enabled = not rival_council.any_active() and config.get_bool("raids.enabled", true)
+		elif typeof(rival_state) == TYPE_DICTIONARY:
 			rival_lord.restore(rival_state)
 			raid_system.enabled = not rival_lord.active and config.get_bool("raids.enabled", true)
 		if campaign.active >= 0:
