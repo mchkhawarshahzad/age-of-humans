@@ -21,6 +21,7 @@ var _difficulty: OptionButton = null
 var _seed_edit: LineEdit = null
 var _opponent: OptionButton = null
 var _lords: OptionButton = null
+var _map_type: OptionButton = null
 var _resources: OptionButton = null
 
 
@@ -190,6 +191,19 @@ func _build_skirmish() -> void:
 	_opponent.add_item(_t("menu.opponent.none", "Peaceful (no enemies)"))
 	opponent_row.add_child(_opponent)
 	_column.add_child(opponent_row)
+	var map_row := HBoxContainer.new()
+	var map_label := Label.new()
+	map_label.text = _t("menu.map_type", "Map type")
+	map_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_row.add_child(map_label)
+	_map_type = OptionButton.new()
+	_map_type.theme = _theme
+	for map_id: String in MapTypes.IDS:
+		_map_type.add_item(_t("map." + map_id, String(MapTypes.NAMES[map_id])))
+	_map_type.tooltip_text = String(MapTypes.DESCRIPTIONS["classic"])
+	_map_type.item_selected.connect(func(index: int) -> void: _map_type.tooltip_text = _t("map.desc." + MapTypes.IDS[index], String(MapTypes.DESCRIPTIONS[MapTypes.IDS[index]])))
+	map_row.add_child(_map_type)
+	_column.add_child(map_row)
 	var lords_row := HBoxContainer.new()
 	var lords_label := Label.new()
 	lords_label.text = _t("menu.lords", "Rival lords (vs AI)")
@@ -349,6 +363,8 @@ func _on_start_skirmish() -> void:
 		seed_value = absi(int(typed))
 	var level: int = _difficulty.selected if _difficulty != null else 1
 	_was_paused = false
+	if session != null and _map_type != null:
+		session.next_map_type = MapTypes.IDS[_map_type.selected]
 	var versus_ai: bool = _opponent != null and _opponent.selected == 1
 	var wealth: int = _resources.selected if _resources != null else 1
 	if _opponent != null and _opponent.selected == 2:

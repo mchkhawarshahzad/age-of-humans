@@ -30,6 +30,8 @@ var achievements: AchievementSystem = null
 var rival_lord: RivalLord = null  # the first lord of the council
 var rival_council: RivalCouncil = null
 var training_queue: TrainingQueue = null
+## Map preset (MapTypes) for the next new game; consumed by start_new_game.
+var next_map_type: String = "classic"
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
 var campaign := CampaignSystem.new()
@@ -574,6 +576,8 @@ func start_new_game(seed_value: int) -> bool:
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(1)
+	world_manager.map_type = next_map_type if MapTypes.is_valid(next_map_type) else "classic"
+	next_map_type = "classic"
 	if not world_manager.generate(seed_value):
 		return false
 	resource_manager.restore({"inventory": starting_inventory, "applied_sources": []})

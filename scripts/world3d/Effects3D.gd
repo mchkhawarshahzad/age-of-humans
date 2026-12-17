@@ -15,11 +15,11 @@ var last_kind: String = ""
 
 # kind: amount, lifetime, speed range, gravity, size, colours, spread (degrees), kind of mesh
 const KINDS: Dictionary = {
-	"chips": {"amount": 10, "life": 0.7, "speed": [2.0, 4.0], "gravity": 9.0, "size": 0.09, "colors": [Color("#8a5a2b"), Color("#c89a5a")], "spread": 70.0, "mesh": "box"},
-	"stone": {"amount": 12, "life": 0.55, "speed": [2.5, 5.0], "gravity": 10.0, "size": 0.08, "colors": [Color("#b8b6ac"), Color("#ffe9a0")], "spread": 80.0, "mesh": "box"},
+	"chips": {"amount": 14, "life": 0.8, "speed": [2.0, 4.5], "gravity": 9.0, "size": 0.14, "colors": [Color("#8a5a2b"), Color("#c89a5a")], "spread": 70.0, "mesh": "box"},
+	"stone": {"amount": 14, "life": 0.6, "speed": [2.5, 5.0], "gravity": 10.0, "size": 0.12, "colors": [Color("#b8b6ac"), Color("#ffe9a0")], "spread": 80.0, "mesh": "box"},
 	"spark": {"amount": 8, "life": 0.35, "speed": [2.0, 4.5], "gravity": 6.0, "size": 0.06, "colors": [Color("#ffd870"), Color("#fff3c0")], "spread": 90.0, "mesh": "box"},
-	"hit": {"amount": 9, "life": 0.4, "speed": [1.8, 3.6], "gravity": 5.0, "size": 0.08, "colors": [Color("#fff0d0"), Color("#e86a4a")], "spread": 90.0, "mesh": "box"},
-	"dust": {"amount": 8, "life": 1.1, "speed": [0.5, 1.4], "gravity": -0.4, "size": 0.7, "colors": [Color(0.72, 0.64, 0.5, 0.55)], "spread": 85.0, "mesh": "puff"},
+	"hit": {"amount": 10, "life": 0.45, "speed": [1.8, 3.6], "gravity": 5.0, "size": 0.12, "colors": [Color("#fff0d0"), Color("#e86a4a")], "spread": 90.0, "mesh": "box"},
+	"dust": {"amount": 12, "life": 1.1, "speed": [0.5, 1.4], "gravity": -0.4, "size": 0.7, "colors": [Color(0.72, 0.64, 0.5, 0.55)], "spread": 85.0, "mesh": "puff"},
 	"poof": {"amount": 14, "life": 0.9, "speed": [0.8, 2.2], "gravity": -0.5, "size": 0.35, "colors": [Color(0.95, 0.97, 1.0, 0.8), Color(0.7, 0.85, 1.0, 0.7)], "spread": 90.0, "mesh": "puff"},
 	"build": {"amount": 16, "life": 1.0, "speed": [1.5, 3.5], "gravity": 2.0, "size": 0.09, "colors": [Color("#ffe27a"), Color("#fff6c8")], "spread": 80.0, "mesh": "box"},
 	"debris": {"amount": 22, "life": 1.0, "speed": [2.5, 6.0], "gravity": 11.0, "size": 0.16, "colors": [Color("#6e5535"), Color("#8c8a84"), Color("#a07a4a")], "spread": 75.0, "mesh": "box"},

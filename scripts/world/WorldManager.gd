@@ -40,12 +40,16 @@ func setup(
 	return true
 
 
+## One of MapTypes.IDS; picks the generation preset for the next generate().
+var map_type: String = "classic"
+
+
 func generate(new_seed: int) -> bool:
 	if grid == null or config == null:
 		return false
 	seed_value = new_seed
 	var generator := MapGenerator.new()
-	generator.setup(grid.size, config)
+	generator.setup(grid.size, config.with_overrides(MapTypes.overrides_for(map_type)))
 	var result: Dictionary = generator.generate(seed_value)
 	terrain = result["terrain"]
 	trees = result["trees"]
@@ -344,13 +348,14 @@ func serialize() -> Dictionary:
 		var stone: ResourceNode = stones[key] as ResourceNode
 		if stone != null and (stone.amount != stone.initial_amount or stone.harvest_count > 0):
 			nodes.append(stone.serialize())
-	return {"seed": seed_value, "depleted_trees": depleted, "resource_nodes": nodes}
+	return {"seed": seed_value, "map_type": map_type, "depleted_trees": depleted, "resource_nodes": nodes}
 
 
 func restore(state: Dictionary) -> bool:
 	if typeof(state) != TYPE_DICTIONARY:
 		return false
 	var saved_seed: int = int(state.get("seed", GameSettings.get_default_seed()))
+	map_type = String(state.get("map_type", "classic")) if MapTypes.is_valid(String(state.get("map_type", "classic"))) else "classic"
 	if not generate(saved_seed):
 		return false
 	var nodes: Variant = state.get("resource_nodes", [])

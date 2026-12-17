@@ -721,3 +721,31 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.selection_controller.set_tool(GameEnums.Tool.SELECT)
 	a.check(session.view3d._effects != null and session.view3d._effects.KINDS.has("debris"), "3D effects know debris and dust bursts")
 	session.start_new_game(1)
+
+	a.section("Map types")
+	var tree_counts: Dictionary = {}
+	var mountain_counts: Dictionary = {}
+	for map_id: String in MapTypes.IDS:
+		session.next_map_type = map_id
+		a.check(session.start_new_game(5151), "a %s map starts" % map_id)
+		a.equal(session.world_manager.map_type, map_id, "the %s preset is applied" % map_id)
+		a.equal(session.next_map_type, "classic", "the choice is used up by one game")
+		tree_counts[map_id] = session.world_manager.trees.size()
+		var mountains: int = 0
+		for cell_value: int in session.world_manager.terrain:
+			if cell_value == GameEnums.Terrain.MOUNTAIN:
+				mountains += 1
+		mountain_counts[map_id] = mountains
+		a.check(session.navigation.is_walkable_cell(session.grid.world_to_cell(session.military_system.get_keep_position() + Vector2(0, 160))), "%s: the start area is walkable" % map_id)
+	a.check(int(tree_counts["forest"]) > int(tree_counts["plains"]) * 2, "forest maps have far more trees than plains")
+	a.check(int(mountain_counts["highlands"]) > int(mountain_counts["plains"]), "highlands have more mountains than plains")
+	session.next_map_type = "highlands"
+	session.start_new_game(5152)
+	var map_save: Dictionary = session.serialize()
+	a.equal(map_save["world"]["map_type"], "highlands", "the map type is saved")
+	session.start_new_game(1)
+	a.equal(session.world_manager.map_type, "classic", "a normal new game is classic")
+	a.check(session.restore_state(SaveSerializer.pack(map_save)), "the highlands save loads")
+	a.equal(session.world_manager.map_type, "highlands", "loading restores the map type")
+	session.start_new_game(1)
+	a.check(MapTypes.is_valid("classic") and not MapTypes.is_valid("moon"), "unknown map types are rejected")
