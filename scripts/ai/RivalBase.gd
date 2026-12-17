@@ -23,6 +23,16 @@ const PEASANT_FOOD: float = 10.0
 const BASE_HOUSING: int = 4
 const HOUSING_PER_HOUSE: int = 4
 const MAX_STRUCTURES: int = 32
+## Each expansion of the settlement lifts the caps below.
+const MAX_EXPANSIONS: int = 3
+const EXPAND_STRUCTURES: int = 8
+const EXPAND_HOUSES: int = 4
+const EXPAND_COST: Dictionary = {"wood": 100.0, "stone": 40.0}
+## Seconds of one builder's work that finish one construction step.
+const BUILD_STEP_SECONDS: float = 8.0
+## Days a site may sit without builders before it advances on its own.
+const UNATTENDED_DAYS: int = 2
+const BUILDERS_PER_SITE: int = 2
 ## Palisade: a square ring this many cells from the fortress, with one gate
 ## on the side facing the player's keep and a tower in every corner.
 const WALL_HALF: int = 10
@@ -51,6 +61,7 @@ const MAX_DEFENDERS: int = 8
 
 ## Emitted when the defenders sally out of the gate.
 signal sally_started
+signal expanded(level: int)
 
 var military_system: MilitarySystem = null
 ## Supplied by the session: Callable(world_position: Vector2) -> bool, true when a building fits there.
@@ -72,6 +83,9 @@ var crew: Array[int] = []
 var ruins: Array[Dictionary] = []
 var ruin_seq: int = 0
 var rebuilt_total: int = 0
+## How many times the settlement has been enlarged (0..MAX_EXPANSIONS).
+var expansion: int = 0
+var peasant_built: int = 0
 ## Seconds of peasant work to raise a destroyed building again (wall piece keys are 100000 + plan index).
 const REBUILD_SECONDS: float = 8.0
 const WALL_KEY: int = 100000
@@ -102,6 +116,8 @@ func reset() -> void:
 	ruins.clear()
 	ruin_seq = 0
 	rebuilt_total = 0
+	expansion = 0
+	peasant_built = 0
 	_rebuild_progress.clear()
 	sally_left = 0.0
 	sally_cooldown = 0.0
@@ -183,11 +199,11 @@ func next_build(day: int, towers: int, barracks: int) -> String:
 ## Every building the lord would like right now, most urgent first.
 func wanted_builds(day: int, towers: int, barracks: int) -> Array[String]:
 	var wants: Array[String] = []
-	if structures.size() >= MAX_STRUCTURES:
+	if structures.size() >= max_structures():
 		return wants
 	var houses: int = count_of("house", true)
 	var capacity: int = BASE_HOUSING + HOUSING_PER_HOUSE * houses
-	if workers + 2 >= capacity and houses < MAX_HOUSES:
+	if workers + 2 >= capacity and houses < max_houses():
 		wants.append("house")
 	# Keep food ahead of the mouths (peasants eat half a ration, soldiers are paid in food).
 	var food_wanted: float = float(workers) * 0.5 + 4.0 + 6.0 * float(count_of("barracks", true))
@@ -228,6 +244,7 @@ func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, pro
 	var mouths: float = float(workers) * 0.5
 	stock["food"] = maxf(0.0, float(stock["food"]) - mouths)
 	_grow_population()
+	_check_expansion()
 	_start_construction(day, anchor, lord_index, profile_towers, profile_barracks)
 	_build_walls(day, anchor)
 	_produce_siege()
@@ -235,6 +252,28 @@ func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, pro
 	_staff_garrison(anchor, tier)
 	_staff_peasants(anchor)
 	return _train_soldiers(rate)
+
+
+func max_structures() -> int:
+	return MAX_STRUCTURES + EXPAND_STRUCTURES * expansion
+
+
+func max_houses() -> int:
+	return MAX_HOUSES + EXPAND_HOUSES * expansion
+
+
+## A crowded, wealthy settlement clears more ground: higher caps for houses and buildings.
+func _check_expansion() -> void:
+	if expansion >= MAX_EXPANSIONS or structures.size() < max_structures() - 4:
+		return
+	if workers < 8 + 4 * expansion:
+		return
+	if float(stock["wood"]) < float(EXPAND_COST["wood"]) + 50.0 or float(stock["stone"]) < float(EXPAND_COST["stone"]) + 20.0:
+		return
+	for resource: Variant in EXPAND_COST.keys():
+		stock[String(resource)] = float(stock[String(resource)]) - float(EXPAND_COST[resource])
+	expansion += 1
+	expanded.emit(expansion)
 
 
 ## Finished workshops turn wood and stone into rams and catapults.
@@ -356,15 +395,47 @@ func _progress_construction() -> void:
 	for entry: Dictionary in all:
 		if int(entry.get("id", -1)) < 0 or int(entry.get("left", 0)) <= 0:
 			continue
-		entry["left"] = int(entry["left"]) - 1
-		var raider: Raider = military_system.get_enemy(int(entry["id"]))
-		if raider == null:
+		# Builders drive construction; a site nobody tends still creeps forward.
+		entry["idle"] = int(entry.get("idle", 0)) + 1
+		if int(entry["idle"]) >= UNATTENDED_DAYS:
+			_advance_site(entry)
+
+
+## One construction step: a day of slow progress or BUILD_STEP_SECONDS of a builder's work.
+func _advance_site(entry: Dictionary) -> void:
+	entry["idle"] = 0
+	entry["work"] = 0.0
+	entry["left"] = maxi(0, int(entry["left"]) - 1)
+	var raider: Raider = military_system.get_enemy(int(entry["id"]))
+	if raider == null:
+		return
+	var done: float = 1.0 - float(entry["left"]) / float(maxi(1, int(entry["total"])))
+	raider.build_progress = done
+	# Construction restores health in proportion, never past the maximum.
+	raider.health = minf(raider.max_health, raider.health + raider.max_health * 0.9 / float(maxi(1, int(entry["total"]))))
+	raider.queue_redraw()
+
+
+## Peasants standing at a site add their work to it.
+func _update_building(seconds: float) -> void:
+	var worked: Dictionary = {}
+	for id: int in crew:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null and unit.job == "build" and unit.working:
+			worked[unit.repair_target] = int(worked.get(unit.repair_target, 0)) + 1
+	if worked.is_empty():
+		return
+	var all: Array[Dictionary] = structures.duplicate()
+	all.append_array(wall_plan)
+	for entry: Dictionary in all:
+		var id: int = int(entry.get("id", -1))
+		if not worked.has(id) or int(entry.get("left", 0)) <= 0:
 			continue
-		var done: float = 1.0 - float(entry["left"]) / float(maxi(1, int(entry["total"])))
-		raider.build_progress = done
-		# Construction restores health in proportion, never past the maximum.
-		raider.health = minf(raider.max_health, raider.health + raider.max_health * 0.9 / float(maxi(1, int(entry["total"]))))
-		raider.queue_redraw()
+		entry["work"] = float(entry.get("work", 0.0)) + seconds * float(worked[id])
+		if float(entry["work"]) >= BUILD_STEP_SECONDS:
+			_advance_site(entry)
+			if int(entry["left"]) <= 0:
+				peasant_built += 1
 
 
 ## Drops entries whose building was destroyed.
@@ -960,6 +1031,7 @@ func rebuild_jobs() -> Array[Dictionary]:
 
 ## Real-time: peasants working at a ruin raise it again after a few seconds.
 func update_rebuild(seconds: float) -> void:
+	_update_building(seconds)
 	var worked: Dictionary = {}
 	for id: int in crew:
 		var unit: Raider = military_system.get_enemy(id)
@@ -1039,7 +1111,7 @@ func _staff_peasants(anchor: Vector2) -> void:
 		if military_system.enemies.has(id):
 			alive.append(id)
 	crew = alive
-	var wanted: int = mini(workers, MAX_VISIBLE_PEASANTS)
+	var wanted: int = mini(workers, MAX_VISIBLE_PEASANTS + 2 * expansion)
 	var spawned: int = 0
 	while crew.size() < wanted and spawned < 3:
 		var angle: float = float(crew.size() * 7 + built_total) * 2.399963
@@ -1084,18 +1156,24 @@ func repair_jobs() -> Array[Dictionary]:
 
 func _assign_jobs(anchor: Vector2) -> void:
 	var jobs: Array[Dictionary] = []
-	for entry: Dictionary in structures:
-		if int(entry["left"]) > 0:
-			jobs.append({"job": "build", "pos": Vector2(float(entry["x"]), float(entry["y"]))})
-	for piece: Dictionary in wall_plan:
-		if int(piece["id"]) >= 0 and int(piece["left"]) > 0:
-			jobs.append({"job": "build", "pos": Vector2(float(piece["x"]), float(piece["y"]))})
-	var repairs: Array[Dictionary] = repair_jobs()
-	for repair: Dictionary in repairs.slice(0, 6):
-		jobs.append(repair)
+	# Restoring what the enemy destroyed comes before raising anything new.
 	var rebuilds: Array[Dictionary] = rebuild_jobs()
 	for rebuild: Dictionary in rebuilds.slice(0, 6):
 		jobs.append(rebuild)
+	for entry: Dictionary in structures:
+		if int(entry["left"]) > 0:
+			jobs.append({"job": "build", "pos": Vector2(float(entry["x"]), float(entry["y"])), "target": int(entry["id"])})
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) >= 0 and int(piece["left"]) > 0:
+			jobs.append({"job": "build", "pos": Vector2(float(piece["x"]), float(piece["y"])), "target": int(piece["id"])})
+	var repairs: Array[Dictionary] = repair_jobs()
+	for repair: Dictionary in repairs.slice(0, 6):
+		jobs.append(repair)
+	# A second builder joins each house-sized site once mending and rebuilding are covered.
+	for entry: Dictionary in structures:
+		if int(entry["left"]) > 0 and int(entry["id"]) >= 0:
+			for seat: int in range(BUILDERS_PER_SITE - 1):
+				jobs.append({"job": "build", "pos": Vector2(float(entry["x"]), float(entry["y"])), "target": int(entry["id"])})
 	for entry: Dictionary in structures:
 		if int(entry["left"]) > 0 or not YIELD.has(String(entry["type"])):
 			continue
@@ -1118,7 +1196,7 @@ func _assign_jobs(anchor: Vector2) -> void:
 			unit.carrying = false
 			unit.work_timer = 0.0
 		unit.job = new_job
-		unit.repair_target = int(jobs[index].get("target", -1)) if new_job == "repair" or new_job == "rebuild" else -1
+		unit.repair_target = int(jobs[index].get("target", -1)) if new_job == "repair" or new_job == "rebuild" or new_job == "build" else -1
 		unit.home = spot
 		unit.depot = anchor + Vector2(0.0, 60.0) + Vector2.from_angle(float(index)) * 14.0
 		if new_job == "repair":
@@ -1139,7 +1217,7 @@ func serialize() -> Dictionary:
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
-		"garrison": garrison.duplicate(true), "crew": crew.duplicate(), "ruins": ruins.duplicate(true), "ruin_seq": ruin_seq, "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
+		"garrison": garrison.duplicate(true), "crew": crew.duplicate(), "ruins": ruins.duplicate(true), "ruin_seq": ruin_seq, "expansion": expansion, "peasant_built": peasant_built, "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
 
 
@@ -1163,6 +1241,8 @@ func restore(state: Dictionary) -> void:
 		for crew_id: Variant in saved_crew:
 			crew.append(int(crew_id))
 	sallies = int(state.get("sallies", 0))
+	expansion = clampi(int(state.get("expansion", 0)), 0, MAX_EXPANSIONS)
+	peasant_built = int(state.get("peasant_built", 0))
 	siege_built_total = int(state.get("siege_built", 0))
 	_siege_progress = float(state.get("siege_progress", 0.0))
 	var saved_garrison: Variant = state.get("garrison", [])

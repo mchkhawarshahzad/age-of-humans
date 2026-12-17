@@ -58,6 +58,8 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	base.military_system = military
 	base.sally_started.connect(func() -> void:
 		EventBus.notify(("Rival defenders sally out of the gate!" if lone else lord_name() + "'s defenders sally out of the gate!"), GameEnums.NotificationKind.ERROR))
+	base.expanded.connect(func(_level: int) -> void:
+		EventBus.notify((lord_name() + " is expanding its settlement."), GameEnums.NotificationKind.WARNING))
 
 
 ## Callable(position) -> bool telling whether a building fits at a world position.

@@ -1385,3 +1385,78 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.rival_lord.base.ruins.size(), ruins_saved, "ruins survive save and load")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Rival peasants build new sites and the settlement expands.
+	session.start_rival_game(5151, 1)
+	var ex_lord: RivalLord = session.rival_lord
+	var ex_base: RivalBase = ex_lord.base
+	for ex_day: int in range(6):
+		ex_lord.on_day_passed()
+	var ex_site: Dictionary = {}
+	ex_base.stock["wood"] = 400.0
+	ex_base.stock["stone"] = 200.0
+	ex_base.stock["food"] = 200.0
+	for ex_try: int in range(10):
+		ex_lord.on_day_passed()
+		ex_base.stock["wood"] = 400.0
+		ex_base.stock["stone"] = 200.0
+		for ex_entry: Dictionary in ex_base.structures:
+			if int(ex_entry["left"]) > 1 and int(ex_entry["id"]) >= 0:
+				ex_site = ex_entry
+				break
+		if not ex_site.is_empty():
+			break
+	a.check(not ex_site.is_empty(), "a site under construction exists")
+	if not ex_site.is_empty():
+		var ex_left: int = int(ex_site["left"])
+		var ex_builder_jobs: int = 0
+		for ex_id: int in ex_base.crew:
+			var ex_unit: Raider = session.military_system.get_enemy(ex_id)
+			if ex_unit != null and ex_unit.job == "build" and ex_unit.repair_target == int(ex_site["id"]):
+				ex_builder_jobs += 1
+		a.check(ex_builder_jobs >= 1, "peasants are assigned to the site")
+		# Builders at work advance it without a day passing.
+		for ex_id2: int in ex_base.crew:
+			var ex_unit2: Raider = session.military_system.get_enemy(ex_id2)
+			if ex_unit2 != null and ex_unit2.job == "build" and ex_unit2.repair_target == int(ex_site["id"]):
+				ex_unit2.working = true
+		ex_base.update_rebuild(RivalBase.BUILD_STEP_SECONDS)
+		a.check(int(ex_site["left"]) < ex_left, "builders at work advance the site")
+		# An unattended site creeps forward after the idle days.
+		for ex_id3: int in ex_base.crew:
+			var ex_unit3: Raider = session.military_system.get_enemy(ex_id3)
+			if ex_unit3 != null:
+				ex_unit3.working = false
+				ex_unit3.job = "idle"
+		var ex_before: int = int(ex_site["left"])
+		if ex_before > 0:
+			ex_site["idle"] = 0
+			ex_base._progress_construction()
+			a.equal(int(ex_site["left"]), ex_before, "an unattended site waits the first day")
+			ex_base._progress_construction()
+			a.equal(int(ex_site["left"]), ex_before - 1, "and creeps forward on its own after that")
+	# Expansion raises the caps, costs materials, notifies and is saved.
+	ex_base.expansion = 0
+	ex_base.workers = 30
+	ex_base.stock["wood"] = 500.0
+	ex_base.stock["stone"] = 300.0
+	var ex_signals: Array[int] = []
+	ex_base.expanded.connect(func(level: int) -> void: ex_signals.append(level))
+	while ex_base.structures.size() < ex_base.max_structures() - 4:
+		ex_base.structures.append({"id": -1, "type": "house", "x": 0.0, "y": 0.0, "left": 0, "total": 2})
+	var ex_cap_before: int = ex_base.max_structures()
+	var ex_wood_before: float = float(ex_base.stock["wood"])
+	ex_base._check_expansion()
+	a.equal(ex_base.expansion, 1, "a crowded rich base expands")
+	a.equal(ex_base.max_structures(), ex_cap_before + RivalBase.EXPAND_STRUCTURES, "the building cap grows")
+	a.equal(ex_base.max_houses(), RivalBase.MAX_HOUSES + RivalBase.EXPAND_HOUSES, "the house cap grows")
+	a.check(float(ex_base.stock["wood"]) < ex_wood_before, "expanding costs wood")
+	a.equal(ex_signals.size(), 1, "the expanded signal fires")
+	ex_base._check_expansion()
+	a.equal(ex_base.expansion, 1, "it needs to fill up again before the next expansion")
+	var ex_state: Dictionary = session.serialize()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(ex_state)), "an expanded rival game loads")
+	a.equal(session.rival_lord.base.expansion, 1, "expansion survives save and load")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

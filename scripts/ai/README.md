@@ -179,3 +179,16 @@ once, only with the materials in stock and no soldiers within 260 px). A peasant
 who stands at the site for 8 seconds (several peasants add up) raises it again
 as a new construction site, paying the full cost; other peasants then build it.
 Without peasants, nothing is rebuilt: kill the workers and the ruins stay ruins.
+
+## Peasants build and the settlement expands
+
+- New sites are laid out at once (a foundation), but peasants raise them: each
+  builder standing at a site adds work, and every `BUILD_STEP_SECONDS` of work is one
+  construction step (up to `BUILDERS_PER_SITE` builders per site, one per wall piece).
+  A site nobody tends still advances one step after `UNATTENDED_DAYS` days, so a
+  lord that lost its peasants slowly recovers. Restoring ruins takes priority over new sites.
+- `_check_expansion()` runs daily: when the settlement is nearly full (within 4 of
+  `max_structures()`), has enough workers and spare wood and stone, it pays
+  `EXPAND_COST` and `expansion` rises (max `MAX_EXPANSIONS`). Each level adds
+  `EXPAND_STRUCTURES` building slots, `EXPAND_HOUSES` house slots and two visible
+  peasants. `expanded` is emitted and the lord posts a notification. Saved in the game.
