@@ -35,6 +35,8 @@ var fear: float = 0.0
 var wall_centre: Vector2 = Vector2(INF, INF)
 var gate_inner: Vector2 = Vector2(INF, INF)
 var gate_outer: Vector2 = Vector2(INF, INF)
+## Border raiders: ids of enemy structures they are sent to burn (empty = march on the player).
+var strike_ids: Array[int] = []
 var repair_target: int = -1
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.

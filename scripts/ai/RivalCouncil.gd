@@ -7,6 +7,9 @@ extends RefCounted
 
 const MAX_LORDS: int = 3
 const JOINT_EVERY_DAYS: int = 35
+## Lords raid each other's outlying farms and woodcutters this often (after the first month).
+const BORDER_RAID_EVERY_DAYS: int = 14
+const BORDER_RAID_FROM_DAY: int = 20
 
 var lords: Array[RivalLord] = []
 var military_system: MilitarySystem = null
@@ -113,6 +116,27 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	days += 1
 	if days % JOINT_EVERY_DAYS == 0:
 		joint_offensive()
+	if days >= BORDER_RAID_FROM_DAY and days % BORDER_RAID_EVERY_DAYS == 0:
+		border_raid()
+
+
+## The strongest idle lord sends raiders at a neighbour's outlying farms. True if launched.
+func border_raid() -> bool:
+	var raider_lord: RivalLord = null
+	for lord: RivalLord in lords:
+		if lord.fort_alive() and lord.strength >= 2.5 and (raider_lord == null or lord.strength > raider_lord.strength):
+			raider_lord = lord
+	if raider_lord == null:
+		return false
+	for lord: RivalLord in lords:
+		if lord == raider_lord or not lord.fort_alive():
+			continue
+		var targets: Array[int] = lord.outlying_ids()
+		if targets.is_empty():
+			continue
+		raider_lord.launch_border_raid(targets, lord.lord_name())
+		return true
+	return false
 
 
 ## All living lords attack at once. Returns how many launched.

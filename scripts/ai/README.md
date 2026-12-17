@@ -215,3 +215,13 @@ The candidate list is rebuilt once per simulated second (`outlying_buildings`).
 
 Destroyed outside farms and woodcutters leave ruins like any other building; peasants
 rebuild them in place, leaving through the gate (covered by a test).
+
+## Border raids between lords
+
+With two or more lords alive, `RivalCouncil.border_raid()` runs every
+`BORDER_RAID_EVERY_DAYS` days (from day `BORDER_RAID_FROM_DAY`). The strongest lord
+(strength >= 2.5) sends 2-6 raiders (`RivalLord.launch_border_raid`) at the first
+neighbour that has finished farms or woodcutters outside its palisade
+(`outlying_ids`). Raiders carry `strike_ids`; `MilitarySystem._tick_strike` walks them
+(river detours included) to the nearest target, hits it, and removes them when the
+targets are gone. The victim's peasants then rebuild the ruins. `strike_ids` is saved.

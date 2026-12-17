@@ -25,6 +25,7 @@ var strength: float = 0.0
 var days: int = 0
 var next_attack_day: int = 0
 var attacks_launched: int = 0
+var border_raids: int = 0
 var difficulty: int = 1
 ## Which of the council's lords this is (0..2); picks name and personality.
 var index: int = 0
@@ -218,6 +219,34 @@ func launch_attack() -> Array[int]:
 	if not siege.is_empty():
 		EventBus.notify("%s siege weapons roll out with the army!" % ("Rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.ERROR)
 	EventBus.notify(("The rival lord sends an army of %d against you!" if lone else lord_name() + " sends an army of %d against you!") % spawned.size(), GameEnums.NotificationKind.ERROR)
+	return spawned
+
+
+## Ids of this lord's finished farms and woodcutters standing outside its palisade.
+func outlying_ids() -> Array[int]:
+	var ids: Array[int] = []
+	if not active:
+		return ids
+	for entry: Dictionary in base.structures:
+		if RivalBase.OUTLYING.has(String(entry["type"])) and int(entry["id"]) >= 0 and int(entry["left"]) <= 0 \
+				and base.is_outside_walls(Vector2(float(entry["x"]), float(entry["y"])), fort_position):
+			ids.append(int(entry["id"]))
+	return ids
+
+
+## A small party that sets out to burn `targets` (another lord's outlying buildings).
+func launch_border_raid(targets: Array[int], victim_name: String) -> Array[int]:
+	var count: int = clampi(2 + tier() + int(strength / 6.0), 2, 6)
+	var anchor: Vector2 = military_system.get_enemy(targets[0]).position if military_system.get_enemy(targets[0]) != null else fort_position
+	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, (anchor - fort_position).angle(), 0)
+	_toughen(spawned)
+	for id: int in spawned:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit != null:
+			unit.strike_ids = targets.duplicate()
+	strength = maxf(1.0, strength - float(count) * 0.4)
+	border_raids += 1
+	EventBus.notify("%s's raiders are burning %s's outlying farms!" % [lord_name(), victim_name], GameEnums.NotificationKind.WARNING)
 	return spawned
 
 

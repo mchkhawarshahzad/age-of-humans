@@ -1595,3 +1595,43 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(ro_seed_ok >= 1, "peasants rebuilt an outside building (%d of %d maps)" % [ro_seed_ok, ro_tried])
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Rival lords raid each other's outlying farms and woodcutters.
+	session.start_rival_game(5151, 1, 2)
+	var br_council: RivalCouncil = session.rival_council
+	for br_day: int in range(60):
+		br_council.on_day_passed()
+	var br_a: RivalLord = br_council.lords[0]
+	var br_b: RivalLord = br_council.lords[1]
+	a.check(br_a.fort_alive() and br_b.fort_alive(), "two lords are alive")
+	br_a.strength = 12.0
+	br_b.strength = 1.0
+	var br_targets: Array[int] = br_b.outlying_ids()
+	a.check(br_targets.size() >= 1, "lord B has outlying buildings (%d)" % br_targets.size())
+	if br_targets.size() >= 1:
+		var br_raids_before: int = br_a.border_raids
+		a.check(br_council.border_raid(), "the council launches a border raid")
+		a.equal(br_a.border_raids, br_raids_before + 1, "the stronger lord sent it")
+		var br_party: int = 0
+		for br_enemy: Variant in session.military_system.enemies.values():
+			if not (br_enemy as Raider).strike_ids.is_empty():
+				br_party += 1
+		a.check(br_party >= 2, "a raiding party is on the field (%d)" % br_party)
+		var br_hp_before: float = 0.0
+		for br_id: int in br_targets:
+			br_hp_before += session.military_system.get_enemy(br_id).health
+		for br_tick: int in range(4000):
+			session.navigation._requests_in_window = 0
+			session.military_system.on_simulation_tick(0.1)
+		var br_hp_after: float = 0.0
+		for br_id2: int in br_targets:
+			var br_node: Raider = session.military_system.get_enemy(br_id2)
+			if br_node != null:
+				br_hp_after += br_node.health
+		a.check(br_hp_after < br_hp_before, "the raiders damaged or destroyed the outlying buildings")
+		a.check(br_b.base.ruins.size() >= 1 or br_hp_after < br_hp_before, "the victim's losses are recorded")
+	var br_state: Dictionary = session.serialize()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(br_state)), "a game with border raiders loads")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

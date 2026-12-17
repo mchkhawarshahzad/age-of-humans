@@ -705,6 +705,9 @@ func _tick_enemies(step: float) -> void:
 		if raider.is_garrison():
 			_tick_garrison(enemy_id, raider, step)
 			continue
+		if not raider.strike_ids.is_empty():
+			_tick_strike(enemy_id, raider, step)
+			continue
 		if raider.is_structure():
 			continue
 		var wolf: bool = raider.kind == "wolf"
@@ -759,6 +762,40 @@ func _tick_enemies(step: float) -> void:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+
+
+const STRIKE_DAMAGE: float = 12.0
+const STRIKE_REACH: float = 40.0
+
+
+## A border raider of one lord burning another lord's outlying farms and woodcutters.
+## It goes home (vanishes) once the targets are gone.
+func _tick_strike(enemy_id: int, raider: Raider, step: float) -> void:
+	var alive: Array[int] = []
+	var best: Raider = null
+	var best_distance: float = INF
+	for id: int in raider.strike_ids:
+		var target: Raider = get_enemy(id)
+		if target == null:
+			continue
+		alive.append(id)
+		var distance: float = target.position.distance_to(raider.position)
+		if distance < best_distance:
+			best_distance = distance
+			best = target
+	raider.strike_ids = alive
+	if best == null:
+		discard_enemy(enemy_id)
+		return
+	var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
+	_enemy_cooldowns[enemy_id] = cooldown
+	if best_distance > STRIKE_REACH:
+		_walk_toward(raider, best.position, RAIDER_SPEED, step)
+		return
+	if cooldown <= 0.0:
+		_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
+		attack_performed.emit("raider", enemy_id, best.position)
+		damage_enemy(best.id, STRIKE_DAMAGE)
 
 
 const OUTLYING_BUILDINGS: Array[String] = ["farm", "woodcutter"]
@@ -1162,7 +1199,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
-					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids,
 				}
 			)
 	var archer_ids: Array = []
@@ -1211,4 +1248,8 @@ func restore(state: Dictionary) -> bool:
 			restored.home = Vector2(float(entry["hx"]), float(entry["hy"]))
 			restored.on_wall = bool(entry.get("wall", false))
 			restored.perch = float(entry.get("ph", 3.3))
+			var saved_strike: Variant = entry.get("sk", [])
+			if typeof(saved_strike) == TYPE_ARRAY:
+				for strike_value: Variant in saved_strike:
+					restored.strike_ids.append(int(strike_value))
 	return true
