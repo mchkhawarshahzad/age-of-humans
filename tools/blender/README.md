@@ -43,3 +43,12 @@ entries must be added before the pilot villager replaces the Quaternius one.
   the game asset it would replace, plus all villager clips.
 * `tools/pilot_contact_sheet.gd`: side-view sheet of every clip at 8 times.
 * `tools/pilot_benchmark.gd`: draw calls, objects and primitives per asset.
+
+## In the game
+`tools/blender/install_models.sh` copies the three models to `assets/models/house.glb`,
+`tower.glb` and `villager.glb`, where `Models3D.authored()` loads them in place of the
+procedural stand-ins (see `assets/ART_GUIDE.md`, "3D models"). The authored villager is used for
+every civilian profession (soldiers, archers and raiders keep the Quaternius character) and is
+tinted per profession; `Models3D._apply_pilot_person` attaches the hammer, axe and pick to `hand.R`,
+and `World3DView._pose_skinned` picks the `chop`, `mine`, `build`, `gather` and `attack` clips.
+To go back to the old look, delete those three files.

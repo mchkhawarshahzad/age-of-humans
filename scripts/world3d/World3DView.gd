@@ -1386,12 +1386,17 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 	)
 	_show_tool(rig, tool_name if carried.is_empty() else "")
 	var wanted: String = "idle"
+	var pilot: bool = rig.has("pilot")
 	if int(rig.get("attack_frame", -10)) >= Engine.get_process_frames() - 3:
-		wanted = "punch" if String(rig.get("profession", "")) == "archer" else "slash"
+		wanted = "attack" if pilot else ("punch" if String(rig.get("profession", "")) == "archer" else "slash")
 	elif moving:
 		wanted = "run" if velocity.length() > 135.0 else "walk"
 	elif working:
-		wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
+		if pilot:
+			# The authored villager has a clip per job.
+			wanted = {"axe": "chop", "pick": "mine", "hammer": "build"}.get(tool_name, "gather")
+		else:
+			wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
 	_play_clip(rig, wanted)
 	var clip_player: AnimationPlayer = rig.get("anim") as AnimationPlayer
 	if working and clip_player != null:
@@ -1435,7 +1440,8 @@ func _work_effects(rig: Dictionary, root: Node3D, tool_name: String, player: Ani
 
 const CLIP_WORDS: Dictionary = {
 	"idle": ["idle"], "walk": ["walk"], "run": ["run"], "slash": ["slash", "punch"], "punch": ["punch"],
-	"death": ["death"],
+	"death": ["death"], "attack": ["attack", "slash"], "chop": ["chop", "slash"], "mine": ["mine", "slash"],
+	"build": ["build", "punch"], "gather": ["gather", "punch"],
 }
 
 

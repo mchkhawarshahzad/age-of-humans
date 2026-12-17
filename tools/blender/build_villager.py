@@ -233,7 +233,7 @@ bh_up = {"spine": (12, 0, 0), "chest": (4, 0, 0), "head": (-12, 0, 0), "upper_ar
          "hand.R": (-20, 0, 0), "upper_arm.L": (-55, 0, 6), "forearm.L": (-50, 0, 0), "thigh.L": (-6, 0, 0), "thigh.R": (6, 0, 0)}
 bh_dn = {"spine": (16, 0, 0), "chest": (6, 0, 0), "head": (-14, 0, 0), "upper_arm.R": (-62, 0, -6), "forearm.R": (-28, 0, 0),
          "hand.R": (10, 0, 0), "upper_arm.L": (-55, 0, 6), "forearm.L": (-50, 0, 0), "thigh.L": (-6, 0, 0), "thigh.R": (6, 0, 0)}
-clip("build", 24, {0: bh_up, 6: bh_dn, 8: bh_dn, 14: bh_up, 16: bh_up, 20: bh_dn, 22: bh_dn, 24: bh_up})
+clip("build", 24, {0: bh_dn, 6: bh_up, 12: bh_dn, 18: bh_up, 24: bh_dn})   # blows at 0 and 12 (half-way: the game spawns sparks there)
 
 # attack (one shot): wind up, slash across, recover
 a0 = {"upper_arm.L": (-20, 0, 5), "forearm.L": (-30, 0, 0), "forearm.R": (-15, 0, 0)}

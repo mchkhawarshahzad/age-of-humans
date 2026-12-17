@@ -1937,8 +1937,58 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		sv_unit.position = sv_a.base.exit_point(sv_a.fort_position)
 		sv_a._steer_scouts()
 		a.check(session.military_system.get_enemy(sv_id) == null, "a scout that found the keep returns and is gone")
+	# Authored GLB models (assets/models/house.glb, tower.glb, villager.glb) load and animate.
+	var gl_house: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
+	var gl_box: AABB = _gl_bounds(gl_house["root"] as Node3D)
+	a.check(gl_box.size.x < 4.6 and gl_box.size.z < 4.6 and gl_box.size.y > 2.5, "the authored house fits its 2x2 footprint (%s)" % str(gl_box.size))
+	gl_house["root"].free()
+	var gl_tower: Dictionary = Models3D.build_building("tower", Vector2i(2, 2))
+	var gl_tower_box: AABB = _gl_bounds(gl_tower["root"] as Node3D)
+	a.check(gl_tower_box.size.x < 4.6 and gl_tower_box.size.y > 4.0, "the authored tower fits its footprint")
+	gl_tower["root"].free()
+	for gl_profession: String in ["woodcutter", "builder", "stone_miner", "farmer"]:
+		var gl_rig: Dictionary = Models3D.build_person(gl_profession, 3)
+		a.check(gl_rig.has("pilot") and gl_rig.has("skinned"), "%s uses the authored villager" % gl_profession)
+		a.check((gl_rig.get("tools", {}) as Dictionary).size() == 3 and gl_rig.has("attach"), "%s has hammer, axe and pick on the right hand" % gl_profession)
+		var gl_player: AnimationPlayer = gl_rig["anim"] as AnimationPlayer
+		for gl_clip: String in ["idle", "walk", "run", "gather", "chop", "mine", "build", "attack", "death"]:
+			a.check(gl_player.has_animation(gl_clip), "the authored villager has the %s clip" % gl_clip)
+			if gl_profession != "woodcutter":
+				break
+		(gl_rig["root"] as Node).free()
+	var gl_soldier: Dictionary = Models3D.build_person("soldier", 3)
+	a.check(not gl_soldier.has("pilot"), "soldiers keep their own character")
+	(gl_soldier["root"] as Node).free()
+	# Clip words resolve the authored clips (no fallback to the first clip).
+	var gl_check: Dictionary = Models3D.build_person("woodcutter", 5)
+	var gl_view := World3DView.new()
+	for gl_pair: Array in [["chop", "chop"], ["mine", "mine"], ["build", "build"], ["gather", "gather"], ["attack", "attack"], ["walk", "walk"], ["run", "run"], ["idle", "idle"], ["death", "death"]]:
+		gl_check["clip"] = ""
+		gl_view._play_clip(gl_check, String(gl_pair[0]))
+		var gl_now: String = (gl_check["anim"] as AnimationPlayer).current_animation
+		a.check(gl_now == String(gl_pair[1]), "the %s state plays the %s clip (got %s)" % [gl_pair[0], gl_pair[1], gl_now])
+	gl_view.free()
+	(gl_check["root"] as Node).free()
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+
+func _gl_bounds(node: Node3D) -> AABB:
+	var box := AABB()
+	var first: bool = true
+	for found: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var instance: MeshInstance3D = found as MeshInstance3D
+		var local: AABB = instance.get_aabb()
+		var xf: Transform3D = Transform3D.IDENTITY
+		var current: Node = instance
+		while current != null and current != node.get_parent():
+			if current is Node3D:
+				xf = (current as Node3D).transform * xf
+			current = current.get_parent()
+		var moved: AABB = xf * local
+		box = moved if first else box.merge(moved)
+		first = false
+	return box
 
 
 ## Keeps a lord well supplied so tests of its advanced buildings do not wait on a
