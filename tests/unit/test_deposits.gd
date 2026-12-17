@@ -1266,3 +1266,46 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(scared.fear <= 0.0, "fear fades once the soldier is gone")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	a.section("Rival peasants repair")
+	session.start_rival_game(5151, 1)
+	var rpl: RivalLord = session.rival_lord
+	for rday: int in range(16):
+		rpl.on_day_passed()
+	var rpb: RivalBase = rpl.base
+	var rpm: MilitarySystem = session.military_system
+	var hurt_id: int = -1
+	for rentry: Dictionary in rpb.structures:
+		if int(rentry["left"]) <= 0:
+			hurt_id = int(rentry["id"])
+			break
+	a.check(hurt_id >= 0, "a finished building exists to damage")
+	if hurt_id >= 0:
+		var hurt: Raider = rpm.get_enemy(hurt_id)
+		hurt.health = hurt.max_health * 0.3
+		rpb.stock["wood"] = 100.0
+		var jobs_r: Array[Dictionary] = rpb.repair_jobs()
+		a.check(jobs_r.size() >= 1 and int(jobs_r[0]["target"]) >= 0, "a damaged building becomes a repair job")
+		rpl.on_day_passed()
+		var menders: int = 0
+		for rid: int in rpb.crew:
+			var rn: Raider = rpm.get_enemy(rid)
+			if rn.job == "repair":
+				menders += 1
+		a.check(menders >= 1, "a peasant is sent to mend it (%d)" % menders)
+		var health_start: float = hurt.health
+		for rtick: int in range(400):
+			session.navigation._requests_in_window = 0
+			rpm.on_simulation_tick(0.1)
+		a.check(hurt.health > health_start, "repairing peasants restore the building's health")
+		# Not while soldiers are at the walls, and not without materials.
+		hurt.health = hurt.max_health * 0.3
+		rpb.stock["wood"] = 5.0
+		a.equal(rpb.repair_jobs().size(), 0, "no repairs without wood")
+		rpb.stock["wood"] = 100.0
+		var guard_v: Villager = session.population_manager.get_all_nodes()[0]
+		guard_v.data.profession_id = MilitarySystem.SOLDIER_PROFESSION
+		guard_v.global_position = hurt.position + Vector2(40, 0)
+		a.equal(rpb.repair_jobs().size(), 0, "no repairs under the enemy's swords")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

@@ -30,6 +30,8 @@ var carrying: bool = false
 var working: bool = false
 ## Seconds a peasant keeps running after seeing a soldier.
 var fear: float = 0.0
+## The building or wall piece a repairing peasant looks after (enemy id).
+var repair_target: int = -1
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
 const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0}

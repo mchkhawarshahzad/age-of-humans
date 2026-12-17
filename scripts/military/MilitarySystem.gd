@@ -82,6 +82,8 @@ const PEASANT_HEALTH: float = 30.0
 const PEASANT_SPEED: float = 46.0
 const PEASANT_WORK_SECONDS: float = 6.0
 ## Peasants run from soldiers that come this close, and stay scared a few seconds.
+## Health a repairing peasant restores per second.
+const PEASANT_REPAIR_RATE: float = 8.0
 const PEASANT_FLEE_RANGE: float = 170.0
 const PEASANT_FLEE_SECONDS: float = 5.0
 const PEASANT_RUN_FACTOR: float = 1.7
@@ -785,6 +787,16 @@ func _tick_peasant(unit: Raider, step: float) -> void:
 		return
 	if unit.job == "idle":
 		unit.working = false
+		return
+	if unit.job == "repair":
+		var damaged: Raider = get_enemy(unit.repair_target)
+		if damaged == null or damaged.health >= damaged.max_health:
+			unit.job = "idle"
+			unit.working = false
+			return
+		unit.working = true
+		damaged.health = minf(damaged.max_health, damaged.health + PEASANT_REPAIR_RATE * step)
+		damaged.queue_redraw()
 		return
 	unit.working = not unit.carrying
 	unit.work_timer += step

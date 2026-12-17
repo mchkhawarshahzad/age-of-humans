@@ -958,6 +958,31 @@ func _staff_peasants(anchor: Vector2) -> void:
 	_assign_jobs(anchor)
 
 
+## Finished buildings and wall pieces that are damaged: {job: "repair", pos, target}.
+func repair_jobs() -> Array[Dictionary]:
+	var jobs: Array[Dictionary] = []
+	if float(stock["wood"]) < 20.0:
+		return jobs
+	var candidates: Array[Dictionary] = []
+	for entry: Dictionary in structures:
+		if int(entry["left"]) <= 0:
+			candidates.append(entry)
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) >= 0 and int(piece["left"]) <= 0:
+			candidates.append(piece)
+	for entry: Dictionary in candidates:
+		var id: int = int(entry["id"])
+		var node: Raider = military_system.get_enemy(id)
+		if node == null or node.health >= node.max_health * 0.98:
+			continue
+		var spot := Vector2(float(entry["x"]), float(entry["y"]))
+		if military_system.soldier_near(spot, 260.0):
+			continue
+		jobs.append({"job": "repair", "pos": spot, "target": id, "ratio": node.health / maxf(1.0, node.max_health)})
+	jobs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["ratio"]) < float(b["ratio"]))
+	return jobs
+
+
 func _assign_jobs(anchor: Vector2) -> void:
 	var jobs: Array[Dictionary] = []
 	for entry: Dictionary in structures:
@@ -966,6 +991,9 @@ func _assign_jobs(anchor: Vector2) -> void:
 	for piece: Dictionary in wall_plan:
 		if int(piece["id"]) >= 0 and int(piece["left"]) > 0:
 			jobs.append({"job": "build", "pos": Vector2(float(piece["x"]), float(piece["y"]))})
+	var repairs: Array[Dictionary] = repair_jobs()
+	for repair: Dictionary in repairs.slice(0, 6):
+		jobs.append(repair)
 	for entry: Dictionary in structures:
 		if int(entry["left"]) > 0 or not YIELD.has(String(entry["type"])):
 			continue
@@ -973,6 +1001,7 @@ func _assign_jobs(anchor: Vector2) -> void:
 		for seat: int in range(SLOTS_PER_BUILDING):
 			jobs.append({"job": job, "pos": Vector2(float(entry["x"]), float(entry["y"]))})
 	var index: int = 0
+	var repairing: int = 0
 	for id: int in crew:
 		var unit: Raider = military_system.get_enemy(id)
 		if unit == null:
@@ -987,9 +1016,14 @@ func _assign_jobs(anchor: Vector2) -> void:
 			unit.carrying = false
 			unit.work_timer = 0.0
 		unit.job = new_job
+		unit.repair_target = int(jobs[index].get("target", -1)) if new_job == "repair" else -1
 		unit.home = spot
 		unit.depot = anchor + Vector2(0.0, 60.0) + Vector2.from_angle(float(index)) * 14.0
+		if new_job == "repair":
+			repairing += 1
 		index += 1
+	# Mending costs materials: 2 wood per repairing peasant per day.
+	stock["wood"] = maxf(0.0, float(stock["wood"]) - 2.0 * float(repairing))
 
 
 # --- Persistence -----------------------------------------------------------

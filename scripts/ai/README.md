@@ -161,3 +161,10 @@ Peasants are cowards: any soldier of yours within 170 px makes them drop their
 work and run (1.7x speed) for the fortress, or straight away from the soldier if
 it stands between them and the fort. They stay scared for 5 s after the soldier
 is out of sight, then go back to their job.
+
+Peasants also **repair**: after the builders, damaged finished buildings and wall
+pieces (below 98% health, worst first, up to six at once) get a repairing
+peasant who walks there and restores 8 health a second (hammering in 3D). It
+costs 2 wood per repairing peasant per day, needs at least 20 wood in stock and
+is not done while your soldiers are within 260 px. Killing the menders (or
+keeping soldiers at the walls) keeps the damage.
