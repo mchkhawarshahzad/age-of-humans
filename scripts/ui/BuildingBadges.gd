@@ -144,7 +144,7 @@ func _draw_enemy_arrows() -> void:
 	var drawn: Array[Vector2] = []
 	for id: Variant in military_system.enemies.keys():
 		var raider: Raider = military_system.enemies[id] as Raider
-		if raider == null:
+		if raider == null or raider.kind.begins_with("r_"):
 			continue
 		var screen: Vector2 = camera_controller.world_to_screen(raider.global_position)
 		if inner.grow(60.0).has_point(screen):

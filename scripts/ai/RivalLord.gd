@@ -32,15 +32,19 @@ var index: int = 0
 var lone: bool = true
 ## Called with this lord when its stronghold falls; the council decides victory.
 var fallen_callback: Callable = Callable()
+## The lord's working economy and buildings (peasants, stockpile, build order).
+var base := RivalBase.new()
+## Soldiers the fortress's own guards add every day, with or without barracks.
+const LEVY_PER_DAY: float = 0.25
 
 const NAMES: Array[String] = ["Lord Aldric", "Lady Maren", "Lord Corvin"]
 ## Personalities: attack rhythm, army size, scouting and repair multipliers.
 ## Aldric is a warlord (frequent big attacks), Maren a raider (many small
 ## probes), Corvin a turtle (rare, huge armies, fast repairs).
 const PERSONALITIES: Array[Dictionary] = [
-	{"label": "warlord", "interval": 0.85, "army": 1.15, "scout": 1.0, "repair": 1.0},
-	{"label": "raider", "interval": 0.9, "army": 0.8, "scout": 0.5, "repair": 1.0},
-	{"label": "turtle", "interval": 1.3, "army": 1.5, "scout": 2.0, "repair": 2.0},
+	{"label": "warlord", "interval": 0.85, "army": 1.15, "scout": 1.0, "repair": 1.0, "towers": 2, "barracks": 3},
+	{"label": "raider", "interval": 0.9, "army": 0.8, "scout": 0.5, "repair": 1.0, "towers": 1, "barracks": 2},
+	{"label": "turtle", "interval": 1.3, "army": 1.5, "scout": 2.0, "repair": 2.0, "towers": 5, "barracks": 2},
 ]
 ## Every 25 days the lord's troops get tougher (best 3 tiers: +20% health each).
 const TIER_DAYS: int = 25
@@ -51,6 +55,12 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	military_system = military
 	ending_system = ending
 	military_system.enemy_killed.connect(_on_enemy_killed)
+	base.military_system = military
+
+
+## Callable(position) -> bool telling whether a building fits at a world position.
+func set_site_check(check: Callable) -> void:
+	base.site_check = check
 
 
 func reset() -> void:
@@ -61,6 +71,7 @@ func reset() -> void:
 	days = 0
 	next_attack_day = 0
 	attacks_launched = 0
+	base.reset()
 
 
 ## Founds the rival fortress at `position`. Returns false when it could not be placed.
@@ -126,7 +137,8 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	if not active or not fort_alive():
 		return
 	days += 1
-	strength += INCOME_PER_DAY[difficulty] * (1.0 + float(days) / 60.0)
+	strength += LEVY_PER_DAY
+	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_PER_DAY[difficulty]))
 	repair_fort()
 	if days >= next_attack_day:
 		launch_attack()
@@ -183,9 +195,15 @@ func launch_attack() -> Array[int]:
 
 
 func _on_enemy_killed(enemy_id: int) -> void:
+	if active and base.has_structure(enemy_id):
+		var type: String = base.lose(enemy_id)
+		var owner_name: String = "The rival" if lone else lord_name()
+		EventBus.notify("%s's %s was destroyed!" % [owner_name, type] if not lone else "A rival %s was destroyed!" % type, GameEnums.NotificationKind.SUCCESS)
+		return
 	if not active or enemy_id != fort_id:
 		return
 	active = false
+	base.dismantle()
 	if fallen_callback.is_valid():
 		fallen_callback.call(self)
 		return
@@ -198,6 +216,7 @@ func serialize() -> Dictionary:
 		"active": active, "fort_id": fort_id, "x": fort_position.x, "y": fort_position.y,
 		"strength": strength, "days": days, "next_attack_day": next_attack_day,
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
+		"base": base.serialize(),
 	}
 
 
@@ -214,5 +233,9 @@ func restore(state: Dictionary) -> void:
 	difficulty = clampi(int(state.get("difficulty", 1)), 0, ATTACK_INTERVAL_DAYS.size() - 1)
 	index = clampi(int(state.get("index", 0)), 0, NAMES.size() - 1)
 	lone = bool(state.get("lone", true))
+	var saved_base: Variant = state.get("base", {})
+	if typeof(saved_base) == TYPE_DICTIONARY:
+		base.restore(saved_base)
+		base.refresh_nodes()
 	if ending_system != null and active:
 		ending_system.rival_mode = true

@@ -1176,6 +1176,18 @@ func _sync_enemies(delta: float) -> void:
 			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
 			_update_bar(rig, true, raider.health / maxf(1.0, raider.max_health))
 			continue
+		if raider.kind.begins_with("r_"):
+			if rig.is_empty():
+				rig = Models3D.build_rival_structure(raider.structure_type())
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+				if _people_synced:
+					_effects.burst("build", Vector3(raider.global_position.x * S, 0.5, raider.global_position.y * S), 1.0)
+			var structure_root: Node3D = rig["root"] as Node3D
+			structure_root.position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			structure_root.scale = Vector3(1.0, lerpf(0.3, 1.0, clampf(raider.build_progress, 0.0, 1.0)), 1.0)
+			_update_bar(rig, raider.build_progress < 1.0 or raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
 		if rig.is_empty() and raider.kind == "wolf":
 			rig = Models3D.build_wolf()
 			if not rig.is_empty():
@@ -1213,6 +1225,14 @@ func _sync_enemies(delta: float) -> void:
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 	for id: Variant in _enemy_people.keys():
 		if not seen.has(id):
+			if bool((_enemy_people[id] as Dictionary).get("structure", false)):
+				var gone: Node3D = (_enemy_people[id] as Dictionary)["root"] as Node3D
+				_effects.burst("debris", gone.position + Vector3(0, 1.0, 0), 1.6)
+				_effects.burst("dust", gone.position + Vector3(0, 0.4, 0), 1.6)
+				gone.queue_free()
+				_dying.erase("e:%d" % int(id))
+				_enemy_people.erase(id)
+				continue
 			_retire_rig(_enemy_people[id], _dying.has("e:%d" % int(id)))
 			_dying.erase("e:%d" % int(id))
 			_enemy_people.erase(id)

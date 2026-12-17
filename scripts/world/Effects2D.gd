@@ -141,7 +141,7 @@ func _watch_new_units() -> void:
 		for id: Variant in military_system.enemies.keys():
 			enemies[id] = true
 			var raider: Raider = military_system.enemies[id] as Raider
-			if raider != null and raider.kind != "fort" and not _known_enemies.has(id) and not _known_enemies.is_empty():
+			if raider != null and not raider.is_structure() and not _known_enemies.has(id) and not _known_enemies.is_empty():
 				burst("dust", raider.global_position, 0.9)
 		_known_enemies = enemies
 

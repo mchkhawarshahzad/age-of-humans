@@ -21,6 +21,8 @@ signal attack_performed(attacker_kind, attacker_id, target_position)
 
 ## Where the latest kill happened (read by sound code in the kill signal handlers).
 var last_death_position: Vector2 = Vector2.INF
+## True when the latest enemy to fall was a rival fortress or base building.
+var last_death_structure: bool = false
 
 const SOLDIER_PROFESSION: String = "soldier"
 const CIVILIAN_PROFESSION: String = "woodcutter"
@@ -69,6 +71,8 @@ const FORT_RANGE: float = 260.0
 const FORT_REACH_BONUS: float = 40.0
 const FORT_COOLDOWN: float = 1.6
 const FORT_DAMAGE: float = 7.0
+const TOWER_RANGE: float = 230.0
+const TOWER_DAMAGE: float = 5.0
 ## An "enemies close" alert fires when the nearest enemy comes within this distance.
 const CLOSE_ALERT_DISTANCE: float = 640.0
 const LOOT_PER_HIT: int = 6
@@ -257,9 +261,23 @@ func clear_orders(villager_ids: Array) -> void:
 func get_enemy_count() -> int:
 	var total: int = 0
 	for raider: Variant in enemies.values():
-		if raider != null and (raider as Raider).kind != "fort":
+		if raider != null and not (raider as Raider).is_structure():
 			total += 1
 	return total
+
+
+## Removes an enemy without any kill signal (a fallen lord's base crumbles).
+func discard_enemy(enemy_id: int) -> void:
+	var raider: Raider = get_enemy(enemy_id)
+	enemies.erase(enemy_id)
+	_enemy_cooldowns.erase(enemy_id)
+	if raider != null and is_instance_valid(raider):
+		raider.queue_free()
+
+
+## A base building of a rival lord; kind is "r_<type>".
+func spawn_structure(type: String, world_position: Vector2, forced_id: int = -1, health: float = -1.0) -> int:
+	return spawn_raider(world_position, forced_id, health, "r_" + type)
 
 
 func get_enemy(enemy_id: int) -> Raider:
@@ -274,8 +292,8 @@ func get_enemy_at(world_position: Vector2, radius: float = 18.0) -> int:
 		if raider == null:
 			continue
 		var distance: float = raider.position.distance_to(world_position)
-		if raider.kind == "fort":
-			distance = maxf(0.0, distance - 60.0)
+		if raider.is_structure():
+			distance = maxf(0.0, distance - raider.hit_radius())
 		if distance <= best_distance:
 			best_distance = distance
 			best_id = int(id)
@@ -289,7 +307,7 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
 	raider.kind = kind
-	var full: float = FORT_HEALTH if kind == "fort" else WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
+	var full: float = FORT_HEALTH if kind == "fort" else Raider.structure_health(kind) if kind.begins_with("r_") else WOLF_HEALTH if kind == "wolf" else (RAIDER_ARCHER_HEALTH if kind == "raider_archer" else RAIDER_HEALTH)
 	raider.max_health = full
 	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
@@ -406,7 +424,7 @@ func _check_close_alert() -> void:
 	var keep: Vector2 = _get_keep_position()
 	for id: Variant in enemies.keys():
 		var raider: Raider = enemies[id] as Raider
-		if raider != null and raider.position.distance_to(keep) <= CLOSE_ALERT_DISTANCE:
+		if raider != null and not raider.is_structure() and raider.position.distance_to(keep) <= CLOSE_ALERT_DISTANCE:
 			_close_alerted = true
 			enemies_close.emit()
 			return
@@ -459,7 +477,9 @@ func kill_enemy(enemy_id: int) -> void:
 	if raider == null:
 		return
 	last_death_position = raider.position
-	_leave_corpse(raider.position, Color("#7a2f2a"))
+	last_death_structure = raider.is_structure()
+	if not last_death_structure:
+		_leave_corpse(raider.position, Color("#7a2f2a"))
 	enemies.erase(enemy_id)
 	_enemy_cooldowns.erase(enemy_id)
 	for villager_id: Variant in orders.keys():
@@ -525,6 +545,8 @@ func _tick_soldiers(step: float) -> void:
 		var distance: float = node.global_position.distance_to(raider.position)
 		if raider.kind == "fort":
 			reach += FORT_REACH_BONUS  # the fortress is big: fight at its walls
+		elif raider.is_structure():
+			reach += raider.hit_radius() * 0.6
 		if distance > reach:
 			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
 			if (
@@ -587,7 +609,13 @@ func _tick_enemies(step: float) -> void:
 		if raider == null:
 			continue
 		if raider.kind == "fort":
-			_tick_fort(enemy_id, raider, step)
+			_tick_fort(enemy_id, raider, step, FORT_RANGE, FORT_DAMAGE)
+			continue
+		if raider.kind == "r_tower":
+			if raider.build_progress >= 1.0:
+				_tick_fort(enemy_id, raider, step, TOWER_RANGE, TOWER_DAMAGE)
+			continue
+		if raider.is_structure():
 			continue
 		var wolf: bool = raider.kind == "wolf"
 		var shooter: bool = raider.kind == "raider_archer"
@@ -696,19 +724,19 @@ func _nearest_enemy(origin: Vector2, radius: float) -> int:
 
 
 ## The fortress shoots at any villager or soldier that comes within bow range.
-func _tick_fort(enemy_id: int, fort: Raider, step: float) -> void:
+func _tick_fort(enemy_id: int, fort: Raider, step: float, shoot_range: float = FORT_RANGE, shoot_damage: float = FORT_DAMAGE) -> void:
 	var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
 	_enemy_cooldowns[enemy_id] = cooldown
 	if cooldown > 0.0:
 		return
-	var target_id: int = _nearest_villager(fort.position, FORT_RANGE)
+	var target_id: int = _nearest_villager(fort.position, shoot_range)
 	if target_id < 0:
 		return
 	_enemy_cooldowns[enemy_id] = FORT_COOLDOWN
 	var target: Villager = population_manager.get_villager_node(target_id)
 	attack_performed.emit("raider", enemy_id, target.global_position)
 	if projectiles != null:
-		projectiles.fire(fort.position, "villager", target_id, FORT_DAMAGE)
+		projectiles.fire(fort.position, "villager", target_id, shoot_damage)
 	else:
 		damage_villager(target_id, FORT_DAMAGE)
 

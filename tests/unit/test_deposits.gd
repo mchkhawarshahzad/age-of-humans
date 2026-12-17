@@ -779,3 +779,73 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(fx2d.burst_count, after_switch, "the 2D layer stays quiet in the 3D view")
 	session.set_view_3d(false)
 	session.start_new_game(1)
+
+	a.section("Rival economy and base building")
+	session.start_rival_game(5151, 1)
+	var rl: RivalLord = session.rival_lord
+	var rb: RivalBase = rl.base
+	a.check(rl.active and rb.structures.is_empty(), "a new lord starts with an empty base")
+	for rday: int in range(40):
+		rl.on_day_passed()
+	a.check(rb.structures.size() >= 6, "the lord builds a base over time (%d buildings)" % rb.structures.size())
+	a.check(rb.count_of("woodcutter", true) >= 1 and rb.count_of("farm", true) >= 1, "it builds woodcutters and farms first")
+	a.check(rb.count_of("house", true) >= 1, "it builds houses as it grows")
+	a.check(rb.workers > 4, "its peasant population grows (%d)" % rb.workers)
+	a.check(rb.built_total >= rb.structures.size(), "built counter tracks construction")
+	a.check(float(rb.stock["wood"]) >= 0.0 and float(rb.stock["stone"]) >= 0.0 and float(rb.stock["food"]) >= 0.0, "stockpiles never go negative")
+	var base_seen: bool = false
+	for entry_b: Dictionary in rb.structures:
+		var node_b: Raider = session.military_system.get_enemy(int(entry_b["id"]))
+		base_seen = node_b != null and node_b.is_structure() and node_b.kind == "r_" + String(entry_b["type"])
+		if not base_seen:
+			break
+	a.check(base_seen, "every building is a real target on the map")
+	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - 1, "buildings and the fortress do not count as raiders")
+	var fort_d: int = int(session.military_system.get_enemy(rl.fort_id).position.distance_to(Vector2(rb.structures[0]["x"], rb.structures[0]["y"])))
+	a.check(fort_d >= 120 and fort_d <= 560, "buildings stand around the fortress (%d px)" % fort_d)
+	a.check(rb.count_of("barracks") >= 1 or rb.next_build(40, 2, 2) != "", "a barracks is part of the build order")
+	# Barracks turn resources into soldiers.
+	var trainer := RivalBase.new()
+	trainer.military_system = session.military_system
+	trainer.stock = {"wood": 100.0, "stone": 0.0, "food": 100.0}
+	trainer.structures.append({"id": 999999, "type": "barracks", "x": 0.0, "y": 0.0, "left": 0, "total": 4})
+	var trained_now: int = trainer._train_soldiers(1.0)
+	a.equal(trained_now, 1, "a finished barracks trains a soldier a day")
+	a.equal(int(trainer.stock["wood"]), 92, "a soldier costs wood")
+	trainer.stock = {"wood": 0.0, "stone": 0.0, "food": 0.0}
+	a.equal(trainer._train_soldiers(1.0), 0, "no resources means no soldiers")
+	trainer.structures[0]["left"] = 2
+	trainer.stock = {"wood": 100.0, "stone": 0.0, "food": 100.0}
+	a.equal(trainer._train_soldiers(1.0), 0, "an unfinished barracks trains nobody")
+	# Destroying a building.
+	var base_victim_entry: Dictionary = rb.structures[0]
+	var base_victim: int = int(base_victim_entry["id"])
+	var base_before: int = rb.structures.size()
+	session.military_system.damage_enemy(base_victim, 99999.0)
+	a.equal(rb.structures.size(), base_before - 1, "a destroyed building leaves the base")
+	a.check(session.military_system.get_enemy(base_victim) == null, "and disappears from the map")
+	a.check(rl.active, "the stronghold still stands")
+	# Save and load keep the base.
+	var base_saved: Dictionary = session.serialize()
+	var count_saved: int = rb.structures.size()
+	var workers_saved: int = rb.workers
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(base_saved)), "a game with a rival base loads")
+	a.equal(session.rival_lord.base.structures.size(), count_saved, "base buildings survive save and load")
+	a.equal(session.rival_lord.base.workers, workers_saved, "so do the peasants")
+	var base_nodes_ok: bool = true
+	for entry_c: Dictionary in session.rival_lord.base.structures:
+		base_nodes_ok = base_nodes_ok and session.military_system.get_enemy(int(entry_c["id"])) != null
+	a.check(base_nodes_ok, "every loaded building exists on the map")
+	# The fall of the fortress collapses the base.
+	var base_ids: Array[int] = []
+	for entry_d: Dictionary in session.rival_lord.base.structures:
+		base_ids.append(int(entry_d["id"]))
+	session.military_system.damage_enemy(session.rival_lord.fort_id, 99999.0)
+	var gone_all: bool = true
+	for gid: int in base_ids:
+		gone_all = gone_all and session.military_system.get_enemy(gid) == null
+	a.check(gone_all, "the base collapses when the fortress falls")
+	a.equal(session.rival_lord.base.structures.size(), 0, "and the lord's building list is cleared")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

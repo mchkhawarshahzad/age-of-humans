@@ -1224,6 +1224,29 @@ static func build_fort() -> Dictionary:
 	return rig
 
 
+## A rival lord's base building: the usual model for its type with a red banner.
+static func build_rival_structure(type: String) -> Dictionary:
+	var cells: Vector2i = Vector2i(2, 2)
+	if ["farm", "quarry", "barracks"].has(type):
+		cells = Vector2i(3, 3)
+	var built: Dictionary = build_building(type, cells)
+	var root := Node3D.new()
+	root.name = "RivalStructure_" + type
+	var inner: Node3D = built.get("root") as Node3D
+	if inner != null:
+		root.add_child(inner)
+	var st: SurfaceTool = LowPoly.begin()
+	var top: float = 4.6 if type == "tower" else 3.4
+	LowPoly.box(st, Vector3(0.9, top, 0), Vector3(0.1, 2.0, 0.1), Color("#3a2a20"))
+	LowPoly.box(st, Vector3(1.4, top + 0.6, 0), Vector3(1.0, 0.7, 0.05), Color("#a02a24"))
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails")}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 5.0), true)
+	return rig
+
+
 static func build_wolf() -> Dictionary:
 	var model: Node3D = prop_fit("Wolf", 1.7)
 	if model == null:

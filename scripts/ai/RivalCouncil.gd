@@ -26,6 +26,11 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 		lords.append(lord)
 
 
+func set_site_check(check: Callable) -> void:
+	for lord: RivalLord in lords:
+		lord.set_site_check(check)
+
+
 func reset() -> void:
 	for lord: RivalLord in lords:
 		lord.reset()

@@ -9,9 +9,41 @@ var health: float = 60.0
 var max_health: float = 60.0
 ## "raider" (human) or "wolf" (winter pack animal).
 var kind: String = "raider"
+## 0..1 for a rival structure still being built (1 = finished).
+var build_progress: float = 1.0
+
+## Rival base buildings are enemies of kind "r_<type>"; they never move.
+const STRUCTURE_HEALTH: Dictionary = {"house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0}
+## Side length in pixels, for drawing and for hit testing.
+const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 84.0, "quarry": 84.0, "barracks": 88.0, "tower": 52.0}
+const STRUCTURE_COLOURS: Dictionary = {
+	"house": Color("#b79a6b"), "woodcutter": Color("#8a6a3f"), "farm": Color("#a9b24a"),
+	"quarry": Color("#8c8f94"), "barracks": Color("#7a4a3a"), "tower": Color("#7f7a74"),
+}
 
 
 var _walk := WalkCycle.new()
+
+
+func is_structure() -> bool:
+	return kind == "fort" or kind.begins_with("r_")
+
+
+func structure_type() -> String:
+	return kind.substr(2) if kind.begins_with("r_") else ""
+
+
+static func structure_health(structure_kind: String) -> float:
+	return float(STRUCTURE_HEALTH.get(structure_kind.substr(2), 150.0))
+
+
+## Radius within which a click or a soldier's blow counts as hitting this.
+func hit_radius() -> float:
+	if kind == "fort":
+		return 60.0
+	if kind.begins_with("r_"):
+		return float(STRUCTURE_SIZE.get(structure_type(), 50.0)) * 0.5
+	return 0.0
 
 
 func _process(_delta: float) -> void:
@@ -63,7 +95,33 @@ func _draw_fort() -> void:
 	draw_rect(Rect2(-50.0, -120.0, 100.0 * (health / maxf(1.0, max_health)), 7.0), Color("#d9534f"))
 
 
+func _draw_structure() -> void:
+	var type: String = structure_type()
+	var size: float = float(STRUCTURE_SIZE.get(type, 50.0))
+	var half: float = size * 0.5
+	var body: Color = STRUCTURE_COLOURS.get(type, Color("#888888"))
+	var built: float = clampf(build_progress, 0.15, 1.0)
+	draw_rect(Rect2(-half + 3.0, -half + 6.0, size, size), Color(0.05, 0.05, 0.05, 0.3))
+	draw_rect(Rect2(-half, -half * built, size, size * 0.5 + half * built), body.darkened(0.25 if build_progress < 1.0 else 0.0))
+	if type == "tower":
+		draw_rect(Rect2(-half - 3.0, -half * built - 6.0, size + 6.0, 8.0), body.lightened(0.25))
+	elif type == "farm":
+		for row: int in range(4):
+			draw_rect(Rect2(-half + 6.0, -half + 8.0 + float(row) * 18.0, size - 12.0, 6.0), Color("#6f8a2e"))
+	elif type != "quarry":
+		draw_rect(Rect2(-half - 3.0, -half * built - 8.0, size + 6.0, 12.0), Color("#8a3a2e"))
+	draw_rect(Rect2(half - 12.0, -half * built - 26.0, 2.0, 26.0), Color("#3a2a20"))
+	draw_rect(Rect2(half - 10.0, -half * built - 26.0, 12.0, 8.0), Color("#a02a24"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if health < max_health or build_progress < 1.0:
+		draw_rect(Rect2(-half, half + 4.0, size, 5.0), Color("#2a1210"))
+		draw_rect(Rect2(-half, half + 4.0, size * (health / maxf(1.0, max_health)), 5.0), Color("#d9534f"))
+
+
 func _draw() -> void:
+	if kind.begins_with("r_"):
+		_draw_structure()
+		return
 	if kind == "fort":
 		_draw_fort()
 		return

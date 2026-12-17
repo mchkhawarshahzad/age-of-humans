@@ -348,6 +348,9 @@ func _build_systems() -> void:
 	rival_council = RivalCouncil.new()
 	rival_council.setup(military_system, ending_system)
 	rival_lord = rival_council.lords[0]
+	rival_council.set_site_check(func(point: Vector2) -> bool:
+		var cell: Vector2i = grid.world_to_cell(point)
+		return grid.is_inside(cell) and navigation.is_walkable_cell(cell) and building_manager.is_blocking_at(cell) == null)
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	military_system.villager_killed.connect(_on_villager_killed)
 
@@ -499,6 +502,8 @@ func _connect_signals() -> void:
 		if rival_council.any_active():
 			for line: String in rival_status_lines():
 				EventBus.notify(line, GameEnums.NotificationKind.WARNING)
+			for line: String in rival_economy_lines():
+				EventBus.notify(line, GameEnums.NotificationKind.INFO)
 		if campaign.is_running():
 			EventBus.notify(campaign_status_text(), GameEnums.NotificationKind.INFO))
 	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
@@ -508,6 +513,8 @@ func _connect_signals() -> void:
 	season_manager.season_changed.connect(_on_season_notice)
 	population_manager.population_changed.connect(func(_count: int) -> void: _check_campaign_goal())
 	military_system.enemy_killed.connect(func(_id: int) -> void:
+		if military_system.last_death_structure:
+			return
 		enemies_defeated += 1
 		_check_campaign_goal()
 		if rival_council.any_active() and not rival_council.is_fort(_id):
@@ -1006,6 +1013,15 @@ func rival_status_lines() -> Array[String]:
 			lines.append("%s (%s, tier %d): next attack in %d days with about %d fighters. Stronghold (%d%% health): %s." % [
 				lord.lord_name(), lord.profile()["label"], lord.tier(), lord.days_until_attack(), lord.planned_army(),
 				int(lord.fort_health_ratio() * 100.0), _compass_name(lord.fort_position - keep)])
+	return lines
+
+
+## One line per living lord about its economy and base.
+func rival_economy_lines() -> Array[String]:
+	var lines: Array[String] = []
+	for lord: RivalLord in rival_council.lords:
+		if lord.active:
+			lines.append("%s: %s." % [lord.lord_name() if not lord.lone else "Rival", lord.base.summary()])
 	return lines
 
 
@@ -1513,6 +1529,8 @@ func _on_soldier_trained(_villager_id: int) -> void:
 
 
 func _on_enemy_killed(_enemy_id: int) -> void:
+	if military_system.last_death_structure:
+		return
 	EventBus.notify("A raider has been defeated.", GameEnums.NotificationKind.SUCCESS)
 
 

@@ -35,3 +35,33 @@ more lords alive, every 35 days they launch a joint offensive. You win only
 when every stronghold has fallen (`O` sends your soldiers to the nearest one).
 Saves keep all lords (`events.rivals`); older single-rival saves still load.
 `session.rival_lord` remains the first lord.
+
+## The lord's working economy (`RivalBase`)
+
+Each lord runs a real base instead of an abstract income, in the manner of
+Stronghold and Age of Empires skirmish AIs:
+
+- A stockpile of wood, stone and food and a peasant population limited by
+  housing (4 plus 4 per house). Peasants eat half a ration a day; a new peasant
+  costs 10 food while there is room.
+- A build order: houses as the population nears its limit, then woodcutter,
+  farm, quarry, a second woodcutter, **barracks**, a second farm, a **tower**,
+  and more as the lord grows. Farms are added whenever food income falls behind
+  the mouths. Personalities cap how many barracks (3/2/2) and towers (2/1/5) a
+  lord builds (warlord/raider/turtle).
+- Buildings cost the same wood and stone as yours, take 2-4 days to build
+  (they start as a small half-built site with 10% health) and are placed in a
+  spiral around the fortress on free walkable ground; towers on the outer ring.
+- Peasants fill the production buildings (2 seats each): woodcutters 4 wood,
+  farms 4 food, quarries 3 stone per peasant a day; idle peasants forage a
+  little wood.
+- Every finished barracks trains soldiers (difficulty-scaled rate) for 8 wood
+  and 6 food each; those soldiers raise the lord's `strength`, which becomes the
+  next attack. A small levy from the fortress guards always adds 0.25 a day.
+- Every building is a real enemy of kind `r_<type>` in `MilitarySystem` (not
+  counted as a raider): your soldiers can target and destroy it. Finished rival
+  towers shoot villagers within 230 px. Destroying a barracks stops that
+  training, destroying farms starves the lord, and a lord rebuilds what you burn.
+- When the fortress falls its whole base collapses.
+- The base is saved with the lord (`base` key). **V** also prints each lord's
+  economy line.
