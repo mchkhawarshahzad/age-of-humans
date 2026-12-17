@@ -225,3 +225,13 @@ neighbour that has finished farms or woodcutters outside its palisade
 (`outlying_ids`). Raiders carry `strike_ids`; `MilitarySystem._tick_strike` walks them
 (river detours included) to the nearest target, hits it, and removes them when the
 targets are gone. The victim's peasants then rebuild the ruins. `strike_ids` is saved.
+
+## Defenders against border raiders
+
+Defenders and wall archers also target raiders carrying `strike_ids` whose
+`strike_from` (their lord's fort) is not near the garrison's own home
+(`BORDER_FRIEND_RADIUS`), so a lord never fights its own raiding parties. Defenders
+turn out `INTRUDER_AGGRO` px away and chase up to `INTRUDER_LEASH` from their post,
+leaving and re-entering through the gate (`_cross_palisade`, now used by defenders
+too); archers shoot from the wall. The nearer of an intruder and a player villager
+is fought first.

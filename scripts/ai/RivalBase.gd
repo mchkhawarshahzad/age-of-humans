@@ -1354,7 +1354,11 @@ func _tell_gate(anchor: Vector2) -> void:
 		out = Vector2(signf(out.x), 0.0) if absf(out.x) >= absf(out.y) else Vector2(0.0, signf(out.y))
 		inner = spot - out * 30.0
 		outer = spot + out * 30.0
-	for id: int in crew:
+	var everyone: Array[int] = crew.duplicate()
+	for member: Dictionary in garrison:
+		if String(member["role"]) == "defender":
+			everyone.append(int(member["unit"]))
+	for id: int in everyone:
 		var unit: Raider = military_system.get_enemy(id)
 		if unit != null:
 			unit.wall_centre = anchor

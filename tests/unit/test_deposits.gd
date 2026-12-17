@@ -1635,3 +1635,45 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.restore_state(SaveSerializer.pack(br_state)), "a game with border raiders loads")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Defenders fight off border raiders of another lord.
+	session.start_rival_game(5151, 1, 2)
+	var df_council: RivalCouncil = session.rival_council
+	for df_day: int in range(50):
+		df_council.on_day_passed()
+	var df_b: RivalLord = df_council.lords[1]
+	var df_a: RivalLord = df_council.lords[0]
+	var df_defender: Raider = null
+	for df_member: Dictionary in df_b.base.garrison:
+		if String(df_member["role"]) == "defender":
+			df_defender = session.military_system.get_enemy(int(df_member["unit"]))
+			if df_defender != null:
+				break
+	a.check(df_defender != null, "the victim has a defender")
+	if df_defender != null:
+		var df_ms: MilitarySystem = session.military_system
+		var df_spot: Vector2 = df_defender.position + Vector2(90, 0)
+		var df_foe_id: int = df_ms.spawn_raider(df_spot, -1, -1.0, "raider")
+		var df_foe: Raider = df_ms.get_enemy(df_foe_id)
+		var df_target: Array[int] = df_b.outlying_ids()
+		if df_target.is_empty():
+			df_target = [df_b.fort_id]
+		df_foe.strike_ids = df_target.duplicate()
+		df_foe.strike_from = df_a.fort_position
+		var df_friend_id: int = df_ms.spawn_raider(df_defender.position + Vector2(-90, 0), -1, -1.0, "raider")
+		var df_friend: Raider = df_ms.get_enemy(df_friend_id)
+		df_friend.strike_ids = df_target.duplicate()
+		df_friend.strike_from = df_b.fort_position
+		var df_friend_hp: float = df_friend.health
+		var df_dead: bool = false
+		for df_tick: int in range(300):
+			session.navigation._requests_in_window = 0
+			df_ms.on_simulation_tick(0.1)
+			if df_ms.get_enemy(df_foe_id) == null:
+				df_dead = true
+				break
+		a.check(df_dead, "the defenders kill the other lord's raider")
+		var df_friend_after: Raider = df_ms.get_enemy(df_friend_id)
+		a.check(df_friend_after != null and df_friend_after.health >= df_friend_hp, "but leave their own lord's raiders alone")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

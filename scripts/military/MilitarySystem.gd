@@ -766,6 +766,11 @@ func _tick_enemies(step: float) -> void:
 
 const STRIKE_DAMAGE: float = 12.0
 const STRIKE_REACH: float = 40.0
+## Defenders turn out against border raiders this far away, and chase them this far from their post.
+const INTRUDER_AGGRO: float = 380.0
+const INTRUDER_LEASH: float = 560.0
+## Garrison units this close to a raider's home fort are its comrades.
+const BORDER_FRIEND_RADIUS: float = 900.0
 
 
 ## A border raider of one lord burning another lord's outlying farms and woodcutters.
@@ -908,7 +913,7 @@ const PALISADE_HALF: float = 320.0
 
 ## Peasants on one side of the palisade bound for the other go through the gate:
 ## walk to the near side, then step straight across. True while handled here.
-func _cross_palisade(unit: Raider, goal: Vector2, step: float) -> bool:
+func _cross_palisade(unit: Raider, goal: Vector2, step: float, speed: float = PEASANT_SPEED) -> bool:
 	if not is_finite(unit.gate_inner.x) or not is_finite(unit.wall_centre.x):
 		return false
 	var here_out: bool = _outside_palisade(unit.position, unit.wall_centre)
@@ -919,9 +924,9 @@ func _cross_palisade(unit: Raider, goal: Vector2, step: float) -> bool:
 	# On the gate line already: keep going. Otherwise walk up to the near side first.
 	var on_line: Vector2 = Geometry2D.get_closest_point_to_segment(unit.position, near, far)
 	if unit.position.distance_to(on_line) > 10.0:
-		_walk_toward(unit, near, PEASANT_SPEED, step)
+		_walk_toward(unit, near, speed, step)
 		return true
-	unit.position = unit.position.move_toward(far, PEASANT_SPEED * step)
+	unit.position = unit.position.move_toward(far, speed * step)
 	return true
 
 
@@ -997,8 +1002,22 @@ func _tick_garrison(enemy_id: int, unit: Raider, step: float) -> void:
 	var victim: Villager = population_manager.get_villager_node(victim_id) if victim_id >= 0 else null
 	if victim != null and not archer and victim.global_position.distance_to(unit.home) > (SALLY_LEASH if sallying else DEFENDER_LEASH):
 		victim = null
+	# Border raiders of another lord come first when they are nearer than the player's men.
+	var intruder: Raider = _nearest_intruder(unit, maxf(aggro, INTRUDER_AGGRO))
+	if intruder != null and not archer and intruder.position.distance_to(unit.home) > INTRUDER_LEASH:
+		intruder = null
+	if intruder != null and (victim == null or intruder.position.distance_to(unit.position) < victim.global_position.distance_to(unit.position)):
+		var to_intruder: Vector2 = intruder.position - unit.position
+		if archer or to_intruder.length() <= DEFENDER_RANGE:
+			if cooldown <= 0.0:
+				_enemy_cooldowns[enemy_id] = WALL_ARCHER_COOLDOWN if archer else DEFENDER_COOLDOWN
+				attack_performed.emit("raider", enemy_id, intruder.position)
+				damage_enemy(intruder.id, WALL_ARCHER_DAMAGE if archer else DEFENDER_DAMAGE)
+		elif not _cross_palisade(unit, intruder.position, step, DEFENDER_SPEED):
+			_walk_toward(unit, intruder.position, DEFENDER_SPEED, step)
+		return
 	if victim == null:
-		if not archer and unit.position.distance_to(unit.home) > 6.0:
+		if not archer and unit.position.distance_to(unit.home) > 6.0 and not _cross_palisade(unit, unit.home, step, DEFENDER_SPEED):
 			_walk_toward(unit, unit.home, DEFENDER_SPEED, step)
 		return
 	var to_victim: Vector2 = victim.global_position - unit.position
@@ -1012,6 +1031,24 @@ func _tick_garrison(enemy_id: int, unit: Raider, step: float) -> void:
 				damage_villager(victim_id, WALL_ARCHER_DAMAGE if archer else DEFENDER_DAMAGE)
 		return
 	_walk_toward(unit, victim.global_position, DEFENDER_SPEED, step)
+
+
+## The nearest border raider within `radius` that was sent by a different lord than
+## the garrison unit serves (its home is far from where the raider set out).
+func _nearest_intruder(unit: Raider, radius: float) -> Raider:
+	var best: Raider = null
+	var best_distance: float = radius
+	for other: Variant in enemies.values():
+		var raider: Raider = other as Raider
+		if raider == null or raider.strike_ids.is_empty():
+			continue
+		if unit.home.distance_to(raider.strike_from) < BORDER_FRIEND_RADIUS:
+			continue
+		var distance: float = raider.position.distance_to(unit.position)
+		if distance < best_distance:
+			best_distance = distance
+			best = raider
+	return best
 
 
 ## Rams and catapults roll on the nearest building and batter it. A ram has to
@@ -1199,7 +1236,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
-					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y,
 				}
 			)
 	var archer_ids: Array = []
@@ -1248,6 +1285,7 @@ func restore(state: Dictionary) -> bool:
 			restored.home = Vector2(float(entry["hx"]), float(entry["hy"]))
 			restored.on_wall = bool(entry.get("wall", false))
 			restored.perch = float(entry.get("ph", 3.3))
+			restored.strike_from = Vector2(float(entry.get("sfx", 0.0)), float(entry.get("sfy", 0.0)))
 			var saved_strike: Variant = entry.get("sk", [])
 			if typeof(saved_strike) == TYPE_ARRAY:
 				for strike_value: Variant in saved_strike:

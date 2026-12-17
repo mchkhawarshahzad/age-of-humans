@@ -244,6 +244,7 @@ func launch_border_raid(targets: Array[int], victim_name: String) -> Array[int]:
 		var unit: Raider = military_system.get_enemy(id)
 		if unit != null:
 			unit.strike_ids = targets.duplicate()
+			unit.strike_from = fort_position
 	strength = maxf(1.0, strength - float(count) * 0.4)
 	border_raids += 1
 	EventBus.notify("%s's raiders are burning %s's outlying farms!" % [lord_name(), victim_name], GameEnums.NotificationKind.WARNING)
