@@ -1956,13 +1956,24 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			if gl_profession != "woodcutter":
 				break
 		(gl_rig["root"] as Node).free()
-	var gl_soldier: Dictionary = Models3D.build_person("soldier", 3)
-	a.check(not gl_soldier.has("pilot"), "soldiers keep their own character")
-	(gl_soldier["root"] as Node).free()
+	for gl_armed: String in ["soldier", "archer"]:
+		var gl_soldier: Dictionary = Models3D.build_person(gl_armed, 3)
+		a.check(gl_soldier.has("pilot") and not gl_soldier.has("attach"), "%s uses an authored character with its weapons built in" % gl_armed)
+		(gl_soldier["root"] as Node).free()
+	var gl_raider: Dictionary = Models3D.build_person("raider", 3)
+	a.check(not gl_raider.has("pilot"), "raiders keep the Quaternius character")
+	(gl_raider["root"] as Node).free()
+	var gl_female: int = 0
+	for gl_seed: int in range(12):
+		var gl_baker: Dictionary = Models3D.build_person("baker", gl_seed)
+		if gl_baker.has("pilot") and abs(gl_seed) % 3 == 0:
+			gl_female += 1
+		(gl_baker["root"] as Node).free()
+	a.check(gl_female == 4, "every third generic villager uses the female model")
 	# Clip words resolve the authored clips (no fallback to the first clip).
 	var gl_check: Dictionary = Models3D.build_person("woodcutter", 5)
 	var gl_view := World3DView.new()
-	for gl_pair: Array in [["chop", "chop"], ["mine", "mine"], ["build", "build"], ["gather", "gather"], ["attack", "attack"], ["walk", "walk"], ["run", "run"], ["idle", "idle"], ["death", "death"]]:
+	for gl_pair: Array in [["chop", "chop"], ["mine", "mine"], ["build", "build"], ["gather", "gather"], ["attack", "attack"], ["shoot", "shoot"], ["walk", "walk"], ["run", "run"], ["idle", "idle"], ["death", "death"]]:
 		gl_check["clip"] = ""
 		gl_view._play_clip(gl_check, String(gl_pair[0]))
 		var gl_now: String = (gl_check["anim"] as AnimationPlayer).current_animation

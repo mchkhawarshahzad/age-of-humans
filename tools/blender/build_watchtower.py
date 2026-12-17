@@ -8,8 +8,8 @@ from aoh_common import *  # noqa: E402,F403
 reset_scene()
 os.makedirs(OUT_DIR, exist_ok=True)
 png = os.path.join(OUT_DIR, "aoh_palette.png")
-write_palette_png(png)
-mat = make_material(png)
+
+mat = make_material()
 b = Builder("watchtower")
 
 BASE_H = 3.0            # stone shaft height

@@ -15,40 +15,42 @@ godot4 --headless --import --path .
 
 | Script | Output | Notes |
 |---|---|---|
-| `aoh_common.py` | shared | palette texture, flat-shaded primitives, UV-to-palette, exporter wrapper |
-| `build_house_wooden.py` | `house_wooden.glb` | 2x2 cells (4x4 m), 1924 triangles, 1 material |
-| `build_watchtower.py` | `watchtower.glb` | 2x2 cells, 1582 triangles, 1 material |
-| `build_villager.py` | `villager_pilot.glb` | 16 bones, 1848 triangles, 10 clips |
+| `aoh_common.py` | shared | primitives, per-face surface + vertex-colour tint, baked ambient occlusion, box-projected UVs, glTF export |
+| `aoh_materials.py` | `aoh_tex/*.png` | procedural tileable albedo (greyscale detail) + normal maps: planks, timber, stone, plaster, shingle, tile, thatch, cloth, leather, metal, chain mail, skin, hair, soil |
+| `aoh_rig.py` | shared | 16-bone rig and the 11 clips |
+| `build_house_wooden.py`, `build_watchtower.py` | `<id>.gltf` + `.bin` | 2x2 cells (4 x 4 m) |
+| `build_characters.py` | `villager_male`, `villager_female`, `farmer`, `woodcutter`, `miner`, `builder`, `soldier`, `spearman`, `archer`, `knight` | weapons and armour are part of the mesh, bound to bones |
+| `install_models.py` | copies to `assets/models/` | maps names to the ids `Models3D.authored()` looks up |
+
+Output is `.gltf` + `.bin` with textures in `aoh_tex/` shared by every model (a `.glb` would embed a copy
+of each texture per model). Godot does not notice a changed `.bin` beside an unchanged `.gltf`, so delete
+the `.gltf.import` files before re-importing after a rebuild (`install_models.py` does it for the installed copies).
+
+## Look
+Colour comes from the vertex colour (palette name of each solid, with a small per-solid jitter and
+baked ambient occlusion); surface detail comes from the texture and normal map of the face's
+material (`SURFACE` / `CHARACTER_SURFACE` in `aoh_common.py`). One draw call per material, 5-7 per model.
+The meshes are still low-poly (about 2000 triangles); this is a textured, semi-realistic style, not
+photorealism.
 
 ## Conventions (same as `assets/ART_GUIDE.md`)
-* Metres, origin at the ground centre of the footprint, front towards Godot +Z
-  (Blender -Y), people about 1.8 m tall with feet on the origin.
-* One material for everything: `aoh_palette.png`, an 8x4 grid of 16 px colour
-  cells. Every face is UV-mapped to the centre of its cell, so a model is one draw
-  call per surface and colours are changed by editing `PALETTE` in `aoh_common.py`.
-* Flat shading, no collision shapes (the game uses grid footprints).
+* Metres, origin at the ground centre of the footprint, front towards Godot +Z (Blender -Y), people
+  about 1.8 m tall with feet on the origin.
+* No collision shapes (the game uses grid footprints).
 
 ## Villager rig and clips
-Bones: `hips spine chest head`, and per side `upper_arm forearm hand thigh shin foot`
-(`.L` / `.R`). Clips (24 fps): `idle walk run gather chop mine build defend` (loop)
-and `attack death` (play once). Godot imports them without loop flags, so the
-game (or `PilotShowcase`) must set `loop_mode`, as `Models3D.play_any` already does.
-
-Not yet wired into the game: `World3DView.CLIP_WORDS` looks for `slash`/`punch`
-for work and attack. The pilot has `chop`, `mine`, `build`, `attack`, so a few
-entries must be added before the pilot villager replaces the Quaternius one.
-
-## Checking the result
-* `scenes/pilot/PilotShowcase.tscn` (F6 in the editor): each pilot asset beside
-  the game asset it would replace, plus all villager clips.
-* `tools/pilot_contact_sheet.gd`: side-view sheet of every clip at 8 times.
-* `tools/pilot_benchmark.gd`: draw calls, objects and primitives per asset.
+Bones: `hips spine chest head`, and per side `upper_arm forearm hand thigh shin foot` (`.L` / `.R`).
+Clips (24 fps): `idle walk run gather chop mine build defend` (loop) and `attack shoot death` (once).
+Godot imports them without loop flags; `Models3D.play_any` sets the loop mode.
 
 ## In the game
-`tools/blender/install_models.sh` copies the three models to `assets/models/house.glb`,
-`tower.glb` and `villager.glb`, where `Models3D.authored()` loads them in place of the
-procedural stand-ins (see `assets/ART_GUIDE.md`, "3D models"). The authored villager is used for
-every civilian profession (soldiers, archers and raiders keep the Quaternius character) and is
-tinted per profession; `Models3D._apply_pilot_person` attaches the hammer, axe and pick to `hand.R`,
-and `World3DView._pose_skinned` picks the `chop`, `mine`, `build`, `gather` and `attack` clips.
-To go back to the old look, delete those three files.
+`python3 tools/blender/install_models.py` installs the models; `Models3D._apply_pilot_person` uses them
+(civilians by profession, soldiers and archers with weapons built in; rival raiders keep the Quaternius
+character) and `World3DView._pose_skinned` picks the clip. Delete the installed files in `assets/models/` to
+return to the earlier look.
+
+## Checking the result
+* `scenes/pilot/PilotShowcase.tscn` (F6): pilot assets beside the game's.
+* `tools/pilot_lineup.gd`: front-view lineup of every character (any clip and time).
+* `tools/pilot_contact_sheet.gd`: side-view sheet of every clip.
+* `tools/pilot_benchmark.gd`: draw calls, objects and primitives per asset.

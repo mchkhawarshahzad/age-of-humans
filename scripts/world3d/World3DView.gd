@@ -1388,7 +1388,7 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 	var wanted: String = "idle"
 	var pilot: bool = rig.has("pilot")
 	if int(rig.get("attack_frame", -10)) >= Engine.get_process_frames() - 3:
-		wanted = "attack" if pilot else ("punch" if String(rig.get("profession", "")) == "archer" else "slash")
+		wanted = ("shoot" if String(rig.get("profession", "")) == "archer" else "attack") if pilot else ("punch" if String(rig.get("profession", "")) == "archer" else "slash")
 	elif moving:
 		wanted = "run" if velocity.length() > 135.0 else "walk"
 	elif working:
@@ -1440,7 +1440,7 @@ func _work_effects(rig: Dictionary, root: Node3D, tool_name: String, player: Ani
 
 const CLIP_WORDS: Dictionary = {
 	"idle": ["idle"], "walk": ["walk"], "run": ["run"], "slash": ["slash", "punch"], "punch": ["punch"],
-	"death": ["death"], "attack": ["attack", "slash"], "chop": ["chop", "slash"], "mine": ["mine", "slash"],
+	"death": ["death"], "attack": ["attack", "slash"], "shoot": ["shoot", "punch"], "chop": ["chop", "slash"], "mine": ["mine", "slash"],
 	"build": ["build", "punch"], "gather": ["gather", "punch"],
 }
 

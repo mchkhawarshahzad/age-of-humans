@@ -32,7 +32,7 @@ func _init() -> void:
 	sun.rotation_degrees = Vector3(-30, -20, 0)
 	sun.light_energy = 0.6
 	root.add_child(sun)
-	var scene: PackedScene = load("res://assets/models_pilot/villager_pilot.glb") as PackedScene
+	var scene: PackedScene = load("res://assets/models_pilot/villager_male.glb") as PackedScene
 	for row: int in range(5):
 		var clip: String = CLIPS[_part * 5 + row]
 		for col: int in range(COLUMNS):

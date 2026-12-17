@@ -82,23 +82,23 @@ func _build_models() -> void:
 	old_root.position = Vector3(-4.0, 0.0, 0.0)
 	add_child(old_root)
 	_label("current: house (kit)", Vector3(-4.0, 5.2, 0.0))
-	var house: Node3D = _load("house_wooden.glb")
+	var house: Node3D = _load("house_wooden.gltf")
 	house.position = Vector3(4.0, 0.0, 0.0)
 	add_child(house)
-	_label("pilot: house_wooden.glb", Vector3(4.0, 5.2, 0.0))
+	_label("pilot: house_wooden.gltf", Vector3(4.0, 5.2, 0.0))
 	# Towers.
 	var old_tower: Dictionary = Models3D.build_rival_structure("tower")
 	var old_tower_root: Node3D = old_tower.get("root") as Node3D
 	old_tower_root.position = Vector3(-4.0, 0.0, -12.0)
 	add_child(old_tower_root)
 	_label("current: tower", Vector3(-4.0, 8.2, -12.0))
-	var tower: Node3D = _load("watchtower.glb")
+	var tower: Node3D = _load("watchtower.gltf")
 	tower.position = Vector3(4.0, 0.0, -12.0)
 	add_child(tower)
-	_label("pilot: watchtower.glb", Vector3(4.0, 8.2, -12.0))
+	_label("pilot: watchtower.gltf", Vector3(4.0, 8.2, -12.0))
 	# Villager clips: one pilot villager per clip.
 	for i: int in range(CLIPS.size()):
-		var villager: Node3D = _load("villager_pilot.glb")
+		var villager: Node3D = _load("villager_male.gltf")
 		villager.position = Vector3(-9.0 + float(i) * 2.0, 0.0, 12.0)
 		add_child(villager)
 		var player: AnimationPlayer = villager.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -116,7 +116,7 @@ func _build_models() -> void:
 		add_child(old_model)
 		Models3D.play_any(old_model, ["idle"])
 		_label("current villager", Vector3(-4.0, 2.3, 20.0))
-	var pilot_person: Node3D = _load("villager_pilot.glb")
+	var pilot_person: Node3D = _load("villager_male.gltf")
 	pilot_person.position = Vector3(-2.0, 0.0, 20.0)
 	add_child(pilot_person)
 	_label("pilot villager", Vector3(-2.0, 2.3, 20.0))

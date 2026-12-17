@@ -8,8 +8,8 @@ from aoh_common import *  # noqa: E402,F403
 reset_scene()
 os.makedirs(OUT_DIR, exist_ok=True)
 png = os.path.join(OUT_DIR, "aoh_palette.png")
-write_palette_png(png)
-mat = make_material(png)
+
+mat = make_material()
 b = Builder("house_wooden")
 
 WALL_X, WALL_Y = 3.3, 3.1          # wall block

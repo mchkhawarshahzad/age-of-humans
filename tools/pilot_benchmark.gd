@@ -34,12 +34,12 @@ func _init() -> void:
 		["tower (game)", func() -> Node3D: return Models3D.build_rival_structure("tower")["root"]],
 		["watchtower.glb (pilot)", func() -> Node3D: return _glb("watchtower")],
 		["villager (game, Male_Casual)", func() -> Node3D: return Models3D.build_skinned("Male_Casual", Color.WHITE, 0.0)["model"]],
-		["villager_pilot.glb (pilot)", func() -> Node3D: return _glb("villager_pilot")],
+		["villager_male.glb (pilot)", func() -> Node3D: return _glb("villager_male")],
 	]
 
 
 func _glb(name: String) -> Node3D:
-	return (load("res://assets/models_pilot/%s.glb" % name) as PackedScene).instantiate() as Node3D
+	return (load("res://assets/models_pilot/%s.gltf" % name) as PackedScene).instantiate() as Node3D
 
 
 func _process(_delta: float) -> bool:

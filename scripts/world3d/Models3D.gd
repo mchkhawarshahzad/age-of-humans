@@ -251,6 +251,13 @@ static func authored(id: String) -> Node3D:
 	return null
 
 
+static func authored_exists(id: String) -> bool:
+	for extension: String in MODEL_EXTENSIONS:
+		if ResourceLoader.exists("res://assets/models/%s.%s" % [id, extension]):
+			return true
+	return false
+
+
 ## Mesh (with its own materials) of the first mesh inside an authored model, or
 ## null. Used for trees, rocks and tufts, which are drawn as MultiMesh batches.
 static func authored_mesh(ids: Array) -> Mesh:
@@ -804,7 +811,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	rig["body"] = body
 	rig["sack"] = sack
 	rig["ring"] = ring
-	if not _apply_pilot_person(rig, profession) and not _apply_skinned_person(rig, profession, seed_value):
+	if not _apply_pilot_person(rig, profession, seed_value) and not _apply_skinned_person(rig, profession, seed_value):
 		_apply_authored_person(rig, profession)
 	return rig
 
@@ -1068,20 +1075,31 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 	rig["attach"] = attach
 
 
-## Tinted copies of the pilot villager's palette material, one per profession.
-static var _pilot_materials: Dictionary = {}
-const PILOT_TINT: float = 0.3
-## Professions that keep the Quaternius character (they carry weapons).
-const PILOT_EXCLUDED: Array[String] = ["soldier", "archer", "raider"]
+## Authored character file (assets/models/<id>.glb, built by tools/blender) per profession.
+## Anything not listed uses the generic villager (male, or female for every third seed).
+const PILOT_FILES: Dictionary = {
+	"woodcutter": "villager_woodcutter", "builder": "villager_builder", "farmer": "villager_farmer",
+	"stone_miner": "villager_miner", "iron_miner": "villager_miner", "gold_miner": "villager_miner",
+	"soldier": "soldier", "archer": "archer",
+}
+## Characters whose weapons are part of the model: no hand tools are attached.
+const PILOT_ARMED: Array[String] = ["soldier", "archer"]
+## Professions that keep the Quaternius character (rival raiders).
+const PILOT_EXCLUDED: Array[String] = ["raider"]
 
 
-## Authored villager `assets/models/villager.glb` (built by tools/blender): a rigged
-## figure with idle, walk, run, gather, chop, mine, build, attack, defend and death clips
-## and a `hand.R` bone for tools. Used for civilians when the file is present.
-static func _apply_pilot_person(rig: Dictionary, profession: String) -> bool:
+## Authored characters (rigged, with idle, walk, run, gather, chop, mine, build, attack,
+## shoot, defend and death clips and a `hand.R` bone). Used when the files are present.
+static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value: int) -> bool:
 	if PILOT_EXCLUDED.has(profession):
 		return false
-	var model: Node3D = authored("villager")
+	var model: Node3D = null
+	if PILOT_FILES.has(profession):
+		model = authored(String(PILOT_FILES[profession]))
+	if model == null:
+		model = authored("villager_female") if abs(seed_value) % 3 == 0 and authored_exists("villager_female") else null
+		if model == null:
+			model = authored("villager")
 	if model == null:
 		return false
 	var skeleton: Skeleton3D = null
@@ -1091,19 +1109,6 @@ static func _apply_pilot_person(rig: Dictionary, profession: String) -> bool:
 	if skeleton == null or player == null or skeleton.find_bone("hand.R") < 0:
 		model.free()
 		return false
-	if not _pilot_materials.has(profession):
-		var tinted: Material = null
-		for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
-			var base: Material = (mesh_node as MeshInstance3D).mesh.surface_get_material(0)
-			if base is StandardMaterial3D:
-				var copy: StandardMaterial3D = (base as StandardMaterial3D).duplicate() as StandardMaterial3D
-				copy.albedo_color = Color.WHITE.lerp(Color(String(COATS.get(profession, "#6b7892"))).lightened(0.35), PILOT_TINT)
-				tinted = copy
-		_pilot_materials[profession] = tinted
-	var material: Material = _pilot_materials[profession] as Material
-	if material != null:
-		for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
-			(mesh_node as MeshInstance3D).material_override = material
 	var body: Node3D = rig["body"] as Node3D
 	for child: Node in body.get_children():
 		if child != rig["sack"]:
@@ -1114,7 +1119,8 @@ static func _apply_pilot_person(rig: Dictionary, profession: String) -> bool:
 	rig["anim"] = player
 	rig["skeleton"] = skeleton
 	rig["clip"] = ""
-	_attach_hand_tools(rig, skeleton, "hand.R", Vector3.DOWN, Vector3(0, 0.06, 0))
+	if not PILOT_ARMED.has(profession):
+		_attach_hand_tools(rig, skeleton, "hand.R", Vector3.DOWN, Vector3(0, 0.06, 0))
 	return true
 
 
