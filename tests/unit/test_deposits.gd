@@ -1815,3 +1815,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(sh_council.share_maps(), 0, "nothing new to share the second time")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Rival lords trade resources.
+	session.start_rival_game(5151, 1, 2)
+	var tr_council: RivalCouncil = session.rival_council
+	var tr_a: RivalLord = tr_council.lords[0]
+	var tr_b: RivalLord = tr_council.lords[1]
+	tr_a.base.stock["wood"] = 300.0
+	tr_b.base.stock["wood"] = 10.0
+	tr_a.base.stock["stone"] = 20.0
+	tr_b.base.stock["stone"] = 20.0
+	tr_a.base.stock["food"] = 90.0
+	tr_b.base.stock["food"] = 90.0
+	var tr_total_before: float = float(tr_a.base.stock["wood"]) + float(tr_b.base.stock["wood"])
+	a.equal(tr_council.trade_resources(), 1, "one shipment: A's wood to B")
+	a.check(float(tr_b.base.stock["wood"]) > 10.0 and float(tr_a.base.stock["wood"]) < 300.0, "wood moved from the rich lord to the poor one")
+	a.check(float(tr_a.base.stock["wood"]) + float(tr_b.base.stock["wood"]) < tr_total_before, "some is lost on the road")
+	a.check(float(tr_a.base.stock["wood"]) >= RivalCouncil.TRADE_KEEP, "the giver keeps a reserve")
+	a.equal(tr_council.trade_resources(), 0, "no more trade once nobody is short")
+	tr_a.base.stock["wood"] = 100.0
+	tr_b.base.stock["wood"] = 5.0
+	a.equal(tr_council.trade_resources(), 0, "a lord without a surplus sends nothing")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

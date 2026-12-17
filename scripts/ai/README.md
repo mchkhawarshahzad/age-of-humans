@@ -260,3 +260,11 @@ Each day `RivalCouncil.share_maps()` merges every living lord's explored cells i
 others' (`FogOfWar.merge_explored`), so one lord's scouts reveal ground for all and a
 lord whose ally found the keep learns it (`knows_keep`, with a warning). Only explored
 ground is shared, not what is in sight.
+
+### Trade between lords
+
+Each day `RivalCouncil.trade_resources()` moves wood, stone or food from the lord with
+the biggest surplus (above `TRADE_SURPLUS_ABOVE`) to any lord short of it (below
+`TRADE_SHORT_BELOW`): up to `TRADE_MAX` per shipment, the giver keeps `TRADE_KEEP`, and
+`TRADE_TOLL` (10%) is lost on the road. It needs two living lords. Shipments are instant
+and announced as an info message; there are no caravan units.

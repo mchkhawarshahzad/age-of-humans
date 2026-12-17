@@ -17,6 +17,13 @@ var ending_system: EndingSystem = null
 var days: int = 0
 var joint_offensives: int = 0
 var maps_shared: int = 0
+var trades: int = 0
+const TRADE_SHORT_BELOW: float = 40.0
+const TRADE_SURPLUS_ABOVE: float = 140.0
+const TRADE_KEEP: float = 100.0
+const TRADE_MAX: float = 60.0
+## Share of a shipment lost on the road.
+const TRADE_TOLL: float = 0.1
 
 
 func setup(military: MilitarySystem, ending: EndingSystem) -> void:
@@ -113,6 +120,7 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	for lord: RivalLord in lords:
 		lord.on_day_passed()
 	share_maps()
+	trade_resources()
 	if active_count() < 2:
 		return
 	days += 1
@@ -142,6 +150,37 @@ func share_maps() -> int:
 			EventBus.notify("%s learns where your keep lies from the other lords." % receiver.lord_name(), GameEnums.NotificationKind.WARNING)
 	maps_shared += 1
 	return learned
+
+
+## Lords with a surplus of wood, stone or food send some to a lord that is short of it
+## (a tenth is lost on the road). Returns how many shipments were made.
+func trade_resources() -> int:
+	var living: Array[RivalLord] = []
+	for lord: RivalLord in lords:
+		if lord.active and lord.fort_alive():
+			living.append(lord)
+	if living.size() < 2:
+		return 0
+	var shipments: int = 0
+	for resource: String in ["wood", "stone", "food"]:
+		for needy: RivalLord in living:
+			if float(needy.base.stock[resource]) >= TRADE_SHORT_BELOW:
+				continue
+			var best: RivalLord = null
+			for giver: RivalLord in living:
+				if giver == needy:
+					continue
+				if float(giver.base.stock[resource]) > TRADE_SURPLUS_ABOVE and (best == null or float(giver.base.stock[resource]) > float(best.base.stock[resource])):
+					best = giver
+			if best == null:
+				continue
+			var amount: float = minf(TRADE_MAX, float(best.base.stock[resource]) - TRADE_KEEP)
+			best.base.stock[resource] = float(best.base.stock[resource]) - amount
+			needy.base.stock[resource] = float(needy.base.stock[resource]) + amount * (1.0 - TRADE_TOLL)
+			shipments += 1
+			trades += 1
+			EventBus.notify("%s sends %d %s to %s." % [best.lord_name(), int(amount), resource, needy.lord_name()], GameEnums.NotificationKind.INFO)
+	return shipments
 
 
 ## The strongest idle lord sends raiders at a neighbour's outlying farms. True if launched.
