@@ -167,6 +167,7 @@ static func weapon(
 	if not centered:
 		var down: Vector3 = -head_direction.normalized()
 		handle = middle + down * (turned.size[turned.size.max_axis_index()] * 0.5)
+	_merge_flat_surfaces(model)
 	return _wrap(model, Transform3D(rotation.scaled(Vector3.ONE * factor), grip - handle * factor))
 
 
@@ -194,6 +195,7 @@ static func flat_prop(id: String, size: float, centre: Vector3) -> Node3D:
 	var turned: AABB = _bounds(vertices, rotation)
 	var factor: float = size / maxf(0.001, maxf(turned.size.x, turned.size.y))
 	var middle: Vector3 = turned.position + turned.size * 0.5
+	_merge_flat_surfaces(model)
 	return _wrap(model, Transform3D(rotation.scaled(Vector3.ONE * factor), centre - middle * factor))
 
 
@@ -858,32 +860,147 @@ static func build_skinned(variant: String, tint: Color, tint_strength: float) ->
 	var centre := Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5)
 	var fit := Transform3D(Basis(Vector3.UP, yaw) * Basis.IDENTITY.scaled(Vector3.ONE * factor), Basis(Vector3.UP, yaw) * (-centre * factor))
 	var holder: Node3D = _wrap(model, fit)
-	if tint_strength > 0.0:
-		# A material_overlay would draw every surface a second time (twice the
-		# draw calls per person). Tinted copies of the surface materials are
-		# shared by everyone with the same variant and tint instead.
-		var factor_tint: Color = Color.WHITE.lerp(tint, tint_strength)
-		for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
-			var instance: MeshInstance3D = mesh_node as MeshInstance3D
-			if instance.mesh == null:
-				continue
-			for surface: int in range(instance.mesh.get_surface_count()):
-				var base: Material = instance.get_active_material(surface)
-				if base is BaseMaterial3D:
-					instance.set_surface_override_material(surface, _tinted_material(base as BaseMaterial3D, factor_tint))
+	# One surface per character: the surface colours (flat albedo, no textures)
+	# are baked into vertex colours, tinted by profession, and every body part
+	# is merged into a single skinned surface (one draw call instead of 5-9).
+	var variant_key: String = "%s|%s|%.2f" % [variant, tint.to_html(), tint_strength]
+	for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var instance: MeshInstance3D = mesh_node as MeshInstance3D
+		if instance.mesh == null:
+			continue
+		var merged: Mesh = _merged_character(instance.mesh, variant_key + "|" + String(instance.name), tint, tint_strength)
+		if merged != null:
+			instance.mesh = merged
 	return {"model": holder, "player": _find_animation_player(model), "skeleton": skeleton, "factor": factor}
 
 
-static var _tinted: Dictionary = {}
+static var _character_material: StandardMaterial3D = null
+static var _flat_cache: Dictionary = {}
 
 
-static func _tinted_material(base: BaseMaterial3D, tint: Color) -> Material:
-	var key: String = "%d|%s" % [base.get_instance_id(), tint.to_html()]
-	if not _tinted.has(key):
-		var copy: BaseMaterial3D = base.duplicate() as BaseMaterial3D
-		copy.albedo_color = base.albedo_color * tint
-		_tinted[key] = copy
-	return _tinted[key] as Material
+## Props (axes, hammers, shields) come with one surface per colour. Untextured
+## ones are merged into a single vertex-coloured surface: one draw call each.
+static func _merge_flat_surfaces(model: Node) -> void:
+	var nodes: Array = model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		nodes.append(model)
+	for found: Node in nodes:
+		var instance: MeshInstance3D = found as MeshInstance3D
+		if instance.mesh == null or instance.mesh.get_surface_count() < 2:
+			continue
+		var key: int = instance.mesh.get_instance_id()
+		if not _flat_cache.has(key):
+			_flat_cache[key] = _flat_mesh(instance.mesh)
+		var merged: Mesh = _flat_cache[key] as Mesh
+		if merged != null:
+			instance.mesh = merged
+
+
+static func _flat_mesh(mesh: Mesh) -> Mesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for i: int in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(i)
+		var material: Material = mesh.surface_get_material(i)
+		if arrays[Mesh.ARRAY_INDEX] == null or arrays[Mesh.ARRAY_NORMAL] == null or not (material is BaseMaterial3D):
+			return null
+		var base: BaseMaterial3D = material as BaseMaterial3D
+		if base.albedo_texture != null or base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			return null
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var offset: int = vertices.size()
+		vertices.append_array(v)
+		normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		var painted := PackedColorArray()
+		painted.resize(v.size())
+		painted.fill(base.albedo_color)
+		colors.append_array(painted)
+		for index: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			indices.append(index + offset)
+	var result: Array = []
+	result.resize(Mesh.ARRAY_MAX)
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	result[Mesh.ARRAY_COLOR] = colors
+	result[Mesh.ARRAY_INDEX] = indices
+	if _flat_material == null:
+		_flat_material = StandardMaterial3D.new()
+		_flat_material.vertex_color_use_as_albedo = true
+		_flat_material.vertex_color_is_srgb = true
+		_flat_material.roughness = 0.7
+	var merged := ArrayMesh.new()
+	merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, result)
+	merged.surface_set_material(0, _flat_material)
+	return merged
+
+
+static var _flat_material: StandardMaterial3D = null
+
+
+## Merges all surfaces of a skinned character mesh into one, baking each
+## surface's flat albedo (blended towards `tint`) into vertex colours. Returns
+## null (keeping the original surfaces) for meshes that cannot be merged.
+static func _merged_character(mesh: Mesh, key: String, tint: Color, tint_strength: float) -> Mesh:
+	return cached("char_" + key, func() -> ArrayMesh:
+		var count: int = mesh.get_surface_count()
+		if count < 2:
+			return null
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var colors := PackedColorArray()
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var uvs := PackedVector2Array()
+		var indices := PackedInt32Array()
+		for i: int in range(count):
+			var arrays: Array = mesh.surface_get_arrays(i)
+			var material: Material = mesh.surface_get_material(i)
+			if arrays[Mesh.ARRAY_INDEX] == null or arrays[Mesh.ARRAY_BONES] == null or not (material is BaseMaterial3D):
+				return null
+			var base: BaseMaterial3D = material as BaseMaterial3D
+			if base.albedo_texture != null:
+				return null
+			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var offset: int = vertices.size()
+			vertices.append_array(v)
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			var colour: Color = base.albedo_color
+			if tint_strength > 0.0:
+				colour = colour.lerp(tint, tint_strength)
+			colour.a = 1.0
+			var painted := PackedColorArray()
+			painted.resize(v.size())
+			painted.fill(colour)
+			colors.append_array(painted)
+			bones.append_array(arrays[Mesh.ARRAY_BONES] as PackedInt32Array)
+			weights.append_array(arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array)
+			if arrays[Mesh.ARRAY_TEX_UV] != null:
+				uvs.append_array(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+			else:
+				uvs.resize(uvs.size() + v.size())
+			for index: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+				indices.append(index + offset)
+		var result: Array = []
+		result.resize(Mesh.ARRAY_MAX)
+		result[Mesh.ARRAY_VERTEX] = vertices
+		result[Mesh.ARRAY_NORMAL] = normals
+		result[Mesh.ARRAY_COLOR] = colors
+		result[Mesh.ARRAY_BONES] = bones
+		result[Mesh.ARRAY_WEIGHTS] = weights
+		result[Mesh.ARRAY_TEX_UV] = uvs
+		result[Mesh.ARRAY_INDEX] = indices
+		if _character_material == null:
+			_character_material = StandardMaterial3D.new()
+			_character_material.vertex_color_use_as_albedo = true
+			_character_material.vertex_color_is_srgb = true
+			_character_material.roughness = 0.85
+			_character_material.metallic = 0.0
+		var importer := ImporterMesh.new()
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, result, [], {}, _character_material)
+		importer.generate_lods(25.0, 60.0, [])
+		return importer.get_mesh())
 
 
 ## Swaps the procedural figure for a skinned, animated character when its

@@ -136,3 +136,34 @@ formation).
 
 Not done: ore deposits keep their existing look; map-generator forest shapes
 are still circular clusters (changing them would alter every seed's map).
+
+## Stage 5: buildings and units
+
+The brief proposes pre-rendering 3D models to 2D sprites. This game renders a
+true 3D scene, so that would add an asset pipeline and lose free camera
+rotation without addressing the measured cost. The cost was draw calls from
+multi-surface models, so those were merged instead:
+
+* **Characters:** the skinned people had 5-9 surfaces each (skin, eyes, hair,
+  shirt, pants, socks...), all flat colours. They are merged into one skinned
+  surface per character, with the colours (blended with the profession tint)
+  baked into vertex colours, and engine LODs regenerated. Meshes are cached per
+  variant and tint.
+* **Hand props** (axe 4 surfaces, hammer 4, shields...): untextured props are
+  merged into one vertex-coloured surface.
+
+The benchmark scene was extended with a built-up village (10 buildings placed;
+the scan is limited by free ground), so the "before" below differs from earlier
+tables. Same scene, before vs after this change:
+
+| 3D view | draw calls | primitives |
+|---|---|---|
+| overview | 1345 -> 749 (-44%) | 0.695 M -> 0.701 M |
+| close | 2222 -> 1045 (-53%) | 1.040 M -> 1.040 M |
+
+Triangle counts are unchanged; only the number of draw calls fell. Verified by
+screenshot (skin, hair, clothes and tools look as before). Slight loss: metal
+sheen on tools (merged props use one roughness).
+
+Not done: buildings themselves were not changed (not the dominant cost in this
+scene); sprite pre-rendering was deliberately not adopted.

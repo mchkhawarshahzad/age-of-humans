@@ -74,6 +74,21 @@ func _populate() -> void:
 	while _session.population_manager.get_population_count() < 60:
 		_session.population_manager.create_villager(-1, keep + Vector2(randf_range(-120, 120), randf_range(60, 200)))
 	_session.military_system.spawn_raid(10, 0.5, 2)
+	# A built-up village: finished buildings of many kinds around the keep.
+	var kinds: Array[String] = ["house", "house", "barracks", "granary", "tower", "house", "chapel", "market", "smithy", "house", "workshop", "bakery"]
+	var origin: Vector2i = _session.grid.world_to_cell(keep)
+	var placed: int = 0
+	for ring: int in range(5, 18, 3):
+		for dy: int in range(-ring, ring + 1, 4):
+			for dx: int in range(-ring, ring + 1, 4):
+				if placed >= 40 or maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var kind: String = kinds[placed % kinds.size()]
+				var cell: Vector2i = origin + Vector2i(dx, dy)
+				if _session.building_manager.get_definition(kind) != null and bool(_session.building_manager.validate_placement(kind, cell, 0).get("ok", false)):
+					_session.building_manager.add_building(kind, cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+					placed += 1
+	print("benchmark buildings placed: ", placed)
 
 
 func _next_phase() -> void:
