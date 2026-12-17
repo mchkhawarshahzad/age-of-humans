@@ -92,3 +92,24 @@ Still software-rendered; no real-GPU FPS.
   real hardware (needs a real-GPU measurement first).
 * Terrain, forest placement and the pre-rendered 2D sprite pipeline from the
   brief are not changed here.
+
+## Stage 3: terrain and water
+
+The 3D terrain was already a continuous shader surface (mask-driven coastline
+with noise warp, beach, lake depth, forest floor, snow); nothing is drawn per
+tile. This stage added the missing natural variation, all in
+`TerrainRenderer.gd` shaders (no new nodes, textures or draw calls):
+
+* **Soil variation:** broad lush / parched / bare-earth patches in three noise
+  scales, so open land no longer reads as one tint; bare soil never appears on
+  beaches.
+* **Wet sand:** a darker, glossier band above the waterline.
+* **Water:** the solid shoreline stripe became a drifting, broken foam line;
+  caustic light on the shallow bed; sky reflection towards grazing angles.
+
+Checked by screenshot (river, beach, forest). Draw calls are unchanged by
+design; the extra per-pixel noise cost is not measurable here (software
+renderer) and has not been measured on a real GPU.
+
+Not done: real height relief (hills are still flat; units and buildings assume
+y = 0), and a 2D-view equivalent (the game defaults to the 3D view).

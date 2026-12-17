@@ -64,13 +64,26 @@ void fragment() {
 	vec3 near_tex = texture(detail, p / near_size + vec2(0.37, 0.11)).rgb;
 	vec3 grain = clamp(mix(far_tex, near_tex, 0.5) * 2.0, 0.45, 1.55);
 	vec3 col = COLOR.rgb * mix(vec3(1.0), grain, strength);
+	// Soil variation: broad patches of lush, parched and bare ground so open
+	// land never reads as one flat tint. Kept subtle and low-frequency.
+	float lush = vnoise(p * 0.07 + vec2(11.0, 4.0)) * 0.6 + vnoise(p * 0.19) * 0.4;
+	float parched = smoothstep(0.52, 0.8, vnoise(p * 0.11 + vec2(3.0, 17.0)));
+	float bare = smoothstep(0.66, 0.82, vnoise(p * 0.33 + vec2(7.0, 2.0)) * 0.7 + vnoise(p * 1.4) * 0.3);
+	col *= mix(vec3(0.86, 0.95, 0.84), vec3(1.08, 1.06, 0.92), lush);
+	col = mix(col, col * vec3(1.22, 1.08, 0.7) + vec3(0.04, 0.02, 0.0), parched * 0.45);
+	vec3 soil = vec3(0.47, 0.36, 0.24) * (0.8 + 0.3 * vnoise(p * 6.0) + 0.15 * vnoise(p * 21.0));
+	float soil_amount = bare * 0.4 * (1.0 - smoothstep(0.1, 0.3, shore_w(p)));
 	// Beach: warm sand with fine grain and scattered pebbles, fading into grass.
 	float sand_mix = smoothstep(0.07, 0.2, w);
 	vec3 sand = vec3(0.90, 0.76, 0.52) * (0.9 + 0.18 * vnoise(p * 7.0) + 0.08 * vnoise(p * 23.0));
 	float pebble = smoothstep(0.8, 0.84, vnoise(p * 15.0)) * 0.45;
 	sand = mix(sand, vec3(0.55, 0.5, 0.45), pebble);
 	sand *= mix(1.0, 0.78, smoothstep(0.3, 0.5, w));
+	col = mix(col, soil, soil_amount);
 	col = mix(col, sand, sand_mix);
+	// Wet sand: a darker, glossier band just above the waterline.
+	float wet = smoothstep(0.17, 0.36, w) * (1.0 - smoothstep(0.36, 0.5, w));
+	col *= 1.0 - 0.28 * wet;
 	// Trodden yards and quarry rubble.
 	float yard = clamp(m.g, 0.0, 1.0) * (0.75 + 0.25 * vnoise(p * 4.0));
 	col = mix(col, vec3(0.55, 0.43, 0.29) * (0.85 + 0.25 * vnoise(p * 9.0)), yard * 0.85);
@@ -92,8 +105,8 @@ void fragment() {
 	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
 	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
 	ALBEDO = col;
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.05;
+	ROUGHNESS = mix(0.95, 0.45, wet * (1.0 - snow_cover));
+	SPECULAR = 0.05 + 0.2 * wet;
 }
 """
 
@@ -137,7 +150,16 @@ void fragment() {
 	float rim = 1.0 - smoothstep(0.0, 0.05 + 0.04 * lap, depth);
 	float ring = exp(-pow((depth - (0.09 + 0.06 * lap)) / 0.028, 2.0));
 	float sparkle = smoothstep(0.82, 1.0, sin(p.x * 11.0 + TIME * 2.3) * sin(p.y * 9.0 - TIME * 1.9));
-	col = mix(col, vec3(0.96, 0.99, 1.0), clamp(rim * 0.8 + ring * 0.45, 0.0, 1.0));
+	// Foam: a broken, drifting line along the shore instead of a solid stripe.
+	float breakup = smoothstep(0.3, 0.7, vnoise(p * 5.0 + vec2(TIME * 0.4, -TIME * 0.25)) * 0.65 + vnoise(p * 13.0 - vec2(TIME * 0.3, 0.0)) * 0.35);
+	float foam = clamp(rim * (0.35 + 0.65 * breakup) + ring * 0.5 * breakup, 0.0, 1.0);
+	// Light caustics on the shallow bed.
+	float caustic = pow(1.0 - abs(sin(p.x * 3.1 + TIME * 0.8 + 2.0 * vnoise(p * 1.7)) * sin(p.y * 2.7 - TIME * 0.7 + 2.0 * vnoise(p * 1.9 + 5.0))), 6.0);
+	col += vec3(0.16, 0.2, 0.14) * caustic * (1.0 - smoothstep(0.0, 0.3, depth));
+	// Sky reflection grows towards grazing angles.
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	col = mix(col, vec3(0.62, 0.78, 0.92), fres * 0.45);
+	col = mix(col, vec3(0.96, 0.99, 1.0), foam);
 	col += vec3(sparkle * 0.12 * t);
 	ALBEDO = col;
 	ALPHA = smoothstep(0.0, 0.05, depth) * mix(0.62, 0.96, smoothstep(0.0, 0.4, depth));
