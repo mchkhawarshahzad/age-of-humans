@@ -9,6 +9,12 @@ const FORT_RANGE_FROM_KEEP: float = 1900.0
 const ATTACK_INTERVAL_DAYS: Array[int] = [14, 11, 8]
 const INCOME_PER_DAY: Array[float] = [0.6, 0.9, 1.3]
 const MAX_ARMY: int = 20
+## A new lord has only its household guard; armies come from barracks and levies.
+const START_STRENGTH: float = 1.0
+## Extra days before the first attack (on top of the attack interval).
+const FIRST_ATTACK_DELAY: int = 14
+## An army smaller than this stays home and waits for more men.
+const MIN_ARMY: int = 3
 ## Every few days the rival probes with a small scouting party.
 const SCOUT_EVERY_DAYS: int = 5
 ## Daily repairs: the fortress heals 3% of its health unless besieged.
@@ -53,7 +59,7 @@ var fallen_callback: Callable = Callable()
 ## The lord's working economy and buildings (peasants, stockpile, build order).
 var base := RivalBase.new()
 ## Soldiers the fortress's own guards add every day, with or without barracks.
-const LEVY_PER_DAY: float = 0.25
+const LEVY_PER_DAY: float = 0.08
 
 const NAMES: Array[String] = ["Lord Aldric", "Lady Maren", "Lord Corvin"]
 ## Personalities: attack rhythm, army size, scouting and repair multipliers.
@@ -118,8 +124,8 @@ func start(position: Vector2, level: int, lord_index: int = 0, only_lord: bool =
 		return false
 	active = true
 	started = true
-	strength = 3.0
-	next_attack_day = attack_interval() + 6
+	strength = START_STRENGTH
+	next_attack_day = attack_interval() + FIRST_ATTACK_DELAY
 	ending_system.rival_mode = true
 	_explore()
 	return true
@@ -281,7 +287,8 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	repair_fort()
 	if days >= next_attack_day:
 		if knows_keep or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
-			launch_attack()
+			if planned_army() >= MIN_ARMY or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
+				launch_attack()
 		elif not _scouts_out():
 			send_scouts()
 	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1 \

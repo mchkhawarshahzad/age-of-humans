@@ -278,3 +278,11 @@ raiders. Needs two living lords.
 At most `MAX_SCOUTS` scouts per lord are out at once, none before `FIRST_SCOUT_DAY`, and
 none are sent once the keep is known; scouts that learn it walk home and vanish rather
 than staying to attack. (Scout goals use -1 in saves for "none" - `inf` breaks JSON.)
+
+### Army pacing
+
+A lord starts with `START_STRENGTH` 1.0 (household guard) and gains only `LEVY_PER_DAY`
+0.08 for free; the rest of its army is soldiers its barracks train for 8 wood + 6 food
+each from the stockpile. The first attack comes `FIRST_ATTACK_DELAY` days later than
+before and an army under `MIN_ARMY` men stays home (until `SEARCH_PATIENCE_DAYS` pass).
+Measured on one map: first attack day 21-26 (was 13-18), with 4-6 raiders.
