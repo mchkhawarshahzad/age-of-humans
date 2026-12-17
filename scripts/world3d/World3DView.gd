@@ -505,6 +505,17 @@ func _rebuild_decor() -> void:
 				(scenery["reeds"] as Array[Transform3D]).append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 0.7)), center + jitter))
 			match kind:
 				GameEnums.Terrain.GRASS, GameEnums.Terrain.FERTILE:
+					# Boulder outcrops: a few big rocks with smaller ones around them,
+					# placed by a hash so they are the same on every load.
+					if _hash01(x, y, 131) > 0.993 and kind == GameEnums.Terrain.GRASS:
+						if not scenery.has("rock"):
+							scenery["rock"] = [] as Array[Transform3D]
+						for r: int in range(3 + int(_hash01(x, y, 133) * 4.0)):
+							var around: float = _hash01(x, y, 140 + r) * TAU
+							var reach: float = 0.0 if r == 0 else (0.5 + 1.6 * _hash01(x, y, 150 + r)) * cs
+							var rock_scale: float = 0.6 * (1.0 if r == 0 else 0.3 + 0.45 * _hash01(x, y, 160 + r)) * (0.8 + 0.5 * _hash01(x, y, 170))
+							var rock_basis := Basis.from_euler(Vector3((_hash01(x, y, 180 + r) - 0.5) * 0.5, _hash01(x, y, 190 + r) * TAU, (_hash01(x, y, 200 + r) - 0.5) * 0.5))
+							(scenery["rock"] as Array[Transform3D]).append(Transform3D(rock_basis.scaled(Vector3(rock_scale, rock_scale * 0.8, rock_scale)), center + Vector3(cos(around) * reach, -0.08, sin(around) * reach)))
 					if roll < 0.22:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 2.0)), center + jitter))
 						tuft_colors.append(Color(1.1, 1.1, 0.9) if kind == GameEnums.Terrain.FERTILE else Color.WHITE)
@@ -558,7 +569,8 @@ func _rebuild_decor() -> void:
 			var placed: Array[Transform3D] = scenery[scenery_kind]
 			var white: Array[Color] = []
 			white.resize(placed.size())
-			white.fill(Color.WHITE)
+			# Meadow boulders are mossy and small so they are not mistaken for a stone deposit.
+			white.fill(Color(0.7, 0.8, 0.6) if scenery_kind == "rock" else Color.WHITE)
 			_add_multimesh(_decor_root, scenery_mesh, placed, white, 80.0, false)
 	for variant: int in range(1, 4):
 		var group: Array[Transform3D] = []
@@ -651,20 +663,40 @@ func _rebuild_resources() -> void:
 			continue
 		var kind: String = _tree_kind(node.cell)
 		var ratio: float = clampf(float(node.amount) / maxf(1.0, float(node.initial_amount)), 0.0, 1.0)
-		var scale_value: float = (0.8 + 0.4 * _hash01(node.cell.x, node.cell.y, 17)) * (0.6 + 0.4 * ratio)
-		var basis := Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 19) * TAU).scaled(Vector3.ONE * scale_value)
+		# Forest depth: trees with many neighbours are tall old growth, lone and
+		# edge trees are smaller and younger, so a grove has a ragged outline.
+		var neighbours: int = 0
+		for ny: int in range(-1, 2):
+			for nx: int in range(-1, 2):
+				if (nx != 0 or ny != 0) and _trees.has("%d,%d" % [node.cell.x + nx, node.cell.y + ny]):
+					neighbours += 1
+		var depth: float = clampf(float(neighbours) / 6.0, 0.0, 1.0)
+		var age: float = 0.72 + 0.4 * depth
+		var scale_value: float = (0.8 + 0.4 * _hash01(node.cell.x, node.cell.y, 17)) * (0.6 + 0.4 * ratio) * age
+		var stretch: float = 0.88 + 0.28 * _hash01(node.cell.x, node.cell.y, 37)
+		var lean := Basis.from_euler(Vector3(
+			(_hash01(node.cell.x, node.cell.y, 41) - 0.5) * 0.14, _hash01(node.cell.x, node.cell.y, 19) * TAU,
+			(_hash01(node.cell.x, node.cell.y, 47) - 0.5) * 0.14))
+		var basis: Basis = lean.scaled(Vector3(scale_value, scale_value * stretch, scale_value))
 		var origin := Vector3(
-			(float(node.cell.x) + 0.5 + (_hash01(node.cell.x, node.cell.y, 23) - 0.5) * 0.5) * cs,
+			(float(node.cell.x) + 0.5 + (_hash01(node.cell.x, node.cell.y, 23) - 0.5) * 0.95) * cs,
 			0.0,
-			(float(node.cell.y) + 0.5 + (_hash01(node.cell.x, node.cell.y, 29) - 0.5) * 0.5) * cs
+			(float(node.cell.y) + 0.5 + (_hash01(node.cell.x, node.cell.y, 29) - 0.5) * 0.95) * cs
 		)
 		(per_kind[kind] as Array[Transform3D]).append(Transform3D(basis, origin))
-		var tone: float = 0.9 + 0.2 * _hash01(node.cell.x, node.cell.y, 31)
-		(colors[kind] as Array[Color]).append(Color(tone, tone, tone))
+		var tone: float = 0.88 + 0.24 * _hash01(node.cell.x, node.cell.y, 31)
+		var hue: float = _hash01(node.cell.x, node.cell.y, 67) - 0.5
+		(colors[kind] as Array[Color]).append(Color(tone * (1.0 + 0.1 * hue), tone, tone * (1.0 - 0.12 * hue)))
+		# Saplings at the ragged edge of the wood.
+		if neighbours < 5 and _hash01(node.cell.x, node.cell.y, 71) < 0.55:
+			var sapling_at: Vector3 = origin + Vector3((_hash01(node.cell.x, node.cell.y, 73) - 0.5) * 2.2, 0.0, (_hash01(node.cell.x, node.cell.y, 79) - 0.5) * 2.2)
+			var sapling_scale: float = 0.3 + 0.25 * _hash01(node.cell.x, node.cell.y, 83)
+			(per_kind[kind] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 89) * TAU).scaled(Vector3.ONE * sapling_scale), sapling_at))
+			(colors[kind] as Array[Color]).append(Color(tone * 1.05, tone * 1.1, tone))
 		# Undergrowth at the foot of some trees: ferns, bushes, mushrooms.
 		var under_roll: float = _hash01(node.cell.x, node.cell.y, 111)
-		if under_roll < 0.5:
-			var under_kind: String = "fern" if under_roll < 0.25 else ("bush" if under_roll < 0.42 else "mushroom")
+		if under_roll < (0.8 if neighbours < 5 else 0.5):
+			var under_kind: String = "fern" if under_roll < 0.25 else ("bush" if under_roll < 0.55 else "mushroom")
 			var offset := Vector3((_hash01(node.cell.x, node.cell.y, 113) - 0.5) * 1.4, 0.0, (_hash01(node.cell.x, node.cell.y, 117) - 0.5) * 1.4)
 			if not under.has(under_kind):
 				under[under_kind] = [] as Array[Transform3D]

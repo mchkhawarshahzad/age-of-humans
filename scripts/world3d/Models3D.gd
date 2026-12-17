@@ -410,7 +410,7 @@ void fragment() {
 	vec2 inside = fract(UV) * (CELL - 2.0 * INSET) + vec2(INSET);
 	vec2 scale = vec2(CELL - 2.0 * INSET);
 	vec4 c = textureGrad(atlas, UV2 + inside, dFdx(UV) * scale, dFdy(UV) * scale);
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * COLOR.rgb;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.2;
 	ROUGHNESS = 1.0;

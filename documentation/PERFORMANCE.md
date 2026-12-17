@@ -113,3 +113,26 @@ renderer) and has not been measured on a real GPU.
 
 Not done: real height relief (hills are still flat; units and buildings assume
 y = 0), and a 2D-view equivalent (the game defaults to the 3D view).
+
+## Stage 4: forests and resources
+
+Already in place before this stage: species regions (pine / oak / mixed
+groves), generator clusters, per-tree rotation and scale, undergrowth, and
+deposits drawn as connected rock formations with ore chunks (not one object per
+tile). Added (visual only; map generation, saves and gameplay are unchanged):
+
+* **Forest depth:** trees with many neighbours grow taller, lone and edge trees
+  are smaller, so groves get a ragged outline; edge trees also spawn saplings
+  and more undergrowth (ferns, bushes, mushrooms).
+* **Irregular spacing:** jitter inside the cell doubled (+-0.25 -> +-0.47
+  cells), random lean (+-4 degrees), non-uniform height, per-tree tint and hue
+  (the atlas shader now honours instance colour).
+* **Meadow boulder outcrops:** rare clusters of mossy rocks of different sizes
+  in open grass (hash-placed, identical on every load, not harvestable).
+
+Benchmark after the change (3D, same scene): overview 1076 -> 1082 draw calls,
+close 1687 -> 1697; primitives +1.5%. Checked by screenshot (forest edge, gold
+formation).
+
+Not done: ore deposits keep their existing look; map-generator forest shapes
+are still circular clusters (changing them would alter every seed's map).
