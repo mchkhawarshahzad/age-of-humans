@@ -55,11 +55,38 @@ follows camera distance (50–90), and shadows are skipped when zoomed far out
 Close-zoom shadows are still drawn (checked by screenshot). Zoomed far out the
 3D view no longer shows shadows.
 
-## Not done / next candidates (measured need, not yet implemented)
+## Stage 2: nature texture atlas and person draw calls
 
-* Trees and rocks use several textured surfaces each (bark, leaves). Merging
-  them through one texture atlas would roughly halve the ~2000 remaining
-  surface draws; it needs atlas baking and a visual check.
+Per-category hiding on the benchmark scene (60 villagers + raid, overview)
+showed where the draw calls really were: **people ~1100 of 1446**, decor ~140,
+resources ~120. So the tree atlas was a smaller win than guessed, and the
+largest one was elsewhere.
+
+* **Nature atlas** (`Models3D._build_atlas`): the 12 nature textures
+  (bark, leaves, rocks, grass, flowers; 1024 px each) are packed at runtime
+  into one 2048 px atlas with one shader material. Bark tiles along the trunk,
+  so the shader repeats the model's UVs inside its atlas cell (cell origin in
+  UV2). Each tree/rock/bush surface set is merged into a single surface (all
+  42 nature models merged, 0 fallbacks for the trees checked). The tangent
+  normal maps of the bark are no longer used.
+* **People:** the skinned characters were tinted with `material_overlay`, which
+  draws every surface twice. They now use shared tinted material copies (33
+  cached materials), halving their draw calls.
+
+| 3D view, benchmark scene | draw calls | primitives |
+|---|---|---|
+| overview: stage 1 -> atlas -> people | 1637 -> 1562 -> 1076 | 0.71 M -> 0.75 M -> 0.64 M |
+| close: stage 1 -> atlas -> people | 2177 -> 2156 -> 1687 | 1.25 M -> 1.26 M -> 0.90 M |
+| overview total vs. original baseline | 2665 -> 1076 (-60%) | 1.19 M -> 0.64 M |
+| close total vs. original baseline | 3263 -> 1687 (-48%) | 1.96 M -> 0.90 M |
+
+Checked by screenshot: forest, ferns, rocks and tinted villagers look correct.
+Still software-rendered; no real-GPU FPS.
+
+## Not done / next candidates
+
+* Remaining person cost: health bar, carried goods and 3 hidden tool nodes per
+  person; distant people could use a cheaper shared mesh.
 * The 2D view draws thousands of individual canvas items for trees; a
   `MultiMeshInstance2D`/atlas path is the candidate if 2D frame time matters on
   real hardware (needs a real-GPU measurement first).

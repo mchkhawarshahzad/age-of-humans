@@ -315,6 +315,7 @@ static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMe
 	var factor: float = target / maxf(0.001, reference)
 	var centre := Vector3((low.x + high.x) * 0.5, low.y, (low.z + high.z) * 0.5)
 	var importer := ImporterMesh.new()
+	var merged: Array = []  # arrays of every surface that could join the atlas
 	for piece: Dictionary in pieces:
 		var xf: Transform3D = piece["xf"]
 		var arrays: Array = (piece["arrays"] as Array).duplicate()
@@ -327,11 +328,152 @@ static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMe
 			for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
 				normals.append((xf.basis * normal).normalized())
 			arrays[Mesh.ARRAY_NORMAL] = normals
-		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, piece["material"] as Material)
+		var cell: Rect2 = _atlas_cell(piece["material"] as Material)
+		if cell.size != Vector2.ZERO and _remap_uvs(arrays, cell):
+			merged.append(arrays)
+		else:
+			importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, piece["material"] as Material)
+	if not merged.is_empty():
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, _merge_arrays(merged), [], {}, _atlas_material)
 	# Thousands of trees are drawn at once: let the engine build lower-detail
 	# versions that it swaps in with distance.
 	importer.generate_lods(25.0, 60.0, [])
 	return importer.get_mesh()
+
+
+# --- nature texture atlas ---------------------------------------------------
+# Every nature model (trees, rocks, bushes, grass, flowers) uses a few 1024 px
+# textures, one material per texture, so each model needed two or more draw
+# calls. All of them are packed into one atlas with one material, and each
+# model's surfaces are merged into a single surface (one draw call per model).
+
+const ATLAS_GRID: int = 4
+const ATLAS_CELL_PX: int = 512
+static var _atlas_cells: Dictionary = {}
+static var _atlas_material: ShaderMaterial = null
+static var _atlas_built: bool = false
+## Surfaces that could not be merged (reported by the benchmark/tests).
+static var atlas_fallbacks: int = 0
+
+
+static func atlas_texture_names() -> Array[String]:
+	var names: Array[String] = []
+	for file: String in DirAccess.get_files_at(NATURE_DIR):
+		if file.ends_with(".png") and not file.ends_with("_Normal.png"):
+			names.append(file)
+	names.sort()
+	return names
+
+
+static func _build_atlas() -> void:
+	_atlas_built = true
+	var names: Array[String] = atlas_texture_names()
+	if names.is_empty() or names.size() > ATLAS_GRID * ATLAS_GRID:
+		return
+	var size: int = ATLAS_GRID * ATLAS_CELL_PX
+	var atlas: Image = Image.create(size, size, true, Image.FORMAT_RGBA8)
+	atlas.fill(Color(0.5, 0.5, 0.5, 1.0))
+	var index: int = 0
+	for file: String in names:
+		var texture: Texture2D = load(NATURE_DIR + file) as Texture2D
+		var image: Image = texture.get_image() if texture != null else null
+		if image == null or image.is_empty():
+			return  # no pixel access (headless renderer): keep the original materials
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		image.resize(ATLAS_CELL_PX, ATLAS_CELL_PX, Image.INTERPOLATE_LANCZOS)
+		var cx: int = index % ATLAS_GRID
+		var cy: int = index / ATLAS_GRID
+		atlas.blit_rect(image, Rect2i(0, 0, ATLAS_CELL_PX, ATLAS_CELL_PX), Vector2i(cx * ATLAS_CELL_PX, cy * ATLAS_CELL_PX))
+		_atlas_cells[NATURE_DIR + file] = Rect2(float(cx) / ATLAS_GRID, float(cy) / ATLAS_GRID, 1.0 / ATLAS_GRID, 1.0 / ATLAS_GRID)
+		index += 1
+	atlas.generate_mipmaps()
+	var material := ShaderMaterial.new()
+	material.shader = _atlas_shader()
+	material.set_shader_parameter("atlas", ImageTexture.create_from_image(atlas))
+	_atlas_material = material
+
+
+## Samples the atlas with the model's own UVs repeated inside its cell (the
+## bark textures tile along the trunk, which a plain atlas cannot do). UV2
+## holds the cell's origin. Explicit gradients keep mipmapping correct across
+## the repeat seam.
+static func _atlas_shader() -> Shader:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+const float CELL = 0.25;
+const float INSET = 0.0005;
+void fragment() {
+	vec2 inside = fract(UV) * (CELL - 2.0 * INSET) + vec2(INSET);
+	vec2 scale = vec2(CELL - 2.0 * INSET);
+	vec4 c = textureGrad(atlas, UV2 + inside, dFdx(UV) * scale, dFdy(UV) * scale);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.2;
+	ROUGHNESS = 1.0;
+	METALLIC = 0.0;
+}
+"""
+	return shader
+
+
+## Atlas rectangle (UV space) for a glTF material, or an empty Rect2 when the
+## material is not part of the atlas.
+static func _atlas_cell(material: Material) -> Rect2:
+	if not _atlas_built:
+		_build_atlas()
+	if _atlas_material == null or not (material is BaseMaterial3D):
+		return Rect2()
+	var texture: Texture2D = (material as BaseMaterial3D).albedo_texture
+	if texture == null:
+		return Rect2()
+	return _atlas_cells.get(texture.resource_path, Rect2()) as Rect2
+
+
+## Tags every vertex with its atlas cell (UV2). Returns false for a surface
+## that cannot be merged (no UVs or no index buffer).
+static func _remap_uvs(arrays: Array, cell: Rect2) -> bool:
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	if uvs.is_empty() or arrays[Mesh.ARRAY_INDEX] == null:
+		atlas_fallbacks += 1
+		return false
+	var tags := PackedVector2Array()
+	tags.resize(uvs.size())
+	tags.fill(cell.position)
+	arrays[Mesh.ARRAY_TEX_UV2] = tags
+	return true
+
+
+static func _merge_arrays(list: Array) -> Array:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var cells := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for arrays: Array in list:
+		var offset: int = vertices.size()
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var count: int = v.size()
+		vertices.append_array(v)
+		if arrays[Mesh.ARRAY_NORMAL] != null:
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		else:
+			normals.resize(normals.size() + count)
+		uvs.append_array(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+		cells.append_array(arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)
+		for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			indices.append(i + offset)
+	var result: Array = []
+	result.resize(Mesh.ARRAY_MAX)
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	result[Mesh.ARRAY_TEX_UV] = uvs
+	result[Mesh.ARRAY_TEX_UV2] = cells
+	result[Mesh.ARRAY_INDEX] = indices
+	return result
 
 
 static func _collect_surfaces(node: Node, parent_transform: Transform3D, out: Array) -> void:
@@ -717,12 +859,31 @@ static func build_skinned(variant: String, tint: Color, tint_strength: float) ->
 	var fit := Transform3D(Basis(Vector3.UP, yaw) * Basis.IDENTITY.scaled(Vector3.ONE * factor), Basis(Vector3.UP, yaw) * (-centre * factor))
 	var holder: Node3D = _wrap(model, fit)
 	if tint_strength > 0.0:
-		var overlay := StandardMaterial3D.new()
-		overlay.albedo_color = Color(tint.r, tint.g, tint.b, tint_strength)
-		overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		# A material_overlay would draw every surface a second time (twice the
+		# draw calls per person). Tinted copies of the surface materials are
+		# shared by everyone with the same variant and tint instead.
+		var factor_tint: Color = Color.WHITE.lerp(tint, tint_strength)
 		for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
-			(mesh_node as MeshInstance3D).material_overlay = overlay
+			var instance: MeshInstance3D = mesh_node as MeshInstance3D
+			if instance.mesh == null:
+				continue
+			for surface: int in range(instance.mesh.get_surface_count()):
+				var base: Material = instance.get_active_material(surface)
+				if base is BaseMaterial3D:
+					instance.set_surface_override_material(surface, _tinted_material(base as BaseMaterial3D, factor_tint))
 	return {"model": holder, "player": _find_animation_player(model), "skeleton": skeleton, "factor": factor}
+
+
+static var _tinted: Dictionary = {}
+
+
+static func _tinted_material(base: BaseMaterial3D, tint: Color) -> Material:
+	var key: String = "%d|%s" % [base.get_instance_id(), tint.to_html()]
+	if not _tinted.has(key):
+		var copy: BaseMaterial3D = base.duplicate() as BaseMaterial3D
+		copy.albedo_color = base.albedo_color * tint
+		_tinted[key] = copy
+	return _tinted[key] as Material
 
 
 ## Swaps the procedural figure for a skinned, animated character when its
