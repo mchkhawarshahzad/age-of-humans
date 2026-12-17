@@ -1416,6 +1416,13 @@ const ROOF_RED: Color = Color("#9a3f2c")
 const ROOF_THATCH: Color = Color("#b9964f")
 
 
+## Chimney top (model space) of authored buildings that smoke while working.
+const AUTHORED_SMOKE: Dictionary = {
+	"bakery": Vector3(0.5, 3.8, 1.9), "smithy": Vector3(-0.6, 4.6, 0.6),
+	"iron_mine": Vector3(0, 2.6, 0.6), "gold_mine": Vector3(0, 2.6, 0.6),
+}
+
+
 ## Returns {"root": Node3D, "sails": Node3D or null, "smoke": Node3D or null}.
 static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
 	var width: float = float(cells.x) * CELL
@@ -1426,6 +1433,11 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		var holder := Node3D.new()
 		holder.add_child(custom)
 		result["root"] = holder
+		if AUTHORED_SMOKE.has(definition_id):
+			var chimney_smoke := _smoke(width, depth, definition_id)
+			chimney_smoke.position = AUTHORED_SMOKE[definition_id]
+			holder.add_child(chimney_smoke)
+			result["smoke"] = chimney_smoke
 		return result
 	var root := Node3D.new()
 	root.name = "Building_" + definition_id

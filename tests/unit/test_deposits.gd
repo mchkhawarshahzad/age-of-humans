@@ -1946,6 +1946,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var gl_tower_box: AABB = _gl_bounds(gl_tower["root"] as Node3D)
 	a.check(gl_tower_box.size.x < 4.6 and gl_tower_box.size.y > 4.0, "the authored tower fits its footprint")
 	gl_tower["root"].free()
+	var gl_sizes: Dictionary = {"house_stone": Vector2i(2, 2), "bakery": Vector2i(2, 2), "smithy": Vector2i(2, 2), "tavern": Vector2i(2, 2),
+		"chapel": Vector2i(2, 2), "storage": Vector2i(2, 2), "woodcutter": Vector2i(2, 2), "granary": Vector2i(2, 2),
+		"market": Vector2i(3, 2), "keep": Vector2i(3, 3), "farm": Vector2i(3, 3), "quarry": Vector2i(2, 2),
+		"iron_mine": Vector2i(2, 2), "gold_mine": Vector2i(2, 2), "barracks": Vector2i(3, 3)}
+	for gl_id: String in gl_sizes:
+		var gl_cells: Vector2i = gl_sizes[gl_id]
+		var gl_built: Dictionary = Models3D.build_building(gl_id, gl_cells)
+		var gl_b: AABB = _gl_bounds(gl_built["root"] as Node3D)
+		a.check(gl_b.size.y > 1.0 and gl_b.size.x < float(gl_cells.x) * 2.0 + 0.9 and gl_b.size.z < float(gl_cells.y) * 2.0 + 0.9, "authored %s fits its %s footprint (%s)" % [gl_id, str(gl_cells), str(gl_b.size)])
+		(gl_built["root"] as Node).free()
+	for gl_smoking: String in ["bakery", "smithy", "iron_mine"]:
+		var gl_smoke_building: Dictionary = Models3D.build_building(gl_smoking, Vector2i(2, 2))
+		a.check(gl_smoke_building["smoke"] != null, "authored %s still gets chimney smoke" % gl_smoking)
+		(gl_smoke_building["root"] as Node).free()
 	for gl_profession: String in ["woodcutter", "builder", "stone_miner", "farmer"]:
 		var gl_rig: Dictionary = Models3D.build_person(gl_profession, 3)
 		a.check(gl_rig.has("pilot") and gl_rig.has("skinned"), "%s uses the authored villager" % gl_profession)

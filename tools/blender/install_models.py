@@ -14,6 +14,9 @@ IDS = {
     "villager_male": "villager", "villager_female": "villager_female", "woodcutter": "villager_woodcutter",
     "builder": "villager_builder", "farmer": "villager_farmer", "miner": "villager_miner",
     "soldier": "soldier", "archer": "archer", "spearman": "spearman", "knight": "knight",
+    "house_stone": "house_stone", "bakery": "bakery", "smithy": "smithy", "tavern": "tavern", "chapel": "chapel",
+    "storage": "storage", "lumber_camp": "woodcutter", "granary": "granary", "market": "market", "keep": "keep",
+    "farm": "farm", "quarry": "quarry", "iron_mine": "iron_mine", "gold_mine": "gold_mine", "barracks": "barracks",
 }
 IDS.update(json.load(open("tools/blender/building_ids.json")) if os.path.exists("tools/blender/building_ids.json") else {})
 os.makedirs(os.path.join(DST, "aoh_tex"), exist_ok=True)

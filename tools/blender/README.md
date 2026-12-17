@@ -54,3 +54,11 @@ return to the earlier look.
 * `tools/pilot_lineup.gd`: front-view lineup of every character (any clip and time).
 * `tools/pilot_contact_sheet.gd`: side-view sheet of every clip.
 * `tools/pilot_benchmark.gd`: draw calls, objects and primitives per asset.
+
+## Buildings (`build_buildings.py`)
+
+`python tools/blender/build_buildings.py [name ...]` generates house_stone, bakery, smithy, tavern, chapel, storage,
+lumber_camp, granary, market, keep, farm, quarry, iron_mine, gold_mine and barracks from the shared parts in
+`aoh_parts.py` (halls, roofs, windows, doors, crates, barrels, fences). `install_models.py` maps `lumber_camp` to the
+game id `woodcutter`. Bakery, smithy and the mines keep their chimney smoke (`Models3D.AUTHORED_SMOKE`). The mill, walls,
+gates and the animal/orchard/fishing/hunting buildings remain procedural.
