@@ -22,12 +22,23 @@ const SOLDIER_COST: Dictionary = {"wood": 8.0, "food": 6.0}
 const PEASANT_FOOD: float = 10.0
 const BASE_HOUSING: int = 4
 const HOUSING_PER_HOUSE: int = 4
-const MAX_STRUCTURES: int = 30
+const MAX_STRUCTURES: int = 26
+## Palisade: a square ring this many cells from the fortress, with one gate
+## on the side facing the player's keep and a tower in every corner.
+const WALL_HALF: int = 10
+const WALL_COSTS: Dictionary = {"wall": {"wood": 5, "stone": 2}, "gate": {"wood": 40, "stone": 12}}
+const WALL_BUILD_DAYS: Dictionary = {"wall": 1, "gate": 2}
+## Buildings stay inside the wall.
+const INNER_RADIUS: float = 250.0
 const MAX_HOUSES: int = 10
 
 var military_system: MilitarySystem = null
 ## Supplied by the session: Callable(world_position: Vector2) -> bool, true when a building fits there.
 var site_check: Callable = Callable()
+## Supplied by the session: Callable(cell: Vector2i, solid: bool) blocks or frees a navigation cell.
+var block_callback: Callable = Callable()
+## Planned wall pieces, each {kind, x, y, cells, id, left, total, blocked, skip}.
+var wall_plan: Array[Dictionary] = []
 var stock: Dictionary = {"wood": 60.0, "stone": 20.0, "food": 40.0}
 var workers: int = 4
 ## Each: {"id": enemy id, "type": String, "x": float, "y": float, "left": int, "total": int}
@@ -42,6 +53,7 @@ func reset() -> void:
 	stock = {"wood": 60.0, "stone": 20.0, "food": 40.0}
 	workers = 4
 	structures.clear()
+	wall_plan.clear()
 	trained_total = 0
 	built_total = 0
 	_training_progress = 0.0
@@ -147,6 +159,7 @@ func on_day(day: int, anchor: Vector2, lord_index: int, profile_towers: int, pro
 	stock["food"] = maxf(0.0, float(stock["food"]) - mouths)
 	_grow_population()
 	_start_construction(day, anchor, lord_index, profile_towers, profile_barracks)
+	_build_walls(day, anchor)
 	return _train_soldiers(rate)
 
 
@@ -210,8 +223,10 @@ func _start_construction(day: int, anchor: Vector2, lord_index: int, profile_tow
 
 
 func _progress_construction() -> void:
-	for entry: Dictionary in structures:
-		if int(entry["left"]) <= 0:
+	var all: Array[Dictionary] = structures.duplicate()
+	all.append_array(wall_plan)
+	for entry: Dictionary in all:
+		if int(entry.get("id", -1)) < 0 or int(entry.get("left", 0)) <= 0:
 			continue
 		entry["left"] = int(entry["left"]) - 1
 		var raider: Raider = military_system.get_enemy(int(entry["id"]))
@@ -231,10 +246,18 @@ func _prune() -> void:
 		if military_system.enemies.has(int(entry["id"])):
 			kept.append(entry)
 	structures = kept
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) >= 0 and not military_system.enemies.has(int(piece["id"])):
+			_release_piece(piece)
 
 
 ## Called when an enemy dies; returns the structure type it was, or "".
 func lose(enemy_id: int) -> String:
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) == enemy_id:
+			var kind: String = String(piece["kind"])
+			_release_piece(piece)
+			return kind
 	for i: int in range(structures.size()):
 		if int(structures[i]["id"]) == enemy_id:
 			var type: String = String(structures[i]["type"])
@@ -244,6 +267,9 @@ func lose(enemy_id: int) -> String:
 
 
 func has_structure(enemy_id: int) -> bool:
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) == enemy_id:
+			return true
 	for entry: Dictionary in structures:
 		if int(entry["id"]) == enemy_id:
 			return true
@@ -255,6 +281,11 @@ func dismantle() -> void:
 	for entry: Dictionary in structures:
 		military_system.discard_enemy(int(entry["id"]))
 	structures.clear()
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) >= 0:
+			military_system.discard_enemy(int(piece["id"]))
+		_release_piece(piece)
+	wall_plan.clear()
 
 
 # --- Placement -------------------------------------------------------------
@@ -264,13 +295,16 @@ func dismantle() -> void:
 func pick_site(type: String, anchor: Vector2, lord_index: int) -> Vector2:
 	var size: float = float(Raider.STRUCTURE_SIZE.get(type, 56.0))
 	var base_index: int = structures.size() + _failed_sites
-	for attempt: int in range(60):
+	for attempt: int in range(120):
 		var k: int = base_index + attempt
 		var angle: float = float(k) * 2.399963 + float(lord_index) * 1.3
-		var radius: float = 140.0 + 48.0 * sqrt(float(k))
+		# First try inside the palisade; when the land there is full (water,
+		# cliffs) spill out to a wider ring.
+		var outer: float = INNER_RADIUS if attempt < 80 else 520.0
+		var radius: float = 110.0 + (outer - 110.0) * sqrt(fposmod(float(k) * 0.381966, 1.0))
 		if type == "tower":
-			radius = 260.0 + float(attempt % 3) * 40.0
-		var spot: Vector2 = anchor + Vector2.from_angle(angle) * minf(radius, 520.0)
+			radius = 190.0 + float(attempt % 3) * 25.0
+		var spot: Vector2 = anchor + Vector2.from_angle(angle) * radius
 		if _site_free(spot, size, anchor):
 			return spot
 	_failed_sites += 6
@@ -291,6 +325,155 @@ func _site_free(spot: Vector2, size: float, anchor: Vector2) -> bool:
 	return true
 
 
+# --- Walls and gates -------------------------------------------------------
+
+
+func walls_total() -> int:
+	return wall_plan.size()
+
+
+## Wall pieces currently standing (finished or being built).
+func walls_standing() -> int:
+	var total: int = 0
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) >= 0:
+			total += 1
+	return total
+
+
+func gate_standing() -> bool:
+	for piece: Dictionary in wall_plan:
+		if String(piece["kind"]).begins_with("gate") and int(piece["id"]) >= 0:
+			return true
+	return false
+
+
+## Lays out the ring around `anchor` (the fortress), gate towards `toward`.
+func plan_walls(anchor: Vector2, toward: Vector2) -> void:
+	wall_plan.clear()
+	var grid: GridManager = military_system.grid
+	if grid == null:
+		return
+	var centre: Vector2i = grid.world_to_cell(anchor)
+	var half: int = WALL_HALF
+	var offset: Vector2 = toward - anchor
+	var gate_side: String = ("right" if offset.x > 0.0 else "left") if absf(offset.x) >= absf(offset.y) else ("bottom" if offset.y > 0.0 else "top")
+	var pieces: Array[Dictionary] = []
+	for side: String in ["top", "bottom"]:
+		var row: int = -half if side == "top" else half
+		for sx: int in range(-half, half, 2):
+			var kind: String = "gate" if side == gate_side and sx == 0 else "wall"
+			pieces.append(_piece(kind, grid, [centre + Vector2i(sx, row), centre + Vector2i(sx + 1, row)]))
+	for side: String in ["left", "right"]:
+		var column: int = -half if side == "left" else half
+		for sy: int in range(-half + 1, half + 1, 2):
+			var kind: String = "gatev" if side == gate_side and sy == -1 else "wallv"
+			pieces.append(_piece(kind, grid, [centre + Vector2i(column, sy), centre + Vector2i(column, sy + 1)]))
+	for corner_x: int in [-half, half]:
+		for corner_y: int in [-half, half]:
+			pieces.append(_piece("tower", grid, [centre + Vector2i(corner_x, corner_y)]))
+	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return Vector2(float(a["x"]), float(a["y"])).distance_to(toward) < Vector2(float(b["x"]), float(b["y"])).distance_to(toward))
+	wall_plan = pieces
+
+
+func _piece(kind: String, grid: GridManager, cells: Array) -> Dictionary:
+	var sum := Vector2.ZERO
+	var list: Array = []
+	for cell: Vector2i in cells:
+		sum += grid.cell_to_world(cell)
+		list.append([cell.x, cell.y])
+	var centre: Vector2 = sum / float(cells.size())
+	return {"kind": kind, "x": centre.x, "y": centre.y, "cells": list, "id": -1, "left": 0, "total": 1, "blocked": [], "skip": false}
+
+
+func _piece_cost(kind: String) -> Dictionary:
+	if kind == "tower":
+		return COSTS["tower"]
+	return WALL_COSTS["gate" if kind.begins_with("gate") else "wall"]
+
+
+func _piece_days(kind: String) -> int:
+	if kind == "tower":
+		return int(BUILD_DAYS["tower"])
+	return int(WALL_BUILD_DAYS["gate" if kind.begins_with("gate") else "wall"])
+
+
+func _afford_cost(costs: Dictionary) -> bool:
+	for resource: Variant in costs.keys():
+		if float(stock.get(String(resource), 0.0)) < float(costs[resource]):
+			return false
+	return true
+
+
+## Builds (and rebuilds) wall pieces in the plan, nearest the enemy first.
+func _build_walls(day: int, anchor: Vector2) -> void:
+	if day < 8 or count_of("woodcutter", true) < 1 or count_of("farm", true) < 1 or count_of("barracks", true) < 1:
+		return
+	if wall_plan.is_empty():
+		plan_walls(anchor, military_system.get_keep_position())
+		if wall_plan.is_empty():
+			return
+	var limit: int = 2 * (1 + workers / 4)
+	var started: int = 0
+	for piece: Dictionary in wall_plan:
+		if started >= limit:
+			break
+		if int(piece["id"]) >= 0 or bool(piece["skip"]):
+			continue
+		var kind: String = String(piece["kind"])
+		var costs: Dictionary = _piece_cost(kind)
+		if not _afford_cost(costs):
+			break
+		# Keep some stone back for houses, barracks and towers.
+		if kind != "tower" and float(stock["stone"]) - float(costs.get("stone", 0)) < 35.0:
+			break
+		var spot := Vector2(float(piece["x"]), float(piece["y"]))
+		# Do not rebuild under the enemy's swords.
+		if military_system.soldier_near(spot, 260.0):
+			continue
+		var blocked: Array = []
+		for pair: Variant in piece["cells"]:
+			var cell := Vector2i(int((pair as Array)[0]), int((pair as Array)[1]))
+			if kind != "tower" and site_check.is_valid() and not bool(site_check.call(military_system.grid.cell_to_world(cell))):
+				continue
+			blocked.append([cell.x, cell.y])
+		if blocked.is_empty() or (kind == "tower" and site_check.is_valid() and not bool(site_check.call(spot))):
+			piece["skip"] = true
+			continue
+		var id: int = military_system.spawn_structure(kind, spot)
+		if id < 0:
+			continue
+		for resource: Variant in costs.keys():
+			stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
+		piece["id"] = id
+		piece["total"] = _piece_days(kind)
+		piece["left"] = int(piece["total"])
+		piece["blocked"] = blocked
+		var raider: Raider = military_system.get_enemy(id)
+		if raider != null:
+			raider.build_progress = 0.0
+			raider.health = raider.max_health * 0.1
+		if kind != "tower":
+			for pair: Variant in blocked:
+				_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
+		started += 1
+
+
+func _set_blocked(cell: Vector2i, solid: bool) -> void:
+	if block_callback.is_valid():
+		block_callback.call(cell, solid)
+
+
+## A wall piece is gone: free its cells so the way is open.
+func _release_piece(piece: Dictionary) -> void:
+	for pair: Variant in piece["blocked"]:
+		_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), false)
+	piece["blocked"] = []
+	piece["id"] = -1
+	piece["left"] = 0
+
+
 # --- Persistence -----------------------------------------------------------
 
 
@@ -301,7 +484,7 @@ func serialize() -> Dictionary:
 	return {
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
-		"progress": _training_progress,
+		"progress": _training_progress, "walls": wall_plan.duplicate(true),
 	}
 
 
@@ -313,6 +496,16 @@ func restore(state: Dictionary) -> void:
 	trained_total = int(state.get("trained", 0))
 	built_total = int(state.get("built", 0))
 	_training_progress = float(state.get("progress", 0.0))
+	var saved_walls: Variant = state.get("walls", [])
+	if typeof(saved_walls) == TYPE_ARRAY:
+		for value: Variant in saved_walls:
+			if typeof(value) == TYPE_DICTIONARY and (value as Dictionary).has("kind") and (value as Dictionary).has("cells"):
+				var piece: Dictionary = (value as Dictionary).duplicate(true)
+				for key: String in ["id", "left", "total"]:
+					piece[key] = int(piece.get(key, 0))
+				piece["skip"] = bool(piece.get("skip", false))
+				piece["blocked"] = piece.get("blocked", []) as Array
+				wall_plan.append(piece)
 	var list: Variant = state.get("structures", [])
 	if typeof(list) != TYPE_ARRAY:
 		return
@@ -332,6 +525,15 @@ func restore(state: Dictionary) -> void:
 ## After the military system restored its enemies: re-apply build progress.
 func refresh_nodes() -> void:
 	_prune()
+	for piece: Dictionary in wall_plan:
+		if int(piece["id"]) < 0:
+			continue
+		var wall_node: Raider = military_system.get_enemy(int(piece["id"]))
+		if wall_node != null and int(piece["left"]) > 0:
+			wall_node.build_progress = 1.0 - float(piece["left"]) / float(maxi(1, int(piece["total"])))
+			wall_node.queue_redraw()
+		for pair: Variant in piece["blocked"]:
+			_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
 	for entry: Dictionary in structures:
 		var raider: Raider = military_system.get_enemy(int(entry["id"]))
 		if raider != null and int(entry["left"]) > 0:
@@ -341,7 +543,8 @@ func refresh_nodes() -> void:
 
 ## One-line summary for the status panel.
 func summary() -> String:
-	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers)" % [
+	return "%d peasants, wood %d, stone %d, food %d; %d buildings (%d barracks, %d towers); wall %d/%d%s" % [
 		workers, int(stock["wood"]), int(stock["stone"]), int(stock["food"]),
 		structures.size(), count_of("barracks"), count_of("tower"),
+		walls_standing(), walls_total(), ", gate up" if gate_standing() else "",
 	]

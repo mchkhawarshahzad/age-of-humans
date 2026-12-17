@@ -125,6 +125,8 @@ func _draw() -> void:
 				draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("#e0392d"))
 				draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("#ffe9a8"), false, 1.0)
 				continue
+			if raider.is_wall():
+				continue
 			if raider.is_structure():
 				draw_rect(Rect2(spot - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color("#c9742c"))
 				continue

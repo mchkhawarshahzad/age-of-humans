@@ -1229,17 +1229,26 @@ static func build_rival_structure(type: String) -> Dictionary:
 	var cells: Vector2i = Vector2i(2, 2)
 	if ["farm", "quarry", "barracks"].has(type):
 		cells = Vector2i(3, 3)
-	var built: Dictionary = build_building(type, cells)
+	var wall: bool = ["wall", "wallv", "gate", "gatev"].has(type)
+	var vertical: bool = wall and type.ends_with("v")
+	var definition: String = type
+	if wall:
+		definition = type.trim_suffix("v")
+		cells = Vector2i(1, 2) if vertical else Vector2i(2, 1)
+	var built: Dictionary = build_building(definition, cells)
 	var root := Node3D.new()
 	root.name = "RivalStructure_" + type
 	var inner: Node3D = built.get("root") as Node3D
 	if inner != null:
 		root.add_child(inner)
-	var st: SurfaceTool = LowPoly.begin()
-	var top: float = 4.6 if type == "tower" else 3.4
-	LowPoly.box(st, Vector3(0.9, top, 0), Vector3(0.1, 2.0, 0.1), Color("#3a2a20"))
-	LowPoly.box(st, Vector3(1.4, top + 0.6, 0), Vector3(1.0, 0.7, 0.05), Color("#a02a24"))
-	root.add_child(mesh_instance(LowPoly.finish(st)))
+	if not wall or type.begins_with("gate"):
+		var st: SurfaceTool = LowPoly.begin()
+		var top: float = 4.6 if type == "tower" else 3.4
+		if wall:
+			top = 2.4
+		LowPoly.box(st, Vector3(0.9, top, 0), Vector3(0.1, 2.0, 0.1), Color("#3a2a20"))
+		LowPoly.box(st, Vector3(1.4, top + 0.6, 0), Vector3(1.0, 0.7, 0.05), Color("#a02a24"))
+		root.add_child(mesh_instance(LowPoly.finish(st)))
 	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails")}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)

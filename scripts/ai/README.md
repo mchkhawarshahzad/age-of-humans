@@ -65,3 +65,21 @@ Stronghold and Age of Empires skirmish AIs:
 - When the fortress falls its whole base collapses.
 - The base is saved with the lord (`base` key). **V** also prints each lord's
   economy line.
+
+### Walls and gates
+
+Once a lord has a woodcutter, a farm and a barracks (from day 8) it builds a
+palisade: a square ring 10 cells (320 px) around the fortress made of 64 px wall
+pieces, one **gate** on the side facing your keep and a **tower** in each
+corner (44 pieces). Pieces go up nearest your keep first, two per crew per day,
+keep a stone reserve for the rest of the economy, and are rebuilt when broken
+(never while your soldiers stand within 260 px). Walls cost 5 wood + 2 stone, the
+gate 40 wood + 12 stone. Corner towers shoot like the other rival towers.
+
+Pieces are enemies of kind `r_wall`/`r_wallv`/`r_gate`/`r_gatev` and block
+navigation: your soldiers cannot walk through them. When ordered at the fortress
+or a building behind the wall, a soldier that stands at the wall breaks through
+it (the wall becomes the target) and resumes the original order when it falls.
+Destroying a piece frees its cells at once; when the fortress falls the whole
+ring is removed. Buildings are placed inside the ring first, then outside where
+water or cliffs leave no room. Walls are saved with the lord.

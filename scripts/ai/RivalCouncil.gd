@@ -31,6 +31,11 @@ func set_site_check(check: Callable) -> void:
 		lord.set_site_check(check)
 
 
+func set_block_callback(callback: Callable) -> void:
+	for lord: RivalLord in lords:
+		lord.set_block_callback(callback)
+
+
 func reset() -> void:
 	for lord: RivalLord in lords:
 		lord.reset()

@@ -63,6 +63,11 @@ func set_site_check(check: Callable) -> void:
 	base.site_check = check
 
 
+## Callable(cell, solid) that blocks or frees a navigation cell for walls.
+func set_block_callback(callback: Callable) -> void:
+	base.block_callback = callback
+
+
 func reset() -> void:
 	active = false
 	started = false
@@ -197,6 +202,10 @@ func launch_attack() -> Array[int]:
 func _on_enemy_killed(enemy_id: int) -> void:
 	if active and base.has_structure(enemy_id):
 		var type: String = base.lose(enemy_id)
+		if ["wall", "wallv"].has(type):
+			return
+		if type == "gatev":
+			type = "gate"
 		var owner_name: String = "The rival" if lone else lord_name()
 		EventBus.notify("%s's %s was destroyed!" % [owner_name, type] if not lone else "A rival %s was destroyed!" % type, GameEnums.NotificationKind.SUCCESS)
 		return

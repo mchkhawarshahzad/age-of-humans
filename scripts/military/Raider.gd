@@ -13,7 +13,7 @@ var kind: String = "raider"
 var build_progress: float = 1.0
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
-const STRUCTURE_HEALTH: Dictionary = {"house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0}
+const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0}
 ## Side length in pixels, for drawing and for hit testing.
 const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 84.0, "quarry": 84.0, "barracks": 88.0, "tower": 52.0}
 const STRUCTURE_COLOURS: Dictionary = {
@@ -29,6 +29,10 @@ func is_structure() -> bool:
 	return kind == "fort" or kind.begins_with("r_")
 
 
+func is_wall() -> bool:
+	return ["r_wall", "r_wallv", "r_gate", "r_gatev"].has(kind)
+
+
 func structure_type() -> String:
 	return kind.substr(2) if kind.begins_with("r_") else ""
 
@@ -41,6 +45,8 @@ static func structure_health(structure_kind: String) -> float:
 func hit_radius() -> float:
 	if kind == "fort":
 		return 60.0
+	if is_wall():
+		return 30.0
 	if kind.begins_with("r_"):
 		return float(STRUCTURE_SIZE.get(structure_type(), 50.0)) * 0.5
 	return 0.0
@@ -95,7 +101,28 @@ func _draw_fort() -> void:
 	draw_rect(Rect2(-50.0, -120.0, 100.0 * (health / maxf(1.0, max_health)), 7.0), Color("#d9534f"))
 
 
+func _draw_wall() -> void:
+	var vertical: bool = kind.ends_with("v")
+	var gate: bool = kind.begins_with("r_gate")
+	var extent := Vector2(20.0, 64.0) if vertical else Vector2(64.0, 20.0)
+	var built: float = clampf(build_progress, 0.2, 1.0)
+	var rect := Rect2(-extent * 0.5, extent)
+	draw_rect(Rect2(rect.position + Vector2(2.0, 4.0), extent), Color(0.05, 0.05, 0.05, 0.3))
+	draw_rect(Rect2(rect.position + Vector2(0.0, extent.y * (1.0 - built) if vertical else 0.0), Vector2(extent.x, extent.y * built if vertical else extent.y)), Color("#7a6a52") if gate else Color("#8a8278"))
+	if gate:
+		var door := Rect2(Vector2(-7.0, -22.0), Vector2(14.0, 44.0)) if vertical else Rect2(Vector2(-22.0, -7.0), Vector2(44.0, 14.0))
+		draw_rect(door, Color("#3a2a20"))
+		draw_rect(Rect2(-extent * 0.5 - Vector2(2.0, 2.0), extent + Vector2(4.0, 4.0)), Color("#a02a24"), false, 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if health < max_health:
+		draw_rect(Rect2(-16.0, -22.0, 32.0, 4.0), Color("#2a1210"))
+		draw_rect(Rect2(-16.0, -22.0, 32.0 * (health / maxf(1.0, max_health)), 4.0), Color("#d9534f"))
+
+
 func _draw_structure() -> void:
+	if is_wall():
+		_draw_wall()
+		return
 	var type: String = structure_type()
 	var size: float = float(STRUCTURE_SIZE.get(type, 50.0))
 	var half: float = size * 0.5

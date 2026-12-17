@@ -23,6 +23,7 @@ signal attack_performed(attacker_kind, attacker_id, target_position)
 var last_death_position: Vector2 = Vector2.INF
 ## True when the latest enemy to fall was a rival fortress or base building.
 var last_death_structure: bool = false
+var _resume_orders: Dictionary = {}
 
 const SOLDIER_PROFESSION: String = "soldier"
 const CIVILIAN_PROFESSION: String = "woodcutter"
@@ -401,6 +402,7 @@ func clear() -> void:
 	_soldier_cooldowns.clear()
 	_enemy_cooldowns.clear()
 	_chase_destinations.clear()
+	_resume_orders.clear()
 
 
 # --- Combat ----------------------------------------------------------------
@@ -485,6 +487,10 @@ func kill_enemy(enemy_id: int) -> void:
 	for villager_id: Variant in orders.keys():
 		if int(orders[villager_id]) == enemy_id:
 			orders.erase(villager_id)
+			var resume: int = int(_resume_orders.get(villager_id, -1))
+			if resume >= 0 and enemies.has(resume):
+				orders[villager_id] = resume
+			_resume_orders.erase(villager_id)
 	if is_instance_valid(raider):
 		raider.queue_free()
 	enemy_killed.emit(enemy_id)
@@ -547,6 +553,14 @@ func _tick_soldiers(step: float) -> void:
 			reach += FORT_REACH_BONUS  # the fortress is big: fight at its walls
 		elif raider.is_structure():
 			reach += raider.hit_radius() * 0.6
+		if distance > reach and not raider.is_wall() and raider.is_structure():
+			# A rival wall in the way: break through it, then go back to the target.
+			var wall_id: int = _wall_in_the_way(node.global_position, distance)
+			if wall_id >= 0:
+				_resume_orders[villager_id] = target_id
+				orders[villager_id] = wall_id
+				_chase_destinations.erase(villager_id)
+				continue
 		if distance > reach:
 			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
 			if (
@@ -717,6 +731,22 @@ func _pillage() -> void:
 	var taken: int = mini(LOOT_PER_HIT, best_amount)
 	if resource_manager.debit(best, taken, "pillage:%d" % Time.get_ticks_usec()):
 		keep_pillaged.emit(best, taken)
+
+
+## Nearest rival wall or gate within reach of a soldier that stands closer to
+## it than to the target `target_distance` away; -1 when none.
+func _wall_in_the_way(origin: Vector2, target_distance: float) -> int:
+	var best: int = -1
+	var best_distance: float = 80.0
+	for id: Variant in enemies.keys():
+		var piece: Raider = enemies[id] as Raider
+		if piece == null or not piece.is_wall():
+			continue
+		var gap: float = piece.position.distance_to(origin)
+		if gap < best_distance and gap + 60.0 < target_distance:
+			best_distance = gap
+			best = int(id)
+	return best
 
 
 func _nearest_enemy(origin: Vector2, radius: float) -> int:

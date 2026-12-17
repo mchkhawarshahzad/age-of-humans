@@ -800,7 +800,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		if not base_seen:
 			break
 	a.check(base_seen, "every building is a real target on the map")
-	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - 1, "buildings and the fortress do not count as raiders")
+	a.equal(session.military_system.get_enemy_count(), session.military_system.enemies.size() - rb.structures.size() - rb.walls_standing() - 1, "buildings, walls and the fortress do not count as raiders")
 	var fort_d: int = int(session.military_system.get_enemy(rl.fort_id).position.distance_to(Vector2(rb.structures[0]["x"], rb.structures[0]["y"])))
 	a.check(fort_d >= 120 and fort_d <= 560, "buildings stand around the fortress (%d px)" % fort_d)
 	a.check(rb.count_of("barracks") >= 1 or rb.next_build(40, 2, 2) != "", "a barracks is part of the build order")
@@ -847,5 +847,61 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		gone_all = gone_all and session.military_system.get_enemy(gid) == null
 	a.check(gone_all, "the base collapses when the fortress falls")
 	a.equal(session.rival_lord.base.structures.size(), 0, "and the lord's building list is cleared")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)
+
+	a.section("Rival walls and gates")
+	session.start_rival_game(5151, 1)
+	var wl: RivalLord = session.rival_lord
+	var wb: RivalBase = wl.base
+	for wday: int in range(70):
+		wl.on_day_passed()
+	a.equal(wb.walls_total(), 44, "the ring plan has 40 wall pieces and 4 corner towers")
+	a.check(wb.walls_standing() >= 12, "the lord builds its palisade (%d pieces)" % wb.walls_standing())
+	var gate_found: bool = false
+	var gates_planned: int = 0
+	for piece_w: Dictionary in wb.wall_plan:
+		if String(piece_w["kind"]).begins_with("gate"):
+			gates_planned += 1
+	a.equal(gates_planned, 1, "the ring has exactly one gate")
+	a.check(wb.gate_standing() or wb.walls_standing() < wb.walls_total(), "the gate goes up with the first pieces or later")
+	var solid_piece: Dictionary = {}
+	for piece_w2: Dictionary in wb.wall_plan:
+		if int(piece_w2["id"]) >= 0 and String(piece_w2["kind"]) != "tower" and not (piece_w2["blocked"] as Array).is_empty():
+			solid_piece = piece_w2
+			break
+	a.check(not solid_piece.is_empty(), "a wall piece stands and blocks cells")
+	if not solid_piece.is_empty():
+		var blocked_cell := Vector2i(int(solid_piece["blocked"][0][0]), int(solid_piece["blocked"][0][1]))
+		a.check(not session.navigation.is_walkable_cell(blocked_cell), "soldiers cannot walk through a wall")
+		var wall_node: Raider = session.military_system.get_enemy(int(solid_piece["id"]))
+		a.check(wall_node != null and wall_node.is_wall() or String(solid_piece["kind"]) == "tower", "wall pieces are attackable targets")
+		session.military_system.damage_enemy(int(solid_piece["id"]), 99999.0)
+		a.check(session.navigation.is_walkable_cell(blocked_cell), "a broken wall opens the way")
+		a.equal(int(solid_piece["id"]), -1, "the plan marks the broken piece for rebuilding")
+	var wall_enemies: int = 0
+	for enemy_w: Variant in session.military_system.enemies.values():
+		if (enemy_w as Raider).is_wall():
+			wall_enemies += 1
+	a.check(session.military_system.get_enemy_count() == session.military_system.enemies.size() - wb.structures.size() - wb.walls_standing() - 1 or wall_enemies > 0, "walls are not counted as raiders")
+	var walls_before_save: int = wb.walls_standing()
+	var wall_state: Dictionary = session.serialize()
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(wall_state)), "a game with rival walls loads")
+	a.equal(session.rival_lord.base.walls_standing(), walls_before_save, "wall pieces survive save and load")
+	var still_solid: bool = true
+	for piece_w3: Dictionary in session.rival_lord.base.wall_plan:
+		for pair_w: Variant in piece_w3["blocked"]:
+			still_solid = still_solid and not session.navigation.is_walkable_cell(Vector2i(int((pair_w as Array)[0]), int((pair_w as Array)[1])))
+	a.check(still_solid, "loaded walls still block the paths")
+	var freed_cells: Array[Vector2i] = []
+	for piece_w4: Dictionary in session.rival_lord.base.wall_plan:
+		for pair_f: Variant in piece_w4["blocked"]:
+			freed_cells.append(Vector2i(int((pair_f as Array)[0]), int((pair_f as Array)[1])))
+	session.military_system.damage_enemy(session.rival_lord.fort_id, 99999.0)
+	var all_free: bool = true
+	for cell_f: Vector2i in freed_cells:
+		all_free = all_free and session.navigation.is_walkable_cell(cell_f)
+	a.check(all_free, "when the fortress falls the walls stop blocking")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)

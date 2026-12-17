@@ -348,6 +348,7 @@ func _build_systems() -> void:
 	rival_council = RivalCouncil.new()
 	rival_council.setup(military_system, ending_system)
 	rival_lord = rival_council.lords[0]
+	rival_council.set_block_callback(func(cell: Vector2i, solid: bool) -> void: navigation.set_solid(cell, solid))
 	rival_council.set_site_check(func(point: Vector2) -> bool:
 		var cell: Vector2i = grid.world_to_cell(point)
 		return grid.is_inside(cell) and navigation.is_walkable_cell(cell) and building_manager.is_blocking_at(cell) == null)
