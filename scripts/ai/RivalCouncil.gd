@@ -100,6 +100,11 @@ func nearest(position: Vector2) -> RivalLord:
 	return best
 
 
+func on_tick(step: float) -> void:
+	for lord: RivalLord in lords:
+		lord.on_tick(step)
+
+
 func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> void:
 	for lord: RivalLord in lords:
 		lord.on_day_passed()

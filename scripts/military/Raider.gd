@@ -18,6 +18,10 @@ var home: Vector2 = Vector2.ZERO
 var on_wall: bool = false
 ## Height (3D units) of the wall walk or tower top an archer stands on.
 var perch: float = 3.3
+## Seconds left of a sally: the defender chases further and leaves its post.
+var sally: float = 0.0
+## True while a rival gate stands open for a sally.
+var gate_open: bool = false
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
 const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0}
@@ -127,7 +131,12 @@ func _draw_wall() -> void:
 	var rect := Rect2(-extent * 0.5, extent)
 	draw_rect(Rect2(rect.position + Vector2(2.0, 4.0), extent), Color(0.05, 0.05, 0.05, 0.3))
 	draw_rect(Rect2(rect.position + Vector2(0.0, extent.y * (1.0 - built) if vertical else 0.0), Vector2(extent.x, extent.y * built if vertical else extent.y)), Color("#7a6a52") if gate else Color("#8a8278"))
-	if gate:
+	if gate and gate_open:
+		var leaf := Vector2(8.0, 30.0) if vertical else Vector2(30.0, 8.0)
+		draw_rect(Rect2(-extent * 0.5 - Vector2(2.0, 2.0) + Vector2(0.0, 0.0), leaf), Color("#6a4a2e"))
+		draw_rect(Rect2(extent * 0.5 - leaf + Vector2(2.0, 2.0), leaf), Color("#6a4a2e"))
+		draw_rect(Rect2(-extent * 0.5, extent), Color(0.2, 0.15, 0.1, 0.0), false, 1.0)
+	elif gate:
 		var door := Rect2(Vector2(-7.0, -22.0), Vector2(14.0, 44.0)) if vertical else Rect2(Vector2(-22.0, -7.0), Vector2(44.0, 14.0))
 		draw_rect(door, Color("#3a2a20"))
 		draw_rect(Rect2(-extent * 0.5 - Vector2(2.0, 2.0), extent + Vector2(4.0, 4.0)), Color("#a02a24"), false, 2.0)

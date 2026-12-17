@@ -40,8 +40,17 @@ const SIEGE_FROM_DAY: int = 22
 ## Garrison: defenders guard the gate, archers stand on towers and walls.
 const ARCHER_COST: Dictionary = {"wood": 8.0, "food": 4.0}
 const DEFENDER_COST: Dictionary = {"wood": 8.0, "food": 6.0, "stone": 2.0}
+## Defence tactics: how near your soldiers must come to count as a threat,
+## how long a sally lasts, and the pause before the next one (seconds).
+const THREAT_RADIUS: float = 480.0
+const SALLY_SECONDS: float = 40.0
+const SALLY_COOLDOWN: float = 75.0
+const MAX_SALLY_EXTRAS: int = 6
 const MAX_ARCHERS: int = 14
 const MAX_DEFENDERS: int = 8
+
+## Emitted when the defenders sally out of the gate.
+signal sally_started
 
 var military_system: MilitarySystem = null
 ## Supplied by the session: Callable(world_position: Vector2) -> bool, true when a building fits there.
@@ -57,6 +66,12 @@ var structures: Array[Dictionary] = []
 var trained_total: int = 0
 ## Garrison units: {unit: enemy id, role: "archer"/"defender", slot: int, piece: wall piece id or -1, x, y}
 var garrison: Array[Dictionary] = []
+## Seconds left of the current sally (0 = gate closed) and until the next one may start.
+var sally_left: float = 0.0
+var sally_cooldown: float = 0.0
+var sallies: int = 0
+## True while your soldiers are near and the defenders block the choke point.
+var blocking: bool = false
 ## Finished siege weapons waiting at the fortress ("ram" / "catapult").
 var siege_ready: Array[String] = []
 var siege_built_total: int = 0
@@ -72,6 +87,10 @@ func reset() -> void:
 	structures.clear()
 	wall_plan.clear()
 	garrison.clear()
+	sally_left = 0.0
+	sally_cooldown = 0.0
+	sallies = 0
+	blocking = false
 	siege_ready.clear()
 	siege_built_total = 0
 	_siege_progress = 0.0
@@ -483,7 +502,7 @@ func _piece(kind: String, grid: GridManager, cells: Array) -> Dictionary:
 		sum += grid.cell_to_world(cell)
 		list.append([cell.x, cell.y])
 	var centre: Vector2 = sum / float(cells.size())
-	return {"kind": kind, "x": centre.x, "y": centre.y, "cells": list, "id": -1, "left": 0, "total": 1, "blocked": [], "skip": false}
+	return {"kind": kind, "x": centre.x, "y": centre.y, "cells": list, "id": -1, "left": 0, "total": 1, "blocked": [], "skip": false, "built": false}
 
 
 func _piece_cost(kind: String) -> Dictionary:
@@ -546,6 +565,7 @@ func _build_walls(day: int, anchor: Vector2) -> void:
 		for resource: Variant in costs.keys():
 			stock[String(resource)] = float(stock[String(resource)]) - float(costs[resource])
 		piece["id"] = id
+		piece["built"] = true
 		piece["total"] = _piece_days(kind)
 		piece["left"] = int(piece["total"])
 		piece["blocked"] = blocked
@@ -737,6 +757,151 @@ func _drop_wall_units(piece_id: int) -> void:
 				unit.take_damage(unit.max_health * 0.3)
 
 
+# --- Blocking and sallies --------------------------------------------------
+
+
+## Your soldiers near the fortress: {count, pos (their centre)}.
+func threat(anchor: Vector2) -> Dictionary:
+	var count: int = 0
+	var sum := Vector2.ZERO
+	var population: PopulationManager = military_system.population_manager
+	for id: int in military_system.get_soldier_ids():
+		var node: Villager = population.get_villager_node(id)
+		if node != null and node.global_position.distance_to(anchor) <= THREAT_RADIUS:
+			count += 1
+			sum += node.global_position
+	return {"count": count, "pos": sum / float(count) if count > 0 else anchor}
+
+
+func gate_piece() -> Dictionary:
+	for piece: Dictionary in wall_plan:
+		if String(piece["kind"]).begins_with("gate"):
+			return piece
+	return {}
+
+
+## Where defenders should stand against a threat at `toward`: the nearest
+## breach in the wall, else the gate, else null (Vector2.INF).
+func choke_point(toward: Vector2) -> Vector2:
+	var best := Vector2(INF, INF)
+	var best_distance: float = INF
+	for piece: Dictionary in wall_plan:
+		if bool(piece["built"]) and int(piece["id"]) < 0 and not bool(piece["skip"]) and String(piece["kind"]) != "tower":
+			var spot := Vector2(float(piece["x"]), float(piece["y"]))
+			if spot.distance_to(toward) < best_distance:
+				best_distance = spot.distance_to(toward)
+				best = spot
+	if is_finite(best.x):
+		return best
+	var gate: Dictionary = gate_piece()
+	if not gate.is_empty() and int(gate["id"]) >= 0:
+		return Vector2(float(gate["x"]), float(gate["y"]))
+	return best
+
+
+## Called about once a second. Defenders form up at the choke point nearest
+## the attackers, and sally out of the gate when they can win the fight.
+func update_posture(anchor: Vector2, seconds: float, aggression: float, tier: int) -> void:
+	sally_cooldown = maxf(0.0, sally_cooldown - seconds)
+	var danger: Dictionary = threat(anchor)
+	_prune_garrison()
+	if sally_left > 0.0:
+		sally_left = maxf(0.0, sally_left - seconds)
+		if sally_left <= 0.0:
+			_close_gate()
+	blocking = int(danger["count"]) > 0
+	if blocking:
+		_form_line(anchor, danger["pos"])
+		if sally_left <= 0.0 and sally_cooldown <= 0.0 and defenders_count() >= 2 \
+				and float(defenders_count()) >= float(danger["count"]) * aggression:
+			start_sally(anchor, tier)
+	elif sally_left <= 0.0:
+		_return_to_posts(anchor)
+
+
+func _form_line(anchor: Vector2, toward: Vector2) -> void:
+	var choke: Vector2 = choke_point(toward)
+	if not is_finite(choke.x):
+		return
+	var inward: Vector2 = (anchor - choke).normalized()
+	var lateral: Vector2 = inward.orthogonal()
+	var index: int = 0
+	for entry: Dictionary in garrison:
+		if String(entry["role"]) != "defender":
+			continue
+		var unit: Raider = military_system.get_enemy(int(entry["unit"]))
+		if unit == null:
+			continue
+		var row: int = index / 4
+		var column: int = index % 4
+		unit.home = choke + inward * (38.0 + 34.0 * float(row)) + lateral * 30.0 * (float(column) - 1.5)
+		index += 1
+
+
+func _return_to_posts(anchor: Vector2) -> void:
+	var posts: Array[Vector2] = defender_posts(anchor)
+	for entry: Dictionary in garrison:
+		if String(entry["role"]) != "defender":
+			continue
+		var unit: Raider = military_system.get_enemy(int(entry["unit"]))
+		if unit == null:
+			continue
+		var slot: int = int(entry["slot"])
+		unit.home = posts[slot] if slot < posts.size() else Vector2(float(entry["x"]), float(entry["y"]))
+
+
+## The gate swings open, defenders (and extra men from the barracks) rush out.
+func start_sally(anchor: Vector2, tier: int) -> void:
+	sally_left = SALLY_SECONDS
+	sally_cooldown = SALLY_COOLDOWN
+	sallies += 1
+	var gate: Dictionary = gate_piece()
+	var exit_pos: Vector2 = anchor
+	if not gate.is_empty() and int(gate["id"]) >= 0:
+		exit_pos = Vector2(float(gate["x"]), float(gate["y"]))
+		var node: Raider = military_system.get_enemy(int(gate["id"]))
+		if node != null:
+			node.gate_open = true
+			node.queue_redraw()
+		for pair: Variant in gate["blocked"]:
+			_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), false)
+	# Extra men armed from the barracks join the sally.
+	var extras: int = 0
+	for entry: Dictionary in garrison:
+		if int(entry["slot"]) >= 100:
+			extras += 1
+	var inward: Vector2 = (anchor - exit_pos).normalized()
+	var wanted: int = mini(MAX_SALLY_EXTRAS - extras, 2 + tier)
+	for i: int in range(maxi(0, wanted)):
+		if not _afford_unit(DEFENDER_COST):
+			break
+		var spot: Vector2 = exit_pos + inward * 50.0 + inward.orthogonal() * 24.0 * float(i - wanted / 2)
+		var id: int = military_system.spawn_raider(spot, -1, -1.0, "defender")
+		if id < 0:
+			break
+		_pay(DEFENDER_COST)
+		_toughen_unit(military_system.get_enemy(id), tier)
+		garrison.append({"unit": id, "role": "defender", "slot": 100 + extras + i, "piece": -1, "x": spot.x, "y": spot.y})
+	for entry: Dictionary in garrison:
+		if String(entry["role"]) == "defender":
+			var unit: Raider = military_system.get_enemy(int(entry["unit"]))
+			if unit != null:
+				unit.sally = SALLY_SECONDS
+	sally_started.emit()
+
+
+func _close_gate() -> void:
+	var gate: Dictionary = gate_piece()
+	if gate.is_empty() or int(gate["id"]) < 0:
+		return
+	var node: Raider = military_system.get_enemy(int(gate["id"]))
+	if node != null:
+		node.gate_open = false
+		node.queue_redraw()
+	for pair: Variant in gate["blocked"]:
+		_set_blocked(Vector2i(int((pair as Array)[0]), int((pair as Array)[1])), true)
+
+
 # --- Persistence -----------------------------------------------------------
 
 
@@ -748,7 +913,7 @@ func serialize() -> Dictionary:
 		"wood": float(stock["wood"]), "stone": float(stock["stone"]), "food": float(stock["food"]),
 		"workers": workers, "structures": list, "trained": trained_total, "built": built_total,
 		"progress": _training_progress, "walls": wall_plan.duplicate(true),
-		"garrison": garrison.duplicate(true), "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
+		"garrison": garrison.duplicate(true), "sallies": sallies, "siege": siege_ready.duplicate(), "siege_built": siege_built_total, "siege_progress": _siege_progress,
 	}
 
 
@@ -760,6 +925,7 @@ func restore(state: Dictionary) -> void:
 	trained_total = int(state.get("trained", 0))
 	built_total = int(state.get("built", 0))
 	_training_progress = float(state.get("progress", 0.0))
+	sallies = int(state.get("sallies", 0))
 	siege_built_total = int(state.get("siege_built", 0))
 	_siege_progress = float(state.get("siege_progress", 0.0))
 	var saved_garrison: Variant = state.get("garrison", [])
@@ -786,6 +952,7 @@ func restore(state: Dictionary) -> void:
 				for key: String in ["id", "left", "total"]:
 					piece[key] = int(piece.get(key, 0))
 				piece["skip"] = bool(piece.get("skip", false))
+				piece["built"] = bool(piece.get("built", int(piece.get("id", -1)) >= 0))
 				piece["blocked"] = piece.get("blocked", []) as Array
 				wall_plan.append(piece)
 	var list: Variant = state.get("structures", [])

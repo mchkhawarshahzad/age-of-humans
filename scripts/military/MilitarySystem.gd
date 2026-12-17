@@ -86,6 +86,9 @@ const DEFENDER_RANGE: float = 24.0
 const DEFENDER_AGGRO: float = 150.0
 ## A defender never chases further than this from its post.
 const DEFENDER_LEASH: float = 230.0
+## While sallying out of the gate they hunt further.
+const SALLY_AGGRO: float = 320.0
+const SALLY_LEASH: float = 460.0
 const WALL_ARCHER_HEALTH: float = 45.0
 const WALL_ARCHER_DAMAGE: float = 4.0
 const WALL_ARCHER_COOLDOWN: float = 2.0
@@ -730,9 +733,12 @@ func _tick_garrison(enemy_id: int, unit: Raider, step: float) -> void:
 	var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
 	_enemy_cooldowns[enemy_id] = cooldown
 	var archer: bool = unit.kind == "wall_archer"
-	var victim_id: int = _nearest_villager(unit.position, WALL_ARCHER_RANGE if archer else DEFENDER_AGGRO)
+	var sallying: bool = unit.sally > 0.0
+	unit.sally = maxf(0.0, unit.sally - step)
+	var aggro: float = WALL_ARCHER_RANGE if archer else (SALLY_AGGRO if sallying else DEFENDER_AGGRO)
+	var victim_id: int = _nearest_villager(unit.position, aggro)
 	var victim: Villager = population_manager.get_villager_node(victim_id) if victim_id >= 0 else null
-	if victim != null and not archer and victim.global_position.distance_to(unit.home) > DEFENDER_LEASH:
+	if victim != null and not archer and victim.global_position.distance_to(unit.home) > (SALLY_LEASH if sallying else DEFENDER_LEASH):
 		victim = null
 	if victim == null:
 		if not archer and unit.position.distance_to(unit.home) > 6.0:

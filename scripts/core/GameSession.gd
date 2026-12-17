@@ -658,6 +658,7 @@ func _on_simulation_tick(step: float) -> void:
 	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
 	training_queue.on_simulation_tick(step)
+	rival_council.on_tick(step)
 	hud.refresh()
 
 

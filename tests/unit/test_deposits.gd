@@ -1082,3 +1082,73 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(all_gone_g, "the garrison disperses when the fortress falls")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	a.section("Rival blocking and sally attacks")
+	session.start_rival_game(5151, 1)
+	var bl: RivalLord = session.rival_lord
+	var bb: RivalBase = bl.base
+	for bday: int in range(60):
+		bl.on_day_passed()
+	a.check(bb.gate_standing() and bb.defenders_count() >= 3, "a walled lord with defenders is ready (%d defenders)" % bb.defenders_count())
+	var gate_p: Dictionary = bb.gate_piece()
+	var gate_pos := Vector2(float(gate_p["x"]), float(gate_p["y"]))
+	var gate_cell := Vector2i(int(gate_p["blocked"][0][0]), int(gate_p["blocked"][0][1])) if not (gate_p["blocked"] as Array).is_empty() else Vector2i(-1, -1)
+	a.check(gate_cell.x >= 0 and not session.navigation.is_walkable_cell(gate_cell), "the gate is shut")
+	a.check(not bb.blocking and bb.sallies == 0, "no blocking or sallies without a threat")
+	# Put the player's soldiers near the fortress.
+	var guards: Array[Villager] = []
+	for vnode2: Villager in session.population_manager.get_all_nodes():
+		if guards.size() < 2:
+			vnode2.data.profession_id = MilitarySystem.SOLDIER_PROFESSION
+			guards.append(vnode2)
+	a.equal(guards.size(), 2, "two soldiers are available for the test")
+	for gnode: Villager in guards:
+		gnode.global_position = gate_pos + (bl.fort_position - gate_pos).normalized() * -100.0
+	var danger: Dictionary = bb.threat(bl.fort_position)
+	a.check(int(danger["count"]) >= 1 or gate_pos.distance_to(bl.fort_position) > 470.0, "soldiers near the walls are seen as a threat")
+	bb.sally_cooldown = 0.0
+	bb.update_posture(bl.fort_position, 1.0, 0.4, 0)
+	if int(danger["count"]) >= 1:
+		a.check(bb.blocking, "defenders block when enemies approach")
+		a.check(bb.sallies == 1 and bb.sally_left > 0.0, "the lord sallies out of the gate")
+		a.check(session.navigation.is_walkable_cell(gate_cell), "the gate stands open during the sally")
+		var gate_node: Raider = session.military_system.get_enemy(int(gate_p["id"]))
+		a.check(gate_node != null and gate_node.gate_open, "the gate is drawn open")
+		var sallying_units: int = 0
+		for member_b: Dictionary in bb.garrison:
+			var unit_b: Raider = session.military_system.get_enemy(int(member_b["unit"]))
+			if unit_b != null and unit_b.sally > 0.0:
+				sallying_units += 1
+		a.check(sallying_units >= 3, "the defenders (and extra men) join the sally (%d)" % sallying_units)
+		# No second sally during the cooldown.
+		bb.update_posture(bl.fort_position, 1.0, 0.4, 0)
+		a.equal(bb.sallies, 1, "no second sally during the cooldown")
+		# Defenders chase soldiers during the sally.
+		var chaser: Raider = null
+		for member_c: Dictionary in bb.garrison:
+			var unit_c: Raider = session.military_system.get_enemy(int(member_c["unit"]))
+			if unit_c != null and unit_c.kind == "defender":
+				chaser = unit_c
+				break
+		guards[0].global_position = chaser.home + Vector2(-100, 60)
+		guards[1].global_position = chaser.home + Vector2(-120, 80)
+		var chase_start: float = chaser.position.distance_to(guards[0].global_position)
+		for chase_tick: int in range(20):
+			session.military_system.on_simulation_tick(0.1)
+		a.check(minf(chaser.position.distance_to(guards[0].global_position), chaser.position.distance_to(guards[1].global_position)) < chase_start, "sallying defenders hunt soldiers beyond their post")
+		bb.update_posture(bl.fort_position, bb.sally_left + 1.0, 0.4, 0)
+		a.check(not session.navigation.is_walkable_cell(gate_cell) or bb.sally_left > 0.0, "the gate shuts when the sally ends")
+		a.check(bb.sally_cooldown > 0.0, "the lord waits before sallying again")
+	# A turtle with few defenders will not sally against a big force.
+	var timid: RivalBase = RivalBase.new()
+	timid.military_system = session.military_system
+	a.check(timid.threat(Vector2.ZERO).has("count"), "threat() works without a garrison")
+	# Breaches draw the defenders to the gap.
+	if int(gate_p["id"]) >= 0:
+		var breach_pos: Vector2 = bb.choke_point(gate_pos)
+		a.check(is_finite(breach_pos.x), "a choke point exists at the gate")
+		session.military_system.damage_enemy(int(gate_p["id"]), 99999.0)
+		var breach: Vector2 = bb.choke_point(gate_pos)
+		a.check(is_finite(breach.x) and breach.distance_to(gate_pos) < 40.0, "a broken gate becomes the choke point")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

@@ -42,9 +42,9 @@ const NAMES: Array[String] = ["Lord Aldric", "Lady Maren", "Lord Corvin"]
 ## Aldric is a warlord (frequent big attacks), Maren a raider (many small
 ## probes), Corvin a turtle (rare, huge armies, fast repairs).
 const PERSONALITIES: Array[Dictionary] = [
-	{"label": "warlord", "interval": 0.85, "army": 1.15, "scout": 1.0, "repair": 1.0, "towers": 2, "barracks": 3},
-	{"label": "raider", "interval": 0.9, "army": 0.8, "scout": 0.5, "repair": 1.0, "towers": 1, "barracks": 2},
-	{"label": "turtle", "interval": 1.3, "army": 1.5, "scout": 2.0, "repair": 2.0, "towers": 5, "barracks": 2},
+	{"label": "warlord", "interval": 0.85, "army": 1.15, "scout": 1.0, "repair": 1.0, "towers": 2, "barracks": 3, "sally": 0.5},
+	{"label": "raider", "interval": 0.9, "army": 0.8, "scout": 0.5, "repair": 1.0, "towers": 1, "barracks": 2, "sally": 0.4},
+	{"label": "turtle", "interval": 1.3, "army": 1.5, "scout": 2.0, "repair": 2.0, "towers": 5, "barracks": 2, "sally": 1.3},
 ]
 ## Every 25 days the lord's troops get tougher (best 3 tiers: +20% health each).
 const TIER_DAYS: int = 25
@@ -56,6 +56,8 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	ending_system = ending
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	base.military_system = military
+	base.sally_started.connect(func() -> void:
+		EventBus.notify(("Rival defenders sally out of the gate!" if lone else lord_name() + "'s defenders sally out of the gate!"), GameEnums.NotificationKind.ERROR))
 
 
 ## Callable(position) -> bool telling whether a building fits at a world position.
@@ -123,6 +125,20 @@ func _toughen(ids: Array[int]) -> void:
 		if unit != null:
 			unit.max_health *= factor
 			unit.health = unit.max_health
+
+
+var _tick_clock: float = 0.0
+
+
+## Real-time upkeep: once a second the defenders react to your soldiers.
+func on_tick(step: float) -> void:
+	if not active or not fort_alive():
+		return
+	_tick_clock += step
+	if _tick_clock < 1.0:
+		return
+	base.update_posture(fort_position, _tick_clock, float(profile()["sally"]), tier())
+	_tick_clock = 0.0
 
 
 func fort_alive() -> bool:

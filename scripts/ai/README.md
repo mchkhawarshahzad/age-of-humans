@@ -121,3 +121,20 @@ barracks per day, paid in wood, food and a little stone):
 - Garrison units are real enemies (`defender`, `wall_archer`) saved with the game
   but not counted as raiders, so they never ring the bell. The garrison is
   disbanded when the fortress falls.
+
+### Blocking and sallies
+
+`RivalLord.on_tick` runs the lord's defence once a second (`RivalBase.update_posture`):
+
+- **Blocking:** when any of your soldiers is within 480 px of the fortress, the
+  defenders leave their posts and form a two-row line behind the *choke point*
+  nearest the attackers: a breach in the wall if there is one, otherwise the
+  gate. When the threat is gone they walk back to their posts.
+- **Sally:** if the defenders are strong enough (their number x personality
+  threshold >= your soldiers near the walls: warlord 0.5, raider 0.4, turtle
+  1.3 - the turtle only sallies against small forces) the gate swings open (its
+  cells become walkable, drawn with open leaves), the defenders and up to
+  `2 + tier` extra men armed at 8 wood / 6 food / 2 stone each rush out for 40 s
+  with a wider reach (320 px aggro, 460 px leash), and a war horn sounds. Then
+  the gate closes again and the lord waits 75 s before the next sally. Your
+  soldiers can storm through the open gate while it lasts.
