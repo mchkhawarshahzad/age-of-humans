@@ -37,6 +37,8 @@ var gate_inner: Vector2 = Vector2(INF, INF)
 var gate_outer: Vector2 = Vector2(INF, INF)
 ## Border raiders: ids of enemy structures they are sent to burn (empty = march on the player).
 var strike_ids: Array[int] = []
+## Scouts walk to unexplored ground instead of attacking (INF = not scouting).
+var scout_goal: Vector2 = Vector2(INF, INF)
 ## Where the border raiders came from (their lord's fort), so its own garrison leaves them alone.
 var strike_from: Vector2 = Vector2.ZERO
 var repair_target: int = -1

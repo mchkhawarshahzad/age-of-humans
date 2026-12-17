@@ -244,3 +244,12 @@ is fought first.
   (the player's keep lies on explored ground) the lord sends scouts instead of an army
   when an attack is due; after `SEARCH_PATIENCE_DAYS` it marches anyway. Saved with
   the lord (old saves count as knowing the keep).
+
+### Scouting
+
+Scouts (`scout_ids`) no longer march straight at the keep: while the lord does not
+know it, `_steer_scouts` gives each one a `scout_goal` from `pick_frontier` - the
+nearest unexplored, passable spot, leaning toward the keep - and re-picks whenever it is
+reached or has been explored. They move 1.4x faster and walk river detours. Every
+unit the lord owns reveals ground on its `intel` map. When the keep is found the scouts
+go back to probing it. The V key reports each lord's explored percentage.

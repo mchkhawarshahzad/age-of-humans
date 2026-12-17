@@ -30,7 +30,10 @@ var border_raids: int = 0
 ## past. It cannot march on the keep until its scouts have found it.
 var intel: FogOfWar = FogOfWar.new()
 var knows_keep: bool = false
+var scouted_picks: int = 0
 var field_ids: Array[int] = []
+## Scouts sent out to explore (a subset of field_ids).
+var scout_ids: Array[int] = []
 ## Days a lord waits for scouts before sending its army out to search anyway.
 const SEARCH_PATIENCE_DAYS: int = 20
 const SIGHT_FORT: int = 14
@@ -93,6 +96,7 @@ func reset() -> void:
 	attacks_launched = 0
 	knows_keep = false
 	field_ids.clear()
+	scout_ids.clear()
 	intel.render = false
 	intel.reset()
 	base.reset()
@@ -183,6 +187,47 @@ func _explore() -> void:
 	intel.update(sources)
 	if not knows_keep and intel.is_explored_at(military_system.get_keep_position()):
 		knows_keep = true
+	_steer_scouts()
+
+
+## Scouts head for the nearest unexplored ground, leaning toward where the keep
+## probably is. Once the keep is found they stop exploring and probe it.
+func _steer_scouts() -> void:
+	var alive: Array[int] = []
+	for id: int in scout_ids:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit == null:
+			continue
+		alive.append(id)
+		if knows_keep:
+			unit.scout_goal = Vector2(INF, INF)
+			continue
+		var goal: Vector2 = unit.scout_goal
+		if not is_finite(goal.x) or unit.position.distance_to(goal) < 70.0 or intel.is_explored_at(goal):
+			unit.scout_goal = pick_frontier(unit.position)
+	scout_ids = alive
+
+
+## An unexplored, walkable spot for a scout at `from`: near the scout, far from home,
+## and biased toward the player's side of the map.
+func pick_frontier(from: Vector2) -> Vector2:
+	var keep: Vector2 = military_system.get_keep_position()
+	var bounds: Rect2 = military_system.grid.world_bounds()
+	var best := keep
+	var best_score: float = INF
+	for i: int in range(48):
+		var angle: float = float(i) * 2.399963 + float(scouted_picks) * 0.7
+		var reach: float = 260.0 + 70.0 * float(i % 12)
+		var spot: Vector2 = from + Vector2.from_angle(angle) * reach
+		spot = Vector2(clampf(spot.x, bounds.position.x + 64.0, bounds.end.x - 64.0), clampf(spot.y, bounds.position.y + 64.0, bounds.end.y - 64.0))
+		if intel.is_explored_at(spot) or not military_system.is_passable(spot):
+			continue
+		var score: float = spot.distance_to(keep) + 0.35 * spot.distance_to(from)
+		if score < best_score:
+			best_score = score
+			best = spot
+	scouted_picks += 1
+	return best
 
 
 func _scouts_out() -> bool:
@@ -244,6 +289,7 @@ func send_scouts() -> Array[int]:
 	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), 1 + difficulty, toward_keep.angle(), 0)
 	_toughen(spawned)
 	field_ids.append_array(spawned)
+	scout_ids.append_array(spawned)
 	EventBus.notify("Rival scouts have been seen approaching." if lone else "%s's scouts have been seen approaching." % lord_name(), GameEnums.NotificationKind.WARNING)
 	return spawned
 
@@ -345,7 +391,7 @@ func serialize() -> Dictionary:
 		"active": active, "fort_id": fort_id, "x": fort_position.x, "y": fort_position.y,
 		"strength": strength, "days": days, "next_attack_day": next_attack_day,
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
-		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep,
+		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep, "scouts": scout_ids.duplicate(), "field": field_ids.duplicate(),
 	}
 
 
@@ -363,6 +409,11 @@ func restore(state: Dictionary) -> void:
 	index = clampi(int(state.get("index", 0)), 0, NAMES.size() - 1)
 	lone = bool(state.get("lone", true))
 	knows_keep = bool(state.get("knows_keep", true))
+	for key: String in ["scouts", "field"]:
+		var saved_ids: Variant = state.get(key, [])
+		if typeof(saved_ids) == TYPE_ARRAY:
+			for saved_id: Variant in saved_ids:
+				(scout_ids if key == "scouts" else field_ids).append(int(saved_id))
 	var saved_intel: Variant = state.get("intel", null)
 	if typeof(saved_intel) == TYPE_DICTIONARY and military_system != null and military_system.grid != null:
 		intel.setup(military_system.grid.size, military_system.grid.cell_size)

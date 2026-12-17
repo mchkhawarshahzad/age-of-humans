@@ -402,6 +402,11 @@ func spawn_raid_from(origin: Vector2, count: int, direction: float, archer_count
 	return spawned
 
 
+## True when `point` is ground a unit can stand on (not water, mountain or trees).
+func is_passable(point: Vector2) -> bool:
+	return not _terrain_blocked(point)
+
+
 func _apply_fog_to(raider: Raider) -> void:
 	if fog == null or not fog.enabled:
 		raider.visible = true
@@ -727,6 +732,9 @@ func _tick_enemies(step: float) -> void:
 		if not raider.strike_ids.is_empty():
 			_tick_strike(enemy_id, raider, step)
 			continue
+		if is_finite(raider.scout_goal.x):
+			_walk_toward(raider, raider.scout_goal, RAIDER_SPEED * SCOUT_SPEED_FACTOR, step)
+			continue
 		if raider.is_structure():
 			continue
 		var wolf: bool = raider.kind == "wolf"
@@ -785,6 +793,7 @@ func _tick_enemies(step: float) -> void:
 
 const STRIKE_DAMAGE: float = 12.0
 const STRIKE_REACH: float = 40.0
+const SCOUT_SPEED_FACTOR: float = 1.4
 ## Defenders turn out against border raiders this far away, and chase them this far from their post.
 const INTRUDER_AGGRO: float = 380.0
 const INTRUDER_LEASH: float = 560.0
@@ -1259,7 +1268,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
-					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y,
 				}
 			)
 	var archer_ids: Array = []
@@ -1308,6 +1317,8 @@ func restore(state: Dictionary) -> bool:
 			restored.home = Vector2(float(entry["hx"]), float(entry["hy"]))
 			restored.on_wall = bool(entry.get("wall", false))
 			restored.perch = float(entry.get("ph", 3.3))
+			if float(entry.get("scx", -1.0)) >= 0.0:
+				restored.scout_goal = Vector2(float(entry.get("scx", 0.0)), float(entry.get("scy", 0.0)))
 			restored.strike_from = Vector2(float(entry.get("sfx", 0.0)), float(entry.get("sfy", 0.0)))
 			var saved_strike: Variant = entry.get("sk", [])
 			if typeof(saved_strike) == TYPE_ARRAY:

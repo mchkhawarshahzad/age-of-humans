@@ -1766,13 +1766,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(ai_lord.attacks_launched, 0, "no army marches on a keep it cannot find")
 	a.check(ai_lord._scouts_out(), "scouts go looking for it")
 	var ai_found: bool = false
+	var ai_explored_start: int = ai_lord.intel.explored_count()
+	var ai_scout_goal: bool = false
 	for ai_tick: int in range(9000):
 		session.navigation._requests_in_window = 0
 		session.military_system.on_simulation_tick(0.1)
 		ai_lord.on_tick(1.0 if ai_tick % 10 == 0 else 0.0)
+		if not ai_scout_goal:
+			for ai_id: int in ai_lord.scout_ids:
+				var ai_unit: Raider = session.military_system.get_enemy(ai_id)
+				if ai_unit != null and is_finite(ai_unit.scout_goal.x):
+					ai_scout_goal = true
 		if ai_lord.knows_keep:
 			ai_found = true
 			break
+	a.check(ai_scout_goal, "scouts walk to unexplored ground")
+	a.check(ai_lord.intel.explored_count() > ai_explored_start, "their units reveal the map for the lord")
 	a.check(ai_found, "the scouts find the keep")
 	if ai_found:
 		ai_lord.on_day_passed()

@@ -1056,7 +1056,7 @@ func rival_economy_lines() -> Array[String]:
 	var lines: Array[String] = []
 	for lord: RivalLord in rival_council.lords:
 		if lord.active:
-			lines.append("%s: %s." % [lord.lord_name() if not lord.lone else "Rival", lord.base.summary()])
+			lines.append("%s: %s. Explored %d%%%s." % [lord.lord_name() if not lord.lone else "Rival", lord.base.summary(), int(lord.intel.explored_fraction() * 100.0), ", knows your keep" if lord.knows_keep else ""])
 	return lines
 
 
