@@ -75,7 +75,7 @@ static func structure_health(structure_kind: String) -> float:
 ## Radius within which a click or a soldier's blow counts as hitting this.
 ## Defenders and wall archers hold their post instead of marching on the keep.
 func is_garrison() -> bool:
-	return kind == "defender" or kind == "wall_archer" or kind == "peasant"
+	return kind == "defender" or kind == "wall_archer" or kind == "peasant" or kind == "caravan"
 
 
 func is_siege() -> bool:
@@ -232,7 +232,7 @@ func _draw_peasant() -> void:
 
 
 func _draw() -> void:
-	if kind == "peasant":
+	if kind == "peasant" or kind == "caravan":
 		_draw_peasant()
 		return
 	if is_siege():

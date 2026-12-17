@@ -18,6 +18,10 @@ var days: int = 0
 var joint_offensives: int = 0
 var maps_shared: int = 0
 var trades: int = 0
+## Goods on the road: {id (caravan unit), to (lord index), resource, amount}.
+var caravans: Array[Dictionary] = []
+var caravans_delivered: int = 0
+var caravans_lost: int = 0
 const TRADE_SHORT_BELOW: float = 40.0
 const TRADE_SURPLUS_ABOVE: float = 140.0
 const TRADE_KEEP: float = 100.0
@@ -29,6 +33,8 @@ const TRADE_TOLL: float = 0.1
 func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	military_system = military
 	ending_system = ending
+	military_system.caravan_arrived.connect(_on_caravan_arrived)
+	military_system.enemy_killed.connect(_on_caravan_killed)
 	for i: int in range(MAX_LORDS):
 		var lord := RivalLord.new()
 		lord.setup(military, ending)
@@ -52,6 +58,7 @@ func reset() -> void:
 		lord.reset()
 	days = 0
 	joint_offensives = 0
+	caravans.clear()
 
 
 ## Founds one fortress per site (at most MAX_LORDS). False if the first fails.
@@ -152,8 +159,10 @@ func share_maps() -> int:
 	return learned
 
 
-## Lords with a surplus of wood, stone or food send some to a lord that is short of it
-## (a tenth is lost on the road). Returns how many shipments were made.
+## Lords with a surplus of wood, stone or food send a caravan to a lord that is short
+## of it. The goods leave the sender at once; a tenth is lost on the road and the rest
+## is delivered when the caravan reaches the receiver's gate. A caravan that is killed
+## loses its cargo. Returns how many caravans set out.
 func trade_resources() -> int:
 	var living: Array[RivalLord] = []
 	for lord: RivalLord in lords:
@@ -164,7 +173,7 @@ func trade_resources() -> int:
 	var shipments: int = 0
 	for resource: String in ["wood", "stone", "food"]:
 		for needy: RivalLord in living:
-			if float(needy.base.stock[resource]) >= TRADE_SHORT_BELOW:
+			if float(needy.base.stock[resource]) >= TRADE_SHORT_BELOW or _caravan_heading(needy.index, resource):
 				continue
 			var best: RivalLord = null
 			for giver: RivalLord in living:
@@ -175,12 +184,58 @@ func trade_resources() -> int:
 			if best == null:
 				continue
 			var amount: float = minf(TRADE_MAX, float(best.base.stock[resource]) - TRADE_KEEP)
+			var start: Vector2 = best.base.exit_point(best.fort_position)
+			var id: int = military_system.spawn_raider(start, -1, -1.0, "caravan")
+			if id < 0:
+				continue
+			var unit: Raider = military_system.get_enemy(id)
+			unit.home = needy.base.exit_point(needy.fort_position)
+			unit.job = resource
+			unit.carrying = true
 			best.base.stock[resource] = float(best.base.stock[resource]) - amount
-			needy.base.stock[resource] = float(needy.base.stock[resource]) + amount * (1.0 - TRADE_TOLL)
+			caravans.append({"id": id, "to": needy.index, "resource": resource, "amount": amount})
 			shipments += 1
 			trades += 1
-			EventBus.notify("%s sends %d %s to %s." % [best.lord_name(), int(amount), resource, needy.lord_name()], GameEnums.NotificationKind.INFO)
+			EventBus.notify("%s sends a caravan with %d %s to %s." % [best.lord_name(), int(amount), resource, needy.lord_name()], GameEnums.NotificationKind.INFO)
 	return shipments
+
+
+func _caravan_heading(lord_index: int, resource: String) -> bool:
+	for entry: Dictionary in caravans:
+		if int(entry["to"]) == lord_index and String(entry["resource"]) == resource:
+			return true
+	return false
+
+
+func _lord_by_index(lord_index: int) -> RivalLord:
+	for lord: RivalLord in lords:
+		if lord.index == lord_index:
+			return lord
+	return null
+
+
+func _on_caravan_arrived(enemy_id: int) -> void:
+	for i: int in range(caravans.size()):
+		if int(caravans[i]["id"]) != enemy_id:
+			continue
+		var entry: Dictionary = caravans[i]
+		caravans.remove_at(i)
+		var receiver: RivalLord = _lord_by_index(int(entry["to"]))
+		if receiver != null and receiver.active:
+			var resource: String = String(entry["resource"])
+			receiver.base.stock[resource] = float(receiver.base.stock[resource]) + float(entry["amount"]) * (1.0 - TRADE_TOLL)
+			caravans_delivered += 1
+			EventBus.notify("A caravan reaches %s with %d %s." % [receiver.lord_name(), int(float(entry["amount"]) * (1.0 - TRADE_TOLL)), resource], GameEnums.NotificationKind.INFO)
+		return
+
+
+func _on_caravan_killed(enemy_id: int) -> void:
+	for i: int in range(caravans.size()):
+		if int(caravans[i]["id"]) == enemy_id:
+			caravans.remove_at(i)
+			caravans_lost += 1
+			EventBus.notify("A rival caravan was destroyed - its cargo is lost!", GameEnums.NotificationKind.SUCCESS)
+			return
 
 
 ## The strongest idle lord sends raiders at a neighbour's outlying farms. True if launched.
@@ -228,7 +283,7 @@ func serialize() -> Dictionary:
 	var list: Array = []
 	for lord: RivalLord in lords:
 		list.append(lord.serialize())
-	return {"lords": list, "days": days, "joint": joint_offensives}
+	return {"lords": list, "days": days, "joint": joint_offensives, "caravans": caravans.duplicate(true)}
 
 
 func restore(state: Dictionary) -> void:
@@ -240,4 +295,14 @@ func restore(state: Dictionary) -> void:
 				lords[i].restore((list as Array)[i])
 	days = int(state.get("days", 0))
 	joint_offensives = int(state.get("joint", 0))
+	var saved_caravans: Variant = state.get("caravans", [])
+	if typeof(saved_caravans) == TYPE_ARRAY:
+		for value: Variant in saved_caravans:
+			if typeof(value) == TYPE_DICTIONARY:
+				var entry: Dictionary = value
+				caravans.append({"id": int(entry.get("id", -1)), "to": int(entry.get("to", 0)), "resource": String(entry.get("resource", "wood")), "amount": float(entry.get("amount", 0.0))})
+				var cart: Raider = military_system.get_enemy(int(entry.get("id", -1)))
+				if cart != null:
+					cart.job = String(entry.get("resource", "wood"))
+					cart.carrying = true
 	ending_system.rival_mode = any_active()

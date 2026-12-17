@@ -261,10 +261,14 @@ others' (`FogOfWar.merge_explored`), so one lord's scouts reveal ground for all 
 lord whose ally found the keep learns it (`knows_keep`, with a warning). Only explored
 ground is shared, not what is in sight.
 
-### Trade between lords
+### Trade between lords (caravans)
 
-Each day `RivalCouncil.trade_resources()` moves wood, stone or food from the lord with
-the biggest surplus (above `TRADE_SURPLUS_ABOVE`) to any lord short of it (below
-`TRADE_SHORT_BELOW`): up to `TRADE_MAX` per shipment, the giver keeps `TRADE_KEEP`, and
-`TRADE_TOLL` (10%) is lost on the road. It needs two living lords. Shipments are instant
-and announced as an info message; there are no caravan units.
+Each day `RivalCouncil.trade_resources()` looks for a lord short of wood, stone or food
+(below `TRADE_SHORT_BELOW`) and the lord with the biggest surplus (above
+`TRADE_SURPLUS_ABOVE`). The giver pays up front (up to `TRADE_MAX`, keeping
+`TRADE_KEEP`) and a `caravan` unit walks from its gate to the receiver's gate
+(`MilitarySystem._tick_caravan`, river detours included). On arrival the council adds
+the cargo minus `TRADE_TOLL` (10%); a caravan killed on the road loses everything
+(your soldiers can hunt them). One caravan per receiver and resource at a time.
+Caravans are in `council.caravans` and saved with the game; they are not counted as
+raiders. Needs two living lords.

@@ -1816,7 +1816,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
 
-	# Rival lords trade resources.
+	# Rival lords trade resources by caravan.
 	session.start_rival_game(5151, 1, 2)
 	var tr_council: RivalCouncil = session.rival_council
 	var tr_a: RivalLord = tr_council.lords[0]
@@ -1827,14 +1827,35 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	tr_b.base.stock["stone"] = 20.0
 	tr_a.base.stock["food"] = 90.0
 	tr_b.base.stock["food"] = 90.0
-	var tr_total_before: float = float(tr_a.base.stock["wood"]) + float(tr_b.base.stock["wood"])
-	a.equal(tr_council.trade_resources(), 1, "one shipment: A's wood to B")
-	a.check(float(tr_b.base.stock["wood"]) > 10.0 and float(tr_a.base.stock["wood"]) < 300.0, "wood moved from the rich lord to the poor one")
-	a.check(float(tr_a.base.stock["wood"]) + float(tr_b.base.stock["wood"]) < tr_total_before, "some is lost on the road")
-	a.check(float(tr_a.base.stock["wood"]) >= RivalCouncil.TRADE_KEEP, "the giver keeps a reserve")
-	a.equal(tr_council.trade_resources(), 0, "no more trade once nobody is short")
-	tr_a.base.stock["wood"] = 100.0
-	tr_b.base.stock["wood"] = 5.0
-	a.equal(tr_council.trade_resources(), 0, "a lord without a surplus sends nothing")
+	a.equal(tr_council.trade_resources(), 1, "one caravan sets out with A's wood")
+	a.equal(tr_council.caravans.size(), 1, "it is on the road")
+	a.check(float(tr_a.base.stock["wood"]) < 300.0 and float(tr_a.base.stock["wood"]) >= RivalCouncil.TRADE_KEEP, "the giver pays up front and keeps a reserve")
+	a.equal(float(tr_b.base.stock["wood"]), 10.0, "nothing arrives at once")
+	a.equal(tr_council.trade_resources(), 0, "no second caravan while one is on its way")
+	var tr_cart: Raider = session.military_system.get_enemy(int(tr_council.caravans[0]["id"]))
+	a.check(tr_cart != null and tr_cart.kind == "caravan" and tr_cart.is_garrison() and not tr_cart.is_structure(), "the caravan is a real unit, not counted as a raider")
+	var tr_state: Dictionary = session.serialize()
+	var tr_sent: float = 300.0 - float(tr_a.base.stock["wood"])
+	var tr_arrived: bool = false
+	for tr_tick: int in range(12000):
+		session.navigation._requests_in_window = 0
+		session.military_system.on_simulation_tick(0.1)
+		if tr_council.caravans.is_empty():
+			tr_arrived = true
+			break
+	a.check(tr_arrived, "the caravan reaches the other base")
+	a.check(float(tr_b.base.stock["wood"]) > 10.0, "and the wood is delivered")
+	a.check(is_equal_approx(float(tr_b.base.stock["wood"]) - 10.0, tr_sent * (1.0 - RivalCouncil.TRADE_TOLL)), "less the toll")
+	a.equal(tr_council.caravans_delivered, 1, "delivery is counted")
+	# A caravan that is killed loses its cargo; caravans survive save and load.
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(tr_state)), "a game with a caravan on the road loads")
+	var tr_council2: RivalCouncil = session.rival_council
+	a.equal(tr_council2.caravans.size(), 1, "the caravan is restored")
+	var tr_wood_b: float = float(tr_council2.lords[1].base.stock["wood"])
+	session.military_system.damage_enemy(int(tr_council2.caravans[0]["id"]), 9999.0)
+	a.equal(tr_council2.caravans.size(), 0, "a destroyed caravan is forgotten")
+	a.equal(tr_council2.caravans_lost, 1, "and counted as lost")
+	a.equal(float(tr_council2.lords[1].base.stock["wood"]), tr_wood_b, "its cargo never arrives")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)

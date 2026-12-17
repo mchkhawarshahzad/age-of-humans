@@ -1245,7 +1245,7 @@ func _sync_enemies(delta: float) -> void:
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
 		if rig.is_empty():
-			rig = Models3D.build_person("builder" if raider.kind == "peasant" else "raider", int(id))
+			rig = Models3D.build_person("builder" if raider.kind == "peasant" else ("merchant" if raider.kind == "caravan" else "raider"), int(id))
 			rig["profession"] = "archer" if raider.kind == "raider_archer" or raider.kind == "wall_archer" else "raider"
 			rig["phase"] = 0.0
 			rig["yaw"] = 0.0
@@ -1267,6 +1267,11 @@ func _sync_enemies(delta: float) -> void:
 				rig["moving"] = running
 				Models3D.play_any(rig["model"] as Node, ["gallop", "walk"] if running else ["idle"])
 			_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
+		if raider.kind == "caravan":
+			rig["profession"] = "merchant"
+			_pose_person(rig, raider.global_position, velocity, true, false, raider.job, GameEnums.Activity.MOVING, delta)
+			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.kind == "peasant":
 			var peasant_job: String = {"build": "builder", "repair": "builder", "rebuild": "builder", "wood": "woodcutter", "stone": "stone_miner", "food": "farmer"}.get(raider.job, "farmer")

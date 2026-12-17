@@ -17,6 +17,8 @@ signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
 signal keep_pillaged(resource_id, amount)
 signal building_breached(building_id)
+## A rival caravan reached the place it was sent to (its `home`).
+signal caravan_arrived(enemy_id)
 signal attack_performed(attacker_kind, attacker_id, target_position)
 
 ## Where the latest kill happened (read by sound code in the kill signal handlers).
@@ -378,6 +380,7 @@ func _full_health(kind: String) -> float:
 		"ram": return RAM_HEALTH
 		"catapult": return CATAPULT_HEALTH
 		"peasant": return PEASANT_HEALTH
+		"caravan": return CARAVAN_HEALTH
 		"defender": return DEFENDER_HEALTH
 		"wall_archer": return WALL_ARCHER_HEALTH
 		"wolf": return WOLF_HEALTH
@@ -726,6 +729,9 @@ func _tick_enemies(step: float) -> void:
 		if raider.kind == "peasant":
 			_tick_peasant(raider, step)
 			continue
+		if raider.kind == "caravan":
+			_tick_caravan(enemy_id, raider, step)
+			continue
 		if raider.is_garrison():
 			_tick_garrison(enemy_id, raider, step)
 			continue
@@ -794,6 +800,8 @@ func _tick_enemies(step: float) -> void:
 const STRIKE_DAMAGE: float = 12.0
 const STRIKE_REACH: float = 40.0
 const SCOUT_SPEED_FACTOR: float = 1.4
+const CARAVAN_HEALTH: float = 50.0
+const CARAVAN_SPEED: float = 42.0
 ## Defenders turn out against border raiders this far away, and chase them this far from their post.
 const INTRUDER_AGGRO: float = 380.0
 const INTRUDER_LEASH: float = 560.0
@@ -886,6 +894,16 @@ func _nearest_soldier_position(origin: Vector2, radius: float) -> Vector2:
 			best_distance = distance
 			best = node.global_position
 	return best
+
+
+## A trade caravan walks to its destination (`home`), then reports and leaves the map.
+func _tick_caravan(enemy_id: int, unit: Raider, step: float) -> void:
+	unit.carrying = true
+	if unit.position.distance_to(unit.home) > 36.0:
+		_walk_toward(unit, unit.home, CARAVAN_SPEED, step)
+		return
+	caravan_arrived.emit(enemy_id)
+	discard_enemy(enemy_id)
 
 
 ## Rival peasants walk to their job site, work for a few seconds and carry the
