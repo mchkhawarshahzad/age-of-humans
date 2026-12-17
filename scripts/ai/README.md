@@ -156,3 +156,8 @@ mountains or trees: they move in a straight line until the next step would enter
 blocked terrain, then follow an A* path around it (through fords). Buildings are
 still handled by the siege logic (raiders attack what is in their way). Fords are
 short walkable gaps in every river (4 cells in 38) so the land is never cut in two.
+
+Peasants are cowards: any soldier of yours within 170 px makes them drop their
+work and run (1.7x speed) for the fortress, or straight away from the soldier if
+it stands between them and the fort. They stay scared for 5 s after the soldier
+is out of sight, then go back to their job.

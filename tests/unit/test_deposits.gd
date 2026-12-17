@@ -1234,3 +1234,35 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		ms_w.kill_enemy(wade_id)
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	a.section("Rival peasants flee from soldiers")
+	session.start_rival_game(5151, 1)
+	var fl: RivalLord = session.rival_lord
+	for fday: int in range(14):
+		fl.on_day_passed()
+	var scared: Raider = null
+	for fid: int in fl.base.crew:
+		var fnode: Raider = session.military_system.get_enemy(fid)
+		if fnode.job != "idle":
+			scared = fnode
+			break
+	var fms: MilitarySystem = session.military_system
+	var fvillager: Villager = session.population_manager.get_all_nodes()[0]
+	fvillager.data.profession_id = MilitarySystem.SOLDIER_PROFESSION
+	fvillager.global_position = scared.position + Vector2(80, 0)
+	var gap_before: float = scared.position.distance_to(fvillager.global_position)
+	for flee_tick: int in range(15):
+		session.navigation._requests_in_window = 0
+		fms.on_simulation_tick(0.1)
+		fvillager.global_position = fvillager.global_position
+	a.check(scared.fear > 0.0, "a peasant that sees a soldier is afraid")
+	a.check(scared.position.distance_to(fvillager.global_position) > gap_before, "peasants run away from soldiers")
+	a.check(not scared.working, "a frightened peasant stops working")
+	# Safe again: the peasant goes back to work.
+	fvillager.global_position = scared.position + Vector2(3000, 0)
+	for calm_tick: int in range(80):
+		session.navigation._requests_in_window = 0
+		fms.on_simulation_tick(0.1)
+	a.check(scared.fear <= 0.0, "fear fades once the soldier is gone")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

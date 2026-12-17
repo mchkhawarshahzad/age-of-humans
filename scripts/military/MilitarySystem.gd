@@ -81,6 +81,10 @@ const SIEGE_DAMAGE: float = 14.0
 const PEASANT_HEALTH: float = 30.0
 const PEASANT_SPEED: float = 46.0
 const PEASANT_WORK_SECONDS: float = 6.0
+## Peasants run from soldiers that come this close, and stay scared a few seconds.
+const PEASANT_FLEE_RANGE: float = 170.0
+const PEASANT_FLEE_SECONDS: float = 5.0
+const PEASANT_RUN_FACTOR: float = 1.7
 const DEFENDER_HEALTH: float = 90.0
 const DEFENDER_DAMAGE: float = 7.0
 const DEFENDER_COOLDOWN: float = 1.4
@@ -742,9 +746,37 @@ func _tick_enemies(step: float) -> void:
 			_pillage()
 
 
+## Position of the nearest player soldier within `radius`, or Vector2.INF.
+func _nearest_soldier_position(origin: Vector2, radius: float) -> Vector2:
+	var best := Vector2(INF, INF)
+	var best_distance: float = radius
+	for id: int in get_soldier_ids():
+		var node: Villager = population_manager.get_villager_node(id)
+		if node == null:
+			continue
+		var distance: float = node.global_position.distance_to(origin)
+		if distance <= best_distance:
+			best_distance = distance
+			best = node.global_position
+	return best
+
+
 ## Rival peasants walk to their job site, work for a few seconds and carry the
 ## goods home to the fortress: builders stay at their site.
 func _tick_peasant(unit: Raider, step: float) -> void:
+	var soldier: Vector2 = _nearest_soldier_position(unit.position, PEASANT_FLEE_RANGE)
+	if is_finite(soldier.x):
+		unit.fear = PEASANT_FLEE_SECONDS
+	if unit.fear > 0.0:
+		unit.fear = maxf(0.0, unit.fear - step)
+		unit.working = false
+		# Run for the fortress; when the soldier stands in the way, run directly away.
+		var refuge: Vector2 = unit.depot
+		if is_finite(soldier.x) and soldier.distance_to(refuge) < unit.position.distance_to(refuge):
+			refuge = unit.position + (unit.position - soldier).normalized() * 160.0
+		if unit.position.distance_to(refuge) > 20.0:
+			_walk_toward(unit, refuge, PEASANT_SPEED * PEASANT_RUN_FACTOR, step)
+		return
 	var target: Vector2 = unit.depot if unit.carrying else unit.home
 	var close: float = 26.0
 	if unit.position.distance_to(target) > close:
