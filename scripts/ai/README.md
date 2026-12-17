@@ -253,3 +253,10 @@ nearest unexplored, passable spot, leaning toward the keep - and re-picks whenev
 reached or has been explored. They move 1.4x faster and walk river detours. Every
 unit the lord owns reveals ground on its `intel` map. When the keep is found the scouts
 go back to probing it. The V key reports each lord's explored percentage.
+
+### Shared maps
+
+Each day `RivalCouncil.share_maps()` merges every living lord's explored cells into the
+others' (`FogOfWar.merge_explored`), so one lord's scouts reveal ground for all and a
+lord whose ally found the keep learns it (`knows_keep`, with a warning). Only explored
+ground is shared, not what is in sight.

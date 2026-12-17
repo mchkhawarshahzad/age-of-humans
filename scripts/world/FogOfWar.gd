@@ -96,6 +96,21 @@ func _disc(radius: int) -> Array[Vector2i]:
 	return offsets
 
 
+## Adds everything `other` has explored to this map. Returns how many cells were new.
+func merge_explored(other: FogOfWar) -> int:
+	if other == null or other.cells.size() != cells.size():
+		return 0
+	var added: int = 0
+	for i: int in range(cells.size()):
+		if cells[i] == UNSEEN and other.cells[i] != UNSEEN:
+			cells[i] = EXPLORED
+			added += 1
+	if added > 0:
+		revision += 1
+		_refresh_texture()
+	return added
+
+
 func state_at(world_position: Vector2) -> int:
 	if not enabled:
 		return VISIBLE

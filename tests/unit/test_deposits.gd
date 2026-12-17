@@ -1792,3 +1792,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(session.rival_lord.knows_keep, "the lord still knows where the keep is")
 	session.raid_system.set_difficulty(1)
 	session.start_new_game(1)
+
+	# Rival lords share their explored maps.
+	session.start_rival_game(5151, 1, 2)
+	var sh_council: RivalCouncil = session.rival_council
+	var sh_a: RivalLord = sh_council.lords[0]
+	var sh_b: RivalLord = sh_council.lords[1]
+	var sh_keep: Vector2 = session.military_system.get_keep_position()
+	var sh_a_before: int = sh_a.intel.explored_count()
+	var sh_b_before: int = sh_b.intel.explored_count()
+	a.check(not sh_a.intel.is_explored_at(sh_b.fort_position), "lord A has not seen lord B's land")
+	# Lord B's scout finds the keep.
+	sh_b.intel.update([[sh_keep, 10], [sh_b.fort_position, 14]])
+	sh_b.check_keep_known()
+	a.check(sh_b.knows_keep and not sh_a.knows_keep, "only lord B knows the keep")
+	var sh_learned: int = sh_council.share_maps()
+	a.check(sh_learned > 0, "sharing teaches cells (%d)" % sh_learned)
+	a.check(sh_a.intel.is_explored_at(sh_b.fort_position), "lord A now knows lord B's land")
+	a.check(sh_b.intel.is_explored_at(sh_a.fort_position), "and the other way round")
+	a.check(sh_a.knows_keep, "lord A learns where the keep is")
+	a.check(sh_a.intel.explored_count() > sh_a_before and sh_b.intel.explored_count() > sh_b_before, "both maps grew")
+	a.equal(sh_council.share_maps(), 0, "nothing new to share the second time")
+	session.raid_system.set_difficulty(1)
+	session.start_new_game(1)

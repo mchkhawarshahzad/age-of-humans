@@ -185,9 +185,13 @@ func _explore() -> void:
 			sources.append([unit.position, SIGHT_UNIT])
 	field_ids = alive
 	intel.update(sources)
+	check_keep_known()
+	_steer_scouts()
+
+
+func check_keep_known() -> void:
 	if not knows_keep and intel.is_explored_at(military_system.get_keep_position()):
 		knows_keep = true
-	_steer_scouts()
 
 
 ## Scouts head for the nearest unexplored ground, leaning toward where the keep

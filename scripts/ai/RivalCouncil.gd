@@ -16,6 +16,7 @@ var military_system: MilitarySystem = null
 var ending_system: EndingSystem = null
 var days: int = 0
 var joint_offensives: int = 0
+var maps_shared: int = 0
 
 
 func setup(military: MilitarySystem, ending: EndingSystem) -> void:
@@ -111,6 +112,7 @@ func on_tick(step: float) -> void:
 func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> void:
 	for lord: RivalLord in lords:
 		lord.on_day_passed()
+	share_maps()
 	if active_count() < 2:
 		return
 	days += 1
@@ -118,6 +120,28 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 		joint_offensive()
 	if days >= BORDER_RAID_FROM_DAY and days % BORDER_RAID_EVERY_DAYS == 0:
 		border_raid()
+
+
+## Allied lords pool what they have explored: every living lord's map gains the others'.
+## Returns how many cells were newly learned in total.
+func share_maps() -> int:
+	var living: Array[RivalLord] = []
+	for lord: RivalLord in lords:
+		if lord.active and lord.fort_alive():
+			living.append(lord)
+	if living.size() < 2:
+		return 0
+	var learned: int = 0
+	for receiver: RivalLord in living:
+		var before_known: bool = receiver.knows_keep
+		for giver: RivalLord in living:
+			if giver != receiver:
+				learned += receiver.intel.merge_explored(giver.intel)
+		receiver.check_keep_known()
+		if receiver.knows_keep and not before_known:
+			EventBus.notify("%s learns where your keep lies from the other lords." % receiver.lord_name(), GameEnums.NotificationKind.WARNING)
+	maps_shared += 1
+	return learned
 
 
 ## The strongest idle lord sends raiders at a neighbour's outlying farms. True if launched.
