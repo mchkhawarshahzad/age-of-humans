@@ -1034,6 +1034,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_update_territory_border()
+	_update_wind(delta)
 	if _fog_plane != null and fog != null:
 		_fog_plane.visible = fog.enabled
 	_update_sun()
@@ -2132,3 +2133,29 @@ func _territory_ribbon() -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+var _wind_clock: float = 0.0
+var _wind_angle: float = 0.35
+var _wind_smooth: float = 0.6
+
+
+## Wind for the vegetation shaders: a slowly turning direction, gusts that come and go, and
+## stronger wind in rain and storms. Parameters are pushed a few times a second.
+func _update_wind(delta: float) -> void:
+	_wind_clock += delta
+	if _wind_clock < 0.25:
+		return
+	var step: float = _wind_clock
+	_wind_clock = 0.0
+	_wind_angle += step * 0.02
+	var base: float = 0.55 + 0.2 * sin(_time * 0.07) + 0.12 * sin(_time * 0.31 + 1.3)
+	match _weather_id:
+		"storm":
+			base += 0.9
+		"rain", "snow":
+			base += 0.3
+		"drought":
+			base -= 0.15
+	_wind_smooth = lerpf(_wind_smooth, maxf(0.05, base), clampf(step * 0.8, 0.0, 1.0))
+	Models3D.set_wind(Vector2(cos(_wind_angle), sin(_wind_angle)), _wind_smooth)

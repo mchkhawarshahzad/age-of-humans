@@ -640,7 +640,7 @@ static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMe
 		else:
 			importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, piece["material"] as Material)
 	if not merged.is_empty():
-		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, _merge_arrays(merged), [], {}, _atlas_material)
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, _merge_arrays(merged), [], {}, _material_for_nature(path))
 	# Thousands of trees are drawn at once: let the engine build lower-detail
 	# versions that it swaps in with distance.
 	importer.generate_lods(25.0, 60.0, [])
@@ -701,18 +701,96 @@ static func _build_atlas() -> void:
 	_atlas_material = material
 
 
+# --- wind ---------------------------------------------------------------------
+# Trees, bushes, ferns, flowers and grass bend in the wind in the vertex shader (no per-frame CPU
+# work, so thousands of instances cost the same as static ones). Rocks and pebbles use the plain
+# atlas material. Plants flutter faster and more lightly than trees.
+
+static var _wind_materials: Array[ShaderMaterial] = []
+static var _wind_tree: ShaderMaterial = null
+static var _wind_plant: ShaderMaterial = null
+static var wind_direction: Vector2 = Vector2(1.0, 0.35).normalized()
+static var wind_strength: float = 0.6
+
+
+static func _is_static_nature(path: String) -> bool:
+	var file: String = path.get_file().to_lower()
+	return file.begins_with("rock") or file.begins_with("pebble") or file.begins_with("stone")
+
+
+static func _is_plant(path: String) -> bool:
+	var file: String = path.get_file().to_lower()
+	for prefix: String in ["grass", "fern", "clover", "flower", "mushroom", "bush", "plant", "wheat"]:
+		if file.begins_with(prefix):
+			return true
+	return false
+
+
+static func _material_for_nature(path: String) -> ShaderMaterial:
+	if _is_static_nature(path):
+		return _atlas_material
+	var plant: bool = _is_plant(path)
+	var existing: ShaderMaterial = _wind_plant if plant else _wind_tree
+	if existing != null:
+		return existing
+	var material := ShaderMaterial.new()
+	material.shader = _atlas_shader(true)
+	material.set_shader_parameter("atlas", _atlas_material.get_shader_parameter("atlas"))
+	material.set_shader_parameter("sway_speed", 1.7 if plant else 0.8)
+	material.set_shader_parameter("sway_amp", 1.15 if plant else 1.0)
+	material.set_shader_parameter("wind_dir", wind_direction)
+	material.set_shader_parameter("wind_strength", wind_strength)
+	_wind_materials.append(material)
+	if plant:
+		_wind_plant = material
+	else:
+		_wind_tree = material
+	return material
+
+
+## Sets the wind everywhere: `direction` on the ground plane, `strength` 0 (calm) to about 2 (storm).
+static func set_wind(direction: Vector2, strength: float) -> void:
+	wind_direction = direction.normalized() if direction.length() > 0.001 else wind_direction
+	wind_strength = maxf(0.0, strength)
+	for material: ShaderMaterial in _wind_materials:
+		material.set_shader_parameter("wind_dir", wind_direction)
+		material.set_shader_parameter("wind_strength", wind_strength)
+
+
 ## Samples the atlas with the model's own UVs repeated inside its cell (the
 ## bark textures tile along the trunk, which a plain atlas cannot do). UV2
 ## holds the cell's origin. Explicit gradients keep mipmapping correct across
 ## the repeat seam.
-static func _atlas_shader() -> Shader:
+static func _atlas_shader(wind: bool = false) -> Shader:
 	var shader := Shader.new()
+	var vertex_code: String = ""
+	if wind:
+		vertex_code = """uniform vec2 wind_dir = vec2(1.0, 0.3);
+uniform float wind_strength = 0.6;
+uniform float sway_speed = 1.0;
+uniform float sway_amp = 1.0;
+void vertex() {
+	// Bend grows with height above the root, so trunks and stems stay planted while crowns,
+	// leaves and grass tips move. Phase follows the instance's world position, so a gust
+	// travels across the forest instead of every tree swaying in step.
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float y = max(VERTEX.y, 0.0);
+	float flex = y * (0.045 + 0.2 / (1.0 + y * 3.0)) * sway_amp;
+	float along = dot(wp.xz, normalize(wind_dir));
+	float gust = 0.55 + 0.45 * sin(TIME * 0.35 * sway_speed + along * 0.12);
+	float wave = 0.8 + 0.6 * sin(TIME * 1.6 * sway_speed + along * 0.35);
+	float flutter = sin(TIME * 5.0 * sway_speed + wp.x * 1.7 + wp.z * 1.3 + y * 2.0) * 0.02 * y;
+	vec2 push = normalize(wind_dir) * wave * gust * wind_strength * flex + vec2(flutter, flutter * 0.7) * wind_strength;
+	vec3 local_push = inverse(mat3(MODEL_MATRIX)) * vec3(push.x, 0.0, push.y);
+	VERTEX.xz += local_push.xz;
+}
+"""
 	shader.code = """shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 const float CELL = 0.25;
 const float INSET = 0.0005;
-void fragment() {
+""" + vertex_code + """void fragment() {
 	vec2 inside = fract(UV) * (CELL - 2.0 * INSET) + vec2(INSET);
 	vec2 scale = vec2(CELL - 2.0 * INSET);
 	vec4 c = textureGrad(atlas, UV2 + inside, dFdx(UV) * scale, dFdy(UV) * scale);
