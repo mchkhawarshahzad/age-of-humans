@@ -135,6 +135,8 @@ var projectiles: ProjectileSystem = null
 var research: ResearchSystem = null
 ## Barracks recruit archers instead of spearmen while this is on.
 var recruit_archers: bool = false
+## Soldiers on a defence post stay there and shoot from it (see PostSystem).
+var post_system: PostSystem = null
 var archers: Dictionary = {}
 ## Melee kills per soldier id; veterans hit harder.
 var soldier_kills: Dictionary = {}
@@ -660,6 +662,8 @@ func _tick_soldiers(step: float) -> void:
 		var data: VillagerData = population_manager.get_villager_data(villager_id)
 		var node: Villager = population_manager.get_villager_node(villager_id)
 		if data == null or node == null:
+			continue
+		if post_system != null and post_system.is_posted(villager_id):
 			continue
 		var archer: bool = is_archer(villager_id)
 		var reach: float = ARCHER_RANGE if archer else SOLDIER_RANGE

@@ -70,6 +70,7 @@ var autosave_suspended: bool = false
 var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
+var post_system: PostSystem = null
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
 var alert_pause: bool = false
@@ -593,6 +594,21 @@ func _connect_signals() -> void:
 	garrison_system.setup(building_manager, population_manager, hauling_system, grid)
 	hud.set_garrison_system(garrison_system)
 	defense_system.garrison_system = garrison_system
+	post_system = PostSystem.new()
+	post_system.name = "PostSystem"
+	add_child(post_system)
+	post_system.setup(building_manager, population_manager, military_system, hauling_system, grid)
+	post_system.garrison_system = garrison_system
+	post_system.projectiles = projectile_system
+	post_system.research = research_system
+	view3d.post_system = post_system
+	hud.set_post_system(post_system)
+	EventBus.command_post_man.connect(func(building_id: int) -> void:
+		post_system.man(building_id, 1)
+		hud.refresh())
+	EventBus.command_post_release.connect(func(building_id: int) -> void:
+		post_system.stand_down(building_id, -1)
+		hud.refresh())
 	sfx.connect_garrison(garrison_system)
 	EventBus.command_ring_bell.connect(garrison_system.ring_bell)
 	EventBus.command_garrison_release.connect(func(building_id: int, count: int) -> void:
@@ -702,6 +718,7 @@ func _on_simulation_tick(step: float) -> void:
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	military_system.on_simulation_tick(step)
 	garrison_system.on_simulation_tick(step)
+	post_system.on_simulation_tick(step)
 	defense_system.on_simulation_tick(step)
 	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
@@ -1691,6 +1708,7 @@ func serialize() -> Dictionary:
 		"workplaces": workplace_system.serialize(),
 		"military": military_system.serialize(),
 		"garrison": garrison_system.serialize(),
+		"posts": post_system.serialize(),
 		"raids": raid_system.serialize(),
 		"defense": defense_system.serialize(),
 		"research": research_system.serialize(),
@@ -1723,6 +1741,7 @@ func restore_state(state: Dictionary) -> bool:
 	population_manager.clear()
 	military_system.clear()
 	garrison_system.reset()
+	post_system.reset()
 	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
@@ -1755,6 +1774,11 @@ func restore_state(state: Dictionary) -> bool:
 	var garrison_state: Variant = state.get("garrison", {})
 	if typeof(garrison_state) == TYPE_DICTIONARY:
 		garrison_system.restore(garrison_state)
+	var posts_state: Variant = state.get("posts", {})
+	if typeof(posts_state) == TYPE_DICTIONARY:
+		post_system.restore(posts_state)
+	else:
+		post_system.reset()
 	var research_state: Variant = state.get("research", {})
 	if typeof(research_state) == TYPE_DICTIONARY:
 		research_system.restore(research_state)

@@ -66,6 +66,7 @@ var _rally_flag: Node3D = null
 var _deposit_label: Label3D = null
 var _deposit_cell: Vector2i = Vector2i(-1, -1)
 var world_manager: WorldManager = null
+var post_system: PostSystem = null
 var _dirty_terrain: bool = false
 var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
@@ -1499,6 +1500,8 @@ func _sync_people(delta: float) -> void:
 				else:
 					rig["off"] = here
 		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
+		if post_system != null and post_system.where.has(int(id)):
+			(rig["root"] as Node3D).position.y += post_system.height_of(int(id))
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
 	_people_synced = true

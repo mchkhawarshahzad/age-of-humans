@@ -607,6 +607,11 @@
     "advisor.winter": "Winter is coming and farms will stop. Stockpile food and build Fishing Huts or Hunting Lodges, which work all year.",
     "hud.workplace.waiting": "Waiting for: {items}",
     "hud.workplace.no_game": "game nearby",
+    "hud.post.man": "Post a soldier",
+    "hud.post.release": "Stand down",
+    "hud.post.count": "Posted: {n} / {cap}",
+    "hud.post.archers": " (archers)",
+    "hud.post.guards": " (guards)",
     "hud.workplace.storage_full": "storage space"
   }
 }

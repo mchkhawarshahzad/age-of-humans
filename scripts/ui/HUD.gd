@@ -76,6 +76,11 @@ var top_labels: Dictionary = {}
 var top_icons: Dictionary = {}
 var subsistence_system: SubsistenceSystem = null
 var garrison_system: GarrisonSystem = null
+var post_system: PostSystem = null
+var post_label: Label = null
+var post_box: HBoxContainer = null
+var post_man_button: Button = null
+var post_release_button: Button = null
 var garrison_label: Label = null
 var garrison_box: HBoxContainer = null
 var garrison_one_button: Button = null
@@ -1035,6 +1040,30 @@ func _build_ui() -> void:
 	garrison_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	garrison_all_button.pressed.connect(func() -> void: EventBus.command_garrison_release.emit(_selected_building_id, -1))
 	garrison_box.add_child(garrison_all_button)
+	post_label = Label.new()
+	post_label.name = "PostLabel"
+	post_label.visible = false
+	post_label.add_theme_font_size_override("font_size", 13)
+	card_column.add_child(post_label)
+	post_box = HBoxContainer.new()
+	post_box.name = "PostBox"
+	post_box.add_theme_constant_override("separation", 4)
+	post_box.visible = false
+	card_column.add_child(post_box)
+	post_man_button = Button.new()
+	post_man_button.name = "PostManButton"
+	post_man_button.theme = theme
+	post_man_button.text = localization.translate("hud.post.man", "Post a soldier")
+	post_man_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	post_man_button.pressed.connect(func() -> void: EventBus.command_post_man.emit(_selected_building_id))
+	post_box.add_child(post_man_button)
+	post_release_button = Button.new()
+	post_release_button.name = "PostReleaseButton"
+	post_release_button.theme = theme
+	post_release_button.text = localization.translate("hud.post.release", "Stand down")
+	post_release_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	post_release_button.pressed.connect(func() -> void: EventBus.command_post_release.emit(_selected_building_id))
+	post_box.add_child(post_release_button)
 	upgrade_button = Button.new()
 	upgrade_button.name = "UpgradeButton"
 	upgrade_button.theme = theme
@@ -2432,6 +2461,10 @@ func set_subsistence_system(system: SubsistenceSystem) -> void:
 	subsistence_system = system
 
 
+func set_post_system(system: PostSystem) -> void:
+	post_system = system
+
+
 func set_garrison_system(system: GarrisonSystem) -> void:
 	if building_badges != null:
 		building_badges.garrison_system = system
@@ -2569,6 +2602,15 @@ func _update_building_card() -> void:
 	garrison_box.visible = shelter_room > 0 and inside_count > 0
 	if garrison_label.visible:
 		garrison_label.text = localization.translate("hud.garrison.count", "Sheltering: {n} / {cap}").replace("{n}", str(inside_count)).replace("{cap}", str(shelter_room))
+	var post_room: int = post_system.capacity_of(instance.id) if post_system != null else 0
+	post_label.visible = post_room > 0
+	post_box.visible = post_room > 0
+	if post_room > 0:
+		var posted_here: int = post_system.count_at(instance.id)
+		var archers_only: bool = PostSystem.ARCHER_POSTS.has(instance.definition_id)
+		post_label.text = localization.translate("hud.post.count", "Posted: {n} / {cap}").replace("{n}", str(posted_here)).replace("{cap}", str(post_room)) + (localization.translate("hud.post.archers", " (archers)") if archers_only else localization.translate("hud.post.guards", " (guards)"))
+		post_man_button.disabled = post_system.free_slots(instance.id) <= 0
+		post_release_button.disabled = post_room - post_system.free_slots(instance.id) <= 0
 	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
 	if rally_button.visible:
 		_set_command_text(

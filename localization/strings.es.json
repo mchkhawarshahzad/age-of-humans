@@ -607,6 +607,11 @@
     "advisor.winter": "Se acerca el invierno y las granjas se detendrán. Almacene comida y construya Cabañas de Pesca o de Caza, que funcionan todo el año.",
     "hud.workplace.waiting": "Esperando: {items}",
     "hud.workplace.no_game": "caza cerca",
+    "hud.post.man": "Apostar un soldado",
+    "hud.post.release": "Retirar",
+    "hud.post.count": "Apostados: {n} / {cap}",
+    "hud.post.archers": " (arqueros)",
+    "hud.post.guards": " (guardias)",
     "hud.workplace.storage_full": "espacio de almacén"
   }
 }
