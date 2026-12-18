@@ -14,7 +14,7 @@ func run(a: TestAssertions) -> void:
 	)
 	a.check(ThemeFactory.dark_panel_style() is StyleBoxTexture, "dark panels use the frame too")
 	var image: Image = texture.get_image()
-	a.check(image.get_pixel(2, 20).is_equal_approx(Color("#e8c96c")), "frame has a gold trim line")
+	a.check(image.get_pixel(1, 30).is_equal_approx(Color("#f0d27a")), "frame has a gold trim line")
 	a.check(ThemeFactory.inset_style() is StyleBoxFlat, "inset bars stay flat")
 	a.check(ThemeFactory.serif_font() != null, "headings have a serif font")
 	for id: String in ["farm", "wall", "mill", "granary", "barracks", "sheep_pen", "orchard", "gold_mine"]:

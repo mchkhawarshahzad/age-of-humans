@@ -101,6 +101,11 @@ static func make(id: String) -> Texture2D:
 			_seg(image, Vector2(39, 25), Vector2(32, 34), 4.0, GOLD)
 			_seg(image, Vector2(32, 34), Vector2(32, 38), 4.0, GOLD)
 			_disc(image, Vector2(32, 46), 3.0, GOLD)
+		"heart":
+			_disc(image, Vector2(22, 24), 13.0, Color("#d8433a"))
+			_disc(image, Vector2(42, 24), 13.0, Color("#d8433a"))
+			_poly(image, [Vector2(10, 30), Vector2(54, 30), Vector2(32, 56)], Color("#d8433a"))
+			_disc(image, Vector2(19, 20), 4.0, Color("#f08a7e"))
 		"eye":
 			_poly(image, [Vector2(4, 32), Vector2(32, 14), Vector2(60, 32), Vector2(32, 50)], GOLD)
 			_disc(image, Vector2(32, 32), 12.0, DARK)

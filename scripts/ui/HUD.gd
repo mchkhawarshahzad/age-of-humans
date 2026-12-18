@@ -59,10 +59,10 @@ var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
-const TOP_H: float = 56.0
-const BOTTOM_H: float = 192.0
+const TOP_H: float = 66.0
+const BOTTOM_H: float = 206.0
 const LEFT_W: float = 236.0
-const BUILD_W: float = 470.0
+const BUILD_W: float = 500.0
 ## Days of resource history behind the per-day change shown in the top bar.
 const RATE_WINDOW_DAYS: int = 3
 const SECTION_GAP: int = 8
@@ -143,7 +143,9 @@ var build_empty_label: Label = null
 var active_build_tab: String = BuildCategories.DEFAULT_TAB
 var top_rates: Dictionary = {}
 var rank_label: Label = null
+var rank_badge: RankBadge = null
 var top_logo: Control = null
+var top_banner: Control = null
 var info_row_main: Control = null
 var active_building_id: String = ""
 var build_preview: Control = null
@@ -152,6 +154,8 @@ var _bp_name: Label = null
 var _bp_desc: Label = null
 var _bp_costs: HBoxContainer = null
 var _bp_hint: Label = null
+var _bp_health: Label = null
+var _bp_health_row: Control = null
 var _bp_button: Button = null
 var _preview_id: String = ""
 var _hover_id: String = ""
@@ -216,9 +220,9 @@ func _build_ui() -> void:
 
 	top_bar = _make_frame("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, TOP_H)
 	var bar_style: StyleBoxTexture = ThemeFactory.dark_panel_style() as StyleBoxTexture
-	bar_style.content_margin_top = 3.0
-	bar_style.content_margin_bottom = 3.0
-	bar_style.content_margin_left = 12.0
+	bar_style.content_margin_top = 4.0
+	bar_style.content_margin_bottom = 4.0
+	bar_style.content_margin_left = 10.0
 	bar_style.content_margin_right = 12.0
 	top_bar.add_theme_stylebox_override("panel", bar_style)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -227,26 +231,44 @@ func _build_ui() -> void:
 	top_row.add_theme_constant_override("separation", 8)
 	top_bar.add_child(top_row)
 
-	# Logo and title over the calendar date.
+	# Logo banner: emblem, title and the calendar date on a royal-blue plate.
+	var banner := PanelContainer.new()
+	banner.name = "TitleBanner"
+	var banner_style := StyleBoxFlat.new()
+	banner_style.bg_color = Color("#1b2f5a")
+	banner_style.border_color = Color("#d8b45c")
+	banner_style.set_border_width_all(2)
+	banner_style.border_width_right = 5
+	banner_style.set_corner_radius_all(2)
+	banner_style.content_margin_left = 6.0
+	banner_style.content_margin_right = 14.0
+	banner_style.content_margin_top = 1.0
+	banner_style.content_margin_bottom = 1.0
+	top_banner = banner
+	banner.add_theme_stylebox_override("panel", banner_style)
+	top_row.add_child(banner)
+	var banner_row := HBoxContainer.new()
+	banner_row.add_theme_constant_override("separation", 8)
+	banner.add_child(banner_row)
 	var emblem := EmblemArt.new()
 	top_logo = emblem
 	emblem.name = "TopLogo"
-	emblem.custom_minimum_size = Vector2(38, 38)
+	emblem.custom_minimum_size = Vector2(40, 40)
 	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_row.add_child(emblem)
+	banner_row.add_child(emblem)
 	var title_box := VBoxContainer.new()
 	top_title = title_box
 	title_box.name = "TitleBox"
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	title_box.custom_minimum_size = Vector2(128, 0)
-	title_box.add_theme_constant_override("separation", -2)
-	top_row.add_child(title_box)
+	title_box.custom_minimum_size = Vector2(158, 0)
+	title_box.add_theme_constant_override("separation", -3)
+	banner_row.add_child(title_box)
 	banner_label = Label.new()
 	banner_label.name = "TopBanner"
 	_bind_localized(banner_label, "hud.banner", "AGE OF HUMANS")
 	banner_label.clip_text = true
 	banner_label.add_theme_font_size_override("font_size", 18)
-	banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	banner_label.add_theme_color_override("font_color", Color("#f6e7b8"))
 	banner_label.add_theme_font_override("font", ThemeFactory.serif_font())
 	title_box.add_child(banner_label)
 	var calendar_label := Label.new()
@@ -254,12 +276,11 @@ func _build_ui() -> void:
 	calendar_label.clip_text = true
 	calendar_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	calendar_label.add_theme_font_size_override("font_size", 11)
-	calendar_label.add_theme_color_override("font_color", Color("#bda981"))
+	calendar_label.add_theme_color_override("font_color", Color("#b9c4de"))
 	top_labels["calendar"] = calendar_label
 	title_box.add_child(calendar_label)
-	top_row.add_child(_top_divider())
 
-	# Resources: icon, amount and the net change per day. Names appear on hover.
+	# Resources: a large icon, the amount and the net change per day, split by thin gold rules.
 	var top_row_resources := HBoxContainer.new()
 	top_row_resources.name = "ResourceRow"
 	top_row_resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -271,14 +292,14 @@ func _build_ui() -> void:
 		label.name = "Top_" + key
 		label.text = "0"
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.custom_minimum_size = Vector2(36, 0)
-		label.add_theme_font_size_override("font_size", 16)
-		label.add_theme_color_override("font_color", ThemeFactory.INK)
+		label.custom_minimum_size = Vector2(34, 0)
+		label.add_theme_font_size_override("font_size", 19)
+		label.add_theme_color_override("font_color", Color("#fff6dc"))
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		top_labels[key] = label
 		var rate := Label.new()
 		rate.name = "TopRate_" + key
-		rate.add_theme_font_size_override("font_size", 11)
+		rate.add_theme_font_size_override("font_size", 12)
 		rate.add_theme_color_override("font_color", Color("#9d927a"))
 		rate.mouse_filter = Control.MOUSE_FILTER_PASS
 		top_rates[key] = rate
@@ -298,50 +319,47 @@ func _build_ui() -> void:
 		var icon := ResourceIcon.new(key)
 		icon.name = "TopIcon_" + key
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		icon.custom_minimum_size = Vector2(26, 26)
+		icon.custom_minimum_size = Vector2(30, 30)
 		top_icons[key] = icon
 		cell.add_child(icon)
 		var column := VBoxContainer.new()
 		column.name = "TopColumn_" + key
 		column.alignment = BoxContainer.ALIGNMENT_CENTER
-		column.add_theme_constant_override("separation", -3)
+		column.add_theme_constant_override("separation", -4)
 		column.mouse_filter = Control.MOUSE_FILTER_PASS
 		column.add_child(label)
 		column.add_child(rate)
 		cell.add_child(column)
-		top_row_resources.add_child(_slot_around(cell))
+		top_row_resources.add_child(cell)
+		if key != ICON_KEYS_ORDER[ICON_KEYS_ORDER.size() - 1]:
+			top_row_resources.add_child(_top_divider())
 
-	# Settlement rank (the game's progression: hamlet, village, town, city).
+	# Settlement rank (the game's progression: hamlet, village, town, city) as an age badge.
 	top_row.add_child(_top_divider())
 	var rank_cell := HBoxContainer.new()
 	top_rank_cell = rank_cell
 	rank_cell.name = "RankCell"
 	rank_cell.mouse_filter = Control.MOUSE_FILTER_PASS
-	rank_cell.add_theme_constant_override("separation", 6)
-	var rank_icon := TextureRect.new()
-	rank_icon.texture = CommandIcons.make("shield")
-	rank_icon.custom_minimum_size = Vector2(26, 26)
-	rank_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rank_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rank_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rank_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rank_cell.add_child(rank_icon)
+	rank_cell.add_theme_constant_override("separation", 8)
+	rank_badge = RankBadge.new()
+	rank_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rank_cell.add_child(rank_badge)
 	rank_label = Label.new()
 	rank_label.name = "TopRank"
 	rank_label.text = "Hamlet"
 	rank_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rank_label.add_theme_font_size_override("font_size", 16)
+	rank_label.add_theme_font_size_override("font_size", 19)
 	rank_label.add_theme_font_override("font", ThemeFactory.serif_font())
 	rank_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	rank_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	rank_cell.add_child(rank_label)
-	top_row.add_child(_slot_around(rank_cell))
+	top_row.add_child(rank_cell)
 	top_row.add_child(_top_divider())
 
 	# Game speed (pause, normal, fast, faster), the bell and the settings menu.
 	var speed_box := HBoxContainer.new()
 	speed_box.name = "SpeedBox"
-	speed_box.add_theme_constant_override("separation", 3)
+	speed_box.add_theme_constant_override("separation", 4)
 	# speed, localization key, English fallback, icon
 	var speeds: Array = [
 		[0.0, "hud.speed.pause", "Pause", "pause"],
@@ -351,7 +369,7 @@ func _build_ui() -> void:
 	]
 	for entry: Array in speeds:
 		var speed_value: float = float(entry[0])
-		var speed_button := _make_icon_button(String(entry[3]), theme, true, 38)
+		var speed_button := _make_icon_button(String(entry[3]), theme, true, 42)
 		speed_button.name = "Speed_%d" % int(speed_value)
 		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
 		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
@@ -360,14 +378,15 @@ func _build_ui() -> void:
 	top_row.add_child(speed_box)
 	bell_button = _make_button("", theme, true)
 	bell_button.name = "BellButton"
-	bell_button.custom_minimum_size = Vector2(36, 34)
+	ThemeFactory.style_tile_button(bell_button)
+	bell_button.custom_minimum_size = Vector2(42, 42)
 	bell_button.tooltip_text = localization.translate("hud.bell.tooltip", "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.")
 	var bell_icon := BellIcon.new()
 	bell_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bell_button.add_child(bell_icon)
 	bell_button.pressed.connect(func() -> void: EventBus.command_ring_bell.emit())
 	top_row.add_child(bell_button)
-	menu_button = _make_icon_button("gear", theme, true, 36)
+	menu_button = _make_icon_button("gear", theme, true, 42)
 	menu_button.name = "MenuButton"
 	menu_button.tooltip_text = localization.translate("hud.menu", "Menu")
 	menu_button.toggled.connect(Callable(self, "_on_menu_toggled"))
@@ -393,9 +412,15 @@ func _build_ui() -> void:
 	side_column.add_theme_constant_override("separation", 4)
 	panel_row.add_child(side_column)
 	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["help", "help", "Help"], ["view", "eye", "Switch between the 2D and 3D view [F3]"]]:
-		var side_button: Button = _make_icon_button(String(entry[1]), theme, false, 36)
+		var side_button: Button = _make_icon_button(String(entry[1]), theme, false, 38)
 		side_button.name = "Side_" + String(entry[0])
-		side_button.custom_minimum_size = Vector2(36, 36)
+		for state: String in ["normal", "hover", "pressed"]:
+			var round_style := StyleBoxFlat.new()
+			round_style.bg_color = Color("#1d140b") if state == "normal" else Color("#33240f")
+			round_style.border_color = Color("#d8b45c")
+			round_style.set_border_width_all(2)
+			round_style.set_corner_radius_all(19)
+			side_button.add_theme_stylebox_override(state, round_style)
 		side_button.tooltip_text = localization.translate("hud.side." + String(entry[0]), String(entry[2]))
 		side_buttons[String(entry[0])] = side_button
 		side_column.add_child(side_button)
@@ -520,10 +545,14 @@ func _build_ui() -> void:
 	var build_title := Label.new()
 	build_title.name = "BuildTitle"
 	_bind_localized(build_title, "hud.build.title", "Construction")
-	build_title.add_theme_font_size_override("font_size", 15)
+	build_title.add_theme_font_size_override("font_size", 17)
 	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	title_row.add_child(build_title)
+	var title_rule := ColorRect.new()
+	title_rule.color = Color("#7a5e28")
+	title_rule.custom_minimum_size = Vector2(0, 1)
+	build_area.add_child(title_rule)
 	var build_body := VBoxContainer.new()
 	build_body.name = "BuildBody"
 	build_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -538,10 +567,11 @@ func _build_ui() -> void:
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(66, 56)
-		tab_button.add_theme_font_size_override("font_size", 11)
+		tab_button.custom_minimum_size = Vector2(70, 80)
+		ThemeFactory.style_tile_button(tab_button)
+		tab_button.add_theme_font_size_override("font_size", 13)
 		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
-		tab_button.add_theme_constant_override("icon_max_width", 34)
+		tab_button.add_theme_constant_override("icon_max_width", 50)
 		tab_button.add_theme_constant_override("h_separation", 0)
 		tab_button.add_theme_constant_override("outline_size", 0)
 		var tab_art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % String(tab[3]))
@@ -572,7 +602,7 @@ func _build_ui() -> void:
 	build_scroll.name = "BuildMenuScroll"
 	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	build_scroll.custom_minimum_size = Vector2(0, 72)
+	build_scroll.custom_minimum_size = Vector2(0, 66)
 	build_scroll.add_child(build_menu)
 	build_column.add_child(build_scroll)
 
@@ -582,7 +612,17 @@ func _build_ui() -> void:
 	minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minimap.custom_minimum_size = Vector2(0, 80)
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
-	left_column.add_child(minimap)
+	var map_frame := PanelContainer.new()
+	map_frame.name = "MinimapFrame"
+	map_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var map_style := StyleBoxFlat.new()
+	map_style.bg_color = Color("#06090c")
+	map_style.border_color = Color("#d8b45c")
+	map_style.set_border_width_all(2)
+	map_style.set_content_margin_all(2)
+	map_frame.add_theme_stylebox_override("panel", map_style)
+	left_column.add_child(map_frame)
+	map_frame.add_child(minimap)
 	# Idle villagers (top corner) and popularity (bottom corner) sit on the minimap.
 	idle_button = _make_button("", theme, false)
 	idle_button.name = "IdleButton"
@@ -1084,37 +1124,20 @@ func _make_panel(
 
 ## Narrow windows drop the logo and the rank so the resources and speed buttons always fit.
 func _fit_top_bar() -> void:
-	if root == null or top_logo == null:
+	if root == null or top_banner == null:
 		return
 	var wide: bool = root.size.x >= 1180.0
-	top_logo.visible = wide
-	top_title.custom_minimum_size = Vector2(190.0 if wide else 128.0, 0)
+	top_banner.visible = wide
 	top_rank_cell.visible = wide
 
 
-## A recessed, gold-edged slot around one top-bar readout (resource, population, rank).
-func _slot_around(content: Control) -> PanelContainer:
-	var slot := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#140d07")
-	style.border_color = Color("#6a5224")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 7.0
-	style.content_margin_right = 9.0
-	style.content_margin_top = 1.0
-	style.content_margin_bottom = 1.0
-	slot.add_theme_stylebox_override("panel", style)
-	slot.mouse_filter = Control.MOUSE_FILTER_PASS
-	slot.add_child(content)
-	return slot
-
-
-func _top_divider() -> VSeparator:
-	var divider := VSeparator.new()
-	divider.add_theme_constant_override("separation", 6)
-	divider.modulate = Color(1, 1, 1, 0.45)
-	return divider
+func _top_divider() -> Control:
+	var rule := ColorRect.new()
+	rule.color = Color("#7a5e28")
+	rule.custom_minimum_size = Vector2(2, 0)
+	rule.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rule
 
 
 ## Square toggle button showing one of the code-drawn command icons.
@@ -1124,8 +1147,9 @@ func _make_icon_button(icon_id: String, theme: Theme, toggle: bool, side: int) -
 	button.expand_icon = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	button.add_theme_constant_override("icon_max_width", side - 14)
-	button.custom_minimum_size = Vector2(side, 34)
+	button.add_theme_constant_override("icon_max_width", side - 20)
+	button.custom_minimum_size = Vector2(side, side)
+	ThemeFactory.style_tile_button(button)
 	return button
 
 
@@ -1150,7 +1174,8 @@ func _populate_build_menu() -> void:
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button("", theme, true)
 		button.name = "Build_" + definition.id
-		button.custom_minimum_size = Vector2(76, 70)
+		button.custom_minimum_size = Vector2(70, 64)
+		ThemeFactory.style_tile_button(button)
 		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(
 			"res://assets/buildings/%s.png" % definition.id
@@ -1162,7 +1187,7 @@ func _populate_build_menu() -> void:
 			button.expand_icon = true
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			button.add_theme_constant_override("icon_max_width", 50)
+			button.add_theme_constant_override("icon_max_width", 38)
 		# Cost row along the bottom of the tile: a small resource icon and amount each.
 		var costs := HBoxContainer.new()
 		costs.name = "Costs"
@@ -1229,10 +1254,33 @@ func _build_preview_panel(theme: Theme) -> void:
 	column.add_theme_constant_override("separation", 5)
 	build_preview.add_child(column)
 	_bp_name = Label.new()
-	_bp_name.add_theme_font_size_override("font_size", 20)
+	_bp_name.add_theme_font_size_override("font_size", 22)
 	_bp_name.add_theme_font_override("font", ThemeFactory.serif_font())
 	_bp_name.add_theme_color_override("font_color", ThemeFactory.INK)
 	column.add_child(_bp_name)
+	var health_row := HBoxContainer.new()
+	health_row.add_theme_constant_override("separation", 6)
+	_bp_health_row = health_row
+	var heart := TextureRect.new()
+	heart.texture = CommandIcons.make("heart")
+	heart.custom_minimum_size = Vector2(20, 20)
+	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	health_row.add_child(heart)
+	_bp_health = Label.new()
+	_bp_health.add_theme_font_size_override("font_size", 15)
+	health_row.add_child(_bp_health)
+	var health_bar_preview := ProgressBar.new()
+	health_bar_preview.value = 100.0
+	health_bar_preview.show_percentage = false
+	health_bar_preview.custom_minimum_size = Vector2(90, 8)
+	health_bar_preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var preview_fill := StyleBoxFlat.new()
+	preview_fill.bg_color = ThemeFactory.SUCCESS
+	health_bar_preview.add_theme_stylebox_override("fill", preview_fill)
+	health_bar_preview.add_theme_stylebox_override("background", ThemeFactory.inset_style())
+	health_row.add_child(health_bar_preview)
+	column.add_child(health_row)
 	_bp_desc = Label.new()
 	_bp_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bp_desc.add_theme_font_size_override("font_size", 12)
@@ -1246,11 +1294,17 @@ func _build_preview_panel(theme: Theme) -> void:
 	_bp_hint.add_theme_color_override("font_color", Color("#9d927a"))
 	_bp_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_bp_hint)
+	var button_rule := ColorRect.new()
+	button_rule.color = Color("#7a5e28")
+	button_rule.custom_minimum_size = Vector2(2, 0)
+	build_preview.add_child(button_rule)
 	_bp_button = _make_button("Build", theme, false)
+	ThemeFactory.style_tile_button(_bp_button)
+	_bp_button.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	_bp_button.name = "PreviewBuildButton"
-	_bp_button.add_theme_font_size_override("font_size", 16)
+	_bp_button.add_theme_font_size_override("font_size", 20)
 	_bp_button.add_theme_font_override("font", ThemeFactory.serif_font())
-	_bp_button.custom_minimum_size = Vector2(110, 40)
+	_bp_button.custom_minimum_size = Vector2(120, 48)
 	_bp_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_bp_button.pressed.connect(func() -> void:
 		if not _preview_id.is_empty() and _preview_id != active_building_id:
@@ -1273,7 +1327,13 @@ func _refresh_build_preview() -> void:
 		art = BuildingIcons.make(definition.id)
 	_bp_icon.texture = art
 	_bp_name.text = localization.translate("building." + definition.id, definition.display_name)
-	_bp_desc.text = definition.description
+	_bp_health.text = "%d / %d" % [int(definition.max_health), int(definition.max_health)]
+	var detail: String = definition.description
+	if definition.housing_capacity > 0:
+		detail = localization.translate("hud.build.houses", "Houses up to {count} villagers").replace("{count}", str(definition.housing_capacity)) + "\n" + detail
+	elif definition.required_workers > 0:
+		detail = localization.translate("hud.build.workers", "Needs {count} workers").replace("{count}", str(definition.required_workers)) + "\n" + detail
+	_bp_desc.text = detail
 	for child: Node in _bp_costs.get_children():
 		_bp_costs.remove_child(child)
 		child.queue_free()
@@ -1778,6 +1838,8 @@ func _update_rank() -> void:
 		current = maxi(current, settlement_rank.best_rank)
 	var title: String = SettlementRank.TITLES[current]
 	rank_label.text = localization.translate("rank." + title.to_lower(), title)
+	if rank_badge != null:
+		rank_badge.rank = current
 	var tip: String = localization.translate("hud.top.rank", "Settlement") + ": " + rank_label.text
 	if current + 1 < SettlementRank.TITLES.size():
 		var next_title: String = SettlementRank.TITLES[current + 1]

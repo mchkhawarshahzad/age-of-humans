@@ -1,8 +1,10 @@
 class_name ResourceIcon
 extends Control
 
-## Small procedural icon for the top resource bar. Drawn with primitives so no
-## imported artwork is required; unknown ids fall back to a plain disc.
+## Procedural icon for the resource bars and cost rows. Drawn with primitives on a 24 x 24
+## grid and scaled to the control's size, so no imported artwork is needed.
+
+const GRID: float = 24.0
 
 var resource_id: String = ""
 
@@ -19,51 +21,60 @@ func set_resource_id(id: String) -> void:
 
 
 func _draw() -> void:
-	var c: Vector2 = size * 0.5
+	var k: float = minf(size.x, size.y) / GRID
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 	match resource_id:
 		"food":
-			# Wheat ear: stem plus staggered grains.
-			draw_line(Vector2(c.x, size.y - 3.0), Vector2(c.x, 5.0), Color("#8a6b2f"), 2.0)
-			for i: int in range(3):
-				var y: float = 5.0 + 4.5 * float(i)
-				draw_circle(Vector2(c.x - 3.5, y + 1.5), 2.4, Color("#e0b84a"))
-				draw_circle(Vector2(c.x + 3.5, y + 1.5), 2.4, Color("#e0b84a"))
-			draw_circle(Vector2(c.x, 4.0), 2.6, Color("#f0cc5c"))
+			# A ham: rounded meat, a pale fat cap and the bone end.
+			draw_rect(Rect2(16.5, 4.0, 3.0, 5.0), Color("#efe6cf"))
+			draw_circle(Vector2(18.0, 4.0), 2.2, Color("#efe6cf"))
+			draw_circle(Vector2(20.0, 5.0), 1.8, Color("#efe6cf"))
+			draw_circle(Vector2(10.5, 14.0), 8.0, Color("#8c3a2a"))
+			draw_circle(Vector2(10.0, 13.0), 7.2, Color("#c4553d"))
+			draw_circle(Vector2(8.0, 11.0), 3.2, Color("#e0866c"))
+			draw_arc(Vector2(10.0, 13.0), 6.5, 2.4, 4.2, 10, Color("#f0cfae"), 1.6)
 		"wood":
-			for i: int in range(2):
-				var r := Rect2(3.0 + 8.0 * float(i), 11.0, 8.0, 7.0)
-				draw_rect(r, Color("#8a5a32"))
-				draw_circle(r.position + Vector2(0, 3.5), 3.5, Color("#c28c55"))
-			draw_rect(Rect2(7.0, 4.0, 8.0, 7.0), Color("#a06a3a"))
-			draw_circle(Vector2(7.0, 7.5), 3.5, Color("#d49c62"))
+			# A pile of three logs seen end-on, with growth rings.
+			var logs: Array = [Vector2(7.0, 16.0), Vector2(17.0, 16.0), Vector2(12.0, 8.0)]
+			for spot: Vector2 in logs:
+				draw_circle(spot, 5.6, Color("#5b3a1c"))
+				draw_circle(spot, 4.6, Color("#c8935a"))
+				draw_arc(spot, 2.9, 0.0, TAU, 12, Color("#9a6a38"), 1.0)
+				draw_circle(spot, 1.1, Color("#8a5a2e"))
 		"stone":
-			draw_colored_polygon(
-				PackedVector2Array(
-					[Vector2(3, 17), Vector2(5, 8), Vector2(11, 4), Vector2(18, 8), Vector2(19, 17)]
-				),
-				Color("#9a9a96")
-			)
-			draw_colored_polygon(
-				PackedVector2Array([Vector2(11, 4), Vector2(18, 8), Vector2(19, 17), Vector2(11, 17)]),
-				Color("#767672")
-			)
+			# Three squared blocks with lit tops.
+			var blocks: Array = [Rect2(2.0, 14.0, 10.0, 7.0), Rect2(12.0, 14.0, 10.0, 7.0), Rect2(7.0, 6.5, 10.0, 7.5)]
+			for block: Rect2 in blocks:
+				draw_rect(block, Color("#6c6c68"))
+				draw_rect(Rect2(block.position, Vector2(block.size.x, 2.2)), Color("#c3c3bd"))
+				draw_rect(Rect2(block.position + Vector2(0, 2.2), Vector2(2.0, block.size.y - 2.2)), Color("#9a9a94"))
+				draw_rect(block, Color("#3c3c3a"), false, 0.9)
 		"iron":
-			draw_colored_polygon(
-				PackedVector2Array(
-					[Vector2(3, 16), Vector2(6, 8), Vector2(17, 8), Vector2(19, 16)]
-				),
-				Color("#6c7b8c")
-			)
-			draw_rect(Rect2(6.0, 8.0, 11.0, 2.5), Color("#9fb1c4"))
+			# Steel ingots with a blue sheen.
+			var ingots: Array = [Rect2(2.0, 14.0, 13.0, 6.0), Rect2(9.0, 7.5, 13.0, 6.0)]
+			for ingot: Rect2 in ingots:
+				draw_colored_polygon(PackedVector2Array([ingot.position + Vector2(2.0, 0.0), ingot.position + Vector2(ingot.size.x, 0.0), ingot.position + ingot.size, ingot.position + Vector2(0.0, ingot.size.y)]), Color("#6e7f93"))
+				draw_rect(Rect2(ingot.position + Vector2(2.5, 0.0), Vector2(ingot.size.x - 3.0, 1.8)), Color("#c4d4e6"))
+				draw_rect(ingot, Color("#2e3947"), false, 0.9)
 		"gold":
-			for i: int in range(3):
-				var y: float = 16.0 - 4.5 * float(i)
-				draw_circle(Vector2(c.x, y), 6.0, Color("#b8861f"))
-				draw_circle(Vector2(c.x, y - 1.0), 5.0, Color("#f0c43c"))
+			# A stack of coins.
+			for i: int in range(4):
+				var cy: float = 18.0 - 4.2 * float(i)
+				draw_rect(Rect2(5.0, cy - 2.0, 14.0, 4.0), Color("#a87812"))
+				draw_circle(Vector2(5.0, cy), 2.0, Color("#a87812"))
+				draw_circle(Vector2(19.0, cy), 2.0, Color("#a87812"))
+				draw_rect(Rect2(5.0, cy - 2.0, 14.0, 2.2), Color("#f2c843"))
+				draw_circle(Vector2(5.0, cy - 1.0), 2.0, Color("#f2c843"))
+				draw_circle(Vector2(19.0, cy - 1.0), 2.0, Color("#f2c843"))
+			draw_circle(Vector2(12.0, 4.5), 4.2, Color("#c2901e"))
+			draw_circle(Vector2(12.0, 4.0), 3.6, Color("#f6d56a"))
 		"population":
-			draw_circle(Vector2(c.x - 4.0, 8.0), 3.0, Color("#d9b08a"))
-			draw_rect(Rect2(c.x - 8.0, 11.0, 8.0, 8.0), Color("#6b7892"))
-			draw_circle(Vector2(c.x + 5.0, 9.0), 3.0, Color("#d9b08a"))
-			draw_rect(Rect2(c.x + 1.0, 12.0, 8.0, 7.0), Color("#a4763f"))
+			# Two villagers: heads, shoulders and tunics.
+			draw_circle(Vector2(8.0, 8.0), 3.4, Color("#e0b88e"))
+			draw_circle(Vector2(8.0, 6.8), 3.4, Color("#7a4a2a"), false, 1.6)
+			draw_rect(Rect2(2.0, 12.0, 12.0, 10.0), Color("#5a6b8c"))
+			draw_circle(Vector2(16.5, 9.0), 3.0, Color("#e0b88e"))
+			draw_rect(Rect2(11.5, 13.0, 11.0, 9.0), Color("#a87a44"))
 		_:
-			draw_circle(c, 7.0, ThemeFactory.BORDER)
+			draw_circle(Vector2(12.0, 12.0), 8.0, ThemeFactory.BORDER)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
