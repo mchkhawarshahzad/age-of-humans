@@ -92,6 +92,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		session.workplace_system.on_simulation_tick(60.0, 0.5, 240.0)
 		a.equal(resources.get_quantity("wood"), wood_stock, "the camp makes no wood out of thin air")
 	hauling.instant = true
+	_test_quarry_slots(a, session)
+
+
+func _test_quarry_slots(a: TestAssertions, session: GameSession) -> void:
+	var fake := BuildingInstance.new()
+	fake.origin = Vector2i(10, 10)
+	var seen: Dictionary = {}
+	for i: int in range(1, 4):
+		var cell: Vector2i = session.hauling_system.quarry_slot_cell(fake, Vector2i(2, 2), i)
+		a.check(not seen.has(cell), "quarry workers get distinct work spots")
+		a.check(cell.y <= 11, "quarry work spots keep the door side clear")
+		seen[cell] = true
+	a.check(Villager.OPEN_AIR_PROFESSIONS.has("stone_miner"), "stone miners stay visible at the quarry")
 
 
 func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:

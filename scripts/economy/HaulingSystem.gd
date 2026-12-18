@@ -232,6 +232,7 @@ func _tend_fields(step: float) -> void:
 	_tend_timer = 2.0
 	var grid: GridManager = world_manager.grid
 	_send_woodcutters(grid)
+	_station_quarry_workers(grid)
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.definition_id != "farm" or not instance.is_complete():
 			continue
@@ -255,6 +256,47 @@ func _tend_fields(step: float) -> void:
 			population_manager.start_walking_task(
 				villager_id, VillagerTask.move(villager_id, grid.cell_to_world(grid.clamp_cell(cell)))
 			)
+
+
+## Quarry workers each take their own spot on the rock face around the quarry and
+## stay there swinging the pickaxe (the production itself stays in WorkplaceSystem).
+func quarry_slot_cell(instance: BuildingInstance, footprint: Vector2i, index: int) -> Vector2i:
+	var ring: Array[Vector2i] = []
+	for x: int in range(-1, footprint.x + 1):
+		for y: int in range(-1, footprint.y + 1):
+			if x >= 0 and x < footprint.x and y >= 0 and y < footprint.y:
+				continue
+			if y == footprint.y:
+				continue  # the door side stays clear
+			ring.append(instance.origin + Vector2i(x, y))
+	if ring.is_empty():
+		return instance.origin
+	return ring[(index * 3) % ring.size()]
+
+
+func _station_quarry_workers(grid: GridManager) -> void:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "quarry" or not instance.is_complete():
+			continue
+		var workplace: Dictionary = workplace_system.get_workplace(instance.id)
+		if workplace.is_empty():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		var footprint: Vector2i = instance.get_footprint(definition)
+		var index: int = 0
+		for value: Variant in workplace.get("workers", []):
+			var villager_id: int = int(value)
+			index += 1
+			var data: VillagerData = population_manager.get_villager_data(villager_id)
+			var node: Villager = population_manager.get_villager_node(villager_id)
+			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty():
+				continue
+			if get_load_amount(villager_id) > 0:
+				continue
+			var spot: Vector2 = grid.cell_to_world(grid.clamp_cell(quarry_slot_cell(instance, footprint, index)))
+			if node.global_position.distance_to(spot) < 10.0:
+				continue
+			population_manager.start_walking_task(villager_id, VillagerTask.move(villager_id, spot))
 
 
 ## Villagers assigned to a woodcutter's camp pick a nearby tree themselves, fell it,

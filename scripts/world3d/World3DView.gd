@@ -989,8 +989,17 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		var progress: float = clampf(instance.progress, 0.05, 1.0)
 		model.scale = Vector3(1.0, progress, 1.0)
 		holder.add_child(Models3D.scaffold(cells))
+	var interior: Node3D = null
+	if instance.definition_id == "bakery" and instance.state == GameEnums.BuildingState.COMPLETE:
+		interior = Models3D.bakery_interior()
+		interior.visible = false
+		holder.add_child(interior)
 	_building_root.add_child(holder)
 	return {
+		"interior": interior,
+		"roof": 0.0,
+		"baker_seen": -10.0,
+		"baker_state": {},
 		"root": holder,
 		"signature": signature,
 		"sails": built.get("sails", null),
@@ -1086,6 +1095,9 @@ func _animate_buildings() -> void:
 			if smoking:
 				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
 				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
+		var interior: Node3D = entry.get("interior", null) as Node3D
+		if interior != null:
+			_animate_bakery(int(id), entry, interior)
 	_update_rally_flag()
 	_update_deposit_label()
 	# Highlight the selected building.
@@ -1105,6 +1117,57 @@ func _animate_buildings() -> void:
 	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+## Roof cutaway: the roof dissolves while the baker works (or the bakery is selected) and
+## the oven glows; it closes again when nobody is inside.
+func _animate_bakery(id: int, entry: Dictionary, interior: Node3D) -> void:
+	var seen_recently: bool = _time - float(entry["baker_seen"]) < 0.6
+	var target: float = 1.0 if (seen_recently or id == _selected_building_id) else 0.0
+	var before: float = float(entry["roof"])
+	var amount: float = move_toward(before, target, get_process_delta_time() * 1.6)
+	if not is_equal_approx(amount, before):
+		entry["roof"] = amount
+		Models3D.set_roof_open(entry["root"] as Node3D, amount)
+	interior.visible = amount > 0.05
+	if not interior.visible:
+		return
+	var state: Dictionary = entry["baker_state"] as Dictionary
+	var baking: bool = bool(state.get("oven_loaves", false))
+	var flicker: float = 0.85 + 0.15 * sin(_time * 13.0) * sin(_time * 7.3)
+	(interior.get_node("Flame") as OmniLight3D).light_energy = (2.2 if baking else 1.0) * flicker * amount
+	(interior.get_node("Glow") as MeshInstance3D).scale = Vector3.ONE * (1.0 if baking else 0.8)
+	(interior.get_node("OvenLoaves") as Node3D).visible = baking
+	(interior.get_node("TableLoaves") as Node3D).visible = bool(state.get("table_loaves", false))
+
+
+## One 12 s round of the baker's cutaway routine, in building-local metres: knead at the
+## table, carry the tray to the oven, bake, then bring the loaves back and set them down.
+func _baker_round(t: float) -> Dictionary:
+	var table := Vector3(-0.55, 0.0, 0.4)
+	var oven := Vector3(0.8, 0.0, -0.05)
+	var phase: float = fposmod(t, 12.0)
+	var result: Dictionary = {"pos": table, "moving": false, "dir": Vector2.ZERO, "held": "", "oven_loaves": false, "table_loaves": false}
+	if phase < 3.5:
+		result["table_loaves"] = phase < 0.8
+	elif phase < 4.5:
+		result["pos"] = table.lerp(oven, phase - 3.5)
+		result["moving"] = true
+		result["held"] = "bread"
+	elif phase < 8.0:
+		result["pos"] = oven
+		result["oven_loaves"] = phase > 5.2
+	elif phase < 9.0:
+		result["pos"] = oven.lerp(table, phase - 8.0)
+		result["moving"] = true
+		result["held"] = "bread"
+	else:
+		result["pos"] = table
+		result["table_loaves"] = true
+	if bool(result["moving"]):
+		var direction: Vector3 = (oven - table) * (1.0 if phase < 6.0 else -1.0)
+		result["dir"] = Vector2(direction.x, direction.z).normalized()
+	return result
 
 
 func inspect_deposit(cell: Vector2i) -> void:
@@ -1231,7 +1294,36 @@ func _sync_people(delta: float) -> void:
 		var shown_activity: int = node.data.activity
 		if shown_activity == GameEnums.Activity.IDLE and node.data.workplace_id >= 0 and Villager.OPEN_AIR_PROFESSIONS.has(node.data.profession_id):
 			shown_activity = GameEnums.Activity.GATHERING  # tending the field
-		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, shown_activity, delta)
+			if node.data.profession_id == "stone_miner" and node.visible:
+				# Pickaxe strike: chips fly off the rock every couple of seconds.
+				rig["strike"] = float(rig.get("strike", randf() * 1.6)) - delta
+				if float(rig["strike"]) <= 0.0:
+					rig["strike"] = 1.1 + randf() * 0.5
+					var spot := Vector3(node.global_position.x * S, 0.6, node.global_position.y * S) + Vector3(sin(float(rig["yaw"])), 0.0, cos(float(rig["yaw"]))) * 0.7
+					_effects.burst("debris", spot, 0.7)
+					_effects.burst("dust", spot, 0.6)
+		var shown_position: Vector2 = node.global_position
+		var shown_velocity: Vector2 = node.velocity
+		var shown_visible: bool = node.visible
+		if not node.visible and node.data.profession_id == "baker" and node.data.workplace_id >= 0:
+			var entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+			if (
+				not entry.is_empty() and entry.get("interior", null) != null
+				and workplace_system != null and workplace_system.is_working(node.data.workplace_id)
+			):
+				# Inside the cut-away bakery: the baker is drawn at the table and oven.
+				var step_state: Dictionary = _baker_round(_time + float(id) * 1.7)
+				var spot: Vector3 = (entry["position"] as Vector3) + (step_state["pos"] as Vector3)
+				shown_position = Vector2(spot.x, spot.z) / S
+				shown_velocity = (step_state["dir"] as Vector2) * 60.0 if bool(step_state["moving"]) else Vector2.ZERO
+				if not bool(step_state["moving"]):
+					rig["yaw"] = PI
+				shown_visible = float(entry["roof"]) > 0.3
+				shown_activity = GameEnums.Activity.GATHERING
+				held = String(step_state["held"])
+				entry["baker_seen"] = _time
+				entry["baker_state"] = step_state
+		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
 	_people_synced = true

@@ -97,12 +97,21 @@ def gable_fill(b, w, d, z1, ridge_z, colour="plank", seams="plank_dark"):
 
 def hall(b, w, d, wall_h=2.0, ridge=1.15, over=0.35, wall="plank", seam="plank_dark", roof="shingle", roof_dark="shingle_dark",
          frame="wood", door_x=0.0, door_w=0.95, door_h=1.7, windows=(), side_windows=(0.0,), back_windows=(), found=0.3,
-         found_colour="stone", chimney=None, shutter="shutter", with_door=True, seam_step=0.46, gable="plank"):
+         found_colour="stone", chimney=None, shutter="shutter", with_door=True, seam_step=0.46, gable="plank", hollow=False):
     """A gabled hall: foundation, walls, timber frame, door, windows, roof. Returns key heights."""
     z0, z1 = found, found + wall_h
     front = -d / 2
     b.box((0, 0, found / 2), (w + 0.4, d + 0.4, found), found_colour)
-    b.box((0, 0, (z0 + z1) / 2), (w, d, wall_h), wall)
+    if hollow:
+        t = 0.16
+        zc = (z0 + z1) / 2
+        b.box((0, -d / 2 + t / 2, zc), (w, t, wall_h), wall)
+        b.box((0, d / 2 - t / 2, zc), (w, t, wall_h), wall)
+        b.box((-w / 2 + t / 2, 0, zc), (t, d - 2 * t, wall_h), wall)
+        b.box((w / 2 - t / 2, 0, zc), (t, d - 2 * t, wall_h), wall)
+        b.box((0, 0, z0 + 0.02), (w - 2 * t, d - 2 * t, 0.05), "plank")
+    else:
+        b.box((0, 0, (z0 + z1) / 2), (w, d, wall_h), wall)
     if seam and seam_step:
         n = int(w / seam_step / 2)
         for i in range(-n, n + 1):

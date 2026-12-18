@@ -26,9 +26,41 @@ def house_stone(b):
     barrel(b, -1.35, -1.85, 0.0)
 
 
+def bakery_interior(b):
+    """Brick oven, prep table, dough, flour and bread racks, seen when the roof is cut away."""
+    fz = 0.33
+    # oven in the back right corner, mouth facing the room
+    b.box((0.8, 0.88, fz + 0.4), (1.1, 0.8, 0.8), "brick")
+    b.box((0.8, 0.88, fz + 0.86), (0.95, 0.7, 0.12), "brick")
+    b.box((0.8, 0.47, fz + 0.38), (0.5, 0.06, 0.38), "black")
+    b.box((0.8, 0.5, fz + 0.04), (0.7, 0.14, 0.08), "stone_dark")
+    # stack of firewood beside the oven
+    for i in range(3):
+        b.prism((1.18, 0.35 + i * 0.0, fz + 0.1 + i * 0.16), 0.07, 0.07, 0.5, 6, "wood", rot=(0, 90, 0))
+    # prep table with dough and a rolling pin
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((-0.55 + sx * 0.5, 0.3 + sy * 0.25, fz + 0.4), (0.07, 0.07, 0.8), "wood")
+    b.box((-0.55, 0.3, fz + 0.82), (1.2, 0.7, 0.07), "plank")
+    for i, x in enumerate((-0.85, -0.55, -0.25)):
+        b.ellipsoid((x, 0.28 + (i % 2) * 0.1, fz + 0.92), (0.15, 0.12, 0.08), "straw", 3, 7, smooth=True)
+    b.prism((-0.55, 0.52, fz + 0.88), 0.03, 0.03, 0.4, 6, "wood", rot=(0, 90, 0))
+    # flour sacks and a bread rack on the left wall
+    sack(b, -1.12, -0.7, fz, "canvas")
+    sack(b, -1.0, -0.35, fz, "canvas")
+    sack(b, 0.3, 0.95, fz, "canvas")
+    for z in (0.55, 1.05, 1.5):
+        b.box((-1.15, 0.9, fz + z), (0.34, 1.0, 0.05), "plank")
+    for z in (0.55, 1.05):
+        for y in (0.65, 0.9, 1.15):
+            b.ellipsoid((-1.15, y, fz + z + 0.1), (0.13, 0.1, 0.07), "straw", 3, 6, smooth=True)
+    barrel(b, 0.2, -0.95, fz)
+
+
 def bakery(b):
     hall(b, 3.0, 2.8, wall_h=2.0, ridge=1.1, wall="plaster", seam=None, roof="roof_red", roof_dark="roof_red_dark",
-         gable="plaster", windows=(0.85,), door_x=-0.6, chimney=None, shutter="shutter")
+         gable="plaster", windows=(0.85,), door_x=-0.6, chimney=None, shutter="shutter", hollow=True)
+    bakery_interior(b)
     # beams on the plaster
     for x in (-1.5, -0.1, 1.5):
         b.box((x, -1.42, 1.3), (0.16, 0.06, 2.0), "wood")

@@ -376,6 +376,59 @@ static func dye_cloth(node: Node, color: Color, strength: float = 0.85) -> void:
 		dye_cloth(child, color, strength)
 
 
+## Dissolves (1) or restores (0) the tiled roof of an authored building.
+static func set_roof_open(node: Node, amount: float) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("roof_open", amount)
+	for child: Node in node.get_children():
+		set_roof_open(child, amount)
+
+
+## Glow, flame light and loaves inside the bakery, shown only while the roof is open.
+## Positions follow the authored model (Blender x, y, z -> Godot x, z, -y).
+static func bakery_interior() -> Node3D:
+	var root := Node3D.new()
+	root.name = "BakeryInterior"
+	var fire := StandardMaterial3D.new()
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.albedo_color = Color(1.0, 0.55, 0.15)
+	var glow := MeshInstance3D.new()
+	glow.name = "Glow"
+	var quad := BoxMesh.new()
+	quad.size = Vector3(0.46, 0.34, 0.04)
+	glow.mesh = quad
+	glow.material_override = fire
+	glow.position = Vector3(0.8, 0.71, -0.5)
+	root.add_child(glow)
+	var light := OmniLight3D.new()
+	light.name = "Flame"
+	light.light_color = Color(1.0, 0.6, 0.25)
+	light.omni_range = 3.2
+	light.light_energy = 1.2
+	light.position = Vector3(0.8, 0.85, -0.2)
+	root.add_child(light)
+	var bread := StandardMaterial3D.new()
+	bread.albedo_color = Color("#c98a45")
+	bread.roughness = 0.9
+	for group: Array in [["OvenLoaves", Vector3(0.8, 0.62, -0.58)], ["TableLoaves", Vector3(-0.55, 1.25, -0.3)]]:
+		var loaves := Node3D.new()
+		loaves.name = String(group[0])
+		loaves.position = group[1] as Vector3
+		for i: int in range(3):
+			var loaf := MeshInstance3D.new()
+			var sphere := SphereMesh.new()
+			sphere.radius = 0.11
+			sphere.height = 0.14
+			sphere.radial_segments = 8
+			sphere.rings = 4
+			loaf.mesh = sphere
+			loaf.material_override = bread
+			loaf.position = Vector3((float(i) - 1.0) * 0.28, 0.0, 0.0)
+			loaves.add_child(loaf)
+		root.add_child(loaves)
+	return root
+
+
 ## Colours an authored character for a team (enemies look red) without a new material.
 static func tint_team(node: Node, tint: Color) -> void:
 	if node is MeshInstance3D:
@@ -408,11 +461,19 @@ uniform vec4 surface_params[32];
 instance uniform vec3 team_tint : source_color = vec3(1.0);
 instance uniform vec3 cloth_tint : source_color = vec3(1.0);
 instance uniform float cloth_strength = 0.0;
+instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
 void fragment() {
 	int id = int(floor(COLOR.a * 32.0));
+	if (roof_open > 0.0 && id == 6) {
+		// cutaway: the tiled roof dissolves in a dither so the room beneath shows
+		float n = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (n < roof_open) {
+			discard;
+		}
+	}
 	vec2 origin = vec2(float(id %% COLUMNS), float(id / COLUMNS)) * CELL;
 	vec2 span = CELL - vec2(2.0 * INSET);
 	vec2 uv = origin + vec2(INSET) + fract(UV) * span;
