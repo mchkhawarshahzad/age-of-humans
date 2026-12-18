@@ -363,12 +363,7 @@ def farm(b):
     b.box((0, 0, 0.05), (5.6, 5.6, 0.1), "soil")
     for i in range(7):
         y = -2.1 + i * 0.7
-        crop = "field_green" if i % 3 != 1 else "field_gold"
-        b.box((0, y, 0.18), (5.0, 0.36, 0.16), "soil")
-        for j in range(14):
-            x = -2.4 + j * 0.37
-            h = 0.28 + 0.07 * ((i * 5 + j * 3) % 4)
-            b.ellipsoid((x, y, 0.2 + h / 2 - 0.02), (0.14, 0.14, h / 2), crop, 3, 6, smooth=True)
+        b.box((0, y, 0.18), (5.0, 0.36, 0.16), "soil")  # furrow mound; the crops are grown in the game
     # fence with a gap at the front
     for sx in (-1, 1):
         fence(b, (sx * 2.85, -2.85, 0), (sx * 2.85, 2.85, 0), 0.8, 0.95)

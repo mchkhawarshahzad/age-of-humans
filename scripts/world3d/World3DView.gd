@@ -994,8 +994,14 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		interior = Models3D.bakery_interior()
 		interior.visible = false
 		holder.add_child(interior)
+	var crops: Dictionary = {}
+	if instance.definition_id == "farm" and instance.state == GameEnums.BuildingState.COMPLETE:
+		crops = Models3D.farm_crops()
+		holder.add_child(crops["root"] as Node3D)
 	_building_root.add_child(holder)
 	return {
+		"crops": crops,
+		"farm_t": randf() * FARM_PERIOD,
 		"interior": interior,
 		"roof": 0.0,
 		"baker_seen": -10.0,
@@ -1095,6 +1101,8 @@ func _animate_buildings() -> void:
 			if smoking:
 				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
 				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
+		if not (entry["crops"] as Dictionary).is_empty():
+			_animate_farm(int(id), entry)
 		var interior: Node3D = entry.get("interior", null) as Node3D
 		if interior != null:
 			_animate_bakery(int(id), entry, interior)
@@ -1117,6 +1125,71 @@ func _animate_buildings() -> void:
 	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+const FARM_PERIOD: float = 84.0
+const ROW_STAGGER: float = 4.0
+
+
+## Where a row of wheat is in its yearly round (u in 0..1): ploughed, sown, growing, ripe,
+## harvested. `job` names what a farmer does to it right now and `progress` how far along.
+static func _row_stage(u: float) -> Dictionary:
+	if u < 0.08:
+		return {"growth": 0.0, "gold": false, "job": "plough", "progress": u / 0.08}
+	if u < 0.16:
+		return {"growth": 0.1, "gold": false, "job": "sow", "progress": (u - 0.08) / 0.08}
+	if u < 0.7:
+		return {"growth": lerpf(0.1, 1.0, (u - 0.16) / 0.54), "gold": false, "job": "", "progress": 0.0}
+	if u < 0.78:
+		return {"growth": 1.0, "gold": true, "job": "", "progress": 0.0}
+	if u < 0.9:
+		var p: float = (u - 0.78) / 0.12
+		return {"growth": lerpf(1.0, 0.12, p), "gold": true, "job": "harvest", "progress": p}
+	return {"growth": 0.12, "gold": true, "job": "", "progress": 0.0}
+
+
+## Wheat grows, ripens and is cut row by row while the farm is staffed and in season.
+func _animate_farm(id: int, entry: Dictionary) -> void:
+	if workplace_system != null and workplace_system.is_working(id):
+		entry["farm_t"] = float(entry["farm_t"]) + get_process_delta_time()
+	var rows: Array = (entry["crops"] as Dictionary)["rows"] as Array
+	for i: int in range(rows.size()):
+		var stage: Dictionary = _row_stage(fposmod(float(entry["farm_t"]) - float(i) * ROW_STAGGER, FARM_PERIOD) / FARM_PERIOD)
+		var parts: Dictionary = rows[i] as Dictionary
+		var growth: float = float(stage["growth"])
+		(parts["row"] as Node3D).visible = growth > 0.02
+		(parts["row"] as Node3D).scale = Vector3(1.0, growth, 1.0)
+		(parts["green"] as Node3D).visible = not bool(stage["gold"])
+		(parts["gold"] as Node3D).visible = bool(stage["gold"])
+
+
+## The row a farmer is working on, with the spot to stand at and the tool to hold; empty
+## when there is nothing to plough, sow or reap right now.
+func _farm_job(building_id: int, villager_id: int) -> Dictionary:
+	var entry: Dictionary = _building_nodes.get(building_id, {}) as Dictionary
+	if entry.is_empty() or (entry["crops"] as Dictionary).is_empty():
+		return {}
+	if workplace_system == null or not workplace_system.is_working(building_id):
+		return {}
+	var active: Array = []
+	for i: int in range(7):
+		var stage: Dictionary = _row_stage(fposmod(float(entry["farm_t"]) - float(i) * ROW_STAGGER, FARM_PERIOD) / FARM_PERIOD)
+		if String(stage["job"]) != "":
+			active.append({"row": i, "stage": stage})
+	if active.is_empty():
+		return {}
+	var workers: Array = workplace_system.get_workplace(building_id).get("workers", []) as Array
+	var pick: Dictionary = active[maxi(0, workers.find(villager_id)) % active.size()] as Dictionary
+	var stage_pick: Dictionary = pick["stage"] as Dictionary
+	var forward: bool = int(pick["row"]) % 2 == 0
+	var along: float = float(stage_pick["progress"])
+	var x: float = lerpf(-2.2, 2.2, along if forward else 1.0 - along)
+	var local := Vector3(x, 0.0, 2.1 - 0.7 * float(pick["row"]) + 0.38)
+	return {
+		"pos": (entry["position"] as Vector3) + local,
+		"tool": {"plough": "hoe", "sow": "", "harvest": "scythe"}[String(stage_pick["job"])],
+		"job": String(stage_pick["job"]),
+	}
 
 
 ## Roof cutaway: the roof dissolves while the baker works (or the bakery is selected) and
@@ -1323,6 +1396,42 @@ func _sync_people(delta: float) -> void:
 				held = String(step_state["held"])
 				entry["baker_seen"] = _time
 				entry["baker_state"] = step_state
+		rig["tool_override"] = ""
+		if node.data.profession_id == "farmer" and node.visible:
+			var job: Dictionary = {}
+			if node.data.workplace_id >= 0 and held.is_empty() and (
+				node.data.activity == GameEnums.Activity.IDLE or node.data.activity == GameEnums.Activity.MOVING
+			):
+				var farm_entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+				if not farm_entry.is_empty():
+					var farm_spot: Vector3 = farm_entry["position"] as Vector3
+					var near: Vector2 = Vector2(node.global_position.x * S - farm_spot.x, node.global_position.y * S - farm_spot.z)
+					if absf(near.x) < 3.8 and absf(near.y) < 3.8:
+						job = _farm_job(node.data.workplace_id, int(id))
+			if not job.is_empty() or rig.has("off"):
+				var goal: Vector2 = node.global_position
+				if not job.is_empty():
+					var spot3: Vector3 = job["pos"] as Vector3
+					goal = Vector2(spot3.x, spot3.z) / S
+				var here: Vector2 = rig.get("off", node.global_position) as Vector2
+				var offset: Vector2 = goal - here
+				if offset.length() > 3.0:
+					here += offset.normalized() * minf(offset.length(), 75.0 * delta)
+					shown_velocity = offset.normalized() * 75.0
+				else:
+					here = goal
+					shown_velocity = Vector2.ZERO
+					if not job.is_empty():
+						rig["yaw"] = PI
+						rig["tool_override"] = String(job["tool"])
+						shown_activity = GameEnums.Activity.GATHERING
+						if randf() < delta * 0.7:
+							_effects.burst("dust", Vector3(here.x * S, 0.15, here.y * S), 0.35)
+				shown_position = here
+				if job.is_empty() and shown_velocity == Vector2.ZERO:
+					rig.erase("off")
+				else:
+					rig["off"] = here
 		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
@@ -1494,6 +1603,8 @@ func _pose_person(
 		activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING
 	)
 	var tool_name: String = _tool_for(profession, activity)
+	if not String(rig.get("tool_override", "")).is_empty():
+		tool_name = String(rig["tool_override"])
 	_show_tool(rig, tool_name if carried.is_empty() else "")
 	var lean: float = 0.0
 	if not carried.is_empty():

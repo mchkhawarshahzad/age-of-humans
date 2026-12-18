@@ -376,6 +376,34 @@ static func dye_cloth(node: Node, color: Color, strength: float = 0.85) -> void:
 		dye_cloth(child, color, strength)
 
 
+## Rows of wheat grown in the game over the bare furrows of the farm model. Row i lies at
+## Blender y = -2.1 + 0.7 i (Godot z = 2.1 - 0.7 i). Returns the root and per-row nodes.
+static func farm_crops() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "Crops"
+	var rows: Array = []
+	var meshes: Dictionary = {}
+	for kind: String in ["green", "gold"]:
+		meshes[kind] = cached("crop_row_" + kind, func() -> ArrayMesh:
+			var st: SurfaceTool = LowPoly.begin()
+			var colour := Color("#79ad48") if kind == "green" else Color("#e2c352")
+			for j: int in range(14):
+				var x: float = -2.4 + float(j) * 0.37
+				LowPoly.cone(st, Vector3(x, 0.0, 0.0), 0.11, 0.46, 4, colour)
+				LowPoly.cone(st, Vector3(x + 0.08, 0.0, 0.06), 0.08, 0.36, 4, colour)
+			return LowPoly.finish(st))
+	for i: int in range(7):
+		var row := Node3D.new()
+		row.position = Vector3(0, 0.26, 2.1 - 0.7 * float(i))
+		var green: Node3D = mesh_instance(meshes["green"] as Mesh)
+		var gold: Node3D = mesh_instance(meshes["gold"] as Mesh)
+		row.add_child(green)
+		row.add_child(gold)
+		root.add_child(row)
+		rows.append({"row": row, "green": green, "gold": gold})
+	return {"root": root, "rows": rows}
+
+
 ## Dissolves (1) or restores (0) the tiled roof of an authored building.
 static func set_roof_open(node: Node, amount: float) -> void:
 	if node is MeshInstance3D:
@@ -996,7 +1024,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 		loads[kind] = holder
 	# Tools held in the right hand.
 	var tools: Dictionary = {}
-	for tool_kind: String in ["hammer", "axe", "pick"]:
+	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
 		var tool_node: Node3D = null
 		if tool_kind == "hammer":
 			tool_node = weapon("Hammer_Small", 0.9, Vector3.DOWN, Vector3(0, 0.1, 0.02))
@@ -1278,7 +1306,7 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 	grip.top_level = true
 	(rig["root"] as Node3D).add_child(grip)
 	var tools: Dictionary = {}
-	for tool_kind: String in ["hammer", "axe", "pick"]:
+	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
 		var tool_node: Node3D = null
 		if tool_kind == "hammer":
 			tool_node = weapon("Hammer_Small", 0.9, head_direction, grip_point)
@@ -1416,6 +1444,13 @@ static func _tool_mesh(kind: String) -> ArrayMesh:
 				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
 				LowPoly.box(st, Vector3(0, -1.12, 0.14), Vector3(0.04, 0.26, 0.3), steel)
 				LowPoly.box(st, Vector3(0, -1.12, -0.04), Vector3(0.08, 0.16, 0.1), Color("#5b5f66"))
+			"hoe":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.1, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.28, 0.1), Vector3(0.05, 0.08, 0.26), steel)
+			"scythe":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.2, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.3, 0.22), Vector3(0.03, 0.05, 0.5), steel)
+				LowPoly.box(st, Vector3(0, -1.34, 0.5), Vector3(0.03, 0.06, 0.2), steel)
 			"pick":
 				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
 				LowPoly.box(st, Vector3(0, -1.14, 0.02), Vector3(0.06, 0.1, 0.62), steel)

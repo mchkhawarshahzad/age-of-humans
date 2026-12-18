@@ -1980,7 +1980,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for gl_profession: String in ["woodcutter", "builder", "stone_miner", "farmer"]:
 		var gl_rig: Dictionary = Models3D.build_person(gl_profession, 3)
 		a.check(gl_rig.has("pilot") and gl_rig.has("skinned"), "%s uses the authored villager" % gl_profession)
-		a.check((gl_rig.get("tools", {}) as Dictionary).size() == 3 and gl_rig.has("attach"), "%s has hammer, axe and pick on the right hand" % gl_profession)
+		a.check((gl_rig.get("tools", {}) as Dictionary).size() == 5 and gl_rig.has("attach"), "%s has hammer, axe, pick, hoe and scythe on the right hand" % gl_profession)
 		var gl_player: AnimationPlayer = gl_rig["anim"] as AnimationPlayer
 		for gl_clip: String in ["idle", "walk", "run", "gather", "chop", "mine", "build", "attack", "death"]:
 			a.check(gl_player.has_animation(gl_clip), "the authored villager has the %s clip" % gl_clip)
