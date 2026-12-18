@@ -352,6 +352,14 @@ static func atlas_material() -> ShaderMaterial:
 	return material
 
 
+## Colours an authored character for a team (enemies look red) without a new material.
+static func tint_team(node: Node, tint: Color) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("team_tint", tint)
+	for child: Node in node.get_children():
+		tint_team(child, tint)
+
+
 ## Swaps the placeholder material of an instantiated authored model for the atlas material.
 static func apply_atlas(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -373,6 +381,7 @@ render_mode cull_disabled;
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_atlas : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 surface_params[32];
+instance uniform vec3 team_tint : source_color = vec3(1.0);
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
@@ -397,7 +406,7 @@ void fragment() {
 	float invmax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
 	NORMAL = normalize(mat3(t * invmax, b * invmax, NORMAL) * n);
 	// the baked atlas reads dark under the game's filmic grading; lift it to match the terrain
-	ALBEDO = min(tex * COLOR.rgb * 1.45, vec3(1.0));
+	ALBEDO = min(tex * COLOR.rgb * 1.45, vec3(1.0)) * team_tint;
 	vec4 p = surface_params[id];
 	ROUGHNESS = p.x;
 	METALLIC = p.y;
@@ -1199,12 +1208,12 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 const PILOT_FILES: Dictionary = {
 	"woodcutter": "villager_woodcutter", "builder": "villager_builder", "farmer": "villager_farmer",
 	"stone_miner": "villager_miner", "iron_miner": "villager_miner", "gold_miner": "villager_miner",
-	"soldier": "soldier", "archer": "archer",
+	"soldier": "soldier", "archer": "archer", "raider": "spearman", "knight": "knight",
 }
 ## Characters whose weapons are part of the model: no hand tools are attached.
-const PILOT_ARMED: Array[String] = ["soldier", "archer"]
+const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight"]
 ## Professions that keep the Quaternius character (rival raiders).
-const PILOT_EXCLUDED: Array[String] = ["raider"]
+const PILOT_EXCLUDED: Array[String] = []
 
 
 ## Authored characters (rigged, with idle, walk, run, gather, chop, mine, build, attack,

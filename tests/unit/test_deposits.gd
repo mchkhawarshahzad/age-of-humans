@@ -1992,7 +1992,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(gl_soldier.has("pilot") and not gl_soldier.has("attach"), "%s uses an authored character with its weapons built in" % gl_armed)
 		(gl_soldier["root"] as Node).free()
 	var gl_raider: Dictionary = Models3D.build_person("raider", 3)
-	a.check(not gl_raider.has("pilot"), "raiders keep the Quaternius character")
+	a.check(gl_raider.has("pilot") and not gl_raider.has("attach"), "raiders use the authored spearman, spear in hand")
 	(gl_raider["root"] as Node).free()
 	var gl_female: int = 0
 	for gl_seed: int in range(12):

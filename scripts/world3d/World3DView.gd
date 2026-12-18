@@ -1252,8 +1252,17 @@ func _sync_enemies(delta: float) -> void:
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
 		if rig.is_empty():
-			rig = Models3D.build_person("builder" if raider.kind == "peasant" else ("merchant" if raider.kind == "caravan" else "raider"), int(id))
-			rig["profession"] = "archer" if raider.kind == "raider_archer" or raider.kind == "wall_archer" else "raider"
+			# Fighters wear and carry what their role says: archers a bow, raiders a spear,
+			# defenders spear and shield; all tinted red so they read as the enemy.
+			var fighter: String = "raider"
+			if raider.kind == "raider_archer" or raider.kind == "wall_archer":
+				fighter = "archer"
+			elif raider.kind == "defender":
+				fighter = "soldier"
+			rig = Models3D.build_person("builder" if raider.kind == "peasant" else ("merchant" if raider.kind == "caravan" else fighter), int(id))
+			if raider.kind != "peasant" and raider.kind != "caravan":
+				Models3D.tint_team(rig["root"] as Node3D, Color(1.0, 0.62, 0.55))
+			rig["profession"] = fighter
 			rig["phase"] = 0.0
 			rig["yaw"] = 0.0
 			_enemy_people[id] = rig

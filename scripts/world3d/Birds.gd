@@ -31,10 +31,10 @@ func set_bounds(bounds: Rect2, start: Vector2) -> void:
 		_initialised = true
 		_spawn("hawk", 1, 7.0, 11.0, 0.35, 1.6, true)
 		_spawn("hawk", 1, 9.0, 13.0, -0.28, 1.2, true)
-		_spawn("crow", 4, 2.6, 7.0, 0.0, 5.0, false)
-		_spawn("crow", 3, 2.2, 8.0, 0.0, 4.2, false)
-		_spawn("songbird", 5, 1.2, 3.4, 0.0, 3.4, false)
-		_spawn("finch", 4, 1.0, 2.8, 0.0, 3.0, false)
+		_spawn("crow", 4, 2.6, 10.0, 0.0, 5.0, false)
+		_spawn("crow", 3, 2.2, 11.0, 0.0, 4.2, false)
+		_spawn("songbird", 5, 1.2, 6.0, 0.0, 3.4, false)
+		_spawn("finch", 4, 1.0, 5.5, 0.0, 3.0, false)
 
 
 func _random_point() -> Vector2:
@@ -74,7 +74,7 @@ func _spawn(species: String, count: int, spread: float, height: float, orbit_spe
 		right_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		right.add_child(right_mesh)
 		bird.add_child(right)
-		bird.scale = Vector3.ONE * 1.4
+		bird.scale = Vector3.ONE * 1.0
 		bird.visible = species != "gull"
 		add_child(bird)
 		_birds.append({
@@ -90,7 +90,7 @@ func set_water(amount: float) -> void:
 	var want: bool = amount > 0.08
 	if want and not _has_gulls and _initialised:
 		_has_gulls = true
-		_spawn("gull", 3, 3.0, 8.0, 0.0, 3.8, false)
+		_spawn("gull", 3, 3.0, 10.0, 0.0, 3.8, false)
 	for entry: Dictionary in _birds:
 		if String(entry["species"]) == "gull":
 			(entry["node"] as Node3D).visible = want
