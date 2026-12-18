@@ -161,24 +161,75 @@ def storage(b):
 
 
 def lumber_camp(b):
-    hall(b, 2.2, 1.9, wall_h=1.7, ridge=0.9, wall="plank", seam="plank_dark", roof="shingle", roof_dark="shingle_dark",
-         gable="plank", windows=(), door_x=0.3, door_w=0.8, door_h=1.5, side_windows=(0.0,), found=0.2, chimney=None)
-    log_pile(b, -1.55, 0.2, 0.0, (5, 4, 3), 1.6, "y", 0.12)
-    log_pile(b, 1.6, 0.6, 0.0, (4, 3, 2), 1.4, "y", 0.11)
-    # chopping block and axe
-    b.prism((-0.5, -1.55, 0.0), 0.32, 0.3, 0.5, 10, "plank_dark")
-    b.prism((-0.5, -1.55, 0.5), 0.3, 0.3, 0.02, 10, "plank")
-    b.beam((-0.5, -1.55, 0.5), (-0.28, -1.55, 0.95), 0.05, 0.05, "wood")
-    b.box((-0.25, -1.55, 0.93), (0.05, 0.17, 0.14), "steel")
-    # saw horse with a half cut log
-    for x in (0.9, 1.5):
-        b.beam((x - 0.18, -1.6, 0.0), (x, -1.6, 0.6), 0.07, 0.07, "wood")
-        b.beam((x + 0.18, -1.6, 0.0), (x, -1.6, 0.6), 0.07, 0.07, "wood")
-    b.prism((0.5, -1.6, 0.74), 0.13, 0.13, 1.4, 8, "plank_dark", rot=(0, 90, 0))
-    b.prism((0.5, -1.6, 0.74), 0.07, 0.07, 1.41, 6, "plank", rot=(0, 90, 0))
-    # split logs
-    for i in range(5):
-        b.box((-1.35 + i * 0.3, -1.6, 0.06), (0.14, 0.4, 0.12), "plank", rot=(0, 0, i * 15))
+    """Open timber lean-to with a sloped plank roof, log stores and a chopping yard (not a house)."""
+    # trampled sawdust ground
+    b.prism((0, -0.2, 0.0), 1.95, 1.95, 0.05, 14, "soil")
+    b.prism((0.1, -0.5, 0.05), 1.25, 1.25, 0.02, 12, "hay")
+    # shelter frame: four posts, rear wall, ridge beams and a sloped roof (high at the back)
+    for x in (-1.6, 1.6):
+        b.box((x, 0.15, 1.05), (0.2, 0.2, 2.1), "wood")
+        b.box((x, 1.75, 1.4), (0.22, 0.22, 2.8), "wood")
+        b.beam((x, 0.15, 2.05), (x, 1.75, 2.75), 0.14, 0.14, "wood_dark")
+    b.box((0, 0.15, 2.0), (3.5, 0.16, 0.2), "wood_dark")
+    b.box((0, 1.75, 2.75), (3.5, 0.16, 0.2), "wood_dark")
+    for x in (-0.55, 0.55):
+        b.beam((x, 0.15, 2.05), (x, 1.75, 2.75), 0.1, 0.1, "wood")
+    b.slab((-1.95, -0.1, 2.12), (1.95, -0.1, 2.12), (1.95, 1.95, 2.92), (-1.95, 1.95, 2.92), 0.12, "shingle")
+    b.slab((-1.95, -0.1, 2.0), (1.95, -0.1, 2.0), (1.95, 1.95, 2.8), (-1.95, 1.95, 2.8), 0.06, "shingle_dark")
+    for i in range(8):
+        b.box((-1.75 + i * 0.5, -0.1, 2.0), (0.06, 0.06, 0.16), "wood_dark")
+    # rear wall of vertical planks (half height) and a cross brace
+    b.box((0, 1.82, 0.7), (3.2, 0.1, 1.4), "plank_dark")
+    for x in (-1.2, -0.4, 0.4, 1.2):
+        b.box((x, 1.76, 0.7), (0.05, 0.04, 1.4), "wood")
+    b.beam((-1.5, 1.7, 0.1), (1.5, 1.7, 1.9), 0.08, 0.06, "wood")
+    # big log stack under the roof, and a rack of split firewood
+    log_pile(b, -0.45, 1.2, 0.0, (6, 5, 4, 3), 2.2, "x", 0.15)
+    for i in range(6):
+        b.box((1.25, 1.35, 0.15 + i * 0.22), (0.7, 0.9, 0.2), "plank", rot=(0, 0, 8 * (i % 2)))
+    for y in (0.95, 1.75):
+        b.box((1.25, y, 0.5), (0.7, 0.06, 1.0), "wood_dark") if False else None
+    # tools hanging on the front-left post: two axes and a saw
+    b.box((-1.6, -0.02, 1.45), (0.5, 0.05, 0.08), "wood")
+    for k, x in enumerate((-1.75, -1.5)):
+        b.beam((x, -0.04, 1.4), (x, -0.04, 0.75), 0.05, 0.05, "wood")
+        b.box((x + 0.07, -0.04, 0.8), (0.18, 0.04, 0.16), "steel")
+    b.box((-1.25, -0.04, 1.05), (0.1, 0.03, 0.7), "steel_dark", rot=(0, 20, 0))
+    # chopping stump with an axe stuck in it, scattered split logs and chips
+    b.prism((-0.35, -1.0, 0.0), 0.42, 0.38, 0.62, 12, "plank_dark")
+    b.prism((-0.35, -1.0, 0.62), 0.38, 0.38, 0.03, 12, "plank")
+    b.beam((-0.35, -1.0, 0.65), (-0.05, -1.0, 1.25), 0.06, 0.06, "wood")
+    b.box((-0.1, -1.0, 1.2), (0.06, 0.22, 0.2), "steel")
+    for i in range(6):
+        b.box((-0.9 + i * 0.28, -1.45 + 0.1 * (i % 3), 0.08), (0.13, 0.36, 0.13), "plank", rot=(0, 0, i * 27))
+    for i in range(7):
+        b.box((-0.7 + i * 0.2, -0.65 + 0.12 * ((i * 3) % 4), 0.035), (0.09, 0.04, 0.03), "hay", rot=(0, 0, i * 40))
+    # saw bench with a log being cut (right front)
+    for x in (0.7, 1.5):
+        b.beam((x - 0.2, -1.25, 0.0), (x, -1.25, 0.65), 0.08, 0.08, "wood")
+        b.beam((x + 0.2, -1.25, 0.0), (x, -1.25, 0.65), 0.08, 0.08, "wood")
+    b.prism((0.55, -1.25, 0.82), 0.16, 0.16, 1.7, 8, "plank_dark", rot=(0, 90, 0))
+    b.prism((0.55, -1.25, 0.82), 0.09, 0.09, 1.71, 6, "plank", rot=(0, 90, 0))
+    b.box((1.1, -1.25, 1.02), (0.85, 0.03, 0.12), "steel")
+    # crib of cross-stacked logs at the front right: the wood store
+    for layer in range(4):
+        for i in range(2):
+            if layer % 2 == 0:
+                b.prism((1.35, -0.45 + i * 0.7, 0.14 + layer * 0.26), 0.12, 0.12, 0.9, 8, "plank_dark", rot=(-90, 0, 0)) if False else None
+        b.prism((1.0, -0.05 - layer * 0.0, 0.14 + layer * 0.26), 0.12, 0.12, 0.9, 8, "plank_dark", rot=(0, 90, 0)) if False else None
+    for layer in range(4):
+        if layer % 2 == 0:
+            for j in range(2):
+                b.prism((1.85 - 0.0, -0.35 - j * 0.6 + 0.0, 0.12 + layer * 0.22), 0.11, 0.11, 0.8, 8, "plank_dark", rot=(0, 90, 0))
+        else:
+            for j in range(2):
+                b.prism((1.55 + j * 0.5, -0.1, 0.12 + layer * 0.22), 0.11, 0.11, 0.8, 8, "plank_dark", rot=(-90, 0, 0))
+    # a small wheelbarrow of logs by the stump
+    b.box((-1.2, -1.2, 0.35), (0.5, 0.7, 0.1), "wood")
+    b.box((-1.2, -1.2, 0.5), (0.5, 0.06, 0.22), "plank_dark")
+    b.prism((-1.2, -1.62, 0.17), 0.17, 0.17, 0.06, 10, "wood_dark", rot=(0, 90, 0))
+    for i in range(3):
+        b.prism((-1.3 + i * 0.12, -1.35, 0.42), 0.07, 0.07, 0.5, 8, "plank", rot=(-90, 0, 0))
 
 
 def granary(b):

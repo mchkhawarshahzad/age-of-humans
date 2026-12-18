@@ -55,80 +55,80 @@
   {
    "bufferView": 0,
    "componentType": 5126,
-   "count": 4044,
+   "count": 3924,
    "max": [
-    2.0482499599456787,
-    2.9099998474121094,
-    1.8543380498886108
+    2.6500000953674316,
+    2.9200000762939453,
+    2.101109504699707
    ],
    "min": [
-    -2.1619999408721924,
-    -0.010057179257273674,
-    -1.433786153793335
+    -1.9500000476837158,
+    -0.0117634367197752,
+    -2.1187500953674316
    ],
    "type": "VEC3"
   },
   {
    "bufferView": 1,
    "componentType": 5126,
-   "count": 4044,
+   "count": 3924,
    "type": "VEC3"
   },
   {
    "bufferView": 2,
    "componentType": 5126,
-   "count": 4044,
+   "count": 3924,
    "type": "VEC2"
   },
   {
    "bufferView": 3,
    "componentType": 5123,
-   "count": 4044,
+   "count": 3924,
    "normalized": true,
    "type": "VEC4"
   },
   {
    "bufferView": 4,
    "componentType": 5123,
-   "count": 6492,
+   "count": 6480,
    "type": "SCALAR"
   }
  ],
  "bufferViews": [
   {
    "buffer": 0,
-   "byteLength": 48528,
+   "byteLength": 47088,
    "byteOffset": 0,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteLength": 48528,
-   "byteOffset": 48528,
+   "byteLength": 47088,
+   "byteOffset": 47088,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteLength": 32352,
-   "byteOffset": 97056,
+   "byteLength": 31392,
+   "byteOffset": 94176,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteLength": 32352,
-   "byteOffset": 129408,
+   "byteLength": 31392,
+   "byteOffset": 125568,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteLength": 12984,
-   "byteOffset": 161760,
+   "byteLength": 12960,
+   "byteOffset": 156960,
    "target": 34963
   }
  ],
  "buffers": [
   {
-   "byteLength": 174744,
+   "byteLength": 169920,
    "uri": "woodcutter.bin"
   }
  ]
