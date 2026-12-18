@@ -280,6 +280,7 @@ func _build_systems() -> void:
 
 	workplace_system.hauling = hauling_system
 	hauling_system.workplace_system = workplace_system
+	construction_manager.workplace_system = workplace_system
 
 	growth_system = GrowthSystem.new()
 	growth_system.setup(config, population_manager, building_manager, resource_manager, grid)
@@ -1443,8 +1444,8 @@ func _on_train_soldier(building_id: int, archer: bool) -> void:
 		EventBus.notify("A finished barracks is needed to train soldiers.", GameEnums.NotificationKind.WARNING)
 		return
 	var pending: int = training_queue.queued_at(building_id)
-	if population_manager.get_idle_ids().size() <= pending:
-		EventBus.notify("No idle villager to train. Free one up first.", GameEnums.NotificationKind.WARNING)
+	if population_manager.get_population_count() + pending >= building_manager.get_total_housing_capacity():
+		EventBus.notify("No free housing. Build more houses.", GameEnums.NotificationKind.WARNING)
 		return
 	if military_system.get_soldier_ids().size() + pending >= military_system.get_soldier_capacity():
 		EventBus.notify("Barracks are full. Build another barracks.", GameEnums.NotificationKind.WARNING)
@@ -1469,7 +1470,7 @@ func _finish_training(job: Dictionary) -> Dictionary:
 			if newest > 0:
 				military_system.send_to_rally(building_id, newest)
 		return result
-	return military_system.train_from_idle(building_id, String(job["kind"]) == "archer")
+	return military_system.train_new(building_id, String(job["kind"]) == "archer")
 
 
 func _on_training_done(job: Dictionary, result: Dictionary) -> void:

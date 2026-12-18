@@ -10,6 +10,8 @@ var population_manager: PopulationManager = null
 var season_manager: SeasonManager = null
 var id_generator: IdGenerator = null
 var config: ConfigRepository = null
+## Builders of a finished farm, mine, camp and so on stay on as its workers.
+var workplace_system: WorkplaceSystem = null
 var _completion_guard: Dictionary = {}
 
 
@@ -132,12 +134,26 @@ func on_simulation_tick(step: float) -> void:
 			if building_manager.complete_building(instance.id):
 				var workers: Array = instance.assigned_workers.duplicate()
 				population_manager.cancel_tasks(workers)
-				_continue_to_next_site(workers, instance)
+				var unassigned: Array = _staff_new_workplace(workers, instance)
+				_continue_to_next_site(unassigned, instance)
 				var completed_workers: Array[int] = []
 				building_manager.assign_workers(instance.id, completed_workers)
 				EventBus.notify(
 					"%s completed." % definition.display_name, GameEnums.NotificationKind.SUCCESS
 				)
+
+
+## Builders who finished a workplace become its workers (up to its capacity);
+## returns the ones that were not needed.
+func _staff_new_workplace(workers: Array, finished: BuildingInstance) -> Array:
+	if workplace_system == null or workplace_system.get_workplace(finished.id).is_empty():
+		return workers
+	var leftover: Array = []
+	for value: Variant in workers:
+		var result: Dictionary = workplace_system.assign(finished.id, int(value))
+		if not bool(result.get("ok", false)):
+			leftover.append(value)
+	return leftover
 
 
 ## Builders who finish a site move on to the nearest unattended one, so a row

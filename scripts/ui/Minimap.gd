@@ -12,6 +12,7 @@ var season_tint: Color = Color.WHITE
 var military_system: MilitarySystem = null
 var fog: FogOfWar = null
 var _panning: bool = false
+var _view_overlay: Control = null
 
 
 func setup(
@@ -29,6 +30,37 @@ func setup(
 
 func _ready() -> void:
 	mouse_exited.connect(func() -> void: _panning = false)
+	# The camera frame is drawn by a light overlay that redraws whenever the camera moves,
+	# so the map follows the mouse-edge scroll even though the terrain layer is refreshed slowly.
+	_view_overlay = _ViewOverlay.new()
+	_view_overlay.name = "ViewOverlay"
+	_view_overlay.minimap = self
+	_view_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_view_overlay)
+
+
+class _ViewOverlay:
+	extends Control
+	var minimap: Minimap = null
+	var _last_state: Array = []
+
+	func _process(_delta: float) -> void:
+		if minimap == null or minimap.camera_controller == null:
+			return
+		var camera: CameraController = minimap.camera_controller
+		var state: Array = [camera.position, camera.zoom, camera.orientation, size]
+		if state != _last_state:
+			_last_state = state
+			queue_redraw()
+
+	func _draw() -> void:
+		if minimap == null or minimap.grid == null or minimap.camera_controller == null:
+			return
+		var map_rect := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+		var view_rect: Rect2 = minimap._camera_view_rect(map_rect)
+		draw_rect(view_rect, Color(0.95, 0.85, 0.55, 0.08), true)
+		draw_rect(view_rect, Color("#e8cf86"), false, 1.0)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -136,10 +168,6 @@ func _draw() -> void:
 			draw_rect(Rect2(spot - Vector2(1.5, 1.5), Vector2(3.5, 3.5)), Color("#e0392d"))
 	if fog != null and fog.enabled and fog.texture != null:
 		draw_texture_rect(fog.texture, map_rect, false)
-	if camera_controller != null:
-		var view_rect: Rect2 = _camera_view_rect(map_rect)
-		draw_rect(view_rect, Color(0.95, 0.85, 0.55, 0.08), true)
-		draw_rect(view_rect, Color("#e8cf86"), false, 1.0)
 
 
 func _camera_view_rect(map_rect: Rect2) -> Rect2:

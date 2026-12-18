@@ -245,6 +245,43 @@ func send_to_rally(building_id: int, villager_id: int) -> void:
 		population_manager.command_move([villager_id], rally_points[building_id])
 
 
+## Total price of one soldier in wood (the housing slot is the other limit).
+static func unit_cost(archer: bool) -> int:
+	return int((ARCHER_COST if archer else TRAIN_COST)["wood"])
+
+
+## Trains a brand-new soldier at the barracks: no spare villager needed, but it
+## takes a free housing slot and the unit's wood.
+func train_new(barracks_id: int, archer: bool) -> Dictionary:
+	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
+	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
+		return {"ok": false, "reason": "A finished barracks is needed to train soldiers."}
+	if get_soldier_ids().size() >= get_soldier_capacity():
+		return {"ok": false, "reason": "Barracks are full. Build another barracks."}
+	if population_manager.get_population_count() >= building_manager.get_total_housing_capacity():
+		return {"ok": false, "reason": "No free housing. Build more houses."}
+	var cost: int = unit_cost(archer)
+	if not resource_manager.debit("wood", cost, "train_new:%d" % Time.get_ticks_usec()):
+		return {"ok": false, "reason": "Training costs %d wood." % cost}
+	var definition: BuildingDefinition = building_manager.get_definition(barracks.definition_id)
+	var footprint: Vector2i = barracks.get_footprint(definition)
+	var door_cell := Vector2i(barracks.origin.x + footprint.x / 2, barracks.origin.y + footprint.y + 1)
+	var spawn: Vector2 = grid.cell_to_world(door_cell)
+	var id: int = population_manager.create_villager(barracks.id, spawn)
+	if id <= 0:
+		resource_manager.credit("wood", cost, "train_new_refund")
+		return {"ok": false, "reason": "Could not place the soldier."}
+	population_manager.assign_workplace(id, -1, SOLDIER_PROFESSION)
+	if archer:
+		archers[id] = true
+	else:
+		archers.erase(id)
+	_refresh_node(id)
+	soldier_trained.emit(id)
+	send_to_rally(barracks_id, id)
+	return {"ok": true, "reason": "", "id": id}
+
+
 ## One-click recruiting: the nearest free villager becomes a soldier.
 func train_from_idle(barracks_id: int, archer: bool) -> Dictionary:
 	var idle: Array[int] = population_manager.get_idle_ids()

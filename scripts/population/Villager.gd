@@ -87,6 +87,9 @@ func get_movement_status() -> String:
 			return "Idle"
 
 
+## Workers of these professions tend open fields in plain sight instead of hiding indoors.
+const OPEN_AIR_PROFESSIONS: Array[String] = ["farmer"]
+
 var _walk := WalkCycle.new()
 
 
@@ -97,6 +100,7 @@ func _process(_delta: float) -> void:
 	var inside: bool = (
 		data != null
 		and data.workplace_id >= 0
+		and not OPEN_AIR_PROFESSIONS.has(data.profession_id)
 		and data.activity == GameEnums.Activity.IDLE
 		and path.is_empty()
 		and not _selected

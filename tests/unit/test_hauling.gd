@@ -31,7 +31,12 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	population.cancel_tasks([worker_id])
 	var node: Villager = population.get_villager_node(worker_id)
 	node._process(0.0)
-	a.check(not node.visible, "a working villager is hidden inside the building")
+	a.check(node.visible, "a farmer stays visible, tending the field")
+	node.data.profession_id = "woodcutter"
+	node._process(0.0)
+	a.check(not node.visible, "an indoor worker is hidden inside the building")
+	node.data.profession_id = "farmer"
+	node._process(0.0)
 
 	var wheat_before: int = resources.get_quantity("wheat")
 	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)

@@ -1019,6 +1019,9 @@ func _update_birds(delta: float) -> void:
 		_bird_flock = Birds.new()
 		_bird_flock.name = "Birds"
 		add_child(_bird_flock)
+		if grid != null:
+			var bounds: Rect2 = grid.world_bounds()
+			_bird_flock.set_bounds(Rect2(bounds.position * S, bounds.size * S), _view_center * S)
 	_bird_timer -= delta
 	if _bird_timer <= 0.0:
 		_bird_timer = 2.0
@@ -1037,8 +1040,9 @@ func _animate_buildings() -> void:
 			sails.rotation.z += get_process_delta_time() * 1.4
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
-			smoke.visible = working
-			if working:
+			var smoking: bool = working or Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
+			smoke.visible = smoking
+			if smoking:
 				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
 				Models3D.animate_smoke(smoke, _time, dusty)
 	_update_rally_flag()
@@ -1178,7 +1182,10 @@ func _sync_people(delta: float) -> void:
 			held = hauling_system.get_load_resource(id)
 			if held.is_empty():
 				held = "sack"
-		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, node.data.activity, delta)
+		var shown_activity: int = node.data.activity
+		if shown_activity == GameEnums.Activity.IDLE and node.data.workplace_id >= 0 and Villager.OPEN_AIR_PROFESSIONS.has(node.data.profession_id):
+			shown_activity = GameEnums.Activity.GATHERING  # tending the field
+		_pose_person(rig, node.global_position, node.velocity, node.visible, node.is_selected(), held, shown_activity, delta)
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
 	_people_synced = true

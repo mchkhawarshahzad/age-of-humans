@@ -49,7 +49,7 @@ func setup(
 func set_tool(new_tool: int) -> void:
 	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.DEMOLISH)
 	if tool == GameEnums.Tool.DEMOLISH:
-		EventBus.notify("Demolish tool: click a building or drag over several to remove them (Esc cancels).", GameEnums.NotificationKind.INFO)
+		EventBus.notify("Demolish tool: click a building or drag over several to remove them (right-click or Esc to stop).", GameEnums.NotificationKind.INFO)
 	if tool != GameEnums.Tool.BUILD:
 		placement_manager.cancel()
 	EventBus.tool_changed.emit(tool)
@@ -175,6 +175,9 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		hud.set_drag_rect(Rect2(), false)
 		if placement_manager.is_active():
 			placement_manager.cancel()
+			set_tool(GameEnums.Tool.SELECT)
+		elif tool == GameEnums.Tool.DEMOLISH:
+			# The demolish tool (and its cursor) stays until a right-click.
 			set_tool(GameEnums.Tool.SELECT)
 		elif not selected_villagers.is_empty():
 			# GameSession resolves the target: build, work, gather or move.

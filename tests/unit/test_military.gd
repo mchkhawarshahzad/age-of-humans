@@ -141,6 +141,44 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	military.clear_rally(barracks.id)
 	a.check(not military.has_rally(barracks.id), "rally can be cleared")
 
+	# Soldiers are trained from scratch: no villager first, just housing and wood.
+	for soldier_id: int in military.get_soldier_ids():
+		military.release(soldier_id)
+	resources.credit("wood", 100, "test:train_new")
+	var house_cell: Vector2i = _find_free_cell(session, "house")
+	if house_cell.x >= 0:
+		session.building_manager.add_building("house", house_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	var housing_room: int = session.building_manager.get_total_housing_capacity() - population.get_population_count()
+	a.check(housing_room >= 1, "there is a free housing slot for a new soldier")
+	if housing_room >= 1:
+		var people_before: int = population.get_population_count()
+		var wood_now: int = resources.get_quantity("wood")
+		var fresh: Dictionary = military.train_new(barracks.id, false)
+		a.check(bool(fresh.get("ok", false)), "a spearman can be trained without a spare villager")
+		a.equal(population.get_population_count(), people_before + 1, "the new soldier takes a housing slot")
+		a.check(military.is_soldier(int(fresh.get("id", -1))), "the new person is a soldier")
+		a.equal(resources.get_quantity("wood"), wood_now - MilitarySystem.unit_cost(false), "the spearman cost is paid in wood")
+		var full_housing: int = session.building_manager.get_total_housing_capacity() - population.get_population_count()
+		if full_housing > 0:
+			a.check(bool(military.train_new(barracks.id, true).get("ok", false)), "an archer can be trained too")
+	a.equal(MilitarySystem.unit_cost(true), 15, "an archer costs 15 wood")
+
+	# Builders of a finished workplace stay on as its workers.
+	var farm_cell: Vector2i = _find_free_cell(session, "farm")
+	if farm_cell.x >= 0:
+		var farm: BuildingInstance = session.building_manager.add_building(
+			"farm", farm_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+		session.workplace_system._register_building(farm)
+		var crew: Array = []
+		for node: Villager in population.get_all_nodes():
+			if node.data.workplace_id < 0 and not military.is_soldier(node.data.id) and crew.size() < 2:
+				crew.append(node.data.id)
+		var leftover: Array = session.construction_manager._staff_new_workplace(crew, farm)
+		a.equal(leftover.size(), 0, "every builder is kept on as a farm worker")
+		for worker_id: Variant in crew:
+			a.equal(session.workplace_system.get_assignment(int(worker_id)), farm.id, "the builder works the farm")
+
 
 
 func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:

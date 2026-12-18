@@ -1534,11 +1534,16 @@ const ROOF_RED: Color = Color("#9a3f2c")
 const ROOF_THATCH: Color = Color("#b9964f")
 
 
-## Chimney top (model space) of authored buildings that smoke while working.
+## Chimney tops (Godot model space: x, up, z = -Blender y) of authored buildings that smoke.
+## Dust buildings (quarry, mines, market) use the default spot from _smoke().
 const AUTHORED_SMOKE: Dictionary = {
-	"bakery": Vector3(0.5, 3.8, 1.9), "smithy": Vector3(-0.6, 4.6, 0.6),
-	"iron_mine": Vector3(0, 2.6, 0.6), "gold_mine": Vector3(0, 2.6, 0.6),
+	"house": Vector3(-0.9, 4.15, -0.75), "house_stone": Vector3(-1.0, 4.5, -0.6),
+	"tavern": Vector3(1.2, 5.5, -0.8), "barracks": Vector3(1.9, 5.1, -0.8),
+	"bakery": Vector3(0.5, 3.8, -1.9), "smithy": Vector3(-0.6, 4.6, -0.6),
+	"quarry": Vector3.INF, "iron_mine": Vector3.INF, "gold_mine": Vector3.INF, "market": Vector3.INF,
 }
+## Homes smoke whenever they stand complete (the hearth is lit); workplaces only while working.
+const HOME_SMOKE: Array[String] = ["house", "house_stone", "tavern", "barracks"]
 
 
 ## Returns {"root": Node3D, "sails": Node3D or null, "smoke": Node3D or null}.
@@ -1553,7 +1558,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		result["root"] = holder
 		if AUTHORED_SMOKE.has(definition_id):
 			var chimney_smoke := _smoke(width, depth, definition_id)
-			chimney_smoke.position = AUTHORED_SMOKE[definition_id]
+			if AUTHORED_SMOKE[definition_id] != Vector3.INF:
+				chimney_smoke.position = AUTHORED_SMOKE[definition_id]
 			holder.add_child(chimney_smoke)
 			result["smoke"] = chimney_smoke
 		return result

@@ -233,7 +233,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			break
 	hud._on_selection_changed([], keep_id)
 	a.check(
-		hud.building_info_label.text.contains("Torre del homenaje"),
+		hud.building_card_title.text.contains("Torre del homenaje"),
 		"building panel localizes building name"
 	)
 	a.check(hud.building_info_label.text.contains("Completado"), "building panel localizes state")

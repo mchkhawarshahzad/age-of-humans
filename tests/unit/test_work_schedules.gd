@@ -137,7 +137,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.hud.workplace_info_label.text.contains("On shift"), "HUD shows on-shift status")
 	session.hud.set_locale("es")
 	a.check(
-		session.hud.workplace_info_label.text.contains("Panadería"), "workplace name is localized"
+		session.hud.building_card_title.text.contains("Panadería"), "workplace name is localized"
 	)
 	a.check(
 		session.hud.workplace_info_label.text.contains("Panadero"),

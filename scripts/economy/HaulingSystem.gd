@@ -21,6 +21,7 @@ var _loads: Dictionary = {}
 # villager id (String) -> {"kind": "workplace"|"tree"|"none", "building_id": int, "cell": [x, y]}
 var _trips: Dictionary = {}
 var _deposit_counter: int = 0
+var _tend_timer: float = 0.0
 
 
 func setup(
@@ -193,9 +194,10 @@ func door_position(instance: BuildingInstance) -> Vector2:
 
 
 ## Anyone holding goods without a delivery in progress drops them in stock.
-func on_simulation_tick(_step: float) -> void:
+func on_simulation_tick(step: float) -> void:
 	if instant:
 		return
+	_tend_fields(step)
 	# A trip whose delivery order was replaced (player command) is abandoned.
 	for key: Variant in _trips.keys():
 		var data_for_trip: VillagerData = population_manager.get_villager_data(int(key))
@@ -220,6 +222,38 @@ func on_simulation_tick(_step: float) -> void:
 		var held: Dictionary = _loads[key]
 		_loads.erase(key)
 		_credit(villager_id, String(held.get("resource", "")), int(held.get("amount", 0)))
+
+
+## Farmers wander between spots inside their field while they work.
+func _tend_fields(step: float) -> void:
+	_tend_timer -= step
+	if _tend_timer > 0.0 or workplace_system == null:
+		return
+	_tend_timer = 2.0
+	var grid: GridManager = world_manager.grid
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "farm" or not instance.is_complete():
+			continue
+		var workplace: Dictionary = workplace_system.get_workplace(instance.id)
+		if workplace.is_empty():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		var footprint: Vector2i = instance.get_footprint(definition)
+		for value: Variant in workplace.get("workers", []):
+			var villager_id: int = int(value)
+			var data: VillagerData = population_manager.get_villager_data(villager_id)
+			var node: Villager = population_manager.get_villager_node(villager_id)
+			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty():
+				continue
+			if randf() > 0.6:
+				continue
+			var cell := Vector2i(
+				instance.origin.x + randi_range(0, maxi(0, footprint.x - 1)),
+				instance.origin.y + randi_range(0, maxi(0, footprint.y - 1))
+			)
+			population_manager.start_walking_task(
+				villager_id, VillagerTask.move(villager_id, grid.cell_to_world(grid.clamp_cell(cell)))
+			)
 
 
 ## Drops a villager's load into stock right now (unassigned, demolished, died).

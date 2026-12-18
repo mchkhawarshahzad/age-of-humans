@@ -80,6 +80,15 @@ var health_bar: ProgressBar = null
 var command_buttons: Dictionary = {}
 var building_info_label: Label = null
 var building_card: PanelContainer = null
+var building_info_box: VBoxContainer = null
+var building_workers_label: Label = null
+var building_icon: TextureRect = null
+var build_area_box: VBoxContainer = null
+var card_back_button: Button = null
+var info_title_label: Label = null
+var demolish_tool_active: bool = false
+var _build_menu_forced: bool = false
+var _food_history: Array = []
 var building_card_title: Label = null
 var building_hint_label: Label = null
 var demolish_button: Button = null
@@ -294,6 +303,14 @@ func _build_ui() -> void:
 	portrait.custom_minimum_size = Vector2(84, 84)
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	info_row.add_child(portrait)
+	building_icon = TextureRect.new()
+	building_icon.name = "BuildingIcon"
+	building_icon.custom_minimum_size = Vector2(84, 84)
+	building_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	building_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	building_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	building_icon.visible = false
+	info_row.add_child(building_icon)
 	var info_scroll := ScrollContainer.new()
 	info_scroll.name = "SelectionScroll"
 	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -310,6 +327,13 @@ func _build_ui() -> void:
 	left_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	left_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_column.add_child(left_title)
+	info_title_label = left_title
+	building_info_box = VBoxContainer.new()
+	building_info_box.name = "BuildingInfoBox"
+	building_info_box.add_theme_constant_override("separation", 2)
+	building_info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	building_info_box.visible = false
+	info_column.add_child(building_info_box)
 	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
 		var label := Label.new()
 		label.text = ""
@@ -341,6 +365,7 @@ func _build_ui() -> void:
 
 	# Building choice: category tabs over a wrapping strip of icon tiles.
 	var build_area := VBoxContainer.new()
+	build_area_box = build_area
 	build_area.name = "BuildArea"
 	build_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_area.add_theme_constant_override("separation", 4)
@@ -349,6 +374,21 @@ func _build_ui() -> void:
 	bottom_row.add_child(build_section)
 	build_section.add_child(build_area)
 	bottom_row.add_child(info_panel)
+	demolish_button = Button.new()
+	demolish_button.name = "DemolishToolButton"
+	demolish_button.theme = theme
+	demolish_button.toggle_mode = true
+	demolish_button.focus_mode = Control.FOCUS_NONE
+	demolish_button.icon = CommandIcons.make("demolish")
+	demolish_button.expand_icon = true
+	demolish_button.add_theme_constant_override("icon_max_width", 26)
+	demolish_button.custom_minimum_size = Vector2(36, 36)
+	demolish_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	demolish_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	demolish_button.tooltip_text = "Demolish tool: click buildings (or drag over several) to tear them down.\nRight-click to put the tool away."
+	demolish_button.toggled.connect(func(on: bool) -> void:
+		EventBus.command_tool_selected.emit(GameEnums.Tool.DEMOLISH if on else GameEnums.Tool.SELECT))
+	info_panel.add_child(demolish_button)
 	var tab_row := HBoxContainer.new()
 	tab_row.name = "BuildTabs"
 	tab_row.add_theme_constant_override("separation", 3)
@@ -598,39 +638,82 @@ func _build_ui() -> void:
 	hint.add_theme_color_override("font_color", Color("#bda981"))
 	menu_column.add_child(hint)
 
-	# Building card: appears beside the selected building with its details and
-	# the options that apply to it (like a tooltip that follows the building).
-	building_card = _make_panel("BuildingCard", Control.PRESET_TOP_LEFT, 0.0, 0.0, 0.0, 0.0)
+	# Building commands live in the bottom-middle pane (in place of the build menu
+	# while a building is selected); its details are shown in the bottom-right pane.
+	building_card = PanelContainer.new()
+	building_card.name = "BuildingCard"
 	building_card.visible = false
-	building_card.custom_minimum_size = Vector2(236, 0)
+	building_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	building_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	building_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var card_scroll := ScrollContainer.new()
+	card_scroll.name = "CommandScroll"
+	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	building_card.add_child(card_scroll)
 	var card_column := VBoxContainer.new()
+	card_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_column.add_theme_constant_override("separation", 4)
-	building_card.add_child(card_column)
+	card_scroll.add_child(card_column)
+	build_section.add_child(building_card)
+	var card_header := HBoxContainer.new()
+	card_header.add_theme_constant_override("separation", 6)
+	card_column.add_child(card_header)
+	var commands_title := Label.new()
+	commands_title.text = "COMMANDS"
+	commands_title.add_theme_font_size_override("font_size", 12)
+	commands_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	commands_title.add_theme_font_override("font", ThemeFactory.serif_font())
+	commands_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_header.add_child(commands_title)
+	card_back_button = Button.new()
+	card_back_button.name = "BuildMenuButton"
+	card_back_button.theme = theme
+	card_back_button.focus_mode = Control.FOCUS_NONE
+	card_back_button.icon = CommandIcons.make("build_menu")
+	card_back_button.text = "Build menu"
+	card_back_button.expand_icon = true
+	card_back_button.add_theme_constant_override("icon_max_width", 16)
+	card_back_button.add_theme_font_size_override("font_size", 12)
+	card_back_button.tooltip_text = "Back to the list of buildings you can place"
+	card_back_button.pressed.connect(func() -> void:
+		_build_menu_forced = true
+		_update_building_card())
+	card_header.add_child(card_back_button)
 	building_card_title = Label.new()
 	building_card_title.add_theme_font_size_override("font_size", 16)
 	building_card_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	building_card_title.add_theme_font_override("font", ThemeFactory.serif_font())
-	card_column.add_child(building_card_title)
+	building_card_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_info_box.add_child(building_card_title)
 	building_info_label = Label.new()
 	building_info_label.text = "None"
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	building_info_label.add_theme_font_size_override("font_size", 13)
-	card_column.add_child(building_info_label)
+	building_info_box.add_child(building_info_label)
 	workplace_info_label = Label.new()
 	workplace_info_label.name = "WorkplaceInfo"
 	workplace_info_label.text = localization.translate("hud.workplace.none", "No linked workplace.")
 	workplace_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	workplace_info_label.add_theme_font_size_override("font_size", 12)
-	card_column.add_child(workplace_info_label)
+	building_info_box.add_child(workplace_info_label)
+	building_workers_label = Label.new()
+	building_workers_label.name = "WorkersInfo"
+	building_workers_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_workers_label.add_theme_font_size_override("font_size", 12)
+	building_workers_label.add_theme_color_override("font_color", Color("#d9c9a0"))
+	building_workers_label.visible = false
+	building_info_box.add_child(building_workers_label)
 	building_hint_label = Label.new()
 	building_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	building_hint_label.add_theme_font_size_override("font_size", 12)
 	building_hint_label.add_theme_color_override("font_color", Color("#bda981"))
-	card_column.add_child(building_hint_label)
-	_build_card_sections(card_column, theme)
-	var card_buttons := HBoxContainer.new()
-	card_buttons.add_theme_constant_override("separation", 4)
+	building_info_box.add_child(building_hint_label)
+	var card_buttons := HFlowContainer.new()
+	card_buttons.name = "CommandRow"
+	card_buttons.add_theme_constant_override("h_separation", 6)
+	card_buttons.add_theme_constant_override("v_separation", 6)
 	card_column.add_child(card_buttons)
+	_build_card_sections(card_column, theme, building_info_box)
 	train_button = Button.new()
 	train_button.name = "TrainVillagerButton"
 	train_button.theme = theme
@@ -646,9 +729,9 @@ func _build_ui() -> void:
 	training_label.name = "TrainingLabel"
 	training_label.add_theme_color_override("font_color", Color("#e8c868"))
 	training_label.visible = false
-	card_buttons.add_child(training_label)
+	training_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_info_box.add_child(training_label)
 	unassign_button = Button.new()
-	_bind_localized(unassign_button, "hud.building.unassign_workers", "Unassign Selected")
 	unassign_button.theme = theme
 	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unassign_button.pressed.connect(Callable(self, "_on_unassign_workers"))
@@ -662,30 +745,28 @@ func _build_ui() -> void:
 		if military_system != null:
 			military_system.recruit_archers = not military_system.recruit_archers
 		_update_building_card())
-	card_column.add_child(recruit_button)
+	card_buttons.add_child(recruit_button)
 	train_spear_button = Button.new()
 	train_spear_button.name = "TrainSpearmanButton"
 	train_spear_button.theme = theme
 	train_spear_button.visible = false
-	train_spear_button.text = localization.translate("hud.train_spear", "Train Spearman (10 wood)")
 	train_spear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	train_spear_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, false))
-	card_column.add_child(train_spear_button)
+	card_buttons.add_child(train_spear_button)
 	train_archer_button = Button.new()
 	train_archer_button.name = "TrainArcherButton"
 	train_archer_button.theme = theme
 	train_archer_button.visible = false
-	train_archer_button.text = localization.translate("hud.train_archer", "Train Archer (15 wood)")
 	train_archer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	train_archer_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, true))
-	card_column.add_child(train_archer_button)
+	card_buttons.add_child(train_archer_button)
 	rally_button = Button.new()
 	rally_button.name = "RallyPointButton"
 	rally_button.theme = theme
 	rally_button.visible = false
 	rally_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rally_button.pressed.connect(func() -> void: EventBus.command_rally_mode.emit(_selected_building_id))
-	card_column.add_child(rally_button)
+	card_buttons.add_child(rally_button)
 	garrison_label = Label.new()
 	garrison_label.name = "GarrisonLabel"
 	garrison_label.visible = false
@@ -710,32 +791,27 @@ func _build_ui() -> void:
 	garrison_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	garrison_all_button.pressed.connect(func() -> void: EventBus.command_garrison_release.emit(_selected_building_id, -1))
 	garrison_box.add_child(garrison_all_button)
-	var defense_buttons := HBoxContainer.new()
-	defense_buttons.add_theme_constant_override("separation", 4)
-	card_column.add_child(defense_buttons)
 	upgrade_button = Button.new()
 	upgrade_button.name = "UpgradeButton"
 	upgrade_button.theme = theme
 	upgrade_button.visible = false
 	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_button.pressed.connect(Callable(self, "_on_upgrade_pressed"))
-	card_column.add_child(upgrade_button)
+	card_buttons.add_child(upgrade_button)
 	gate_button = Button.new()
 	gate_button.name = "ConvertGateButton"
 	gate_button.theme = theme
-	gate_button.text = localization.translate("hud.gate_make", "Make 4-tile gate")
 	gate_button.visible = false
 	gate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, false))
-	defense_buttons.add_child(gate_button)
+	card_buttons.add_child(gate_button)
 	gate_pair_button = Button.new()
 	gate_pair_button.name = "ConvertGatePairButton"
 	gate_pair_button.theme = theme
-	gate_pair_button.text = localization.translate("hud.gate_pair", "Gate (2 wide)")
 	gate_pair_button.visible = false
 	gate_pair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_pair_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, true))
-	defense_buttons.add_child(gate_pair_button)
+	card_buttons.add_child(gate_pair_button)
 	gate_mode_box = HBoxContainer.new()
 	gate_mode_box.name = "GateModeBox"
 	gate_mode_box.add_theme_constant_override("separation", 4)
@@ -758,15 +834,19 @@ func _build_ui() -> void:
 	repair_button = Button.new()
 	repair_button.name = "RepairButton"
 	repair_button.theme = theme
-	repair_button.text = localization.translate("hud.repair", "Repair")
 	repair_button.visible = false
 	repair_button.pressed.connect(func() -> void: EventBus.command_repair.emit(_selected_building_id))
 	card_buttons.add_child(repair_button)
-	demolish_button = Button.new()
-	_bind_localized(demolish_button, "hud.building.demolish", "Demolish")
-	demolish_button.theme = theme
-	demolish_button.pressed.connect(Callable(self, "_on_demolish_pressed"))
-	card_buttons.add_child(demolish_button)
+	_style_command(train_button, "train_villager")
+	_style_command(unassign_button, "unassign")
+	_style_command(recruit_button, "recruit")
+	_style_command(train_spear_button, "train_spear")
+	_style_command(train_archer_button, "train_archer")
+	_style_command(rally_button, "rally")
+	_style_command(upgrade_button, "upgrade")
+	_style_command(gate_button, "gate")
+	_style_command(gate_pair_button, "gate")
+	_style_command(repair_button, "repair")
 
 	# Placement hint: shown above the build bar only while placing a building.
 	placement_panel = _make_panel(
@@ -1562,22 +1642,12 @@ func _update_building_panel_content() -> void:
 		if int(info["state"]) == GameEnums.BuildingState.COMPLETE
 		else localization.translate("hud.building.in_progress", "Under construction")
 	)
-	building_info_label.text = (
-		localization
-		. translate(
-			"hud.building.details",
-			"{name}\nState: {state}\nProgress: {progress}%\nBuilders: {workers}"
-		)
-		. replace(
-			"{name}",
-			localization.translate(
-				"building." + String(info["definition_id"]), String(info["name"])
-			)
-		)
-		. replace("{state}", state_text)
-		. replace("{progress}", str(int(float(info["progress"]) * 100.0)))
-		. replace("{workers}", str((info["workers"] as Array).size()))
-	)
+	if int(info["state"]) == GameEnums.BuildingState.COMPLETE:
+		building_info_label.text = state_text
+	else:
+		building_info_label.text = "%s: %d%%\nBuilders: %d" % [
+			state_text, int(float(info["progress"]) * 100.0), (info["workers"] as Array).size()
+		]
 	_update_workplace_panel()
 
 
@@ -1605,7 +1675,7 @@ func _build_kingdom_panel(_theme: Theme) -> void:
 
 
 ## Granary (rations and foods) and keep (taxes) controls inside the building card.
-func _build_card_sections(card_column: VBoxContainer, theme: Theme) -> void:
+func _build_card_sections(card_column: VBoxContainer, theme: Theme, info_box: VBoxContainer) -> void:
 	granary_box = VBoxContainer.new()
 	granary_box.name = "GranarySection"
 	granary_box.add_theme_constant_override("separation", 3)
@@ -1613,7 +1683,8 @@ func _build_card_sections(card_column: VBoxContainer, theme: Theme) -> void:
 	card_column.add_child(granary_box)
 	granary_stock_label = Label.new()
 	granary_stock_label.add_theme_font_size_override("font_size", 12)
-	granary_box.add_child(granary_stock_label)
+	granary_stock_label.visible = false
+	info_box.add_child(granary_stock_label)
 	granary_box.add_child(_make_step_row("ration", theme))
 	for resource_id: String in ResourceManager.RATION_ORDER:
 		var row := HBoxContainer.new()
@@ -1667,6 +1738,38 @@ func _make_step_row(kind: String, theme: Theme) -> HBoxContainer:
 	return row
 
 
+## Granary summary: what is stored and whether each food is rising or falling
+## (compared with roughly 20 seconds ago).
+func _granary_stock_text(stored: int, capacity: int) -> String:
+	var now: int = Time.get_ticks_msec()
+	var totals: Dictionary = {}
+	for resource_id: String in ResourceManager.RATION_ORDER:
+		totals[resource_id] = resource_manager.get_quantity(resource_id)
+	if _food_history.is_empty() or now - int((_food_history[-1] as Dictionary)["t"]) >= 2000:
+		_food_history.append({"t": now, "stored": stored, "totals": totals})
+	while _food_history.size() > 2 and now - int((_food_history[1] as Dictionary)["t"]) > 20000:
+		_food_history.pop_front()
+	var past: Dictionary = _food_history[0]
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("Food stored: %d / %d" % [stored, capacity] if capacity >= 0 else "Food stored: %d" % stored)
+	var change: int = stored - int(past["stored"])
+	lines.append("Recently: %s" % _trend_text(change))
+	for resource_id: String in ResourceManager.RATION_ORDER:
+		var quantity: int = int(totals[resource_id])
+		var before: int = int((past["totals"] as Dictionary).get(resource_id, quantity))
+		if quantity > 0 or before > 0:
+			lines.append("%s: %d  %s" % [String(FOOD_NAMES.get(resource_id, resource_id.capitalize())), quantity, _trend_text(quantity - before)])
+	return "\n".join(lines)
+
+
+func _trend_text(change: int) -> String:
+	if change > 0:
+		return "▲ +%d" % change
+	if change < 0:
+		return "▼ %d" % change
+	return "– steady"
+
+
 func _on_food_toggle(resource_id: String) -> void:
 	if popularity_system != null:
 		popularity_system.set_food_enabled(resource_id, not popularity_system.is_food_enabled(resource_id))
@@ -1675,12 +1778,11 @@ func _on_food_toggle(resource_id: String) -> void:
 func _update_card_sections() -> void:
 	if popularity_system == null or granary_box == null:
 		return
+	granary_stock_label.visible = granary_box.visible
 	if granary_box.visible and resource_manager != null:
 		var capacity: int = resource_manager.get_group_capacity("food")
 		var stored: int = resource_manager.get_group_total("food")
-		granary_stock_label.text = (
-			"Food stores: %d / %d" % [stored, capacity] if capacity >= 0 else "Food stores: %d" % stored
-		)
+		granary_stock_label.text = _granary_stock_text(stored, capacity)
 		ration_label.text = "Rations: %s" % PopularitySystem.RATION_NAMES[popularity_system.ration_level]
 		for resource_id: String in food_rows.keys():
 			var entry: Dictionary = food_rows[resource_id]
@@ -1786,11 +1888,6 @@ func set_military_system(system: MilitarySystem) -> void:
 		minimap.military_system = system
 
 
-func _process(_delta: float) -> void:
-	if building_card != null and building_card.visible:
-		_position_building_card()
-
-
 func _update_building_card() -> void:
 	if building_card == null or building_manager == null:
 		return
@@ -1799,6 +1896,8 @@ func _update_building_card() -> void:
 	)
 	if instance == null:
 		building_card.visible = false
+		build_area_box.visible = true
+		_apply_info_mode(null)
 		return
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	building_card_title.text = localization.translate(
@@ -1860,24 +1959,40 @@ func _update_building_card() -> void:
 	unassign_button.visible = is_workplace or under_construction
 	train_button.visible = instance.definition_id == "keep" and instance.is_complete() and growth_system != null
 	if growth_system != null:
-		train_button.text = (
-			localization
-			. translate("hud.card.train_villager", "Train Villager ({cost} food)")
-			. replace("{cost}", str(growth_system.train_food_cost))
+		var villager_cost: String = "%d food" % growth_system.train_food_cost
+		_set_command_text(
+			train_button, villager_cost,
+			"Train a villager: %s and 1 free housing slot.\nShift-click: train up to 5." % villager_cost
 		)
 	var training: String = String(training_provider.call(instance.id)) if training_provider.is_valid() else ""
 	training_label.text = training
 	training_label.visible = not training.is_empty()
-	demolish_button.visible = instance.definition_id != "keep"
+	unassign_button.tooltip_text = (
+		"Unassign the selected villagers from this site" if under_construction
+		else "Unassign the workers of this building"
+	)
 	repair_button.visible = false
 	recruit_button.visible = instance.definition_id == "barracks" and instance.is_complete() and military_system != null
 	if recruit_button.visible:
-		recruit_button.text = (
-			"Recruiting: Archers (15 wood)" if military_system.recruit_archers else "Recruiting: Spearmen (10 wood)"
+		_set_command_text(
+			recruit_button, "Archers" if military_system.recruit_archers else "Spears",
+			"Villagers you send here become %s (%d wood each). Click to switch." % [
+				"archers" if military_system.recruit_archers else "spearmen",
+				MilitarySystem.unit_cost(military_system.recruit_archers)
+			]
 		)
 	var is_barracks: bool = instance.definition_id == "barracks" and instance.is_complete()
 	train_spear_button.visible = is_barracks
 	train_archer_button.visible = is_barracks
+	if is_barracks:
+		_set_command_text(
+			train_spear_button, "%d wood" % MilitarySystem.unit_cost(false),
+			"Train a Spearman: %d wood and 1 free housing slot.\nNo villager needed; training starts right away." % MilitarySystem.unit_cost(false)
+		)
+		_set_command_text(
+			train_archer_button, "%d wood" % MilitarySystem.unit_cost(true),
+			"Train an Archer: %d wood and 1 free housing slot.\nNo villager needed; training starts right away." % MilitarySystem.unit_cost(true)
+		)
 	var inside_count: int = garrison_system.count_in(instance.id) if garrison_system != null else 0
 	var shelter_room: int = garrison_system.capacity_of(instance.id) if garrison_system != null else 0
 	garrison_label.visible = shelter_room > 0
@@ -1886,7 +2001,10 @@ func _update_building_card() -> void:
 		garrison_label.text = localization.translate("hud.garrison.count", "Sheltering: {n} / {cap}").replace("{n}", str(inside_count)).replace("{cap}", str(shelter_room))
 	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
 	if rally_button.visible:
-		rally_button.text = localization.translate("hud.rally_move", "Move Rally Point") if military_system.has_rally(instance.id) else localization.translate("hud.rally_set", "Set Rally Point")
+		_set_command_text(
+			rally_button, "",
+			"Move the rally point" if military_system.has_rally(instance.id) else "Set the rally point: new units gather there"
+		)
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false
@@ -1900,50 +2018,94 @@ func _update_building_card() -> void:
 		var upgrade_cost: Dictionary = defense_system.upgrade_cost(instance.definition_id)
 		upgrade_button.visible = true
 		if upgrade_cost.is_empty():
-			upgrade_button.text = "Highest level reached"
+			_set_command_text(upgrade_button, "", "Highest level reached")
 			upgrade_button.disabled = true
 		else:
 			var parts: PackedStringArray = PackedStringArray()
 			for resource_id: Variant in upgrade_cost.keys():
 				parts.append("%d %s" % [int(upgrade_cost[resource_id]), String(resource_id)])
-			upgrade_button.text = "Upgrade all %ss to level %d (%s)" % [
+			_set_command_text(upgrade_button, "", "Upgrade all %ss to level %d (%s)" % [
 				building_card_title.text.to_lower(), defense_system.level_of(instance.definition_id) + 1, ", ".join(parts)
-			]
+			])
 			upgrade_button.disabled = false
 		gate_button.visible = instance.definition_id == "wall"
 	if defense_system != null and instance.is_complete():
 		var repair_stone: int = defense_system.repair_cost(instance)
 		repair_button.visible = repair_stone > 0
-		repair_button.text = "Repair (%d stone)" % repair_stone
+		_set_command_text(repair_button, "%d stone" % repair_stone, "Repair this building (%d stone)" % repair_stone)
 	granary_box.visible = instance.definition_id == "granary" and instance.is_complete()
 	keep_box.visible = instance.definition_id == "keep" and instance.is_complete()
+	gate_button.tooltip_text = "Turn this wall into a 4-tile gate"
+	gate_pair_button.tooltip_text = "Turn this wall and its neighbour into a 2-wide gate"
 	_update_card_sections()
-	building_card.visible = true
-	_position_building_card()
+	_update_workers_label(instance)
+	building_card.visible = not _build_menu_forced
+	build_area_box.visible = not building_card.visible
+	_apply_info_mode(instance)
 
 
-func _position_building_card() -> void:
-	if building_card == null or camera_controller == null or grid == null:
+func _style_command(button: Button, icon_id: String) -> void:
+	button.icon = CommandIcons.make(icon_id)
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.add_theme_constant_override("icon_max_width", 34)
+	button.add_theme_font_size_override("font_size", 11)
+	button.custom_minimum_size = Vector2(64, 64)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.focus_mode = Control.FOCUS_NONE
+	button.text = ""
+
+
+## Icon-only command buttons: the words appear on hover; an optional short caption
+## (a price, say) sits under the icon.
+func _set_command_text(button: Button, caption: String, tooltip: String) -> void:
+	button.text = caption
+	button.tooltip_text = tooltip
+
+
+## The bottom-right pane shows the selected building (when no villager is selected).
+func _apply_info_mode(instance: BuildingInstance) -> void:
+	var building_mode: bool = instance != null and _selected_villagers.is_empty() and not _selected_building_id < 0
+	building_info_box.visible = building_mode
+	building_icon.visible = building_mode
+	if building_mode:
+		portrait.visible = false
+		info_title_label.visible = false
+		health_bar.visible = false
+		for key: Variant in left_labels.keys():
+			(left_labels[key] as Label).visible = false
+		var stop_command: Button = command_buttons.get("stop", null) as Button
+		if stop_command != null:
+			stop_command.visible = false
+		var art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % instance.definition_id)
+		if art == null:
+			art = BuildingIcons.make(instance.definition_id)
+		building_icon.texture = art
+	else:
+		portrait.visible = true
+		info_title_label.visible = true
+
+
+func _update_workers_label(instance: BuildingInstance) -> void:
+	var lines: PackedStringArray = PackedStringArray()
+	var worker_ids: Array = []
+	if instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION:
+		worker_ids = population_manager.get_assigned_builder_ids(instance.id) if population_manager != null else []
+	elif workplace_system != null:
+		worker_ids = workplace_system.get_workplace_info(instance.id).get("workers", [])
+	if worker_ids.is_empty():
+		building_workers_label.visible = instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION or workplace_system != null and not workplace_system.get_workplace_info(instance.id).is_empty()
+		building_workers_label.text = "Nobody is working here." if building_workers_label.visible else ""
 		return
-	var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
-	if instance == null:
-		return
-	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
-	var footprint_px: Vector2 = Vector2(instance.get_footprint(definition)) * grid.cell_size
-	var center_world: Vector2 = grid.cell_to_world_top_left(instance.origin) + footprint_px * 0.5
-	var screen: Vector2 = camera_controller.world_to_screen(center_world)
-	var half_width: float = footprint_px.x * 0.5 * camera_controller.zoom.x
-	var card_size: Vector2 = building_card.get_combined_minimum_size()
-	var view_size: Vector2 = root.size
-	var spot := Vector2(screen.x + half_width + 12.0, screen.y - card_size.y * 0.5)
-	if spot.x + card_size.x > view_size.x - 8.0:
-		spot.x = screen.x - half_width - 12.0 - card_size.x
-	spot.x = clampf(spot.x, 8.0, maxf(8.0, view_size.x - card_size.x - 8.0))
-	spot.y = clampf(
-		spot.y, TOP_H + 8.0, maxf(TOP_H + 8.0, view_size.y - BOTTOM_H - card_size.y - 8.0)
-	)
-	building_card.position = spot
-	building_card.size = card_size
+	lines.append("Workers:")
+	for id: Variant in worker_ids:
+		var info: Dictionary = population_manager.get_villager_info(int(id))
+		if info.is_empty():
+			continue
+		lines.append("• %s: %s" % [String(info["name"]), localization.translate("task." + str(int(info["task_type"])), String(info["task"])).trim_prefix("Task: ")])
+	building_workers_label.text = "\n".join(lines)
+	building_workers_label.visible = true
 
 
 func _on_upgrade_pressed() -> void:
@@ -2100,13 +2262,6 @@ func _update_workplace_panel() -> void:
 	)
 	workplace_info_label.text = (
 		(
-			localization.translate("hud.workplace.title", "Workplace: %s")
-			% localization.translate(
-				"workplace." + String(info.get("definition_id", "")), String(info["display_name"])
-			)
-		)
-		+ "\n"
-		+ (
 			(
 				localization
 				. translate(
@@ -2306,6 +2461,7 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 	for id: Variant in villager_ids:
 		_selected_villager_ids[int(id)] = true
 	_selected_building_id = building_id
+	_build_menu_forced = false
 	_selection_refresh_pending = false
 	_update_selection_panel()
 	_update_building_panel()
@@ -2370,6 +2526,14 @@ func _on_tool_changed(tool_id: int) -> void:
 		var button: Button = tool_buttons[value] as Button
 		if button != null:
 			button.set_pressed_no_signal(int(value) == tool_id)
+	demolish_tool_active = tool_id == GameEnums.Tool.DEMOLISH
+	if demolish_button != null:
+		demolish_button.set_pressed_no_signal(demolish_tool_active)
+	# The hammer cursor stays until the tool is put away (right-click).
+	if demolish_tool_active:
+		Input.set_custom_mouse_cursor(CommandIcons.demolish_cursor(), Input.CURSOR_ARROW, Vector2(8, 8))
+	else:
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
 
 
 func _on_build_selected_command(definition_id: String) -> void:

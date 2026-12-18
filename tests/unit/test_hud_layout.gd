@@ -71,29 +71,95 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		hud.menu_panel.is_ancestor_of(hud.wall_toggle_button), "wall toggle lives in the menu"
 	)
 
-	# Selecting a building opens a card beside it, clear of the bars.
+	# Selecting a building puts its commands in the bottom-middle pane and its
+	# details in the bottom-right pane.
 	var keep_id: int = -1
 	for building: BuildingInstance in session.building_manager.get_all():
 		if building.definition_id == "keep":
 			keep_id = building.id
 	hud._on_selection_changed([], keep_id)
 	await session.get_tree().process_frame
-	a.check(hud.building_card.visible, "selecting a building shows its card")
-	var card_rect: Rect2 = hud.building_card.get_global_rect()
-	a.check(view_rect.encloses(card_rect), "the building card stays inside the window")
-	a.check(
-		not card_rect.intersects(hud.bottom_bar.get_global_rect()),
-		"the building card stays above the build bar"
-	)
-	a.check(
-		not card_rect.intersects(hud.top_bar.get_global_rect()), "the building card stays below the top bar"
-	)
-	a.check(not hud.demolish_button.visible, "the keep cannot be demolished")
+	a.check(hud.building_card.visible, "selecting a building shows its commands")
+	a.check(hud.bottom_bar.is_ancestor_of(hud.building_card), "the commands live in the bottom bar")
+	a.check(not hud.build_area_box.visible, "the build menu gives way to the commands")
+	a.check(hud.info_panel.is_ancestor_of(hud.building_info_box) and hud.building_info_box.visible, "building details are in the info panel")
+	a.check(hud.info_panel.is_ancestor_of(hud.demolish_button), "the demolish tool sits in the info panel")
+	a.check(hud.demolish_button.visible, "the demolish tool is always available")
+	a.check(hud.train_button.tooltip_text != "" and hud.train_button.icon != null, "command buttons are icons with tooltips")
 	hud._on_selection_changed([], -1)
-	a.check(not hud.building_card.visible, "deselecting hides the card")
+	a.check(not hud.building_card.visible and hud.build_area_box.visible, "deselecting brings the build menu back")
+
+	# Demolish tool: the hammer cursor/tool stays until a right-click.
+	hud.demolish_button.toggled.emit(true)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.DEMOLISH, "the demolish icon arms the demolish tool")
+	a.check(hud.demolish_tool_active and hud.demolish_button.button_pressed, "the demolish icon shows as active")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = Vector2(400, 300)
+	click.pressed = true
+	session.selection_controller._handle_mouse_button(click)
+	click.pressed = false
+	session.selection_controller._handle_mouse_button(click)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.DEMOLISH, "clicking with the demolish tool keeps it armed")
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	session.selection_controller._handle_mouse_button(right)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.SELECT, "right-click puts the demolish tool away")
+	a.check(not hud.demolish_tool_active and not hud.demolish_button.button_pressed, "the demolish icon resets")
+
+	# Barracks commands: icon buttons showing the total cost per soldier.
+	var test_buildings: Array[int] = []
+	var barracks_cell: Vector2i = _free_cell(session, "barracks")
+	if barracks_cell.x >= 0:
+		var barracks: BuildingInstance = session.building_manager.add_building(
+			"barracks", barracks_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+		hud._on_selection_changed([], barracks.id)
+		await session.get_tree().process_frame
+		a.check(hud.train_spear_button.visible and hud.train_archer_button.visible, "barracks show the soldier buttons")
+		a.equal(hud.train_spear_button.text, "10 wood", "the spearman price is on its button")
+		a.equal(hud.train_archer_button.text, "15 wood", "the archer price is on its button")
+		a.check(hud.train_spear_button.icon != null, "soldier buttons use icons")
+		var house_cell: Vector2i = _free_cell(session, "house")
+		if house_cell.x >= 0:
+			var test_house: BuildingInstance = session.building_manager.add_building("house", house_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+			test_buildings.append(test_house.id)
+		test_buildings.append(barracks.id)
+		session.resource_manager.credit("wood", 100, "test:hud_train")
+		hud.train_spear_button.pressed.emit()
+		a.equal(session.training_queue.queued_at(barracks.id), 1, "clicking queues a spearman with no villager needed")
+		session.resource_manager.debit("wood", 100, "test:hud_train_undo")
+		session.training_queue.reset()
+	# Granary: stock and its trend appear in the info pane.
+	var granary_cell: Vector2i = _free_cell(session, "granary")
+	if granary_cell.x >= 0:
+		var granary: BuildingInstance = session.building_manager.add_building(
+			"granary", granary_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+		test_buildings.append(granary.id)
+		hud._on_selection_changed([], granary.id)
+		await session.get_tree().process_frame
+		a.check(hud.granary_stock_label.visible and hud.info_panel.is_ancestor_of(hud.granary_stock_label), "granary stock shows in the info pane")
+		a.check(hud.granary_stock_label.text.begins_with("Food stored"), "granary stock text")
+		a.check(hud.granary_stock_label.text.contains("steady") or hud.granary_stock_label.text.contains("▲") or hud.granary_stock_label.text.contains("▼"), "granary shows the change")
+	hud._on_selection_changed([], -1)
+	for test_id: int in test_buildings:
+		session.building_manager.remove_building(test_id)
 
 	hud.set_locale("en")
 	hud.menu_panel.visible = false
 	hud.notification_history_label.visible = false
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await session.get_tree().process_frame
+
+
+func _free_cell(session: GameSession, definition_id: String) -> Vector2i:
+	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(2, 28):
+		for y: int in range(center.y - radius, center.y + radius + 1):
+			for x: int in range(center.x - radius, center.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if bool(session.building_manager.validate_placement(definition_id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
+					return cell
+	return Vector2i(-1, -1)

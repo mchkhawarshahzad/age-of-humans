@@ -1,0 +1,185 @@
+class_name CommandIcons
+extends RefCounted
+
+## Code-drawn 64 px icons for the building command buttons and the demolish tool
+## (no external art; every icon is original). Cached per id.
+
+const SIZE: int = 64
+const GOLD := Color("#e8c868")
+const STEEL := Color("#c5ccd6")
+const DARK := Color("#2b2118")
+const WOOD := Color("#a8743c")
+const GREEN := Color("#7cc66a")
+const RED := Color("#d85a48")
+const SKIN := Color("#e2b48a")
+
+static var _cache: Dictionary = {}
+
+
+static func make(id: String) -> Texture2D:
+	if _cache.has(id):
+		return _cache[id] as Texture2D
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	match id:
+		"demolish":
+			_hammer(image)
+		"assign":
+			_person(image, Vector2(26, 34), GREEN)
+			_plus(image, Vector2(48, 18), GREEN)
+		"unassign":
+			_person(image, Vector2(26, 34), RED)
+			_minus(image, Vector2(48, 18), RED)
+		"repair":
+			_wrench(image)
+		"upgrade":
+			_upgrade(image)
+		"train_villager":
+			_person(image, Vector2(28, 34), GOLD)
+			_plus(image, Vector2(49, 17), GOLD)
+		"train_spear":
+			_seg(image, Vector2(14, 54), Vector2(50, 10), 3.0, WOOD)
+			_poly(image, [Vector2(50, 4), Vector2(56, 14), Vector2(46, 14)], STEEL)
+			_person(image, Vector2(24, 40), GOLD, 0.7)
+		"train_archer":
+			_bow(image)
+		"rally":
+			_seg(image, Vector2(18, 56), Vector2(18, 8), 3.5, WOOD)
+			_poly(image, [Vector2(20, 9), Vector2(54, 18), Vector2(20, 30)], RED)
+		"gate":
+			_gate(image)
+		"garrison":
+			_disc(image, Vector2(32, 32), 22.0, Color("#6a5a48"))
+			_poly(image, [Vector2(14, 28), Vector2(30, 28), Vector2(30, 20), Vector2(48, 34), Vector2(30, 48), Vector2(30, 40), Vector2(14, 40)], GOLD)
+		"recruit":
+			_seg(image, Vector2(10, 20), Vector2(54, 20), 4.0, STEEL)
+			_seg(image, Vector2(10, 44), Vector2(54, 44), 4.0, STEEL)
+			_poly(image, [Vector2(44, 10), Vector2(58, 20), Vector2(44, 30)], GOLD)
+			_poly(image, [Vector2(20, 34), Vector2(6, 44), Vector2(20, 54)], GOLD)
+		"build_menu":
+			for gx: int in range(2):
+				for gy: int in range(2):
+					_rect(image, 10 + gx * 24, 10 + gy * 24, 20, 20, GOLD)
+	var texture := ImageTexture.create_from_image(image)
+	_cache[id] = texture
+	return texture
+
+
+## Mouse cursor used while the demolish tool is active (hammer on a transparent square).
+static func demolish_cursor() -> Texture2D:
+	if _cache.has("demolish_cursor"):
+		return _cache["demolish_cursor"] as Texture2D
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	_hammer(image, true)
+	var texture := ImageTexture.create_from_image(image)
+	_cache["demolish_cursor"] = texture
+	return texture
+
+
+static func _put(image: Image, x: int, y: int, color: Color) -> void:
+	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+		return
+	var under: Color = image.get_pixel(x, y)
+	image.set_pixel(x, y, under.blend(color) if under.a > 0.0 else color)
+
+
+static func _rect(image: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
+	for py: int in range(y, y + h):
+		for px: int in range(x, x + w):
+			_put(image, px, py, color)
+
+
+static func _disc(image: Image, centre: Vector2, radius: float, color: Color) -> void:
+	for py: int in range(int(centre.y - radius - 1.0), int(centre.y + radius + 2.0)):
+		for px: int in range(int(centre.x - radius - 1.0), int(centre.x + radius + 2.0)):
+			var d: float = Vector2(px + 0.5, py + 0.5).distance_to(centre)
+			var coverage: float = clampf(radius - d + 0.5, 0.0, 1.0)
+			if coverage > 0.0:
+				_put(image, px, py, Color(color.r, color.g, color.b, color.a * coverage))
+
+
+static func _seg(image: Image, a: Vector2, b: Vector2, width: float, color: Color) -> void:
+	var low := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(width, width)
+	var high := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(width, width)
+	var ab: Vector2 = b - a
+	var length_sq: float = maxf(0.0001, ab.length_squared())
+	for py: int in range(int(low.y), int(high.y) + 1):
+		for px: int in range(int(low.x), int(high.x) + 1):
+			var p := Vector2(px + 0.5, py + 0.5)
+			var t: float = clampf((p - a).dot(ab) / length_sq, 0.0, 1.0)
+			var d: float = p.distance_to(a + ab * t)
+			var coverage: float = clampf(width * 0.5 - d + 0.5, 0.0, 1.0)
+			if coverage > 0.0:
+				_put(image, px, py, Color(color.r, color.g, color.b, color.a * coverage))
+
+
+static func _poly(image: Image, points: Array, color: Color) -> void:
+	var polygon := PackedVector2Array()
+	for p: Variant in points:
+		polygon.append(p as Vector2)
+	for py: int in range(SIZE):
+		for px: int in range(SIZE):
+			if Geometry2D.is_point_in_polygon(Vector2(px + 0.5, py + 0.5), polygon):
+				_put(image, px, py, color)
+
+
+static func _plus(image: Image, c: Vector2, color: Color) -> void:
+	_disc(image, c, 11.0, DARK)
+	_seg(image, c + Vector2(-6, 0), c + Vector2(6, 0), 3.5, color)
+	_seg(image, c + Vector2(0, -6), c + Vector2(0, 6), 3.5, color)
+
+
+static func _minus(image: Image, c: Vector2, color: Color) -> void:
+	_disc(image, c, 11.0, DARK)
+	_seg(image, c + Vector2(-6, 0), c + Vector2(6, 0), 3.5, color)
+
+
+static func _person(image: Image, base: Vector2, color: Color, scale: float = 1.0) -> void:
+	_disc(image, base + Vector2(0, -14) * scale, 8.0 * scale, SKIN)
+	_poly(image, [
+		base + Vector2(-14, 20) * scale, base + Vector2(-10, -3) * scale,
+		base + Vector2(10, -3) * scale, base + Vector2(14, 20) * scale,
+	], color)
+
+
+static func _hammer(image: Image, outlined: bool = false) -> void:
+	if outlined:
+		_seg(image, Vector2(14, 56), Vector2(40, 22), 9.0, DARK)
+		_seg(image, Vector2(22, 12), Vector2(54, 28), 16.0, DARK)
+	_seg(image, Vector2(14, 56), Vector2(40, 22), 5.0, WOOD)
+	_seg(image, Vector2(24, 14), Vector2(52, 28), 13.0, STEEL)
+	_seg(image, Vector2(24, 14), Vector2(26, 15), 12.0, Color("#8e97a4"))
+	_seg(image, Vector2(30, 12), Vector2(52, 24), 3.0, Color("#eef2f6"))
+
+
+static func _wrench(image: Image) -> void:
+	_seg(image, Vector2(16, 50), Vector2(40, 24), 8.0, STEEL)
+	_disc(image, Vector2(44, 20), 11.0, STEEL)
+	_poly(image, [Vector2(40, 6), Vector2(50, 18), Vector2(56, 8)], Color(0, 0, 0, 0))
+	_disc(image, Vector2(48, 16), 4.0, Color(0, 0, 0, 0))
+	_disc(image, Vector2(16, 50), 4.5, Color("#8e97a4"))
+
+
+static func _upgrade(image: Image) -> void:
+	_poly(image, [Vector2(32, 6), Vector2(54, 30), Vector2(40, 30), Vector2(40, 52), Vector2(24, 52), Vector2(24, 30), Vector2(10, 30)], GREEN)
+	_seg(image, Vector2(14, 58), Vector2(50, 58), 4.0, GOLD)
+
+
+static func _bow(image: Image) -> void:
+	for i: int in range(20):
+		var a0: float = lerpf(-1.2, 1.2, float(i) / 20.0)
+		var a1: float = lerpf(-1.2, 1.2, float(i + 1) / 20.0)
+		_seg(image, Vector2(22, 32) + Vector2(cos(a0), sin(a0)) * 24.0, Vector2(22, 32) + Vector2(cos(a1), sin(a1)) * 24.0, 4.0, WOOD)
+	_seg(image, Vector2(31, 10), Vector2(31, 54), 1.5, STEEL)
+	_seg(image, Vector2(31, 32), Vector2(58, 32), 3.0, Color("#d9c9a0"))
+	_poly(image, [Vector2(60, 32), Vector2(52, 27), Vector2(52, 37)], STEEL)
+
+
+static func _gate(image: Image) -> void:
+	_rect(image, 8, 14, 12, 44, Color("#8a8f98"))
+	_rect(image, 44, 14, 12, 44, Color("#8a8f98"))
+	_rect(image, 8, 8, 48, 8, Color("#6e737b"))
+	for x: int in [24, 31, 38]:
+		_rect(image, x, 18, 4, 40, WOOD)
+	_rect(image, 22, 28, 22, 4, WOOD)
