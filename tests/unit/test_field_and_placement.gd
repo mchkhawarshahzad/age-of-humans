@@ -33,6 +33,25 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				unreachable += 1
 	a.equal(unreachable, 0, "a farmer is only ever sent to ground that can be walked on")
 
+	a.section("Fields can be entered from any side")
+	var hauling: HaulingSystem = session.hauling_system
+	var size: Vector2i = farm.get_footprint(session.building_manager.get_definition("farm"))
+	var mid_x: int = farm.origin.x + size.x / 2
+	var mid_y: int = farm.origin.y + size.y / 2
+	var from_north: Vector2 = session.grid.cell_to_world(Vector2i(mid_x, farm.origin.y - 8))
+	var from_south: Vector2 = session.grid.cell_to_world(Vector2i(mid_x, farm.origin.y + size.y + 8))
+	var from_west: Vector2 = session.grid.cell_to_world(Vector2i(farm.origin.x - 8, mid_y))
+	var from_east: Vector2 = session.grid.cell_to_world(Vector2i(farm.origin.x + size.x + 8, mid_y))
+	var north_door: Vector2i = session.grid.world_to_cell(hauling.door_position(farm, from_north))
+	var south_door: Vector2i = session.grid.world_to_cell(hauling.door_position(farm, from_south))
+	var west_door: Vector2i = session.grid.world_to_cell(hauling.door_position(farm, from_west))
+	var east_door: Vector2i = session.grid.world_to_cell(hauling.door_position(farm, from_east))
+	a.check(north_door.y < farm.origin.y, "a worker coming from the north enters on the north side")
+	a.check(south_door.y >= farm.origin.y + size.y, "a worker coming from the south enters on the south side")
+	a.check(west_door.x < farm.origin.x, "a worker coming from the west enters on the west side")
+	a.check(east_door.x >= farm.origin.x + size.x, "a worker coming from the east enters on the east side")
+	a.check(hauling.door_position(farm) == hauling.door_position(farm, Vector2.INF), "without a position the usual door is used")
+
 	a.section("Placement ends cleanly")
 	var hud: HUD = session.hud
 	session._on_build_selected("house")

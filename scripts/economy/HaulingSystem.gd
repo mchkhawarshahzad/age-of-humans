@@ -123,8 +123,9 @@ func send_to_workplace(villager_id: int, building_id: int) -> void:
 	var instance: BuildingInstance = building_manager.get_instance(building_id)
 	if instance == null:
 		return
+	var node: Villager = population_manager.get_villager_node(villager_id)
 	population_manager.start_walking_task(
-		villager_id, VillagerTask.move(villager_id, door_position(instance))
+		villager_id, VillagerTask.move(villager_id, door_position(instance, node.global_position if node != null else Vector2.INF))
 	)
 
 
@@ -185,11 +186,32 @@ func _nearest_of(definition_id: String, from_position: Vector2) -> BuildingInsta
 	return best
 
 
-func door_position(instance: BuildingInstance) -> Vector2:
+## Open-air workplaces (fields, orchards, pens) can be entered from any side.
+const OPEN_SIDED: Array[String] = ["farm", "orchard", "sheep_pen", "pasture", "cattle_pasture"]
+
+
+## Where people go to enter a building. Most buildings have a front door on the south side; fields,
+## orchards and pens have no door at all, so workers come in from whichever side is nearest to
+## `from` (pass the worker's position).
+func door_position(instance: BuildingInstance, from: Vector2 = Vector2.INF) -> Vector2:
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	var footprint: Vector2i = instance.get_footprint(definition)
-	var door_cell := Vector2i(instance.origin.x + footprint.x / 2, instance.origin.y + footprint.y)
 	var grid: GridManager = world_manager.grid
+	if OPEN_SIDED.has(instance.definition_id) and from.is_finite():
+		var best := Vector2i(instance.origin.x + footprint.x / 2, instance.origin.y + footprint.y)
+		var best_distance: float = INF
+		for x: int in range(instance.origin.x - 1, instance.origin.x + footprint.x + 1):
+			for y: int in range(instance.origin.y - 1, instance.origin.y + footprint.y + 1):
+				var on_ring: bool = x < instance.origin.x or y < instance.origin.y or x >= instance.origin.x + footprint.x or y >= instance.origin.y + footprint.y
+				var cell := Vector2i(x, y)
+				if not on_ring or not grid.is_inside(cell) or not navigation.is_walkable_cell(cell):
+					continue
+				var distance: float = grid.cell_to_world(cell).distance_to(from)
+				if distance < best_distance:
+					best_distance = distance
+					best = cell
+		return navigation.get_nearest_walkable_world(grid.cell_to_world(grid.clamp_cell(best)))
+	var door_cell := Vector2i(instance.origin.x + footprint.x / 2, instance.origin.y + footprint.y)
 	return navigation.get_nearest_walkable_world(grid.cell_to_world(grid.clamp_cell(door_cell)))
 
 
