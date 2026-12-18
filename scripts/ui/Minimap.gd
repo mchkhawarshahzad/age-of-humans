@@ -180,7 +180,7 @@ func _draw() -> void:
 				continue
 			draw_rect(Rect2(spot - Vector2(1.5, 1.5), Vector2(3.5, 3.5)), Color("#e0392d"))
 	if fog != null and fog.enabled and fog.texture != null:
-		draw_texture_rect(fog.texture, map_rect, false, Color(1, 1, 1, 0.62))
+		draw_texture_rect(fog.texture, map_rect, false, Color(1, 1, 1, 0.4))
 
 
 ## Colour of each terrain type on the map, with a little per-cell variation so the land looks natural.

@@ -1962,7 +1962,7 @@ func _update_rates() -> void:
 			continue
 		var change: int = _daily_change(key)
 		rate.text = ("%+d/d" % change) if change != 0 else "0/d"
-		rate.add_theme_color_override("font_color", Color("#8fce7f") if change > 0 else (Color("#e0705c") if change < 0 else Color("#9d927a")))
+		rate.add_theme_color_override("font_color", Color("#e8c868") if change > 0 else (Color("#e0705c") if change < 0 else Color("#b89c5a")))
 		rate.tooltip_text = localization.translate("hud.rate.tooltip", "Change per day (average of the last days)")
 	var idle_rate: Label = top_rates.get("population", null) as Label
 	if idle_rate != null and population_manager != null:
