@@ -148,6 +148,20 @@ func get_display_name(resource_id: String) -> String:
 	return definition.display_name if definition != null else resource_id
 
 
+## "Not enough resources. Cost: 40 stone, 20 wood. Missing: 28 stone." for a failed purchase.
+func shortfall_text(costs: Dictionary, prefix: String = "Not enough resources") -> String:
+	var cost_parts: PackedStringArray = PackedStringArray()
+	var missing_parts: PackedStringArray = PackedStringArray()
+	for resource_id: Variant in costs.keys():
+		var id: String = String(resource_id)
+		var need: int = maxi(0, int(costs[resource_id]))
+		cost_parts.append("%d %s" % [need, id])
+		var short: int = need - get_quantity(id)
+		if short > 0:
+			missing_parts.append("%d %s" % [short, id])
+	return "%s. Cost: %s. Missing: %s." % [prefix, ", ".join(cost_parts), ", ".join(missing_parts)]
+
+
 func can_afford(costs: Dictionary) -> bool:
 	for resource_id: Variant in costs.keys():
 		var id: String = String(resource_id)

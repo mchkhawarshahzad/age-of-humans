@@ -91,9 +91,9 @@ func upgrade(definition_id: String) -> Dictionary:
 	for resource_id: Variant in cost.keys():
 		transaction.add_debit(String(resource_id), int(cost[resource_id]))
 	if not resource_manager.can_afford(cost):
-		return {"ok": false, "reason": "Not enough resources for the upgrade."}
+		return {"ok": false, "reason": resource_manager.shortfall_text(cost, "Not enough resources for the upgrade")}
 	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
-		return {"ok": false, "reason": "Not enough resources for the upgrade."}
+		return {"ok": false, "reason": resource_manager.shortfall_text(cost, "Not enough resources for the upgrade")}
 	var old_max: float = building_manager.max_health_of(definition_id)
 	levels[definition_id] = level_of(definition_id) + 1
 	var new_max: float = building_manager.max_health_of(definition_id)
@@ -140,7 +140,7 @@ func convert_to_gates(wall_id: int, _include_neighbour: bool = true) -> Dictiona
 	var step: Vector2i = Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
 	var gate_def: BuildingDefinition = building_manager.get_definition("gate")
 	if not resource_manager.can_afford(gate_def.costs):
-		return {"ok": false, "reason": "A gate costs %s." % _cost_text(gate_def.costs)}
+		return {"ok": false, "reason": resource_manager.shortfall_text(gate_def.costs, "Not enough resources for a gate")}
 	# Try the four windows of four cells that contain the selected wall, nearest first.
 	for shift: int in [0, 1, 2, 3]:
 		var start: Vector2i = wall.origin - step * shift
@@ -171,7 +171,7 @@ func convert_to_gates(wall_id: int, _include_neighbour: bool = true) -> Dictiona
 			transaction.add_debit(String(resource_id), int(gate_def.costs[resource_id]))
 		if not bool(resource_manager.try_apply(transaction).get("ok", false)):
 			_restore_walls(removed)
-			return {"ok": false, "reason": "Not enough resources."}
+			return {"ok": false, "reason": resource_manager.shortfall_text(gate_def.costs)}
 		var gate: BuildingInstance = building_manager.add_building(
 			"gate", start, axis, GameEnums.BuildingState.COMPLETE, true, 1.0, -1, true
 		)

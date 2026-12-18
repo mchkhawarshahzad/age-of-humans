@@ -63,7 +63,7 @@ func can_start(id: String) -> Dictionary:
 	if not is_unlocked(id):
 		return {"ok": false, "reason": "Research its prerequisite first."}
 	if not resource_manager.can_afford(tech.get("cost", {})):
-		return {"ok": false, "reason": "Not enough resources."}
+		return {"ok": false, "reason": resource_manager.shortfall_text(tech.get("cost", {}))}
 	return {"ok": true, "reason": ""}
 
 

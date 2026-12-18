@@ -48,7 +48,7 @@ func place_building(
 	if not bool(validation.get("ok", false)):
 		return _invalid(String(validation.get("reason", "Invalid placement.")))
 	if not resource_manager.can_afford(definition.costs):
-		return _invalid("Not enough resources for " + definition.display_name + ".")
+		return _invalid(resource_manager.shortfall_text(definition.costs, "Not enough resources for " + definition.display_name))
 
 	var order_id: int = id_generator.next_id()
 	var transaction := ResourceTransaction.create(

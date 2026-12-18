@@ -125,7 +125,7 @@ func _validate() -> void:
 	if valid:
 		if definition != null and not resource_manager.can_afford(definition.costs):
 			valid = false
-			reason = "Not enough resources."
+			reason = resource_manager.shortfall_text(definition.costs)
 			reason_code = "insufficient_resources"
 
 

@@ -1691,7 +1691,7 @@ func _build_card_sections(card_column: VBoxContainer, theme: Theme, info_box: VB
 		row.add_theme_constant_override("separation", 4)
 		granary_box.add_child(row)
 		var label := Label.new()
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.custom_minimum_size = Vector2(230, 0)
 		label.add_theme_font_size_override("font_size", 12)
 		row.add_child(label)
 		var toggle := _make_button("", theme, false)
@@ -1723,7 +1723,7 @@ func _make_step_row(kind: String, theme: Theme) -> HBoxContainer:
 	more.name = "%sMore" % kind.capitalize()
 	more.custom_minimum_size = Vector2(32, 26)
 	var label := Label.new()
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.custom_minimum_size = Vector2(150, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 12)
 	if kind == "ration":
@@ -2024,10 +2024,12 @@ func _update_building_card() -> void:
 			var parts: PackedStringArray = PackedStringArray()
 			for resource_id: Variant in upgrade_cost.keys():
 				parts.append("%d %s" % [int(upgrade_cost[resource_id]), String(resource_id)])
-			_set_command_text(upgrade_button, "", "Upgrade all %ss to level %d (%s)" % [
+			_set_command_text(upgrade_button, "\n".join(parts), "Upgrade all %ss to level %d (%s)" % [
 				building_card_title.text.to_lower(), defense_system.level_of(instance.definition_id) + 1, ", ".join(parts)
 			])
 			upgrade_button.disabled = false
+			var affordable: bool = resource_manager != null and resource_manager.can_afford(upgrade_cost)
+			upgrade_button.add_theme_color_override("font_color", Color("#e8e0c8") if affordable else Color("#e0705c"))
 		gate_button.visible = instance.definition_id == "wall"
 	if defense_system != null and instance.is_complete():
 		var repair_stone: int = defense_system.repair_cost(instance)
