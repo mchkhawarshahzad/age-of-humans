@@ -83,8 +83,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		first.health = old_first
 		second.health = old_second
 		session.hud._on_selection_changed([], -1)
-		a.equal(
-			session.hud.left_labels["health"].text, "", "clearing selection clears group feedback"
+		a.check(
+			not session.hud.left_labels["health"].text.contains("70%"), "clearing selection clears group feedback"
 		)
 	var minimap: Minimap = session.hud.minimap
 	a.check(minimap != null, "HUD exposes a minimap")

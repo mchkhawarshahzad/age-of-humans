@@ -414,6 +414,7 @@ func _build_systems() -> void:
 	hud.set_subsistence_system(subsistence_system)
 	hud.set_popularity_system(popularity_system)
 	hud.set_weather_system(weather_system)
+	hud.set_settlement_rank(settlement_rank)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
 	view3d.world_manager = world_manager
 	EventBus.deposit_selected.connect(func(cell: Vector2i) -> void:

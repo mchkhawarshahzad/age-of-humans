@@ -59,9 +59,12 @@ var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
-const TOP_H: float = 72.0
-const BOTTOM_H: float = 188.0
+const TOP_H: float = 52.0
+const BOTTOM_H: float = 176.0
 const LEFT_W: float = 236.0
+const BUILD_W: float = 500.0
+## Days of resource history behind the per-day change shown in the top bar.
+const RATE_WINDOW_DAYS: int = 3
 const SECTION_GAP: int = 8
 const STORAGE_WARN_MS: int = 20000
 var _storage_warned: Dictionary = {}
@@ -93,7 +96,6 @@ var build_area_box: VBoxContainer = null
 var card_back_button: Button = null
 var info_title_label: Label = null
 var demolish_tool_active: bool = false
-var _build_menu_forced: bool = false
 var _food_history: Array = []
 var building_card_title: Label = null
 var building_hint_label: Label = null
@@ -138,7 +140,15 @@ var build_buttons: Dictionary = {}
 var build_menu: Container = null
 var build_tab_buttons: Dictionary = {}
 var build_empty_label: Label = null
-var active_build_tab: String = BuildCategories.ALL
+var active_build_tab: String = BuildCategories.DEFAULT_TAB
+var top_rates: Dictionary = {}
+var rank_label: Label = null
+var top_logo: Control = null
+var top_title: Control = null
+var top_rank_cell: Control = null
+var settlement_rank: SettlementRank = null
+var _rate_history: Array[Dictionary] = []
+var _build_costs: Dictionary = {}
 var _selected_villagers: Array = []
 var _selected_villager_ids: Dictionary = {}
 var _selection_refresh_pending: bool = false
@@ -177,6 +187,8 @@ func _ready() -> void:
 		localization.set_locale(GameSettings.get_string("localization.fallback_locale", "en"))
 	_build_ui()
 	_connect_signals()
+	root.resized.connect(_fit_top_bar)
+	_fit_top_bar.call_deferred()
 	CursorStyles.apply()
 	_populate_build_menu()
 	refresh()
@@ -191,57 +203,73 @@ func _build_ui() -> void:
 	add_child(root)
 
 	top_bar = _make_frame("TopBar", Control.PRESET_TOP_WIDE, 0.0, 0.0, 0.0, TOP_H)
+	var bar_style: StyleBoxTexture = ThemeFactory.dark_panel_style() as StyleBoxTexture
+	bar_style.content_margin_top = 3.0
+	bar_style.content_margin_bottom = 3.0
+	bar_style.content_margin_left = 12.0
+	bar_style.content_margin_right = 12.0
+	top_bar.add_theme_stylebox_override("panel", bar_style)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", SECTION_GAP)
+	top_row.name = "TopRow"
+	top_row.add_theme_constant_override("separation", 8)
 	top_bar.add_child(top_row)
 
-	# Left section: game title over the calendar date.
-	var title_panel: PanelContainer = _section_panel("TitleSection", Vector2(230, 0))
-	top_row.add_child(title_panel)
+	# Logo and title over the calendar date.
+	var emblem := EmblemArt.new()
+	top_logo = emblem
+	emblem.name = "TopLogo"
+	emblem.custom_minimum_size = Vector2(38, 38)
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_row.add_child(emblem)
 	var title_box := VBoxContainer.new()
+	top_title = title_box
 	title_box.name = "TitleBox"
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_box.custom_minimum_size = Vector2(128, 0)
 	title_box.add_theme_constant_override("separation", -2)
-	title_panel.add_child(title_box)
+	top_row.add_child(title_box)
 	banner_label = Label.new()
 	banner_label.name = "TopBanner"
 	_bind_localized(banner_label, "hud.banner", "AGE OF HUMANS")
-	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_label.clip_text = true
-	banner_label.add_theme_font_size_override("font_size", 19)
+	banner_label.add_theme_font_size_override("font_size", 18)
 	banner_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	banner_label.add_theme_font_override("font", ThemeFactory.serif_font())
 	title_box.add_child(banner_label)
 	var calendar_label := Label.new()
 	calendar_label.name = "Top_calendar"
-	calendar_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	calendar_label.clip_text = true
 	calendar_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	calendar_label.add_theme_font_size_override("font_size", 11)
 	calendar_label.add_theme_color_override("font_color", Color("#bda981"))
 	top_labels["calendar"] = calendar_label
 	title_box.add_child(calendar_label)
+	top_row.add_child(_top_divider())
 
-	# Centre section: resources as icon plus count. Names appear on hover.
-	var resource_panel: PanelContainer = _section_panel("ResourceSection", Vector2.ZERO)
-	resource_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(resource_panel)
+	# Resources: icon, amount and the net change per day. Names appear on hover.
 	var top_row_resources := HBoxContainer.new()
 	top_row_resources.name = "ResourceRow"
+	top_row_resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row_resources.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_row_resources.add_theme_constant_override("separation", 22)
-	resource_panel.add_child(top_row_resources)
+	top_row_resources.add_theme_constant_override("separation", 8)
+	top_row.add_child(top_row_resources)
 	for key: String in ICON_KEYS_ORDER:
 		var label := Label.new()
 		label.name = "Top_" + key
 		label.text = "0"
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.custom_minimum_size = Vector2(52, 0)
+		label.custom_minimum_size = Vector2(36, 0)
 		label.add_theme_font_size_override("font_size", 16)
 		label.add_theme_color_override("font_color", ThemeFactory.INK)
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		top_labels[key] = label
+		var rate := Label.new()
+		rate.name = "TopRate_" + key
+		rate.add_theme_font_size_override("font_size", 11)
+		rate.add_theme_color_override("font_color", Color("#9d927a"))
+		rate.mouse_filter = Control.MOUSE_FILTER_PASS
+		top_rates[key] = rate
 		var cell := HBoxContainer.new()
 		cell.name = "TopCell_" + key
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -253,36 +281,84 @@ func _build_ui() -> void:
 					EventBus.command_select_idle.emit()
 			cell.gui_input.connect(jump_idle)
 			label.gui_input.connect(jump_idle)
+			rate.gui_input.connect(jump_idle)
 			cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var icon := ResourceIcon.new(key)
 		icon.name = "TopIcon_" + key
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top_icons[key] = icon
 		cell.add_child(icon)
-		cell.add_child(label)
+		var column := VBoxContainer.new()
+		column.name = "TopColumn_" + key
+		column.alignment = BoxContainer.ALIGNMENT_CENTER
+		column.add_theme_constant_override("separation", -3)
+		column.mouse_filter = Control.MOUSE_FILTER_PASS
+		column.add_child(label)
+		column.add_child(rate)
+		cell.add_child(column)
 		top_row_resources.add_child(cell)
 
-	# Right section: popularity, idle villagers and the menu.
-	var menu_section: PanelContainer = _section_panel("MenuSection", Vector2.ZERO)
-	top_row.add_child(menu_section)
-	var menu_row := HBoxContainer.new()
-	menu_row.add_theme_constant_override("separation", 6)
-	menu_section.add_child(menu_row)
+	# Settlement rank (the game's progression: hamlet, village, town, city).
+	top_row.add_child(_top_divider())
+	var rank_cell := HBoxContainer.new()
+	top_rank_cell = rank_cell
+	rank_cell.name = "RankCell"
+	rank_cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	rank_cell.add_theme_constant_override("separation", 6)
+	var rank_icon := TextureRect.new()
+	rank_icon.texture = CommandIcons.make("shield")
+	rank_icon.custom_minimum_size = Vector2(26, 26)
+	rank_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rank_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rank_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rank_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rank_cell.add_child(rank_icon)
+	rank_label = Label.new()
+	rank_label.name = "TopRank"
+	rank_label.text = "Hamlet"
+	rank_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rank_label.add_theme_font_size_override("font_size", 16)
+	rank_label.add_theme_font_override("font", ThemeFactory.serif_font())
+	rank_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	rank_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	rank_cell.add_child(rank_label)
+	top_row.add_child(rank_cell)
+	top_row.add_child(_top_divider())
+
+	# Game speed (pause, normal, fast, faster), the bell and the settings menu.
+	var speed_box := HBoxContainer.new()
+	speed_box.name = "SpeedBox"
+	speed_box.add_theme_constant_override("separation", 3)
+	# speed, localization key, English fallback, icon
+	var speeds: Array = [
+		[0.0, "hud.speed.pause", "Pause", "pause"],
+		[1.0, "hud.speed.normal", "Normal speed", "play"],
+		[2.0, "hud.speed.fast", "Fast", "fast"],
+		[4.0, "hud.speed.very_fast", "Very fast", "faster"],
+	]
+	for entry: Array in speeds:
+		var speed_value: float = float(entry[0])
+		var speed_button := _make_icon_button(String(entry[3]), theme, true, 34)
+		speed_button.name = "Speed_%d" % int(speed_value)
+		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
+		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
+		speed_buttons[speed_value] = speed_button
+		speed_box.add_child(speed_button)
+	top_row.add_child(speed_box)
 	bell_button = _make_button("", theme, true)
 	bell_button.name = "BellButton"
-	bell_button.custom_minimum_size = Vector2(36, 30)
+	bell_button.custom_minimum_size = Vector2(36, 34)
 	bell_button.tooltip_text = localization.translate("hud.bell.tooltip", "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.")
 	var bell_icon := BellIcon.new()
 	bell_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bell_button.add_child(bell_icon)
 	bell_button.pressed.connect(func() -> void: EventBus.command_ring_bell.emit())
-	menu_row.add_child(bell_button)
-	menu_button = _make_button("", theme, true)
-	_bind_localized(menu_button, "hud.menu", "Menu")
+	top_row.add_child(bell_button)
+	menu_button = _make_icon_button("gear", theme, true, 36)
 	menu_button.name = "MenuButton"
-	menu_button.custom_minimum_size = Vector2(64, 30)
+	menu_button.tooltip_text = localization.translate("hud.menu", "Menu")
 	menu_button.toggled.connect(Callable(self, "_on_menu_toggled"))
-	menu_row.add_child(menu_button)
+	top_row.add_child(menu_button)
 
 	bottom_bar = _make_frame("BottomToolbar", Control.PRESET_BOTTOM_WIDE, 0.0, -BOTTOM_H, 0.0, 0.0)
 	var bottom_row := HBoxContainer.new()
@@ -291,7 +367,6 @@ func _build_ui() -> void:
 
 	# Left section: play speed over the minimap.
 	minimap_panel = _section_panel("MinimapPanel", Vector2(LEFT_W, 0))
-	bottom_row.add_child(minimap_panel)
 	var left_column := VBoxContainer.new()
 	left_column.add_theme_constant_override("separation", 6)
 	minimap_panel.add_child(left_column)
@@ -300,7 +375,8 @@ func _build_ui() -> void:
 	# than growing the bar on short windows).
 	info_panel = PanelContainer.new()
 	info_panel.name = "InfoPanel"
-	info_panel.custom_minimum_size = Vector2(340, 0)
+	info_panel.custom_minimum_size = Vector2(250, 0)
+	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_panel.add_theme_stylebox_override("panel", ThemeFactory.panel_style())
 	info_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var info_row := HBoxContainer.new()
@@ -376,11 +452,11 @@ func _build_ui() -> void:
 	build_area.name = "BuildArea"
 	build_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_area.add_theme_constant_override("separation", 4)
-	var build_section: PanelContainer = _section_panel("BuildSection", Vector2.ZERO)
-	build_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var build_section: PanelContainer = _section_panel("BuildSection", Vector2(BUILD_W, 0))
 	bottom_row.add_child(build_section)
 	build_section.add_child(build_area)
 	bottom_row.add_child(info_panel)
+	bottom_row.add_child(minimap_panel)
 	demolish_button = Button.new()
 	demolish_button.name = "DemolishToolButton"
 	demolish_button.theme = theme
@@ -396,24 +472,62 @@ func _build_ui() -> void:
 	demolish_button.toggled.connect(func(on: bool) -> void:
 		EventBus.command_tool_selected.emit(GameEnums.Tool.DEMOLISH if on else GameEnums.Tool.SELECT))
 	info_panel.add_child(demolish_button)
-	var tab_row := HBoxContainer.new()
+	var title_row := HBoxContainer.new()
+	title_row.name = "BuildTitleRow"
+	title_row.add_theme_constant_override("separation", 6)
+	build_area.add_child(title_row)
+	var hammer := TextureRect.new()
+	hammer.texture = CommandIcons.make("demolish")
+	hammer.custom_minimum_size = Vector2(18, 18)
+	hammer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hammer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title_row.add_child(hammer)
+	var build_title := Label.new()
+	build_title.name = "BuildTitle"
+	_bind_localized(build_title, "hud.build.title", "Construction")
+	build_title.add_theme_font_size_override("font_size", 15)
+	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
+	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	title_row.add_child(build_title)
+	var build_body := HBoxContainer.new()
+	build_body.name = "BuildBody"
+	build_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	build_body.add_theme_constant_override("separation", 8)
+	build_area.add_child(build_body)
+	var tab_row := GridContainer.new()
 	tab_row.name = "BuildTabs"
-	tab_row.add_theme_constant_override("separation", 3)
-	build_area.add_child(tab_row)
+	tab_row.columns = 3
+	tab_row.add_theme_constant_override("h_separation", 3)
+	tab_row.add_theme_constant_override("v_separation", 3)
+	build_body.add_child(tab_row)
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(96, 26)
-		tab_button.add_theme_font_size_override("font_size", 12)
+		tab_button.custom_minimum_size = Vector2(64, 60)
+		tab_button.add_theme_font_size_override("font_size", 11)
+		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
+		tab_button.add_theme_constant_override("icon_max_width", 30)
+		tab_button.add_theme_constant_override("h_separation", 0)
+		tab_button.add_theme_constant_override("outline_size", 0)
+		var tab_art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % String(tab[3]))
+		if tab_art == null:
+			tab_art = BuildingIcons.make(String(tab[3]))
+		tab_button.icon = tab_art
+		tab_button.expand_icon = true
+		tab_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tab_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		tab_button.pressed.connect(Callable(self, "set_build_tab").bind(String(tab[0])))
 		build_tab_buttons[String(tab[0])] = tab_button
 		tab_row.add_child(tab_button)
+	var build_column := VBoxContainer.new()
+	build_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_body.add_child(build_column)
 	build_empty_label = Label.new()
 	build_empty_label.name = "BuildTabEmpty"
 	build_empty_label.visible = false
 	build_empty_label.add_theme_font_size_override("font_size", 12)
 	_bind_localized(build_empty_label, "hud.build.tab.empty", "Nothing to build here yet.")
-	build_area.add_child(build_empty_label)
+	build_column.add_child(build_empty_label)
 	build_menu = HFlowContainer.new()
 	build_menu.name = "BuildMenu"
 	build_menu.add_theme_constant_override("h_separation", 4)
@@ -423,30 +537,10 @@ func _build_ui() -> void:
 	build_scroll.name = "BuildMenuScroll"
 	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	build_scroll.custom_minimum_size = Vector2(0, 96)
+	build_scroll.custom_minimum_size = Vector2(0, 80)
 	build_scroll.add_child(build_menu)
-	build_area.add_child(build_scroll)
+	build_column.add_child(build_scroll)
 
-	var speed_box := HBoxContainer.new()
-	speed_box.name = "SpeedBox"
-	speed_box.add_theme_constant_override("separation", 3)
-	# speed, localization key, English fallback, button glyph
-	var speeds: Array = [
-		[0.0, "hud.speed.pause", "Pause", "II"],
-		[1.0, "hud.speed.normal", "Normal speed", ">"],
-		[2.0, "hud.speed.fast", "Fast", ">>"],
-		[4.0, "hud.speed.very_fast", "Very fast", ">>>"],
-	]
-	for entry: Array in speeds:
-		var speed_value: float = float(entry[0])
-		var speed_button := _make_button(String(entry[3]), theme, true)
-		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
-		speed_button.custom_minimum_size = Vector2(46, 30)
-		speed_button.add_theme_font_size_override("font_size", 13)
-		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
-		speed_buttons[speed_value] = speed_button
-		speed_box.add_child(speed_button)
-	left_column.add_child(speed_box)
 	minimap = Minimap.new()
 	minimap.name = "Minimap"
 	minimap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -626,31 +720,19 @@ func _build_ui() -> void:
 	card_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_column.add_theme_constant_override("separation", 4)
 	card_scroll.add_child(card_column)
-	build_section.add_child(building_card)
+	building_card.custom_minimum_size = Vector2(190, 0)
+	info_row.add_child(building_card)
 	var card_header := HBoxContainer.new()
 	card_header.add_theme_constant_override("separation", 6)
 	card_column.add_child(card_header)
 	var commands_title := Label.new()
 	commands_title.text = "COMMANDS"
+	commands_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	commands_title.add_theme_font_size_override("font_size", 12)
 	commands_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	commands_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	commands_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_header.add_child(commands_title)
-	card_back_button = Button.new()
-	card_back_button.name = "BuildMenuButton"
-	card_back_button.theme = theme
-	card_back_button.focus_mode = Control.FOCUS_NONE
-	card_back_button.icon = CommandIcons.make("build_menu")
-	card_back_button.text = "Build menu"
-	card_back_button.expand_icon = true
-	card_back_button.add_theme_constant_override("icon_max_width", 16)
-	card_back_button.add_theme_font_size_override("font_size", 12)
-	card_back_button.tooltip_text = "Back to the list of buildings you can place"
-	card_back_button.pressed.connect(func() -> void:
-		_build_menu_forced = true
-		_update_building_card())
-	card_header.add_child(card_back_button)
 	building_card_title = Label.new()
 	building_card_title.add_theme_font_size_override("font_size", 16)
 	building_card_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
@@ -824,9 +906,9 @@ func _build_ui() -> void:
 	placement_panel = _make_panel(
 		"PlacementPanel",
 		Control.PRESET_BOTTOM_LEFT,
-		LEFT_W + 8.0,
+		8.0,
 		-BOTTOM_H - 54.0,
-		LEFT_W + 8.0 + 380.0,
+		8.0 + 380.0,
 		-BOTTOM_H - 6.0
 	)
 	placement_panel.visible = false
@@ -965,6 +1047,35 @@ func _make_panel(
 	return panel
 
 
+## Narrow windows drop the logo and the rank so the resources and speed buttons always fit.
+func _fit_top_bar() -> void:
+	if root == null or top_logo == null:
+		return
+	var wide: bool = root.size.x >= 1180.0
+	top_logo.visible = wide
+	top_title.custom_minimum_size = Vector2(190.0 if wide else 128.0, 0)
+	top_rank_cell.visible = wide
+
+
+func _top_divider() -> VSeparator:
+	var divider := VSeparator.new()
+	divider.add_theme_constant_override("separation", 6)
+	divider.modulate = Color(1, 1, 1, 0.45)
+	return divider
+
+
+## Square toggle button showing one of the code-drawn command icons.
+func _make_icon_button(icon_id: String, theme: Theme, toggle: bool, side: int) -> Button:
+	var button: Button = _make_button("", theme, toggle)
+	button.icon = CommandIcons.make(icon_id)
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width", side - 14)
+	button.custom_minimum_size = Vector2(side, 34)
+	return button
+
+
 func _make_button(text: String, theme: Theme, toggle: bool) -> Button:
 	var button := Button.new()
 	button.text = text
@@ -981,10 +1092,12 @@ func _populate_build_menu() -> void:
 	for child: Node in build_menu.get_children():
 		child.queue_free()
 	var theme: Theme = ThemeFactory.button_theme()
+	build_buttons.clear()
+	_build_costs.clear()
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button("", theme, true)
-		button.custom_minimum_size = Vector2(68, 68)
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.name = "Build_" + definition.id
+		button.custom_minimum_size = Vector2(76, 86)
 		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(
 			"res://assets/buildings/%s.png" % definition.id
@@ -995,12 +1108,62 @@ func _populate_build_menu() -> void:
 			button.icon = art
 			button.expand_icon = true
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-			button.add_theme_constant_override("icon_max_width", 52)
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			button.add_theme_constant_override("icon_max_width", 50)
+		# Cost row along the bottom of the tile: a small resource icon and amount each.
+		var costs := HBoxContainer.new()
+		costs.name = "Costs"
+		costs.alignment = BoxContainer.ALIGNMENT_CENTER
+		costs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		costs.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		costs.offset_top = -18.0
+		costs.offset_bottom = -3.0
+		costs.add_theme_constant_override("separation", 1)
+		var entries: Array = []
+		for resource_id: Variant in definition.costs.keys():
+			var tiny := ResourceIcon.new(String(resource_id))
+			tiny.custom_minimum_size = Vector2(12, 12)
+			tiny.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			tiny.scale = Vector2(0.55, 0.55)
+			costs.add_child(tiny)
+			var amount_label := Label.new()
+			amount_label.text = _compact(int(definition.costs[resource_id]))
+			amount_label.add_theme_font_size_override("font_size", 10)
+			amount_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			costs.add_child(amount_label)
+			entries.append([String(resource_id), int(definition.costs[resource_id]), amount_label])
+		button.add_child(costs)
+		_build_costs[definition.id] = entries
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
+	_refresh_build_affordability()
 	set_build_tab(active_build_tab)
+
+
+func _compact(amount: int) -> String:
+	return "%.1fk" % (float(amount) / 1000.0) if amount >= 1000 else str(amount)
+
+
+## Dims buildings the stockpile cannot pay for, reddens the missing amounts and says what is
+## missing on hover. Tiles stay clickable: placement gives the full shortfall message.
+func _refresh_build_affordability() -> void:
+	if resource_manager == null:
+		return
+	for id: Variant in build_buttons.keys():
+		var button: Button = build_buttons[id] as Button
+		var definition: BuildingDefinition = building_manager.get_definition(String(id))
+		if button == null or definition == null:
+			continue
+		var affordable: bool = resource_manager.can_afford(definition.costs)
+		for entry: Array in _build_costs.get(id, []):
+			var enough: bool = resource_manager.get_quantity(String(entry[0])) >= int(entry[1])
+			(entry[2] as Label).add_theme_color_override("font_color", ThemeFactory.INK if enough else Color("#e0705c"))
+		button.modulate = Color.WHITE if affordable else Color(0.72, 0.68, 0.64)
+		var tip: String = _building_tooltip(definition)
+		if not affordable:
+			tip += "\n" + resource_manager.shortfall_text(definition.costs)
+		button.tooltip_text = tip
 
 
 func set_build_tab(tab_id: String) -> void:
@@ -1334,6 +1497,7 @@ func _update_top_bar() -> void:
 	if calendar_manager == null or resource_manager == null or population_manager == null:
 		return
 	_update_idle_button()
+	_update_rates()
 	var calendar: Dictionary = calendar_manager.get_snapshot()
 	var season_id: String = String(calendar.get("season", "spring"))
 	top_labels["calendar"].text = (
@@ -1397,10 +1561,70 @@ func _update_top_bar() -> void:
 			label.add_theme_color_override(
 				"font_color", ThemeFactory.DANGER if stored >= capacity else ThemeFactory.INK
 			)
+	_update_rank()
 	top_labels["speed"].text = (
 		"%s  %s" % [localization.translate("hud.top.speed", "Speed"), _localized_speed_label()]
 	)
 	_update_speed_buttons()
+
+
+## Remembers the stockpile at each day boundary so the bar can show the net change per day.
+func _record_rates(day_key: int) -> void:
+	if resource_manager == null:
+		return
+	if not _rate_history.is_empty() and int(_rate_history[-1]["day"]) >= day_key:
+		_rate_history.clear()  # a new game or a loaded save restarts the history
+	var totals: Dictionary = {}
+	for key: String in ["wood", "stone", "food", "iron", "gold"]:
+		totals[key] = resource_manager.get_ration_total() if key == "food" else resource_manager.get_quantity(key)
+	_rate_history.append({"day": day_key, "totals": totals})
+	while _rate_history.size() > RATE_WINDOW_DAYS + 1:
+		_rate_history.pop_front()
+
+
+func _daily_change(key: String) -> int:
+	if _rate_history.size() < 2:
+		return 0
+	var first: Dictionary = _rate_history[0]
+	var last: Dictionary = _rate_history[-1]
+	var days: int = _rate_history.size() - 1
+	return int(round(float(int(last["totals"][key]) - int(first["totals"][key])) / float(days)))
+
+
+func _update_rates() -> void:
+	for key: String in ["wood", "stone", "food", "iron", "gold"]:
+		var rate: Label = top_rates.get(key, null) as Label
+		if rate == null:
+			continue
+		var change: int = _daily_change(key)
+		rate.text = ("%+d/d" % change) if change != 0 else "0/d"
+		rate.add_theme_color_override("font_color", Color("#8fce7f") if change > 0 else (Color("#e0705c") if change < 0 else Color("#9d927a")))
+		rate.tooltip_text = localization.translate("hud.rate.tooltip", "Change per day (average of the last days)")
+	var idle_rate: Label = top_rates.get("population", null) as Label
+	if idle_rate != null and population_manager != null:
+		var idle: int = population_manager.get_idle_ids().size()
+		idle_rate.text = "%d idle" % idle if idle > 0 else "all working"
+		idle_rate.add_theme_color_override("font_color", Color("#e6b45c") if idle > 0 else Color("#9d927a"))
+
+
+func set_settlement_rank(rank: SettlementRank) -> void:
+	settlement_rank = rank
+
+
+func _update_rank() -> void:
+	if rank_label == null or population_manager == null:
+		return
+	var population: int = population_manager.get_population_count()
+	var current: int = SettlementRank.rank_for_population(population)
+	if settlement_rank != null:
+		current = maxi(current, settlement_rank.best_rank)
+	var title: String = SettlementRank.TITLES[current]
+	rank_label.text = localization.translate("rank." + title.to_lower(), title)
+	var tip: String = localization.translate("hud.top.rank", "Settlement") + ": " + rank_label.text
+	if current + 1 < SettlementRank.TITLES.size():
+		var next_title: String = SettlementRank.TITLES[current + 1]
+		tip += "\n%s: %d / %d" % [localization.translate("rank." + next_title.to_lower(), next_title), population, SettlementRank.POPULATION_FOR_RANK[current + 1]]
+	rank_label.tooltip_text = tip
 
 
 ## Tooltip lines listing what the food stores really hold: edible stock (counted
@@ -1498,17 +1722,41 @@ func _update_selection_panel() -> void:
 		row.visible = key == "name" or not row.text.is_empty()
 
 
+## With nothing selected the panel summarises the settlement instead of staying blank.
+func _show_settlement_summary() -> void:
+	var population: int = population_manager.get_population_count()
+	var housing: int = building_manager.get_total_housing_capacity()
+	var idle: int = population_manager.get_idle_ids().size()
+	var rank_title: String = rank_label.text if rank_label != null else ""
+	left_labels["name"].text = "%s · %s" % [
+		rank_title,
+		localization.translate("hud.summary.people", "{pop} of {housing} villagers").replace("{pop}", str(population)).replace("{housing}", str(housing)),
+	]
+	left_labels["profession"].text = localization.translate("hud.summary.work", "{working} working, {idle} idle").replace("{working}", str(maxi(0, population - idle))).replace("{idle}", str(idle))
+	var food_line: String = ""
+	if resource_manager != null:
+		var rations: int = resource_manager.get_ration_total()
+		food_line = localization.translate("hud.summary.food", "Food: {rations} rations").replace("{rations}", str(rations))
+		if subsistence_system != null and subsistence_system.daily_demand() > 0.0:
+			food_line += localization.translate("hud.summary.days", " (about {days} days)").replace("{days}", "%.0f" % (float(rations) / subsistence_system.daily_demand()))
+	left_labels["health"].text = food_line
+	left_labels["needs"].text = popularity_button.text if popularity_button != null else ""
+	left_labels["task"].text = localization.translate("hud.summary.hint", "Select a building or villager for details.")
+	left_labels["movement"].text = ""
+	_set_health_bar(0.0, false)
+	portrait.clear_subject()
+
+
 func _update_selection_panel_content() -> void:
 	if population_manager == null:
 		return
+	info_title_label.text = (
+		localization.translate("hud.summary.title", "— SETTLEMENT —")
+		if _selected_villagers.is_empty()
+		else localization.translate("hud.selection.title", "— SELECTED VILLAGER —")
+	)
 	if _selected_villagers.is_empty():
-		left_labels["name"].text = localization.translate(
-			"hud.selection.none", "No villager selected."
-		)
-		for key: String in ["profession", "health", "needs", "task", "movement"]:
-			left_labels[key].text = ""
-		_set_health_bar(0.0, false)
-		portrait.clear_subject()
+		_show_settlement_summary()
 		return
 	if _selected_villagers.size() > 1:
 		left_labels["name"].text = localization.translate_count(
@@ -1873,7 +2121,6 @@ func _update_building_card() -> void:
 	)
 	if instance == null:
 		building_card.visible = false
-		build_area_box.visible = true
 		_apply_info_mode(null)
 		return
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
@@ -2018,8 +2265,7 @@ func _update_building_card() -> void:
 	gate_pair_button.tooltip_text = "Turn this wall and its neighbour into a 2-wide gate"
 	_update_card_sections()
 	_update_workers_label(instance)
-	building_card.visible = not _build_menu_forced
-	build_area_box.visible = not building_card.visible
+	building_card.visible = true
 	_apply_info_mode(instance)
 
 
@@ -2404,6 +2650,7 @@ func _notification_color(kind: int) -> Color:
 
 func _on_inventory_changed(_snapshot: Variant) -> void:
 	_update_top_bar()
+	_refresh_build_affordability()
 
 
 func _on_resource_gained(resource_id: String, amount: int, _reason: String) -> void:
@@ -2428,7 +2675,8 @@ func _on_season_changed(season_id: String, year: int) -> void:
 	_update_top_bar()
 
 
-func _on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+func _on_day_passed(day: int, _season_id: String, year: int) -> void:
+	_record_rates(year * 1000 + day)
 	_update_top_bar()
 
 
@@ -2443,7 +2691,6 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 	for id: Variant in villager_ids:
 		_selected_villager_ids[int(id)] = true
 	_selected_building_id = building_id
-	_build_menu_forced = false
 	_selection_refresh_pending = false
 	_update_selection_panel()
 	_update_building_panel()

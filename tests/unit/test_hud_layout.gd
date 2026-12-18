@@ -90,14 +90,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	hud._on_selection_changed([], keep_id)
 	await session.get_tree().process_frame
 	a.check(hud.building_card.visible, "selecting a building shows its commands")
-	a.check(hud.bottom_bar.is_ancestor_of(hud.building_card), "the commands live in the bottom bar")
-	a.check(not hud.build_area_box.visible, "the build menu gives way to the commands")
+	a.check(hud.info_panel.is_ancestor_of(hud.building_card), "the commands live in the info panel")
+	a.check(hud.build_area_box.visible, "the construction panel stays available beside the commands")
 	a.check(hud.info_panel.is_ancestor_of(hud.building_info_box) and hud.building_info_box.visible, "building details are in the info panel")
 	a.check(hud.info_panel.is_ancestor_of(hud.demolish_button), "the demolish tool sits in the info panel")
 	a.check(hud.demolish_button.visible, "the demolish tool is always available")
 	a.check(hud.train_button.tooltip_text != "" and hud.train_button.icon != null, "command buttons are icons with tooltips")
 	hud._on_selection_changed([], -1)
-	a.check(not hud.building_card.visible and hud.build_area_box.visible, "deselecting brings the build menu back")
+	a.check(not hud.building_card.visible and hud.build_area_box.visible, "deselecting hides the commands")
 
 	# Demolish tool: the hammer cursor/tool stays until a right-click.
 	hud.demolish_button.toggled.emit(true)

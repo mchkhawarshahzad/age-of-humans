@@ -56,6 +56,30 @@ static func make(id: String) -> Texture2D:
 			_seg(image, Vector2(10, 44), Vector2(54, 44), 4.0, STEEL)
 			_poly(image, [Vector2(44, 10), Vector2(58, 20), Vector2(44, 30)], GOLD)
 			_poly(image, [Vector2(20, 34), Vector2(6, 44), Vector2(20, 54)], GOLD)
+		"pause":
+			_rect(image, 18, 14, 10, 36, GOLD)
+			_rect(image, 36, 14, 10, 36, GOLD)
+		"play":
+			_poly(image, [Vector2(20, 12), Vector2(52, 32), Vector2(20, 52)], GOLD)
+		"fast":
+			_poly(image, [Vector2(8, 14), Vector2(32, 32), Vector2(8, 50)], GOLD)
+			_poly(image, [Vector2(30, 14), Vector2(54, 32), Vector2(30, 50)], GOLD)
+		"faster":
+			_poly(image, [Vector2(4, 16), Vector2(24, 32), Vector2(4, 48)], GOLD)
+			_poly(image, [Vector2(22, 16), Vector2(42, 32), Vector2(22, 48)], GOLD)
+			_poly(image, [Vector2(40, 16), Vector2(60, 32), Vector2(40, 48)], GOLD)
+		"gear":
+			for i: int in range(8):
+				var angle: float = float(i) * TAU / 8.0
+				var tip := Vector2(32, 32) + Vector2(cos(angle), sin(angle)) * 24.0
+				_seg(image, Vector2(32, 32), tip, 9.0, GOLD)
+			_disc(image, Vector2(32, 32), 18.0, GOLD)
+			_disc(image, Vector2(32, 32), 8.0, Color(0, 0, 0, 0))
+		"shield":
+			_poly(image, [Vector2(14, 10), Vector2(50, 10), Vector2(50, 34), Vector2(32, 56), Vector2(14, 34)], GOLD)
+			_poly(image, [Vector2(19, 15), Vector2(45, 15), Vector2(45, 33), Vector2(32, 49), Vector2(19, 33)], Color("#2b2118"))
+			_seg(image, Vector2(32, 18), Vector2(32, 42), 4.0, GOLD)
+			_seg(image, Vector2(23, 26), Vector2(41, 26), 4.0, GOLD)
 		"build_menu":
 			for gx: int in range(2):
 				for gy: int in range(2):

@@ -12,7 +12,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var mill: BuildingDefinition = session.building_manager.get_definition("mill")
 	a.check(farm != null and farm.buildable, "wheat farm can be built")
 	a.check(mill != null and mill.buildable, "flour mill can be built")
-	a.equal(BuildCategories.tab_for(farm.category), "economy", "farm appears on the Economy tab")
+	a.equal(BuildCategories.tab_for(farm.category), "farms", "farm appears on the Farms tab")
 	var farm_chain: WorkplaceDefinition = session.workplace_system.get_definition("farm_wheat")
 	var mill_chain: WorkplaceDefinition = session.workplace_system.get_definition("mill_flour")
 	a.check(farm_chain != null and farm_chain.is_valid(), "wheat farm chain is valid")

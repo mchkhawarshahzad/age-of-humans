@@ -47,27 +47,42 @@ func run(a: TestAssertions, session: GameSession) -> void:
 func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
 	a.section("Build category tabs")
 	var hud: HUD = session.hud
-	a.equal(hud.active_build_tab, BuildCategories.ALL, "construction list starts on All")
-	var total: int = hud.build_buttons.size()
-	var all_visible: int = 0
-	for button: Button in hud.build_buttons.values():
-		if button.visible:
-			all_visible += 1
-	a.equal(all_visible, total, "All tab shows every building")
-	hud.set_build_tab(BuildCategories.ECONOMY)
-	var economy_ok: bool = true
-	for id: Variant in hud.build_buttons.keys():
-		var definition: BuildingDefinition = session.building_manager.get_definition(String(id))
-		var button: Button = hud.build_buttons[id] as Button
-		if button.visible != (BuildCategories.tab_for(definition.category) == "economy"):
-			economy_ok = false
-	a.check(economy_ok, "Economy tab shows only economy buildings")
-	hud.set_build_tab(BuildCategories.INFRASTRUCTURE)
-	a.check(not hud.build_empty_label.visible, "Infrastructure tab lists the tavern and chapel")
-	a.check((hud.build_buttons["tavern"] as Button).visible and (hud.build_buttons["chapel"] as Button).visible, "tavern and chapel sit under Infrastructure")
-	hud.set_build_tab(BuildCategories.ALL)
-	a.check(not hud.build_empty_label.visible, "placeholder hides when buildings return")
+	a.equal(hud.active_build_tab, BuildCategories.HOUSES, "construction list starts on Houses")
+	a.equal(BuildCategories.TABS.size(), 6, "six construction categories")
+	var covered: int = 0
+	for tab: Array in BuildCategories.TABS:
+		hud.set_build_tab(String(tab[0]))
+		var shown: int = 0
+		for id: Variant in hud.build_buttons.keys():
+			var definition: BuildingDefinition = session.building_manager.get_definition(String(id))
+			var button: Button = hud.build_buttons[id] as Button
+			var belongs: bool = BuildCategories.tab_for(definition.category) == String(tab[0])
+			if button.visible != belongs:
+				a.check(false, "%s tab shows only its own buildings (%s)" % [String(tab[0]), String(id)])
+			if button.visible:
+				shown += 1
+		covered += shown
+		a.check(hud.build_tab_buttons[String(tab[0])].button_pressed, "%s tab is highlighted" % String(tab[0]))
+	a.equal(covered, hud.build_buttons.size(), "every building sits under exactly one category")
+	hud.set_build_tab(BuildCategories.OTHER)
+	a.check((hud.build_buttons["tavern"] as Button).visible and (hud.build_buttons["chapel"] as Button).visible, "tavern and chapel sit under Other")
+	hud.set_build_tab(BuildCategories.HOUSES)
+	a.check((hud.build_buttons["house"] as Button).visible, "houses tab lists the house")
 	a.equal(BuildCategories.tab_for("defense"), "military", "defense maps to Military")
+	a.equal(BuildCategories.tab_for("commerce"), "market", "commerce maps to Market")
+	# Affordability: an empty stockpile dims the tile and the tooltip says what is missing.
+	var house_button: Button = hud.build_buttons["house"] as Button
+	var saved: Dictionary = session.resource_manager.get_snapshot()
+	for key: Variant in saved.keys():
+		if int(saved[key]) > 0:
+			session.resource_manager.debit(String(key), int(saved[key]), "hud_test_drain_" + String(key))
+	hud._refresh_build_affordability()
+	a.check(house_button.modulate.r < 1.0 and house_button.tooltip_text.contains("Missing"), "unaffordable building is dimmed and explains why")
+	for key: Variant in saved.keys():
+		if int(saved[key]) > 0:
+			session.resource_manager.credit(String(key), int(saved[key]), "hud_test_restore_" + String(key))
+	hud._refresh_build_affordability()
+	a.check(house_button.modulate.r >= 1.0, "affordable building is shown at full brightness")
 
 
 func run_health_bar(a: TestAssertions, session: GameSession) -> void:
@@ -124,7 +139,8 @@ func run_icons_and_portrait(a: TestAssertions, session: GameSession) -> void:
 		a.check(hud.top_icons.has(key), "top bar has an icon for %s" % key)
 		var icon: ResourceIcon = hud.top_icons[key] as ResourceIcon
 		a.equal(icon.resource_id, key, "icon %s knows its resource" % key)
-		a.check(icon.get_parent() == hud.top_labels[key].get_parent(), "%s icon shares its label cell" % key)
+		a.check(icon.get_parent() == hud.top_labels[key].get_parent().get_parent(), "%s icon shares its label cell" % key)
+		a.check(hud.top_rates.has(key), "%s shows a per-day line" % key)
 	a.check(not hud.top_icons.has("calendar"), "calendar and speed stay text only")
 	a.check(hud.top_labels["population"].text.contains("/"), "population label keeps its capacity")
 
@@ -156,8 +172,9 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 	var hud: HUD = session.hud
 	hud._selected_villagers = []
 	hud._update_selection_panel()
-	for key: String in ["profession", "health", "needs", "task", "movement"]:
-		a.check(not (hud.left_labels[key] as Label).visible, "empty %s row is hidden" % key)
+	a.check(String(hud.left_labels["name"].text).contains("villagers"), "nothing selected shows the settlement summary")
+	a.check(not (hud.left_labels["movement"] as Label).visible, "the unused movement row is hidden")
+	a.check(String(hud.left_labels["health"].text).begins_with("Food"), "summary lists the food stock")
 	a.check((hud.left_labels["name"] as Label).visible, "name row always shows")
 	var villager: Villager = session.population_manager.get_all_nodes()[0]
 	hud._selected_villagers = [villager.data.id]
@@ -175,7 +192,7 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 		"notifications stack under the objectives"
 	)
 	a.check(
-		hud.bottom_bar.is_ancestor_of(hud.build_tab_buttons["all"]),
+		hud.bottom_bar.is_ancestor_of(hud.build_tab_buttons["houses"]),
 		"build tabs live in the bottom bar"
 	)
 	for tab: Array in BuildCategories.TABS:
@@ -184,11 +201,11 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 	var full_names: PackedStringArray = PackedStringArray()
 	for tab: Array in BuildCategories.TABS:
 		full_names.append((hud.build_tab_buttons[String(tab[0])] as Button).text)
-	a.check(full_names.has("Infrastructure"), "Infrastructure tab shows its full name")
+	a.check(full_names.has("Industry"), "Industry tab shows its full name")
 
 
 func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
-	a.section("Minimap bottom-left")
+	a.section("Minimap bottom-right")
 	var hud: HUD = session.hud
 	var root: Control = hud.root
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -198,12 +215,12 @@ func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:
 		await session.get_tree().process_frame
 		var map_rect: Rect2 = hud.minimap.get_global_rect()
 		var backdrop: Rect2 = hud.minimap_panel.get_global_rect()
-		a.check(map_rect.position.x < viewport_size.x * 0.25, "%s: minimap is on the left" % viewport_size)
+		a.check(map_rect.end.x > viewport_size.x * 0.75, "%s: minimap is on the right" % viewport_size)
 		a.check(map_rect.position.y > viewport_size.y * 0.5, "%s: minimap is in the lower half" % viewport_size)
 		a.check(backdrop.encloses(map_rect), "%s: backdrop frames the minimap" % viewport_size)
 		a.check(
 			hud.minimap_panel.is_ancestor_of(hud.minimap) and hud.bottom_bar.is_ancestor_of(hud.minimap_panel),
-			"%s: minimap sits in its own bottom-left section" % viewport_size
+			"%s: minimap sits in its own bottom-right section" % viewport_size
 		)
 		a.check(hud.info_panel.size.y > 0, "%s: info panel stays visible" % viewport_size)
 		a.check(
@@ -228,8 +245,8 @@ func run_top_and_bottom(a: TestAssertions, session: GameSession) -> void:
 	for speed: float in [0.0, 1.0, 2.0, 4.0]:
 		a.check(hud.speed_buttons.has(speed), "speed %s button exists" % speed)
 		a.check(
-			hud.minimap_panel.is_ancestor_of(hud.speed_buttons[speed]),
-			"speed %s button is above the minimap" % speed
+			hud.top_bar.is_ancestor_of(hud.speed_buttons[speed]),
+			"speed %s button is in the top bar" % speed
 		)
 	a.check(hud.top_bar.is_ancestor_of(hud.banner_label), "top bar shows the banner")
 	a.check(hud.menu_panel != null and not hud.menu_panel.visible, "session menu starts closed")
@@ -244,7 +261,7 @@ func run_top_and_bottom(a: TestAssertions, session: GameSession) -> void:
 	a.check(hud.info_panel.is_ancestor_of(hud.left_labels["name"]), "selection rows are in the info panel")
 	var tile: Button = hud.build_buttons["house"] as Button
 	a.check(tile.custom_minimum_size.x >= 64.0, "build tiles are icon-sized")
-	a.equal(tile.text, "", "build tiles show no text under the icon")
+	a.check(tile.get_node("Costs").get_child_count() >= 2, "build tiles list their costs")
 	a.check(tile.tooltip_text.contains("Small House"), "building name and cost show on hover")
 	a.check(tile.tooltip_text.contains("Wood"), "build tooltip lists costs")
 	a.check(tile.icon != null, "house tile shows its artwork")
