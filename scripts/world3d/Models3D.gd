@@ -2124,28 +2124,75 @@ static func _upgrade_tower(holder: Node3D, model: Node3D, width: float, depth: f
 
 
 static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: bool = false) -> void:
-	var stone: Color = _stone_for(level)
-	var trim: Color = _trim_for(level)
 	var length: float = maxf(w, d)
 	var thick: float = minf(w, d) * 0.9
-	# Built along X; the caller rotates it for north-south walls.
-	for side: float in [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(side * length * 0.38, 1.9, 0), Vector3(length * 0.24, 3.8, thick), stone)
-		LowPoly.box(st, Vector3(side * length * 0.38, 3.9, 0), Vector3(length * 0.27, 0.3, thick * 1.1), trim)
-	LowPoly.box(st, Vector3(0, 3.25, 0), Vector3(length * 0.98, 0.7, thick), trim)
-	var door: Color = [Color("#6b4a2e"), Color("#5a4a3a"), Color("#3a3f4a")][clampi(level, 1, 3) - 1]
-	var bar: Color = Color("#2a2018") if level < 3 else Color("#d4b25a")
+	var timber := Color("#7a5a3a")
+	var dark_wood := Color("#5a3d22")
+	var iron := Color("#3b3f46")
+	var stone: Color = Color("#8e9aa8")
 	var span: float = length * 0.5
-	if not open:
-		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(span, 2.6, 0.18), door)
-		for i: int in range(5):
-			LowPoly.box(st, Vector3((float(i) - 2.0) * span * 0.22, 1.3, 0), Vector3(0.1, 2.6, 0.22), bar)
-		LowPoly.box(st, Vector3(0, 0.6, 0), Vector3(span, 0.12, 0.24), bar)
-		LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(span, 0.12, 0.24), bar)
-	else:
-		# Both leaves swung inward, standing at right angles to the wall.
+	# Built along X; the caller rotates it for north-south walls.
+	if level <= 2:
+		# Timber posts and a lintel; level 2 adds iron straps and a stronger frame.
+		var post_h: float = 3.6 if level == 1 else 4.2
 		for side: float in [-1.0, 1.0]:
-			LowPoly.box(st, Vector3(side * span * 0.5, 1.3, thick * 0.5 + span * 0.2), Vector3(0.18, 2.6, span * 0.4), door)
+			LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.5, 0), Vector3(0.7, post_h, thick * 0.8), timber)
+			if level == 2:
+				LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.5, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.2, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.8, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				for brace: float in [-1.0, 1.0]:
+					var tilt := Transform3D(Basis(Vector3(0, 0, 1), brace * side * 0.7), Vector3(side * span * 0.38, post_h - 0.5, 0))
+					LowPoly.box(st, Vector3.ZERO, Vector3(0.18, 1.1, thick * 0.5), dark_wood, tilt)
+		LowPoly.box(st, Vector3(0, post_h + 0.1, 0), Vector3(span * 1.2, 0.5, thick * 0.9), dark_wood)
+		LowPoly.box(st, Vector3(0, post_h + 0.5, 0), Vector3(span * 1.3, 0.2, thick), timber.lightened(0.05))
+		var leaf_h: float = post_h - 0.7
+		var plank_color: Color = timber if level == 1 else timber.darkened(0.1)
+		if not open:
+			LowPoly.box(st, Vector3(0, leaf_h * 0.5, 0), Vector3(span * 0.95, leaf_h, 0.2), plank_color)
+			for i: int in range(5):
+				LowPoly.box(st, Vector3((float(i) - 2.0) * span * 0.2, leaf_h * 0.5, 0.0), Vector3(0.05, leaf_h, 0.24), dark_wood)
+			var bars: int = 2 if level == 1 else 4
+			for j: int in range(bars):
+				var y: float = leaf_h * (float(j) + 1.0) / float(bars + 1)
+				LowPoly.box(st, Vector3(0, y, 0), Vector3(span * 0.95, 0.14, 0.26), dark_wood if level == 1 else iron)
+		else:
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * span * 0.46, leaf_h * 0.5, thick * 0.5 + span * 0.18), Vector3(0.18, leaf_h, span * 0.36), plank_color)
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
+		return
+	# Levels 3 and 4: stone gatehouse with flanking towers.
+	var tower_h: float = 5.2 if level == 3 else 6.4
+	var tower_w: float = length * 0.24
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.5, 0), Vector3(tower_w, tower_h, thick * 1.05), stone)
+		LowPoly.box(st, Vector3(side * length * 0.38, tower_h + 0.15, 0), Vector3(tower_w * 1.12, 0.3, thick * 1.15), stone.darkened(0.15))
+		for k: int in range(3):
+			LowPoly.box(st, Vector3(side * length * 0.38 + (float(k) - 1.0) * tower_w * 0.4, tower_h + 0.6, 0), Vector3(0.4, 0.55, thick * 1.1), stone)
+		LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.6, thick * 0.53), Vector3(0.18, 0.7, 0.1), Color("#1c1813"))
+	LowPoly.box(st, Vector3(0, tower_h * 0.78, 0), Vector3(length * 0.62, tower_h * 0.44, thick), stone.lightened(0.04))
+	LowPoly.box(st, Vector3(0, tower_h * 1.0 + 0.15, 0), Vector3(length * 0.66, 0.3, thick * 1.1), stone.darkened(0.15))
+	for k: int in range(5):
+		LowPoly.box(st, Vector3((float(k) - 2.0) * length * 0.13, tower_h + 0.6, 0), Vector3(0.45, 0.55, thick), stone)
+	if level >= 4:
+		# Fortified castle gate: gilded banding, banners and a portcullis.
+		for side: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.45, 0), Vector3(tower_w * 1.06, 0.22, thick * 1.1), Color("#b8a064"))
+			LowPoly.box(st, Vector3(side * length * 0.38, tower_h + 1.9, 0), Vector3(0.05, 2.2, 0.05), dark_wood)
+			LowPoly.box(st, Vector3(side * length * 0.38 + 0.4, tower_h + 2.3, 0), Vector3(0.8, 0.55, 0.04), Color("#b8322a"))
+	var door_h: float = tower_h * 0.5
+	var door_color: Color = dark_wood if level == 3 else iron
+	if not open:
+		LowPoly.box(st, Vector3(0, door_h * 0.5, 0), Vector3(span * 0.95, door_h, 0.22), door_color)
+		LowPoly.box(st, Vector3(0, door_h * 0.5, 0.0), Vector3(0.1, door_h, 0.28), iron if level == 3 else Color("#b8a064"))
+		for j: int in range(3):
+			LowPoly.box(st, Vector3(0, door_h * (float(j) + 1.0) / 4.0, 0), Vector3(span * 0.95, 0.14, 0.28), iron if level == 3 else Color("#25282d"))
+		if level >= 4:
+			for j: int in range(5):
+				LowPoly.box(st, Vector3((float(j) - 2.0) * span * 0.2, door_h * 0.5, 0.15), Vector3(0.1, door_h * 0.96, 0.08), Color("#25282d"))
+	else:
+		for side: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(side * span * 0.46, door_h * 0.5, thick * 0.5 + span * 0.18), Vector3(0.2, door_h, span * 0.36), door_color)
 		LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
 
 

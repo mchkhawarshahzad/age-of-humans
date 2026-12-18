@@ -1938,7 +1938,7 @@ func _update_building_card() -> void:
 	elif definition != null and definition.category == "defense":
 		var level_now: int = defense_system.level_of(definition.id) if defense_system != null else 1
 		hint = "Level %d / %d\nHealth: %d / %d" % [
-			level_now, defense_system.max_level if defense_system != null else 1,
+			level_now, defense_system.max_level_of(definition.id) if defense_system != null else 1,
 			roundi(instance.health), roundi(building_manager.max_health_of(definition.id))
 		]
 		if definition.attack_damage > 0.0:

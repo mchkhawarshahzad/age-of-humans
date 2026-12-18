@@ -76,6 +76,9 @@
   },
   "defense": {
     "max_level": 3,
+    "max_levels": {
+      "gate": 4
+    },
     "health_per_level": 0.6,
     "damage_per_level": 0.35,
     "range_per_level": 0.1,
@@ -98,6 +101,10 @@
         {
           "wood": 50,
           "iron": 24
+        },
+        {
+          "stone": 120,
+          "iron": 40
         }
       ],
       "tower": [

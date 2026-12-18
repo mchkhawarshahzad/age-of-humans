@@ -82,6 +82,20 @@ func _walls_gates_upgrades(a: TestAssertions, session: GameSession) -> void:
 	var defense: DefenseSystem = session.defense_system
 	var resources: ResourceManager = session.resource_manager
 	var placement: PlacementManager = session.placement_manager
+	a.equal(defense.max_level_of("gate"), 4, "gates have four levels")
+	a.equal(defense.max_level_of("wall"), 3, "walls have three levels")
+	defense.levels["gate"] = 3
+	a.check(not defense.upgrade_cost("gate").is_empty(), "the third gate upgrade has a price")
+	defense.levels["gate"] = 4
+	a.check(defense.upgrade_cost("gate").is_empty(), "level 4 is the top gate level")
+	defense.levels["gate"] = 1
+	var gate_heights: Array[float] = []
+	for gate_level: int in range(1, 5):
+		var gate_model: Dictionary = Models3D.build_building("gate", Vector2i(4, 1), gate_level)
+		var gate_mesh: MeshInstance3D = (gate_model["root"] as Node3D).get_child(0) as MeshInstance3D
+		gate_heights.append(gate_mesh.mesh.get_aabb().size.y)
+		(gate_model["root"] as Node3D).free()
+	a.check(gate_heights[2] > gate_heights[1] and gate_heights[3] > gate_heights[2], "stone gatehouses stand taller than wooden gates")
 	resources.credit("wood", 10, "test:wall_wood")
 	resources.credit("stone", 110, "test:wall_stone")
 	resources.credit("iron", 15, "test:wall_iron")

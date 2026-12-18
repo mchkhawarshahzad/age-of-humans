@@ -63,10 +63,15 @@ func range_of(definition: BuildingDefinition) -> float:
 	return definition.attack_range * (1.0 + range_per_level * float(level_of(definition.id) - 1))
 
 
+## Highest level of a defence type (gates have four, walls and towers three).
+func max_level_of(definition_id: String) -> int:
+	return maxi(1, int(config.get_value("defense.max_levels.%s" % definition_id, max_level)))
+
+
 ## Resources for the next level of a defence type, or {} at the top level.
 func upgrade_cost(definition_id: String) -> Dictionary:
 	var level: int = level_of(definition_id)
-	if level >= max_level:
+	if level >= max_level_of(definition_id):
 		return {}
 	var table: Variant = config.get_value("defense.upgrades.%s" % definition_id, [])
 	if typeof(table) != TYPE_ARRAY or (table as Array).size() < level:
@@ -109,7 +114,7 @@ func restore(state: Dictionary) -> void:
 	if typeof(saved) == TYPE_DICTIONARY:
 		for key: Variant in (saved as Dictionary).keys():
 			if levels.has(String(key)):
-				levels[String(key)] = clampi(int((saved as Dictionary)[key]), 1, max_level)
+				levels[String(key)] = clampi(int((saved as Dictionary)[key]), 1, max_level_of(String(key)))
 	for instance: BuildingInstance in building_manager.get_all():
 		instance.health = minf(instance.health, building_manager.max_health_of(instance.definition_id))
 
