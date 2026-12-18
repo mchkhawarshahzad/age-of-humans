@@ -63,10 +63,22 @@ func place_building(
 	if not bool(debit_result.get("ok", false)):
 		return _invalid(String(debit_result.get("error", "Resource deduction failed.")))
 
+	# A gate built over existing wall takes those pieces down first (as converting a wall does).
+	var taken_walls: Array[Dictionary] = []
+	if definition_id == "gate":
+		for wall: BuildingInstance in building_manager.walls_under(origin, definition.get_rotated_footprint(rotation)):
+			taken_walls.append({"origin": wall.origin, "health": wall.health})
+			building_manager.remove_building(wall.id)
 	var instance: BuildingInstance = building_manager.add_building(
 		definition_id, origin, rotation, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0
 	)
 	if instance == null:
+		for entry: Dictionary in taken_walls:
+			var back: BuildingInstance = building_manager.add_building(
+				"wall", entry["origin"], 0, GameEnums.BuildingState.COMPLETE, true, 1.0
+			)
+			if back != null:
+				back.health = float(entry["health"])
 		_refund(definition.costs, order_id)
 		return _invalid("Placement failed after resource deduction; resources were refunded.")
 	# Placing a site never pulls working villagers off their jobs: only free

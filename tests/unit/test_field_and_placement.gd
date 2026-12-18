@@ -52,6 +52,30 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(east_door.x >= farm.origin.x + size.x, "a worker coming from the east enters on the east side")
 	a.check(hauling.door_position(farm) == hauling.door_position(farm, Vector2.INF), "without a position the usual door is used")
 
+	a.section("A gate can be built over an existing wall")
+	var base: Vector2i = keep + Vector2i(-10, 12)
+	var walls: Array[BuildingInstance] = []
+	for k: int in range(6):
+		var piece: BuildingInstance = session.building_manager.add_building("wall", base + Vector2i(k, 0), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+		if piece != null:
+			walls.append(piece)
+	a.equal(walls.size(), 6, "a six-piece wall stands")
+	var over: Dictionary = session.building_manager.validate_placement("gate", base + Vector2i(1, 0), 0)
+	a.check(bool(over.get("ok", false)), "a gate may be placed over four wall pieces")
+	a.check(not bool(session.building_manager.validate_placement("tower", base + Vector2i(1, 0), 0).get("ok", false)), "other buildings still cannot be placed over a wall")
+	session.resource_manager.credit("wood", mini(300, session.resource_manager.get_space("wood")), "test:gate_wood")
+	session.resource_manager.credit("stone", mini(100, session.resource_manager.get_space("stone")), "test:gate_stone")
+	var placed: Dictionary = session.construction_manager.place_building("gate", base + Vector2i(1, 0), 0, [])
+	a.check(bool(placed.get("ok", false)), "the gate order is accepted")
+	var remaining: int = 0
+	for k: int in range(6):
+		var here: BuildingInstance = session.building_manager.get_at_cell(base + Vector2i(k, 0))
+		if here != null and here.definition_id == "wall":
+			remaining += 1
+	a.equal(remaining, 2, "the four wall pieces under the gate were taken down, the outer two stay")
+	var gate_site: BuildingInstance = session.building_manager.get_at_cell(base + Vector2i(2, 0))
+	a.check(gate_site != null and gate_site.definition_id == "gate", "a gate site stands in the gap")
+
 	a.section("Placement ends cleanly")
 	var hud: HUD = session.hud
 	session._on_build_selected("house")

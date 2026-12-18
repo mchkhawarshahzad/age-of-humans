@@ -73,7 +73,7 @@ func validate_placement(
 	for y: int in range(footprint.y):
 		for x: int in range(footprint.x):
 			var cell := Vector2i(origin.x + x, origin.y + y)
-			if grid.is_occupied(cell):
+			if grid.is_occupied(cell) and not (definition_id == "gate" and is_replaceable_wall(cell)):
 				return {
 					"ok": false,
 					"reason": "A building already occupies this cell.",
@@ -108,6 +108,25 @@ func validate_placement(
 			"reason_params": {"deposit": definition.requires_deposit}
 		}
 	return {"ok": true, "reason": "", "footprint": footprint}
+
+
+## A finished wall piece a gate may be built over (the wall is taken down to make room).
+func is_replaceable_wall(cell: Vector2i) -> bool:
+	var occupant: BuildingInstance = get_at_cell(cell)
+	return occupant != null and occupant.definition_id == "wall" and occupant.is_complete()
+
+
+## Finished walls under a footprint, each once.
+func walls_under(origin: Vector2i, footprint: Vector2i) -> Array[BuildingInstance]:
+	var found: Array[BuildingInstance] = []
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var cell := Vector2i(origin.x + x, origin.y + y)
+			if is_replaceable_wall(cell):
+				var wall: BuildingInstance = get_at_cell(cell)
+				if not found.has(wall):
+					found.append(wall)
+	return found
 
 
 ## True when any cell next to the footprint (diagonals included) is water.
