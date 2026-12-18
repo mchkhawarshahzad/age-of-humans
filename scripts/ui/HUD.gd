@@ -2738,6 +2738,10 @@ func _update_placement_status() -> void:
 	var status: Dictionary = placement_manager.get_status()
 	if placement_panel != null:
 		placement_panel.visible = bool(status.get("active", false))
+	# Right-click or Esc ends placement without going through the session: drop the stale
+	# "building being placed" so the centre pane follows what is selected now.
+	if not bool(status.get("active", false)) and not active_building_id.is_empty():
+		set_active_building("")
 	if not bool(status.get("active", false)):
 		placement_status_label.text = localization.translate(
 			"hud.placement.choose", "Choose a building, then left-click a valid grass tile."
@@ -3081,6 +3085,8 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 		_selected_villager_ids[int(id)] = true
 	_selected_building_id = building_id
 	_selection_refresh_pending = false
+	if not villager_ids.is_empty() or building_id >= 0:
+		_hover_id = ""
 	_update_selection_panel()
 	_update_building_panel()
 	_refresh_build_preview()

@@ -86,6 +86,10 @@ var _people: Dictionary = {}
 var _enemy_people: Dictionary = {}
 var _ghost: MeshInstance3D = null
 var _ghost_material: StandardMaterial3D = null
+var _ghost_model: Node3D = null
+var _ghost_key: String = ""
+var _ghost_overlay: StandardMaterial3D = null
+var _ghost_valid: bool = true
 var _highlight: MeshInstance3D = null
 var _time: float = 0.0
 var _view_center: Vector2 = Vector2.ZERO
@@ -2085,19 +2089,63 @@ func _update_ghost() -> void:
 	_update_deposit_marks("" if placement_manager == null else placement_manager.active_definition_id)
 	if placement_manager == null or placement_manager.active_definition_id.is_empty():
 		_ghost.visible = false
+		_clear_ghost_model()
 		return
 	var definition: BuildingDefinition = definitions.get(placement_manager.active_definition_id, null) as BuildingDefinition
 	if definition == null:
 		_ghost.visible = false
+		_clear_ghost_model()
 		return
 	var cells: Vector2i = placement_manager.footprint
 	var top_left: Vector2 = grid.cell_to_world_top_left(placement_manager.hover_cell)
 	var center: Vector2 = top_left + Vector2(cells) * grid.cell_size * 0.5
-	var height: float = maxf(0.6, float(BUILDING_HEIGHTS.get(definition.id, 2.0)) * 0.75)
+	var tint: Color = Color(0.3, 0.9, 0.35, 0.42) if placement_manager.valid else Color(0.95, 0.25, 0.22, 0.45)
+	var ground: float = ground_y(center.x * S, center.y * S)
 	_ghost.visible = true
-	_ghost.scale = Vector3(float(cells.x) * Models3D.CELL, height, float(cells.y) * Models3D.CELL)
-	_ghost.position = Vector3(center.x * S, height * 0.5 + ground_y(center.x * S, center.y * S), center.y * S)
-	_ghost_material.albedo_color = Color(0.3, 0.9, 0.35, 0.42) if placement_manager.valid else Color(0.95, 0.25, 0.22, 0.45)
+	# The footprint stays a thin coloured plate (green fits, red does not); the building itself
+	# is previewed as the real model, so you see what you are about to place.
+	_ghost.scale = Vector3(float(cells.x) * Models3D.CELL, 0.08, float(cells.y) * Models3D.CELL)
+	_ghost.position = Vector3(center.x * S, 0.04 + ground, center.y * S)
+	_ghost_material.albedo_color = tint
+	_update_ghost_model(definition.id, cells, Vector3(center.x * S, ground, center.y * S), placement_manager.valid)
+
+
+func _clear_ghost_model() -> void:
+	if _ghost_model != null:
+		_ghost_model.queue_free()
+		_ghost_model = null
+		_ghost_key = ""
+
+
+func _update_ghost_model(definition_id: String, cells: Vector2i, at: Vector3, valid: bool) -> void:
+	var key: String = "%s:%d:%d:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation]
+	var recolour: bool = false
+	if key != _ghost_key or _ghost_model == null:
+		recolour = true
+		_clear_ghost_model()
+		var built: Dictionary = Models3D.build_building(definition_id, cells, 1, placement_manager.rotation, false)
+		var model: Node3D = built.get("root", null) as Node3D
+		if model == null:
+			return
+		_ghost_model = Node3D.new()
+		_ghost_model.name = "GhostModel"
+		_ghost_model.add_child(model)
+		_ghost_key = key
+		for mesh: Node in model.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ghost_model)
+	_ghost_model.position = at
+	if _ghost_valid != valid or _ghost_overlay == null:
+		recolour = true
+		_ghost_valid = valid
+		if _ghost_overlay == null:
+			_ghost_overlay = StandardMaterial3D.new()
+			_ghost_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_ghost_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghost_overlay.albedo_color = Color(0.35, 0.95, 0.4, 0.22) if valid else Color(1.0, 0.25, 0.2, 0.32)
+	if recolour:
+		for mesh: Node in _ghost_model.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).material_overlay = _ghost_overlay
 
 
 func _hash01(x: int, y: int, salt: int) -> float:

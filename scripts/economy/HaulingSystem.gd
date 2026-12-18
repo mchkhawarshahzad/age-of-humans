@@ -253,9 +253,10 @@ func _tend_fields(step: float) -> void:
 				instance.origin.x + randi_range(0, maxi(0, footprint.x - 1)),
 				instance.origin.y + randi_range(0, maxi(0, footprint.y - 1))
 			)
-			population_manager.start_walking_task(
-				villager_id, VillagerTask.move(villager_id, grid.cell_to_world(grid.clamp_cell(cell)))
-			)
+			# Field cells are solid, so the walk ends at the nearest open ground; a target that
+			# cannot be reached would leave the farmer "moving" for ever and halt production.
+			var spot: Vector2 = navigation.get_nearest_walkable_world(grid.cell_to_world(grid.clamp_cell(cell)))
+			population_manager.start_walking_task(villager_id, VillagerTask.move(villager_id, spot))
 
 
 ## Quarry workers each take their own spot on the rock face around the quarry and
