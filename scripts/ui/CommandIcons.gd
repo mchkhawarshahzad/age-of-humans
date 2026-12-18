@@ -80,6 +80,31 @@ static func make(id: String) -> Texture2D:
 			_poly(image, [Vector2(19, 15), Vector2(45, 15), Vector2(45, 33), Vector2(32, 49), Vector2(19, 33)], Color("#2b2118"))
 			_seg(image, Vector2(32, 18), Vector2(32, 42), 4.0, GOLD)
 			_seg(image, Vector2(23, 26), Vector2(41, 26), 4.0, GOLD)
+		"book":
+			_rect(image, 10, 12, 44, 40, Color("#7a4a2a"))
+			_rect(image, 14, 16, 17, 32, Color("#e8d9b0"))
+			_rect(image, 33, 16, 17, 32, Color("#e8d9b0"))
+			_rect(image, 31, 12, 2, 40, DARK)
+			for i: int in range(4):
+				_rect(image, 17, 21 + i * 7, 11, 2, Color("#8a7a5a"))
+				_rect(image, 36, 21 + i * 7, 11, 2, Color("#8a7a5a"))
+		"coins":
+			_disc(image, Vector2(26, 38), 17.0, Color("#b8861f"))
+			_disc(image, Vector2(26, 36), 14.0, GOLD)
+			_disc(image, Vector2(40, 24), 15.0, Color("#b8861f"))
+			_disc(image, Vector2(40, 22), 12.0, Color("#f0cf6a"))
+		"help":
+			_disc(image, Vector2(32, 32), 24.0, GOLD)
+			_disc(image, Vector2(32, 32), 20.0, DARK)
+			_seg(image, Vector2(25, 24), Vector2(32, 18), 4.0, GOLD)
+			_seg(image, Vector2(32, 18), Vector2(39, 25), 4.0, GOLD)
+			_seg(image, Vector2(39, 25), Vector2(32, 34), 4.0, GOLD)
+			_seg(image, Vector2(32, 34), Vector2(32, 38), 4.0, GOLD)
+			_disc(image, Vector2(32, 46), 3.0, GOLD)
+		"eye":
+			_poly(image, [Vector2(4, 32), Vector2(32, 14), Vector2(60, 32), Vector2(32, 50)], GOLD)
+			_disc(image, Vector2(32, 32), 12.0, DARK)
+			_disc(image, Vector2(32, 32), 6.0, GOLD)
 		"build_menu":
 			for gx: int in range(2):
 				for gy: int in range(2):

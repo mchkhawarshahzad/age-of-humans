@@ -59,10 +59,10 @@ var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
-const TOP_H: float = 52.0
-const BOTTOM_H: float = 176.0
+const TOP_H: float = 56.0
+const BOTTOM_H: float = 192.0
 const LEFT_W: float = 236.0
-const BUILD_W: float = 500.0
+const BUILD_W: float = 470.0
 ## Days of resource history behind the per-day change shown in the top bar.
 const RATE_WINDOW_DAYS: int = 3
 const SECTION_GAP: int = 8
@@ -144,6 +144,18 @@ var active_build_tab: String = BuildCategories.DEFAULT_TAB
 var top_rates: Dictionary = {}
 var rank_label: Label = null
 var top_logo: Control = null
+var info_row_main: Control = null
+var active_building_id: String = ""
+var build_preview: Control = null
+var _bp_icon: TextureRect = null
+var _bp_name: Label = null
+var _bp_desc: Label = null
+var _bp_costs: HBoxContainer = null
+var _bp_hint: Label = null
+var _bp_button: Button = null
+var _preview_id: String = ""
+var _hover_id: String = ""
+var side_buttons: Dictionary = {}
 var top_title: Control = null
 var top_rank_cell: Control = null
 var settlement_rank: SettlementRank = null
@@ -252,7 +264,7 @@ func _build_ui() -> void:
 	top_row_resources.name = "ResourceRow"
 	top_row_resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row_resources.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_row_resources.add_theme_constant_override("separation", 8)
+	top_row_resources.add_theme_constant_override("separation", 6)
 	top_row.add_child(top_row_resources)
 	for key: String in ICON_KEYS_ORDER:
 		var label := Label.new()
@@ -286,6 +298,7 @@ func _build_ui() -> void:
 		var icon := ResourceIcon.new(key)
 		icon.name = "TopIcon_" + key
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.custom_minimum_size = Vector2(26, 26)
 		top_icons[key] = icon
 		cell.add_child(icon)
 		var column := VBoxContainer.new()
@@ -296,7 +309,7 @@ func _build_ui() -> void:
 		column.add_child(label)
 		column.add_child(rate)
 		cell.add_child(column)
-		top_row_resources.add_child(cell)
+		top_row_resources.add_child(_slot_around(cell))
 
 	# Settlement rank (the game's progression: hamlet, village, town, city).
 	top_row.add_child(_top_divider())
@@ -322,7 +335,7 @@ func _build_ui() -> void:
 	rank_label.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	rank_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	rank_cell.add_child(rank_label)
-	top_row.add_child(rank_cell)
+	top_row.add_child(_slot_around(rank_cell))
 	top_row.add_child(_top_divider())
 
 	# Game speed (pause, normal, fast, faster), the bell and the settings menu.
@@ -338,7 +351,7 @@ func _build_ui() -> void:
 	]
 	for entry: Array in speeds:
 		var speed_value: float = float(entry[0])
-		var speed_button := _make_icon_button(String(entry[3]), theme, true, 34)
+		var speed_button := _make_icon_button(String(entry[3]), theme, true, 38)
 		speed_button.name = "Speed_%d" % int(speed_value)
 		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
 		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
@@ -366,10 +379,30 @@ func _build_ui() -> void:
 	bottom_bar.add_child(bottom_row)
 
 	# Left section: play speed over the minimap.
-	minimap_panel = _section_panel("MinimapPanel", Vector2(LEFT_W, 0))
+	minimap_panel = _section_panel("MinimapPanel", Vector2(LEFT_W + 44.0, 0))
 	var left_column := VBoxContainer.new()
 	left_column.add_theme_constant_override("separation", 6)
-	minimap_panel.add_child(left_column)
+	var panel_row := HBoxContainer.new()
+	panel_row.add_theme_constant_override("separation", 6)
+	minimap_panel.add_child(panel_row)
+	left_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_row.add_child(left_column)
+	# Vertical strip of panel shortcuts beside the map: research, trade, help, 2D/3D view.
+	var side_column := VBoxContainer.new()
+	side_column.name = "SideButtons"
+	side_column.add_theme_constant_override("separation", 4)
+	panel_row.add_child(side_column)
+	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["help", "help", "Help"], ["view", "eye", "Switch between the 2D and 3D view [F3]"]]:
+		var side_button: Button = _make_icon_button(String(entry[1]), theme, false, 36)
+		side_button.name = "Side_" + String(entry[0])
+		side_button.custom_minimum_size = Vector2(36, 36)
+		side_button.tooltip_text = localization.translate("hud.side." + String(entry[0]), String(entry[2]))
+		side_buttons[String(entry[0])] = side_button
+		side_column.add_child(side_button)
+	side_buttons["research"].pressed.connect(func() -> void: EventBus.command_toggle_research.emit())
+	side_buttons["trade"].pressed.connect(func() -> void: EventBus.command_toggle_trade.emit())
+	side_buttons["help"].pressed.connect(func() -> void: EventBus.command_toggle_help.emit())
+	side_buttons["view"].pressed.connect(func() -> void: EventBus.command_toggle_3d.emit())
 
 	# Selected-unit info: big portrait plus the detail rows (they scroll rather
 	# than growing the bar on short windows).
@@ -380,8 +413,10 @@ func _build_ui() -> void:
 	info_panel.add_theme_stylebox_override("panel", ThemeFactory.panel_style())
 	info_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var info_row := HBoxContainer.new()
+	info_row_main = info_row
 	info_row.add_theme_constant_override("separation", 8)
 	info_panel.add_child(info_row)
+	_build_preview_panel(theme)
 	portrait = PortraitView.new()
 	portrait.custom_minimum_size = Vector2(84, 84)
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -489,24 +524,24 @@ func _build_ui() -> void:
 	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	title_row.add_child(build_title)
-	var build_body := HBoxContainer.new()
+	var build_body := VBoxContainer.new()
 	build_body.name = "BuildBody"
 	build_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	build_body.add_theme_constant_override("separation", 8)
+	build_body.add_theme_constant_override("separation", 4)
 	build_area.add_child(build_body)
 	var tab_row := GridContainer.new()
 	tab_row.name = "BuildTabs"
-	tab_row.columns = 3
+	tab_row.columns = 6
 	tab_row.add_theme_constant_override("h_separation", 3)
 	tab_row.add_theme_constant_override("v_separation", 3)
 	build_body.add_child(tab_row)
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(64, 60)
+		tab_button.custom_minimum_size = Vector2(66, 56)
 		tab_button.add_theme_font_size_override("font_size", 11)
 		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
-		tab_button.add_theme_constant_override("icon_max_width", 30)
+		tab_button.add_theme_constant_override("icon_max_width", 34)
 		tab_button.add_theme_constant_override("h_separation", 0)
 		tab_button.add_theme_constant_override("outline_size", 0)
 		var tab_art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % String(tab[3]))
@@ -537,7 +572,7 @@ func _build_ui() -> void:
 	build_scroll.name = "BuildMenuScroll"
 	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	build_scroll.custom_minimum_size = Vector2(0, 80)
+	build_scroll.custom_minimum_size = Vector2(0, 72)
 	build_scroll.add_child(build_menu)
 	build_column.add_child(build_scroll)
 
@@ -1057,6 +1092,24 @@ func _fit_top_bar() -> void:
 	top_rank_cell.visible = wide
 
 
+## A recessed, gold-edged slot around one top-bar readout (resource, population, rank).
+func _slot_around(content: Control) -> PanelContainer:
+	var slot := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#140d07")
+	style.border_color = Color("#6a5224")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 7.0
+	style.content_margin_right = 9.0
+	style.content_margin_top = 1.0
+	style.content_margin_bottom = 1.0
+	slot.add_theme_stylebox_override("panel", style)
+	slot.mouse_filter = Control.MOUSE_FILTER_PASS
+	slot.add_child(content)
+	return slot
+
+
 func _top_divider() -> VSeparator:
 	var divider := VSeparator.new()
 	divider.add_theme_constant_override("separation", 6)
@@ -1097,7 +1150,7 @@ func _populate_build_menu() -> void:
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button("", theme, true)
 		button.name = "Build_" + definition.id
-		button.custom_minimum_size = Vector2(76, 86)
+		button.custom_minimum_size = Vector2(76, 70)
 		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(
 			"res://assets/buildings/%s.png" % definition.id
@@ -1135,10 +1188,113 @@ func _populate_build_menu() -> void:
 		button.add_child(costs)
 		_build_costs[definition.id] = entries
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
+		button.mouse_entered.connect(func() -> void:
+			_hover_id = definition.id
+			_refresh_build_preview())
+		button.mouse_exited.connect(func() -> void:
+			if _hover_id == definition.id:
+				_hover_id = ""
+				_refresh_build_preview())
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
 	_refresh_build_affordability()
 	set_build_tab(active_build_tab)
+
+
+## Centre panel while a building is chosen or hovered in the construction list: preview art,
+## name, what it does, its cost and a Build button (the mockup's "House ... Build" card).
+func _build_preview_panel(theme: Theme) -> void:
+	build_preview = HBoxContainer.new()
+	build_preview.name = "BuildPreview"
+	build_preview.visible = false
+	build_preview.add_theme_constant_override("separation", 12)
+	info_panel.add_child(build_preview)
+	var frame := PanelContainer.new()
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color("#120c07")
+	frame_style.border_color = ThemeFactory.BORDER
+	frame_style.set_border_width_all(2)
+	frame_style.set_content_margin_all(4)
+	frame.add_theme_stylebox_override("panel", frame_style)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	build_preview.add_child(frame)
+	_bp_icon = TextureRect.new()
+	_bp_icon.custom_minimum_size = Vector2(112, 112)
+	_bp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame.add_child(_bp_icon)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 5)
+	build_preview.add_child(column)
+	_bp_name = Label.new()
+	_bp_name.add_theme_font_size_override("font_size", 20)
+	_bp_name.add_theme_font_override("font", ThemeFactory.serif_font())
+	_bp_name.add_theme_color_override("font_color", ThemeFactory.INK)
+	column.add_child(_bp_name)
+	_bp_desc = Label.new()
+	_bp_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bp_desc.add_theme_font_size_override("font_size", 12)
+	_bp_desc.add_theme_color_override("font_color", Color("#cfc2a0"))
+	column.add_child(_bp_desc)
+	_bp_costs = HBoxContainer.new()
+	_bp_costs.add_theme_constant_override("separation", 5)
+	column.add_child(_bp_costs)
+	_bp_hint = Label.new()
+	_bp_hint.add_theme_font_size_override("font_size", 11)
+	_bp_hint.add_theme_color_override("font_color", Color("#9d927a"))
+	_bp_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_bp_hint)
+	_bp_button = _make_button("Build", theme, false)
+	_bp_button.name = "PreviewBuildButton"
+	_bp_button.add_theme_font_size_override("font_size", 16)
+	_bp_button.add_theme_font_override("font", ThemeFactory.serif_font())
+	_bp_button.custom_minimum_size = Vector2(110, 40)
+	_bp_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bp_button.pressed.connect(func() -> void:
+		if not _preview_id.is_empty() and _preview_id != active_building_id:
+			EventBus.command_build_selected.emit(_preview_id))
+	build_preview.add_child(_bp_button)
+
+
+func _refresh_build_preview() -> void:
+	if build_preview == null:
+		return
+	var shown: String = active_building_id if not active_building_id.is_empty() else _hover_id
+	_preview_id = shown
+	var definition: BuildingDefinition = building_manager.get_definition(shown) if not shown.is_empty() else null
+	build_preview.visible = definition != null
+	info_row_main.visible = definition == null
+	if definition == null:
+		return
+	var art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % definition.id)
+	if art == null:
+		art = BuildingIcons.make(definition.id)
+	_bp_icon.texture = art
+	_bp_name.text = localization.translate("building." + definition.id, definition.display_name)
+	_bp_desc.text = definition.description
+	for child: Node in _bp_costs.get_children():
+		_bp_costs.remove_child(child)
+		child.queue_free()
+	var cost_title := Label.new()
+	cost_title.text = localization.translate("hud.build.cost", "Cost:")
+	cost_title.add_theme_font_size_override("font_size", 13)
+	_bp_costs.add_child(cost_title)
+	for resource_id: Variant in definition.costs.keys():
+		var tiny := ResourceIcon.new(String(resource_id))
+		tiny.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_bp_costs.add_child(tiny)
+		var amount := Label.new()
+		amount.text = str(int(definition.costs[resource_id]))
+		amount.add_theme_font_size_override("font_size", 14)
+		var enough: bool = resource_manager == null or resource_manager.get_quantity(String(resource_id)) >= int(definition.costs[resource_id])
+		amount.add_theme_color_override("font_color", ThemeFactory.INK if enough else Color("#e0705c"))
+		_bp_costs.add_child(amount)
+	var placing: bool = shown == active_building_id
+	_bp_hint.text = localization.translate("hud.build.placing_hint", "Click the map to place · R rotates · right-click cancels") if placing else ""
+	_bp_hint.visible = placing
+	_bp_button.visible = not placing
 
 
 func _compact(amount: int) -> String:
@@ -1169,6 +1325,8 @@ func _refresh_build_affordability() -> void:
 func set_build_tab(tab_id: String) -> void:
 	if not build_tab_buttons.has(tab_id):
 		return
+	_hover_id = ""
+	_refresh_build_preview()
 	active_build_tab = tab_id
 	var visible_count: int = 0
 	for id: Variant in build_buttons.keys():
@@ -2651,6 +2809,7 @@ func _notification_color(kind: int) -> Color:
 func _on_inventory_changed(_snapshot: Variant) -> void:
 	_update_top_bar()
 	_refresh_build_affordability()
+	_refresh_build_preview()
 
 
 func _on_resource_gained(resource_id: String, amount: int, _reason: String) -> void:
@@ -2773,6 +2932,8 @@ func _on_build_selected_command(definition_id: String) -> void:
 
 
 func set_active_building(definition_id: String) -> void:
+	active_building_id = definition_id
+	_refresh_build_preview()
 	for value: Variant in build_buttons.keys():
 		var button: Button = build_buttons[value] as Button
 		if button != null:
