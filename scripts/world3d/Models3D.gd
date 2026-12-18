@@ -396,7 +396,8 @@ void fragment() {
 	vec3 b = -(dp2perp * duv1.y + dp1perp * duv2.y);
 	float invmax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
 	NORMAL = normalize(mat3(t * invmax, b * invmax, NORMAL) * n);
-	ALBEDO = tex * COLOR.rgb;
+	// the baked atlas reads dark under the game's filmic grading; lift it to match the terrain
+	ALBEDO = min(tex * COLOR.rgb * 1.45, vec3(1.0));
 	vec4 p = surface_params[id];
 	ROUGHNESS = p.x;
 	METALLIC = p.y;

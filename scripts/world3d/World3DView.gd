@@ -329,7 +329,7 @@ func _build_environment() -> void:
 	env.background_color = Color("#a9c3d6")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#d6cdb2")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.7
 	# Filmic grading: soft highlights, slightly muted colours, gentle bloom.
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
