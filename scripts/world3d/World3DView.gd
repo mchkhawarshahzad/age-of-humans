@@ -987,6 +987,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
 	holder.position = Vector3(center.x * S, 0.0, center.y * S)
 	holder.add_child(model)
+	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id))
 	if instance.state != GameEnums.BuildingState.COMPLETE:
 		var progress: float = clampf(instance.progress, 0.05, 1.0)
 		model.scale = Vector3(1.0, progress, 1.0)

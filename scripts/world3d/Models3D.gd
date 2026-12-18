@@ -404,6 +404,33 @@ static func farm_crops() -> Dictionary:
 	return {"root": root, "rows": rows}
 
 
+## Wall material of a building: 0 limestone, 1 sandstone, 2 lime-washed plaster, 3 pale grey stone;
+## `level` is the upgrade tier (higher tiers are cleaner, brighter masonry).
+static func set_wall_style(node: Node, style: int, level: int = 1) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("wall_style", float(style))
+		(node as MeshInstance3D).set_instance_shader_parameter("wall_level", float(level))
+	for child: Node in node.get_children():
+		set_wall_style(child, style, level)
+
+
+## Architectural style per building category (and a few individual buildings).
+static func wall_style_for(definition_id: String, category: String) -> int:
+	match definition_id:
+		"keep", "tower", "gate", "wall":
+			return 3 if definition_id != "keep" else 0
+		"chapel":
+			return 0
+		"barracks":
+			return 3
+	match category:
+		"housing", "civic":
+			return 2 if category == "housing" else 0
+		"agriculture", "storage", "commerce":
+			return 1
+	return 0
+
+
 ## Dissolves (1) or restores (0) the tiled roof of an authored building.
 static func set_roof_open(node: Node, amount: float) -> void:
 	if node is MeshInstance3D:
@@ -490,6 +517,9 @@ instance uniform vec3 team_tint : source_color = vec3(1.0);
 instance uniform vec3 cloth_tint : source_color = vec3(1.0);
 instance uniform float cloth_strength = 0.0;
 instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
+// 0 limestone, 1 sandstone, 2 lime-washed plaster, 3 pale grey stone; level = upgrade tier (1..3)
+instance uniform float wall_style = 0.0;
+instance uniform float wall_level = 1.0;
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
@@ -526,6 +556,23 @@ void fragment() {
 		// cloth takes the player's colour but keeps its own light and dark (tunic vs trousers)
 		float lum = dot(base, vec3(0.3, 0.59, 0.11));
 		base = mix(base, min(vec3(lum) * cloth_tint * 1.7, vec3(1.0)), cloth_strength);
+	}
+	float vl = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11));
+	bool is_wall = id == 4 || (id == 2 && vl > 0.08) || (id == 0 && vl > 0.15);
+	if (is_wall) {
+		// walls read as real masonry: limestone, sandstone or lime wash instead of dark blocks
+		vec3 stone_col = vec3(0.86, 0.82, 0.72);
+		if (wall_style > 2.5) {
+			stone_col = vec3(0.76, 0.76, 0.73);
+		} else if (wall_style > 1.5) {
+			stone_col = vec3(0.93, 0.91, 0.85);
+		} else if (wall_style > 0.5) {
+			stone_col = vec3(0.86, 0.72, 0.52);
+		}
+		float detail = clamp(dot(tex, vec3(0.3, 0.59, 0.11)) / 0.9, 0.55, 1.15);
+		float shade = mix(0.78, 1.0, clamp(vl / 0.3, 0.0, 1.0));
+		float tier = 0.93 + 0.05 * clamp(wall_level - 1.0, 0.0, 3.0);
+		base = mix(base, min(stone_col * detail * shade * tier, vec3(1.0)), 0.88);
 	}
 	ALBEDO = base * team_tint;
 	vec4 p = surface_params[id];
