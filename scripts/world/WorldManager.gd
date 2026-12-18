@@ -40,6 +40,16 @@ func setup(
 	return true
 
 
+## Climate zone per cell (BiomeMap), derived from the seed; never saved.
+var biomes: PackedByteArray = PackedByteArray()
+
+
+func get_biome(cell: Vector2i) -> int:
+	if not grid.is_inside(cell) or biomes.size() <= grid.index(cell):
+		return BiomeMap.TEMPERATE
+	return int(biomes[grid.index(cell)])
+
+
 ## One of MapTypes.IDS; picks the generation preset for the next generate().
 var map_type: String = "classic"
 
@@ -54,6 +64,7 @@ func generate(new_seed: int) -> bool:
 	terrain = result["terrain"]
 	trees = result["trees"]
 	stones = result["stones"]
+	biomes = BiomeMap.generate(grid.size, seed_value, terrain, GameEnums.Terrain.WATER, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
 	_apply_navigation_solids()
 	_refresh_views()
 	return true
@@ -112,7 +123,10 @@ func get_footprint_yield(origin: Vector2i, footprint: Vector2i, kind: String) ->
 			var definition: TerrainDefinition = _definition_at(Vector2i(origin.x + x, origin.y + y))
 			if definition == null:
 				continue
-			total += definition.mine_yield if kind == "mine" else definition.farm_yield
+			if kind == "mine":
+				total += definition.mine_yield
+			else:
+				total += definition.farm_yield * BiomeMap.farm_yield(get_biome(Vector2i(origin.x + x, origin.y + y)))
 			count += 1
 	return total / float(count) if count > 0 else 1.0
 
@@ -328,7 +342,7 @@ func decay_stumps(step: float, rng: RandomNumberGenerator, lifetime: float = 30.
 func _refresh_views() -> void:
 	if view == null:
 		return
-	view.render_terrain3d(terrain, seed_value)
+	view.render_terrain3d(terrain, seed_value, biomes)
 	view.terrain_manager.render(terrain, seed_value)
 	view.render_resources(trees, stones)
 

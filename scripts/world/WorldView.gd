@@ -80,9 +80,9 @@ func set_season_tint(tint: Color) -> void:
 		resource_node_view.set_season_tint(tint)
 
 
-func render_terrain3d(terrain: PackedByteArray, seed_value: int) -> void:
+func render_terrain3d(terrain: PackedByteArray, seed_value: int, biomes: PackedByteArray = PackedByteArray()) -> void:
 	if view3d != null:
-		view3d.set_terrain(terrain, seed_value)
+		view3d.set_terrain(terrain, seed_value, biomes)
 
 
 func render_resources(trees: Dictionary, stones: Dictionary) -> void:

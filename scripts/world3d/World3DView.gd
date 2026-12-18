@@ -71,6 +71,7 @@ var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
 var _renderer: TerrainRenderer = null
+var _biomes: PackedByteArray = PackedByteArray()
 var _dirty_masks: bool = false
 var _decor_root: Node3D = null
 var _ambient: AmbientLife = null
@@ -175,9 +176,10 @@ func is_active() -> bool:
 
 # --- data feeds (called by WorldView even while hidden) ----------------------
 
-func set_terrain(terrain: PackedByteArray, seed_value: int) -> void:
-	if terrain == _terrain and seed_value == _terrain_seed:
+func set_terrain(terrain: PackedByteArray, seed_value: int, biomes: PackedByteArray = PackedByteArray()) -> void:
+	if terrain == _terrain and seed_value == _terrain_seed and biomes == _biomes:
 		return
+	_biomes = biomes
 	_terrain = terrain
 	_terrain_seed = seed_value
 	_dirty_terrain = true
@@ -507,9 +509,10 @@ func _rebuild_terrain() -> void:
 					if cx < 0 or cy < 0 or cx >= width or cy >= height:
 						continue
 					var base: Color = _ground_color_for(int(_terrain[grid.index(Vector2i(cx, cy))]))
-					sum.r += base.r
-					sum.g += base.g
-					sum.b += base.b
+					var climate: Color = BiomeMap.tint(_biome_at(cx, cy))
+					sum.r += base.r * climate.r
+					sum.g += base.g * climate.g
+					sum.b += base.b * climate.b
 					count += 1
 			var n: float = float(maxi(1, count))
 			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)
@@ -547,6 +550,24 @@ func _rebuild_masks() -> void:
 		if tree != null and not tree.is_depleted():
 			woods[tree.cell] = true
 	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble, woods)
+
+
+## Ground cover for a roll in 0..1: each climate has its own mix of plants.
+func _scenery_for(pick: float, biome: int) -> String:
+	match biome:
+		BiomeMap.STEPPE:
+			return "bush" if pick < 0.45 else ("pebbles" if pick < 0.8 else ("flowers2" if pick < 0.9 else "fern"))
+		BiomeMap.BOREAL:
+			return "fern" if pick < 0.45 else ("mushroom" if pick < 0.65 else ("pebbles" if pick < 0.85 else "bush"))
+		BiomeMap.LUSH:
+			return "flowers" if pick < 0.35 else ("flowers2" if pick < 0.6 else ("bush_flowers" if pick < 0.75 else ("fern" if pick < 0.92 else "bush")))
+	return "flowers" if pick < 0.3 else ("flowers2" if pick < 0.45 else ("bush" if pick < 0.6 else ("bush_flowers" if pick < 0.64 else ("fern" if pick < 0.88 else ("mushroom" if pick < 0.94 else "pebbles")))))
+
+
+func _biome_at(x: int, y: int) -> int:
+	if grid == null or _biomes.size() <= y * grid.size.x + x or x < 0 or y < 0 or x >= grid.size.x:
+		return BiomeMap.TEMPERATE
+	return int(_biomes[y * grid.size.x + x])
 
 
 ## Height of the drawn ground (3D units) under a 3D x/z position.
@@ -610,10 +631,10 @@ func _rebuild_decor() -> void:
 							(scenery["rock"] as Array[Transform3D]).append(Transform3D(rock_basis.scaled(Vector3(rock_scale, rock_scale * 0.8, rock_scale)), center + Vector3(cos(around) * reach, -0.08, sin(around) * reach)))
 					if roll < 0.22:
 						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 2.0)), center + jitter))
-						tuft_colors.append(Color(1.1, 1.1, 0.9) if kind == GameEnums.Terrain.FERTILE else Color.WHITE)
+						tuft_colors.append(Color(1.1, 1.1, 0.9) if kind == GameEnums.Terrain.FERTILE else BiomeMap.tint(_biome_at(x, y)).lerp(Color.WHITE, 0.15))
 					elif roll < 0.35:
 						var pick: float = _hash01(x, y, 53)
-						var scenery_kind: String = "flowers" if pick < 0.3 else ("flowers2" if pick < 0.45 else ("bush" if pick < 0.6 else ("bush_flowers" if pick < 0.64 else ("fern" if pick < 0.88 else ("mushroom" if pick < 0.94 else "pebbles")))))
+						var scenery_kind: String = _scenery_for(pick, _biome_at(x, y))
 						if not scenery.has(scenery_kind):
 							scenery[scenery_kind] = [] as Array[Transform3D]
 						var size_factor: float = 0.8 + _hash01(x, y, 59) * 0.5
@@ -887,10 +908,17 @@ func _tree_kind(cell: Vector2i) -> String:
 	var roll: float = _hash01(cell.x, cell.y, 43)
 	# Regional groves: pine woods, oak woods and mixed stands, as in Stronghold.
 	var region: float = sin(float(cell.x) * 0.07 + 0.8) * cos(float(cell.y) * 0.06 + sin(float(cell.x) * 0.03) * 2.0)
+	var biome: int = _biome_at(cell.x, cell.y)
 	if roll > 0.96:
 		return "dead"
 	if roll > 0.92:
 		return "twisted"
+	if biome == BiomeMap.BOREAL:
+		return "pine" if roll < 0.55 else ("pine2" if roll < 0.9 else "birch")
+	if biome == BiomeMap.STEPPE:
+		return "twisted" if roll < 0.35 else ("oak" if roll < 0.7 else "dead")
+	if biome == BiomeMap.LUSH:
+		return "oak2" if roll < 0.4 else ("oak" if roll < 0.75 else "birch")
 	if region > 0.2:
 		if roll < 0.4:
 			return "pine"
