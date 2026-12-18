@@ -62,3 +62,9 @@ lumber_camp, granary, market, keep, farm, quarry, iron_mine, gold_mine and barra
 `aoh_parts.py` (halls, roofs, windows, doors, crates, barrels, fences). `install_models.py` maps `lumber_camp` to the
 game id `woodcutter`. Bakery, smithy and the mines keep their chimney smoke (`Models3D.AUTHORED_SMOKE`). The mill, walls,
 gates and the animal/orchard/fishing/hunting buildings remain procedural.
+
+## Environment (`build_environment.py`)
+
+Generates `deposit_{stone,iron,gold}_{1,2,3}` (faceted rock clusters with iron-ore chunks or gold nuggets and veins)
+and `stump`. `Models3D.tinted_rock` uses them for iron/gold/stone deposit chunks (`granite` is the stone kind) and for
+felled-tree stumps; trees, bushes, grass and plain rocks stay on the licensed Quaternius nature pack.

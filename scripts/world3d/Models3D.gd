@@ -310,6 +310,15 @@ static func nature_mesh(id: String, target: float, by_width: bool = false) -> Me
 	return cached("nature_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
 
 
+## An authored model from res://assets/models/ (not the nature pack) baked into one
+## mesh like nature_mesh; null when the file is missing.
+static func authored_baked(id: String, target: float, by_width: bool = false) -> Mesh:
+	var path: String = "res://assets/models/%s.gltf" % id
+	if not ResourceLoader.exists(path):
+		return null
+	return cached("baked_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
+
+
 static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMesh:
 	var scene: Resource = load(path)
 	if not (scene is PackedScene):
@@ -531,6 +540,9 @@ static func scenery_mesh(kind: String) -> Mesh:
 		"reeds":
 			return nature_mesh("Grass_Common_Tall", 1.3)
 		"stump":
+			var authored_stump: Mesh = authored_baked("stump", 0.42)
+			if authored_stump != null:
+				return authored_stump
 			return cached("stump", func() -> ArrayMesh:
 				var st: SurfaceTool = LowPoly.begin()
 				LowPoly.cylinder(st, Vector3.ZERO, 0.3, 0.34, 9, Color("#6b4a2f"))
@@ -609,6 +621,11 @@ static func rock_mesh() -> Mesh:
 ## One of three boulder shapes in a deposit palette: "stone" keeps the natural
 ## grey, "dark" is a sombre grey host rock, "iron" is rust-red, "gold" glitters.
 static func tinted_rock(variant: int, kind: String, size: float = 1.7) -> Mesh:
+	if kind == "iron" or kind == "gold" or kind == "granite":
+		var authored_deposit: Mesh = authored_baked("deposit_%s_%d" % [kind, clampi(variant, 1, 3)], size, true)
+		if authored_deposit != null:
+			return authored_deposit
+		kind = "stone" if kind == "granite" else kind
 	var base: Mesh = nature_mesh("Rock_Medium_%d" % clampi(variant, 1, 3), size, true)
 	if base == null or kind == "stone":
 		return base if base != null else rock_mesh()

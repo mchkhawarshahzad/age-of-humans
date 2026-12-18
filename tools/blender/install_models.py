@@ -16,6 +16,8 @@ IDS = {
     "soldier": "soldier", "archer": "archer", "spearman": "spearman", "knight": "knight",
     "house_stone": "house_stone", "bakery": "bakery", "smithy": "smithy", "tavern": "tavern", "chapel": "chapel",
     "storage": "storage", "lumber_camp": "woodcutter", "granary": "granary", "market": "market", "keep": "keep",
+    "stump": "stump",
+    **{"deposit_%s_%d" % (k, n): "deposit_%s_%d" % (k, n) for k in ("stone", "iron", "gold") for n in (1, 2, 3)},
     "farm": "farm", "quarry": "quarry", "iron_mine": "iron_mine", "gold_mine": "gold_mine", "barracks": "barracks",
 }
 IDS.update(json.load(open("tools/blender/building_ids.json")) if os.path.exists("tools/blender/building_ids.json") else {})

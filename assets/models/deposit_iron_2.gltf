@@ -1,0 +1,163 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "deposit_iron_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_stone",
+   "normalTexture": {
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.949999988079071
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "deposit_iron_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/png",
+   "name": "aoh_stone_normal",
+   "uri": "aoh_tex/aoh_stone_normal.png"
+  },
+  {
+   "mimeType": "image/png",
+   "name": "aoh_stone_albedo",
+   "uri": "aoh_tex/aoh_stone_albedo.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 980,
+   "max": [
+    0.8589307069778442,
+    0.7860568165779114,
+    0.6408957242965698
+   ],
+   "min": [
+    -0.6616010665893555,
+    -0.15450818836688995,
+    -0.8485552072525024
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 980,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 980,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 980,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 1242,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 11760,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 11760,
+   "byteOffset": 11760,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 7840,
+   "byteOffset": 23520,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 7840,
+   "byteOffset": 31360,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2484,
+   "byteOffset": 39200,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 41684,
+   "uri": "deposit_iron_2.bin"
+  }
+ ]
+}

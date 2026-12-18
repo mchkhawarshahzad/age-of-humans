@@ -789,7 +789,7 @@ func _build_deposit_formations(cs: float) -> void:
 			var bridge_yaw := Basis(Vector3.UP, _hash01(cx, cy, 250 + step.x) * TAU)
 			_deposit_piece(batches, 1 + (cx + cy + step.x) % 3, host, Transform3D(bridge_yaw.scaled(Vector3(bw, bw * 0.9, bw)), mid))
 		# Ore: rusty or golden chunks heaped on and around the host rock.
-		var chunk_kind: String = "stone" if ore == "stone" else ore
+		var chunk_kind: String = "granite" if ore == "stone" else ore
 		var chunks: int = maxi(1, int(ceil(ratio * (4.0 if ore == "stone" else 9.0))))
 		for c: int in range(chunks):
 			var seed_c: int = 300 + c * 13
@@ -798,7 +798,7 @@ func _build_deposit_formations(cs: float) -> void:
 			var angle: float = _hash01(cx, cy, seed_c + 2) * TAU
 			var lift: float = 0.0 if ore == "stone" else 0.25 + 0.8 * _hash01(cx, cy, seed_c + 3) * (1.0 - ring * 0.5)
 			var chunk_basis := Basis(Vector3.UP, _hash01(cx, cy, seed_c + 4) * TAU).scaled(Vector3(size_c, size_c * (0.7 + 0.5 * _hash01(cx, cy, seed_c + 5)), size_c))
-			_deposit_piece(batches, 1 + c % 3, chunk_kind if ore != "stone" else "stone", Transform3D(chunk_basis, centre + Vector3(cos(angle) * ring * 0.95, lift, sin(angle) * ring * 0.95)))
+			_deposit_piece(batches, 1 + c % 3, chunk_kind, Transform3D(chunk_basis, centre + Vector3(cos(angle) * ring * 0.95, lift, sin(angle) * ring * 0.95)))
 		# Loose rubble scattered around the foot of the formation.
 		for r: int in range(6):
 			var seed_r: int = 400 + r * 7

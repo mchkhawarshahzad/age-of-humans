@@ -1956,6 +1956,12 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		var gl_b: AABB = _gl_bounds(gl_built["root"] as Node3D)
 		a.check(gl_b.size.y > 1.0 and gl_b.size.x < float(gl_cells.x) * 2.0 + 0.9 and gl_b.size.z < float(gl_cells.y) * 2.0 + 0.9, "authored %s fits its %s footprint (%s)" % [gl_id, str(gl_cells), str(gl_b.size)])
 		(gl_built["root"] as Node).free()
+	for gl_kind: String in ["granite", "iron", "gold"]:
+		for gl_variant: int in [1, 2, 3]:
+			var gl_rock: Mesh = Models3D.tinted_rock(gl_variant, gl_kind)
+			a.check(gl_rock != null and gl_rock.get_surface_count() >= 1, "authored %s deposit rock %d loads" % [gl_kind, gl_variant])
+			a.check(Models3D.authored_baked("deposit_%s_%d" % ["stone" if gl_kind == "granite" else gl_kind, gl_variant], 1.7, true) != null, "deposit_%s_%d is an installed model" % [gl_kind, gl_variant])
+	a.check(Models3D.scenery_mesh("stump") != null and Models3D.authored_baked("stump", 0.42) != null, "the authored tree stump loads")
 	for gl_smoking: String in ["bakery", "smithy", "iron_mine"]:
 		var gl_smoke_building: Dictionary = Models3D.build_building(gl_smoking, Vector2i(2, 2))
 		a.check(gl_smoke_building["smoke"] != null, "authored %s still gets chimney smoke" % gl_smoking)
