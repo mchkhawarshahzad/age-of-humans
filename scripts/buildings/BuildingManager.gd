@@ -253,6 +253,8 @@ var level_lookup: Callable = Callable()
 var health_per_level: float = 0.6
 ## Extra health fraction from technologies (set by the session).
 var health_bonus: float = 0.0
+## Research: extra storage capacity share (Better Storehouses).
+var storage_bonus: float = 0.0
 
 
 func level_of(definition_id: String) -> int:
@@ -310,7 +312,7 @@ func get_storage_capacity(group: String) -> int:
 		var definition: BuildingDefinition = get_definition(instance.definition_id)
 		if definition != null:
 			total += int(definition.storage_capacity.get(group, 0))
-	return total
+	return int(round(float(total) * (1.0 + storage_bonus)))
 
 
 func get_building_info(building_id: int) -> Dictionary:

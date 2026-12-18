@@ -17,7 +17,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
-	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6,
+	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
 }
 
 var camera: Camera3D = null
@@ -51,6 +51,7 @@ var hauling_system: HaulingSystem = null
 var workplace_system: WorkplaceSystem = null
 var building_manager: BuildingManager = null
 var territory: TerritorySystem = null
+var tech_tier: int = 0
 var _territory_mesh: MeshInstance3D = null
 var _territory_version: int = -1
 var _territory_color: int = -1
@@ -991,7 +992,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
 	holder.position = Vector3(center.x * S, 0.0, center.y * S)
 	holder.add_child(model)
-	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id))
+	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)
 	if instance.state != GameEnums.BuildingState.COMPLETE:
 		var progress: float = clampf(instance.progress, 0.05, 1.0)
 		model.scale = Vector3(1.0, progress, 1.0)
@@ -2159,3 +2160,18 @@ func _update_wind(delta: float) -> void:
 			base -= 0.15
 	_wind_smooth = lerpf(_wind_smooth, maxf(0.05, base), clampf(step * 0.8, 0.0, 1.0))
 	Models3D.set_wind(Vector2(cos(_wind_angle), sin(_wind_angle)), _wind_smooth)
+
+
+## Finished construction techs (masonry, lime mortar) make the walls of every building cleaner.
+func set_tech_tier(tier: int) -> void:
+	if tier == tech_tier:
+		return
+	tech_tier = tier
+	if building_manager == null:
+		return
+	for id: Variant in _building_nodes.keys():
+		var instance: BuildingInstance = building_manager.get_instance(int(id))
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id) if instance != null else null
+		var entry: Dictionary = _building_nodes[id]
+		if definition != null and entry.has("root"):
+			Models3D.set_wall_style(entry["root"] as Node3D, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)

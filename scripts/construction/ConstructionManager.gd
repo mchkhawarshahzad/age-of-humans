@@ -15,6 +15,9 @@ var workplace_system: WorkplaceSystem = null
 var _completion_guard: Dictionary = {}
 
 
+var research: ResearchSystem = null
+
+
 func reset() -> void:
 	_completion_guard.clear()
 
@@ -127,7 +130,7 @@ func on_simulation_tick(step: float) -> void:
 		if definition == null:
 			continue
 		var duration: float = maxf(0.1, definition.construction_time)
-		var delta: float = step * float(builders) * labour_multiplier * seasonal_speed / duration
+		var delta: float = step * float(builders) * labour_multiplier * seasonal_speed * (1.0 + (research.bonus("build_speed") if research != null else 0.0)) / duration
 		instance.progress = clampf(instance.progress + delta, 0.0, 1.0)
 		if instance.progress >= 1.0:
 			_completion_guard[instance.id] = true

@@ -1,8 +1,218 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "categories": [
+    "agriculture",
+    "woodworking",
+    "mining",
+    "military",
+    "construction",
+    "economy",
+    "naval"
+  ],
   "technologies": [
     {
+      "id": "crop_rotation",
+      "category": "agriculture",
+      "tier": 1,
+      "name": "Crop Rotation",
+      "description": "Farms and orchards yield 25% more wheat and apples.",
+      "cost": {
+        "wood": 30,
+        "gold": 50
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "wheat",
+          "apples"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "plough",
+      "category": "agriculture",
+      "tier": 1,
+      "name": "Iron-shod Plough",
+      "description": "Farmers work 20% faster.",
+      "cost": {
+        "wood": 50,
+        "stone": 20
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "work_speed",
+        "resources": [
+          "wheat"
+        ],
+        "value": 0.2
+      }
+    },
+    {
+      "id": "scythes",
+      "category": "agriculture",
+      "tier": 2,
+      "name": "Harvest Scythes",
+      "description": "Farms and orchards work 25% faster. Needs the Iron-shod Plough.",
+      "cost": {
+        "wood": 60,
+        "stone": 30,
+        "gold": 20
+      },
+      "days": 5,
+      "requires": [
+        "plough"
+      ],
+      "effect": {
+        "type": "work_speed",
+        "resources": [
+          "wheat",
+          "apples"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "irrigation",
+      "category": "agriculture",
+      "tier": 3,
+      "name": "Irrigation Channels",
+      "description": "Farms and orchards yield another 25% wheat and apples. Needs Crop Rotation.",
+      "cost": {
+        "wood": 60,
+        "stone": 70,
+        "gold": 40
+      },
+      "days": 6,
+      "requires": [
+        "crop_rotation"
+      ],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "wheat",
+          "apples"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "husbandry",
+      "category": "agriculture",
+      "tier": 2,
+      "name": "Animal Husbandry",
+      "description": "Pens, pastures, lodges and fishing huts yield 25% more meat and fish.",
+      "cost": {
+        "wood": 40,
+        "gold": 50
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "meat",
+          "fish"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "sharp_axes",
+      "category": "woodworking",
+      "tier": 1,
+      "name": "Sharpened Axes",
+      "description": "Woodcutters fell trees 25% faster.",
+      "cost": {
+        "wood": 40,
+        "stone": 15
+      },
+      "days": 3,
+      "requires": [],
+      "effect": {
+        "type": "work_speed",
+        "resources": [
+          "wood"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "two_man_saw",
+      "category": "woodworking",
+      "tier": 2,
+      "name": "Two-man Saw",
+      "description": "Each load of wood is 20% larger. Needs Sharpened Axes.",
+      "cost": {
+        "wood": 60,
+        "stone": 40
+      },
+      "days": 5,
+      "requires": [
+        "sharp_axes"
+      ],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "wood"
+        ],
+        "value": 0.2
+      }
+    },
+    {
+      "id": "forestry",
+      "category": "woodworking",
+      "tier": 3,
+      "name": "Forestry Lodges",
+      "description": "Woodcutters work another 30% faster. Needs the Two-man Saw.",
+      "cost": {
+        "wood": 80,
+        "stone": 50,
+        "gold": 40
+      },
+      "days": 6,
+      "requires": [
+        "two_man_saw"
+      ],
+      "effect": {
+        "type": "work_speed",
+        "resources": [
+          "wood"
+        ],
+        "value": 0.3
+      }
+    },
+    {
+      "id": "miner_picks",
+      "category": "mining",
+      "tier": 1,
+      "name": "Steel-tipped Picks",
+      "description": "Quarries and mines work 25% faster.",
+      "cost": {
+        "wood": 40,
+        "stone": 30
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "work_speed",
+        "resources": [
+          "stone",
+          "iron",
+          "gold"
+        ],
+        "value": 0.25
+      }
+    },
+    {
       "id": "iron_tools",
+      "category": "mining",
+      "tier": 1,
+      "name": "Iron Tools",
+      "description": "Mines and quarries yield 25% more stone, iron and gold.",
       "cost": {
         "wood": 40,
         "gold": 60
@@ -20,54 +230,56 @@
       }
     },
     {
-      "id": "crop_rotation",
+      "id": "quarry_wedges",
+      "category": "mining",
+      "tier": 2,
+      "name": "Quarry Wedges",
+      "description": "Stone is cut 30% faster. Needs Steel-tipped Picks.",
       "cost": {
-        "wood": 30,
-        "gold": 50
+        "wood": 50,
+        "stone": 60
       },
-      "days": 4,
-      "requires": [],
+      "days": 5,
+      "requires": [
+        "miner_picks"
+      ],
       "effect": {
-        "type": "yield",
+        "type": "work_speed",
         "resources": [
-          "wheat",
-          "apples"
+          "stone"
         ],
-        "value": 0.25
+        "value": 0.3
       }
     },
     {
-      "id": "husbandry",
+      "id": "deep_shafts",
+      "category": "mining",
+      "tier": 3,
+      "name": "Deep Shafts",
+      "description": "Iron and gold mines yield another 25%. Needs Iron Tools.",
       "cost": {
-        "wood": 40,
-        "gold": 50
+        "stone": 80,
+        "gold": 60
       },
-      "days": 4,
-      "requires": [],
+      "days": 7,
+      "requires": [
+        "iron_tools"
+      ],
       "effect": {
         "type": "yield",
         "resources": [
-          "meat",
-          "fish"
+          "iron",
+          "gold"
         ],
-        "value": 0.25
-      }
-    },
-    {
-      "id": "fortification",
-      "cost": {
-        "stone": 120,
-        "gold": 80
-      },
-      "days": 6,
-      "requires": [],
-      "effect": {
-        "type": "defense_health",
         "value": 0.25
       }
     },
     {
       "id": "archery",
+      "category": "military",
+      "tier": 1,
+      "name": "Archery",
+      "description": "Archers and towers deal 25% more damage.",
       "cost": {
         "wood": 80,
         "gold": 60
@@ -80,7 +292,62 @@
       }
     },
     {
+      "id": "padded_armor",
+      "category": "military",
+      "tier": 1,
+      "name": "Padded Armour",
+      "description": "Soldiers take 15% less damage.",
+      "cost": {
+        "wood": 60,
+        "iron": 20
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "soldier_armor",
+        "value": 0.15
+      }
+    },
+    {
+      "id": "drill",
+      "category": "military",
+      "tier": 1,
+      "name": "Barracks Drill",
+      "description": "Soldiers are trained 25% faster.",
+      "cost": {
+        "wood": 50,
+        "gold": 40
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "train_speed",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "fortification",
+      "category": "military",
+      "tier": 2,
+      "name": "Fortification",
+      "description": "Walls, gates and towers have 25% more health.",
+      "cost": {
+        "stone": 120,
+        "gold": 80
+      },
+      "days": 6,
+      "requires": [],
+      "effect": {
+        "type": "defense_health",
+        "value": 0.25
+      }
+    },
+    {
       "id": "steel_weapons",
+      "category": "military",
+      "tier": 2,
+      "name": "Steel Weapons",
+      "description": "Soldiers and villagers deal 25% more damage in melee. Needs Iron Tools.",
       "cost": {
         "iron": 40,
         "gold": 100
@@ -92,6 +359,234 @@
       "effect": {
         "type": "melee_damage",
         "value": 0.25
+      }
+    },
+    {
+      "id": "longbows",
+      "category": "military",
+      "tier": 2,
+      "name": "Yew Longbows",
+      "description": "Archers and towers deal another 25% damage. Needs Archery.",
+      "cost": {
+        "wood": 60,
+        "gold": 100
+      },
+      "days": 6,
+      "requires": [
+        "archery"
+      ],
+      "effect": {
+        "type": "ranged_damage",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "plate_armor",
+      "category": "military",
+      "tier": 3,
+      "name": "Plate Armour",
+      "description": "Soldiers take another 20% less damage. Needs Padded Armour and Steel Weapons.",
+      "cost": {
+        "iron": 60,
+        "gold": 80
+      },
+      "days": 7,
+      "requires": [
+        "padded_armor",
+        "steel_weapons"
+      ],
+      "effect": {
+        "type": "soldier_armor",
+        "value": 0.2
+      }
+    },
+    {
+      "id": "builders_guild",
+      "category": "construction",
+      "tier": 1,
+      "name": "Builders' Guild",
+      "description": "Buildings go up 25% faster.",
+      "cost": {
+        "wood": 60,
+        "stone": 30
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "build_speed",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "masonry",
+      "category": "construction",
+      "tier": 1,
+      "name": "Dressed Masonry",
+      "description": "Walls, gates and towers have 15% more health, and stonework looks cleaner.",
+      "cost": {
+        "stone": 100
+      },
+      "days": 5,
+      "requires": [],
+      "effect": {
+        "type": "defense_health",
+        "value": 0.15,
+        "visual": true
+      }
+    },
+    {
+      "id": "reinforced_gates",
+      "category": "construction",
+      "tier": 2,
+      "name": "Iron-bound Gates",
+      "description": "Defences have another 15% health. Needs Dressed Masonry.",
+      "cost": {
+        "wood": 60,
+        "iron": 25
+      },
+      "days": 5,
+      "requires": [
+        "masonry"
+      ],
+      "effect": {
+        "type": "defense_health",
+        "value": 0.15
+      }
+    },
+    {
+      "id": "lime_mortar",
+      "category": "construction",
+      "tier": 3,
+      "name": "Lime Mortar",
+      "description": "Buildings go up another 15% faster and walls turn to finer limestone. Needs the Builders' Guild.",
+      "cost": {
+        "stone": 100,
+        "gold": 50
+      },
+      "days": 6,
+      "requires": [
+        "builders_guild"
+      ],
+      "effect": {
+        "type": "build_speed",
+        "value": 0.15,
+        "visual": true
+      }
+    },
+    {
+      "id": "storehouses",
+      "category": "economy",
+      "tier": 1,
+      "name": "Better Storehouses",
+      "description": "Storehouses and granaries hold 25% more.",
+      "cost": {
+        "wood": 80,
+        "stone": 30
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "storage",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "trade_agreements",
+      "category": "economy",
+      "tier": 1,
+      "name": "Trade Agreements",
+      "description": "The market pays 15 points more of a lot's price when you sell goods.",
+      "cost": {
+        "gold": 60
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "trade_sell",
+        "value": 0.15
+      }
+    },
+    {
+      "id": "vaults",
+      "category": "economy",
+      "tier": 2,
+      "name": "Granary Vaults",
+      "description": "Storage holds another 35%. Needs Better Storehouses.",
+      "cost": {
+        "stone": 100,
+        "gold": 50
+      },
+      "days": 6,
+      "requires": [
+        "storehouses"
+      ],
+      "effect": {
+        "type": "storage",
+        "value": 0.35
+      }
+    },
+    {
+      "id": "merchant_guild",
+      "category": "economy",
+      "tier": 3,
+      "name": "Merchants' Guild",
+      "description": "All goods yield 10% more. Needs Better Storehouses and Trade Agreements.",
+      "cost": {
+        "gold": 120,
+        "stone": 60
+      },
+      "days": 8,
+      "requires": [
+        "storehouses",
+        "trade_agreements"
+      ],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "*"
+        ],
+        "value": 0.1
+      }
+    },
+    {
+      "id": "fishing_nets",
+      "category": "naval",
+      "tier": 1,
+      "name": "Woven Nets",
+      "description": "Fishing huts yield 25% more fish.",
+      "cost": {
+        "wood": 50
+      },
+      "days": 4,
+      "requires": [],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "fish"
+        ],
+        "value": 0.25
+      }
+    },
+    {
+      "id": "fishing_fleet",
+      "category": "naval",
+      "tier": 2,
+      "name": "Fishing Fleet",
+      "description": "Fishing huts work 30% faster. Needs Woven Nets.",
+      "cost": {
+        "wood": 80,
+        "gold": 50
+      },
+      "days": 6,
+      "requires": [
+        "fishing_nets"
+      ],
+      "effect": {
+        "type": "work_speed",
+        "resources": [
+          "fish"
+        ],
+        "value": 0.3
       }
     }
   ]

@@ -562,5 +562,27 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "A place of quiet and prayer. Raises popularity by 4 (up to 12 from taverns and chapels together)."
+  },
+  {
+    "id": "tech_center",
+    "display_name": "Technology Center",
+    "category": "civic",
+    "footprint": [
+      2,
+      3
+    ],
+    "allowed_terrain": [
+      "grass"
+    ],
+    "buildable": true,
+    "construction_time": 30.0,
+    "costs": {
+      "wood": 100,
+      "stone": 80
+    },
+    "description": "Scholars research new technologies here. Every technology needs a finished Technology Center. Open it with T.",
+    "housing_capacity": 0,
+    "required_workers": 0,
+    "visual_scene": ""
   }
 ]

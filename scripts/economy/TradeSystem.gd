@@ -8,6 +8,7 @@ var resource_manager: ResourceManager = null
 var building_manager: BuildingManager = null
 var lot_size: int = 10
 var sell_ratio: float = 0.5
+var research: ResearchSystem = null
 var prices: Dictionary = {"wood": 20, "stone": 30, "iron": 60, "food": 15, "bread": 30, "meat": 30}
 
 
@@ -32,7 +33,8 @@ func buy_price(resource_id: String) -> int:
 
 
 func sell_price(resource_id: String) -> int:
-	return maxi(1, int(floor(float(buy_price(resource_id)) * sell_ratio)))
+	var ratio: float = clampf(sell_ratio + (research.bonus("trade_sell") if research != null else 0.0), 0.1, 0.95)
+	return maxi(1, int(floor(float(buy_price(resource_id)) * ratio)))
 
 
 func buy(resource_id: String) -> Dictionary:

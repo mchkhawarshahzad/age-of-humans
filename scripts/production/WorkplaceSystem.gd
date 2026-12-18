@@ -465,6 +465,7 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 		current += (
 			active_seconds
 			* definition.work_rate
+			* (1.0 + (research.bonus("work_speed", definition.output_id) if research != null else 0.0))
 			* maxf(0.0, seasonal_rate)
 			* get_environment_rate(building_id, definition)
 			* worker_power

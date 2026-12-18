@@ -355,6 +355,10 @@ func _build_systems() -> void:
 	research_system = ResearchSystem.new()
 	research_system.setup(resource_manager)
 	workplace_system.research = research_system
+	woodcutting_system.research = research_system
+	construction_manager.research = research_system
+	trade_system.research = research_system
+	research_system.center_check = Callable(self, "has_technology_center")
 	military_system.research = research_system
 	defense_system.research = research_system
 	ending_system = EndingSystem.new()
@@ -700,6 +704,7 @@ func _on_simulation_tick(step: float) -> void:
 	defense_system.on_simulation_tick(step)
 	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
+	training_queue.speed = 1.0 + research_system.bonus("train_speed")
 	training_queue.on_simulation_tick(step)
 	rival_council.on_tick(step)
 	if fog.tick(step, _fog_sources):
@@ -1217,8 +1222,24 @@ func _on_research_command(tech_id: String) -> void:
 		EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
 
 
+## True while a finished Technology Center stands (research needs one).
+func has_technology_center() -> bool:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "tech_center" and instance.is_complete():
+			return true
+	return false
+
+
+## Storage and building looks follow the finished technologies.
+func _apply_research_extras() -> void:
+	building_manager.storage_bonus = research_system.bonus("storage")
+	if view3d != null:
+		view3d.set_tech_tier(research_system.visual_tier())
+
+
 func _on_research_completed(_tech_id: String) -> void:
 	_apply_defense_bonus()
+	_apply_research_extras()
 	EventBus.notify("Research complete!", GameEnums.NotificationKind.SUCCESS)
 
 
@@ -1739,6 +1760,7 @@ func restore_state(state: Dictionary) -> bool:
 	else:
 		research_system.reset()
 	building_manager.health_bonus = research_system.bonus("defense_health")
+	_apply_research_extras()
 	var defense_state: Variant = state.get("defense", {})
 	if typeof(defense_state) == TYPE_DICTIONARY:
 		defense_system.restore(defense_state)

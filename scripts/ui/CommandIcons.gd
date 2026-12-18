@@ -162,6 +162,20 @@ static func make(id: String) -> Texture2D:
 				_rect(image, cx, 28, 6, 24, Color("#efe4cc"))
 				_rect(image, cx + 4, 28, 2, 24, Color("#cdbd9c"))
 			_rect(image, 6, 52, 52, 6, Color("#cdbd9c"))
+		"tech_mining":
+			_seg(image, Vector2(14, 54), Vector2(46, 16), 5.0, Color("#8a5a2c"))
+			_poly(image, [Vector2(8, 22), Vector2(30, 6), Vector2(40, 12), Vector2(22, 24)], STEEL)
+			_poly(image, [Vector2(30, 6), Vector2(58, 18), Vector2(52, 26), Vector2(40, 12)], STEEL)
+			_seg(image, Vector2(12, 22), Vector2(56, 22), 3.0, STEEL)
+		"tech_anchor":
+			_seg(image, Vector2(32, 12), Vector2(32, 54), 5.0, GOLD)
+			_disc(image, Vector2(32, 12), 6.0, GOLD)
+			_disc(image, Vector2(32, 12), 2.5, DARK)
+			_seg(image, Vector2(20, 24), Vector2(44, 24), 4.0, GOLD)
+			_seg(image, Vector2(10, 40), Vector2(32, 56), 5.0, GOLD)
+			_seg(image, Vector2(54, 40), Vector2(32, 56), 5.0, GOLD)
+			_seg(image, Vector2(10, 40), Vector2(10, 32), 4.0, GOLD)
+			_seg(image, Vector2(54, 40), Vector2(54, 32), 4.0, GOLD)
 		"build_menu":
 			for gx: int in range(2):
 				for gy: int in range(2):

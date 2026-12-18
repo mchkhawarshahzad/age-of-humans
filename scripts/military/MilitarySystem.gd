@@ -630,6 +630,8 @@ func damage_villager(villager_id: int, amount: float) -> void:
 	var data: VillagerData = population_manager.get_villager_data(villager_id)
 	if data == null:
 		return
+	if research != null and data.profession_id == SOLDIER_PROFESSION:
+		amount *= 1.0 - clampf(research.bonus("soldier_armor"), 0.0, 0.7)
 	data.health = clampf(data.health - maxf(0.0, amount), 0.0, 100.0)
 	EventBus.villager_state_changed.emit(villager_id)
 	if data.health <= 0.0:

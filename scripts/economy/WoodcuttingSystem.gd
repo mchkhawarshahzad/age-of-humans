@@ -12,6 +12,7 @@ var config: ConfigRepository = null
 var gather_interval: float = 2.5
 var work_rate: float = 1.0
 var hauling: HaulingSystem = null
+var research: ResearchSystem = null
 const SEARCH_RADIUS: int = 24
 
 
@@ -46,7 +47,7 @@ func on_simulation_tick(step: float) -> void:
 		var data: VillagerData = population_manager.get_villager_data(task.villager_id)
 		if data == null or data.activity != GameEnums.Activity.GATHERING:
 			continue
-		task.work_accumulator += step * work_rate
+		task.work_accumulator += step * work_rate * (1.0 + (research.bonus("work_speed", "wood") if research != null else 0.0))
 		var cycles: int = 0
 		while task.work_accumulator >= gather_interval and cycles < 4:
 			task.work_accumulator -= gather_interval
@@ -63,7 +64,7 @@ func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 		return false
 	var base_yield: int = maxi(1, config.get_int("world.tree_yield", 5))
 	var seasonal_yield: int = maxi(
-		1, int(round(float(base_yield) * season_manager.get_modifier("wood_yield", 1.0)))
+		1, int(round(float(base_yield) * season_manager.get_modifier("wood_yield", 1.0) * (1.0 + (research.bonus("yield", "wood") if research != null else 0.0))))
 	)
 	var space: int = resource_manager.get_space("wood")
 	if space <= 0:

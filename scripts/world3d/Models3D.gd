@@ -1835,6 +1835,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			var kit_smoke := _smoke(width, depth, definition_id)
 			root.add_child(kit_smoke)
 			result["smoke"] = kit_smoke
+		if definition_id == "tech_center":
+			root.add_child(_tech_emblem(_top_of(root)))
 		result["root"] = root
 		return result
 	var st: SurfaceTool = LowPoly.begin()
@@ -1942,6 +1944,7 @@ const KIT_STYLES: Dictionary = {
 	"tavern": {"style": "plaster", "roof": "#8a4a30", "plaster": "#d9c39a"},
 	"chapel": {"style": "brick", "roof": "#5d6470", "plaster": "#d8d4c8"},
 	"barracks": {"style": "brick", "roof": "#5a4a44", "plaster": "#c8c0b0"},
+	"tech_center": {"style": "brick", "roof": "#4f6078", "plaster": "#e6dfcc"},
 }
 const KIT_PIECES: Dictionary = {
 	"plaster": {"straight": "Wall_Plaster_Straight", "door": "Wall_Plaster_Door_Round", "window": "Wall_Plaster_Window_Wide_Round", "corner": "Corner_Exterior_Wood"},
@@ -1997,6 +2000,41 @@ static func _kit_piece(root: Node3D, id: String, position: Vector3, yaw: float, 
 	piece.rotation.y = yaw
 	piece.scale = scale
 	root.add_child(piece)
+
+
+## Gold armillary sphere on a mast above the Technology Center: rings round a globe.
+static func _top_of(node: Node3D) -> float:
+	var top: float = 0.0
+	var stack: Array = [[node, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var entry: Array = stack.pop_back()
+		var n: Node = entry[0]
+		var t: Transform3D = entry[1]
+		if n is Node3D and n != node:
+			t = t * (n as Node3D).transform
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			top = maxf(top, (t * (n as MeshInstance3D).mesh.get_aabb()).end.y)
+		for child: Node in n.get_children():
+			stack.append([child, t])
+	return top
+
+
+static func _tech_emblem(top: float = 5.0) -> Node3D:
+	var st: SurfaceTool = LowPoly.begin()
+	var gold := Color("#d6aa3a")
+	LowPoly.cylinder(st, Vector3(0, top - 0.3, 0), 0.07, 1.3, 6, Color("#5b4a38"))
+	LowPoly.sphere(st, Vector3(0, top + 1.2, 0), 0.38, gold, Vector3.ONE, 5, 8)
+	for k: int in range(3):
+		var turn := Transform3D(Basis(Vector3.UP, float(k) * PI / 3.0) * Basis(Vector3.RIGHT, PI * 0.5 * float(k % 2)), Vector3(0, top + 1.2, 0))
+		for step: int in range(12):
+			var a: float = float(step) / 12.0 * TAU
+			var b: float = float(step + 1) / 12.0 * TAU
+			var p0: Vector3 = turn * Vector3(cos(a) * 0.62, 0.0, sin(a) * 0.62)
+			var p1: Vector3 = turn * Vector3(cos(b) * 0.62, 0.0, sin(b) * 0.62)
+			LowPoly.box(st, (p0 + p1) * 0.5, Vector3(0.05, 0.05, 0.05) + (p1 - p0).abs(), gold)
+	var emblem: Node3D = mesh_instance(LowPoly.finish(st))
+	emblem.name = "TechEmblem"
+	return emblem
 
 
 static func _kit_house(root: Node3D, definition_id: String, width: float, depth: float) -> bool:

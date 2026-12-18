@@ -6,7 +6,7 @@ extends SceneTree
 
 const IDS: Array[String] = [
 	"house", "house_stone", "tower", "bakery", "smithy", "tavern", "chapel", "storage", "woodcutter",
-	"granary", "market", "keep", "farm", "quarry", "iron_mine", "gold_mine", "barracks",
+	"granary", "market", "keep", "farm", "quarry", "iron_mine", "gold_mine", "barracks", "tech_center",
 ]
 const SIZE: int = 256
 const WIDE: Dictionary = {"market": 384}
@@ -55,6 +55,8 @@ func _process(_delta: float) -> bool:
 		quit()
 		return false
 	_node = Models3D.authored(IDS[_index])
+	if _node == null and IDS[_index] == "tech_center":
+		_node = Models3D.build_building("tech_center", Vector2i(2, 3))["root"] as Node3D
 	if _node == null:
 		push_error("missing model " + IDS[_index])
 		return false

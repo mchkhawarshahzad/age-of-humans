@@ -12,16 +12,22 @@ var technologies: Array[Dictionary] = []
 var completed: Dictionary = {}
 var current_id: String = ""
 var days_done: int = 0
+## Optional `() -> bool`: true while a finished Technology Center stands. Unset means no building is needed.
+var center_check: Callable = Callable()
+var categories: Array[String] = []
 
 
 func setup(resources: ResourceManager) -> void:
 	resource_manager = resources
 	technologies.clear()
+	categories.clear()
 	var file: FileAccess = FileAccess.open(DATA_PATH, FileAccess.READ)
 	if file != null:
 		var parsed: Variant = JSON.parse_string(file.get_as_text())
 		file.close()
 		if typeof(parsed) == TYPE_DICTIONARY:
+			for category: Variant in (parsed as Dictionary).get("categories", []):
+				categories.append(String(category))
 			for entry: Variant in (parsed as Dictionary).get("technologies", []):
 				if typeof(entry) == TYPE_DICTIONARY:
 					technologies.append(entry)
@@ -58,6 +64,8 @@ func can_start(id: String) -> Dictionary:
 		return {"ok": false, "reason": "Unknown technology."}
 	if is_done(id):
 		return {"ok": false, "reason": "Already researched."}
+	if center_check.is_valid() and not bool(center_check.call()):
+		return {"ok": false, "reason": "Build a Technology Center to research."}
 	if current_id != "":
 		return {"ok": false, "reason": "Another technology is being researched."}
 	if not is_unlocked(id):
@@ -102,10 +110,39 @@ func bonus(kind: String, resource_id: String = "") -> float:
 		var effect: Dictionary = get_tech(String(id)).get("effect", {})
 		if String(effect.get("type", "")) != kind:
 			continue
-		if kind == "yield" and not (effect.get("resources", []) as Array).has(resource_id):
+		var targets: Array = effect.get("resources", []) as Array
+		if not targets.is_empty() and not (targets.has("*") or targets.has(resource_id)):
 			continue
 		total += float(effect.get("value", 0.0))
 	return total
+
+
+## Technologies of one category in tier order.
+func in_category(category: String) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for entry: Dictionary in technologies:
+		if String(entry.get("category", "")) == category:
+			list.append(entry)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("tier", 1)) < int(b.get("tier", 1)))
+	return list
+
+
+## How many finished technologies change how buildings look (masonry, mortar...).
+func visual_tier() -> int:
+	var count: int = 0
+	for id: Variant in completed.keys():
+		if bool(get_tech(String(id)).get("effect", {}).get("visual", false)):
+			count += 1
+	return count
+
+
+func tier_progress(category: String) -> Vector2i:
+	var all: Array[Dictionary] = in_category(category)
+	var done: int = 0
+	for entry: Dictionary in all:
+		if is_done(String(entry["id"])):
+			done += 1
+	return Vector2i(done, all.size())
 
 
 func serialize() -> Dictionary:
