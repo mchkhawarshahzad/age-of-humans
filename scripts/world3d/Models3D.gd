@@ -1556,6 +1556,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 		var holder := Node3D.new()
 		holder.add_child(custom)
 		result["root"] = holder
+		if definition_id == "tower" and level > 1:
+			_upgrade_tower(holder, custom, width, depth, level)
 		if AUTHORED_SMOKE.has(definition_id):
 			var chimney_smoke := _smoke(width, depth, definition_id)
 			if AUTHORED_SMOKE[definition_id] != Vector3.INF:
@@ -2055,7 +2057,7 @@ static func _stone_for(level: int) -> Color:
 
 
 static func _trim_for(level: int) -> Color:
-	return [Color("#8f8a7e"), Color("#78838f"), Color("#d4b25a")][clampi(level, 1, 3) - 1]
+	return [Color("#8f8a7e"), Color("#78838f"), Color("#b8a064")][clampi(level, 1, 3) - 1]
 
 
 static func _tower(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
@@ -2076,6 +2078,39 @@ static func _tower(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
 		LowPoly.box(st, Vector3(0.35, 8.4, 0), Vector3(0.7, 0.4, 0.04), Color("#c9a13a"))
 	LowPoly.box(st, Vector3(0, 3.2, radius * 0.9), Vector3(0.22, 0.9, 0.12), Color("#1c1813"))
 	LowPoly.box(st, Vector3(0, 0.9, radius * 0.95), Vector3(0.9, 1.6, 0.12), Color("#4a3524"))
+
+
+## Upgraded watchtowers grow taller and gain stonework: level 2 a stone skirt,
+## iron-grey bands and corner turrets; level 3 gold trim, taller turrets and a banner.
+static func _upgrade_tower(holder: Node3D, model: Node3D, width: float, depth: float, level: int) -> void:
+	var lift: float = 1.0 + 0.16 * float(level - 1)
+	model.scale = Vector3(1.0 + 0.04 * float(level - 1), lift, 1.0 + 0.04 * float(level - 1))
+	var st: SurfaceTool = LowPoly.begin()
+	var stone: Color = _stone_for(level)
+	var trim: Color = _trim_for(level)
+	var half: float = minf(width, depth) * 0.5
+	var height: float = 6.95 * lift
+	# Stone skirt around the foot.
+	LowPoly.box(st, Vector3(0, 0.45, 0), Vector3(half * 2.3, 0.9, half * 2.3), stone.darkened(0.1))
+	LowPoly.box(st, Vector3(0, 0.95, 0), Vector3(half * 2.2, 0.16, half * 2.2), trim)
+	# Banding at mid height.
+	LowPoly.box(st, Vector3(0, height * 0.45, 0), Vector3(half * 1.72, 0.2, half * 1.72), trim)
+	# Corner turrets with crenellated caps.
+	var turret_height: float = 2.4 + 1.2 * float(level - 1)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var corner := Vector3(sx * half * 1.08, 0.0, sz * half * 1.08)
+			LowPoly.cylinder(st, corner, 0.42, turret_height, 8, stone)
+			LowPoly.cylinder(st, corner + Vector3(0, turret_height, 0), 0.5, 0.22, 8, trim)
+			for i: int in range(4):
+				var a: float = float(i) * TAU / 4.0 + PI * 0.25
+				LowPoly.box(st, corner + Vector3(cos(a) * 0.38, turret_height + 0.4, sin(a) * 0.38), Vector3(0.2, 0.3, 0.2), stone)
+	if level >= 3:
+		LowPoly.box(st, Vector3(0, height * 0.7, 0), Vector3(half * 1.62, 0.16, half * 1.62), Color("#d4b25a"))
+		LowPoly.cylinder(st, Vector3(0, height - 0.1, 0), 0.05, 2.2, 5, Color("#6b4a2e"))
+		LowPoly.box(st, Vector3(0.55, height + 1.7, 0), Vector3(1.0, 0.6, 0.05), Color("#b8322a"))
+		LowPoly.box(st, Vector3(0.55, height + 1.7, 0), Vector3(0.9, 0.1, 0.06), Color("#d4b25a"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
 
 
 static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: bool = false) -> void:
@@ -2105,13 +2140,35 @@ static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: boo
 
 
 static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
+	if level <= 1:
+		# Level 1: a timber palisade of sharpened logs.
+		var wood: Color = Color("#7a5a3a")
+		var logs: int = 4
+		for ix: int in range(logs):
+			for iz: int in range(2):
+				var x: float = (float(ix) + 0.5) / float(logs) - 0.5
+				var z: float = (float(iz) - 0.5) * 0.5
+				var tall: float = 2.5 + 0.25 * float((ix * 3 + iz * 2) % 3)
+				var origin := Vector3(x * w * 0.9, 0.0, z * d * 0.5)
+				LowPoly.cylinder(st, origin, 0.2, tall, 6, wood.darkened(0.06 * float((ix + iz) % 2)))
+				LowPoly.cone(st, origin + Vector3(0, tall, 0), 0.2, 0.5, 6, wood.lightened(0.1))
+		LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(w * 0.92, 0.16, d * 0.5), Color("#5a3d22"))
+		return
 	var stone: Color = _stone_for(level)
 	var trim: Color = _trim_for(level)
-	var height: float = 2.8 + 0.5 * float(level - 1)
-	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(w * 0.9, height, d * 0.9), stone)
-	LowPoly.box(st, Vector3(0, height + 0.15, 0), Vector3(w * 0.96, 0.25, d * 0.96), trim)
-	for sx: float in [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(sx * w * 0.32, height + 0.5, 0), Vector3(0.5, 0.5, d * 0.9), stone)
+	var height: float = 3.2 if level == 2 else 4.2
+	var thick: float = 0.9 if level == 2 else 1.0
+	LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(w * 0.96, 0.6, d * thick), stone.darkened(0.12))
+	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(w * 0.9, height, d * thick * 0.88), stone)
+	LowPoly.box(st, Vector3(0, height + 0.15, 0), Vector3(w * 0.98, 0.25, d * thick), trim if level == 2 else stone.lightened(0.15))
+	for sx: float in [-1.0, 0.0, 1.0] if level >= 3 else [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.34, height + 0.55, 0), Vector3(0.5, 0.55, d * thick * 0.95), stone)
+	if level >= 3:
+		# Fortified wall: buttresses with gilded caps and a stone course.
+		for sx: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.46, height * 0.55, 0), Vector3(0.5, height * 1.1, d * 1.04), stone.lightened(0.05))
+			LowPoly.box(st, Vector3(sx * w * 0.46, height * 1.12, 0), Vector3(0.62, 0.2, d * 1.1), Color("#d4b25a"))
+		LowPoly.box(st, Vector3(0, height * 0.55, 0), Vector3(w * 0.92, 0.14, d * (thick + 0.06)), stone.darkened(0.15))
 
 
 static func _smoke(w: float, d: float, id: String) -> Node3D:

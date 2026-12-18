@@ -1946,6 +1946,17 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var gl_tower_box: AABB = _gl_bounds(gl_tower["root"] as Node3D)
 	a.check(gl_tower_box.size.x < 4.6 and gl_tower_box.size.y > 4.0, "the authored tower fits its footprint")
 	gl_tower["root"].free()
+	var up_heights: Array[float] = []
+	var up_walls: Array[float] = []
+	for up_level: int in range(1, 4):
+		var up_tower: Dictionary = Models3D.build_building("tower", Vector2i(2, 2), up_level)
+		up_heights.append(_gl_bounds(up_tower["root"] as Node3D).size.y)
+		up_tower["root"].free()
+		var up_wall: Dictionary = Models3D.build_building("wall", Vector2i(1, 1), up_level)
+		up_walls.append(_gl_bounds(up_wall["root"] as Node3D).size.y)
+		up_wall["root"].free()
+	a.check(up_heights[1] > up_heights[0] and up_heights[2] > up_heights[1], "upgraded towers look taller and grander")
+	a.check(up_walls[1] > up_walls[0] and up_walls[2] > up_walls[1], "upgraded walls look taller and sturdier")
 	var gl_sizes: Dictionary = {"house_stone": Vector2i(2, 2), "bakery": Vector2i(2, 2), "smithy": Vector2i(2, 2), "tavern": Vector2i(2, 2),
 		"chapel": Vector2i(2, 2), "storage": Vector2i(2, 2), "woodcutter": Vector2i(2, 2), "granary": Vector2i(2, 2),
 		"market": Vector2i(3, 2), "keep": Vector2i(3, 3), "farm": Vector2i(3, 3), "quarry": Vector2i(2, 2),
