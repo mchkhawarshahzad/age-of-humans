@@ -938,8 +938,10 @@ func _rebuild_buildings() -> void:
 		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
 		if definition == null:
 			continue
-		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), 1 if instance.gate_open else 0]
+		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), 0]
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
+		if not entry.is_empty():
+			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
 		if not entry.is_empty() and String(entry["signature"]) == signature:
 			continue
 		var was_complete: bool = bool(entry.get("complete", false))
@@ -1009,6 +1011,9 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"root": holder,
 		"signature": signature,
 		"sails": built.get("sails", null),
+		"leaves": built.get("leaves", null),
+		"gate_t": 1.0 if instance.gate_open else 0.0,
+		"gate_target": 1.0 if instance.gate_open else 0.0,
 		"smoke": built.get("smoke", null),
 		"definition_id": instance.definition_id,
 		"complete": instance.state == GameEnums.BuildingState.COMPLETE,
@@ -1083,6 +1088,9 @@ func _update_birds(delta: float) -> void:
 	_bird_flock.update(delta, Vector3(_view_center.x * S, 0.0, _view_center.y * S))
 
 
+const GATE_SWING_SECONDS: float = 0.9
+
+
 func _animate_buildings() -> void:
 	for id: Variant in _building_nodes.keys():
 		var entry: Dictionary = _building_nodes[id]
@@ -1092,6 +1100,15 @@ func _animate_buildings() -> void:
 		var sails: Node3D = entry["sails"] as Node3D
 		if sails != null and working:
 			sails.rotation.z += get_process_delta_time() * 1.4
+		var leaves: Node3D = entry.get("leaves", null) as Node3D
+		if leaves != null:
+			var gate_now: float = float(entry["gate_t"])
+			var gate_goal: float = float(entry["gate_target"])
+			if not is_equal_approx(gate_now, gate_goal):
+				gate_now = move_toward(gate_now, gate_goal, get_process_delta_time() / GATE_SWING_SECONDS)
+				entry["gate_t"] = gate_now
+				# Ease in/out so the leaves start and stop gently.
+				Models3D.swing_gate_leaves(leaves, smoothstep(0.0, 1.0, gate_now))
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
 			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))

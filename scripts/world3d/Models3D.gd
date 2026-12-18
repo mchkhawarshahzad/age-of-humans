@@ -1777,6 +1777,10 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			boat.rotation.y = 0.5
 			root.add_child(boat)
 	if definition_id == "gate":
+		var leaves: Node3D = gate_leaves(width, depth, level)
+		swing_gate_leaves(leaves, 1.0 if open else 0.0)
+		root.add_child(leaves)
+		result["leaves"] = leaves
 		root.rotation.y = float(rotation % 4) * PI * 0.5
 	if ["bakery", "smithy", "mill", "quarry", "iron_mine", "gold_mine", "market"].has(definition_id):
 		var smoke := _smoke(width, depth, definition_id)
@@ -2274,20 +2278,7 @@ static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: boo
 					LowPoly.box(st, Vector3.ZERO, Vector3(0.18, 1.1, thick * 0.5), dark_wood, tilt)
 		LowPoly.box(st, Vector3(0, post_h + 0.1, 0), Vector3(span * 2.0, 0.5, thick * 0.9), dark_wood)
 		LowPoly.box(st, Vector3(0, post_h + 0.5, 0), Vector3(span * 2.05, 0.2, thick), timber.lightened(0.05))
-		var leaf_h: float = post_h - 0.7
-		var plank_color: Color = timber if level == 1 else timber.darkened(0.1)
-		if not open:
-			LowPoly.box(st, Vector3(0, leaf_h * 0.5, 0), Vector3(span * 1.7, leaf_h, 0.2), plank_color)
-			for i: int in range(5):
-				LowPoly.box(st, Vector3((float(i) - 2.0) * span * 0.36, leaf_h * 0.5, 0.0), Vector3(0.05, leaf_h, 0.24), dark_wood)
-			var bars: int = 2 if level == 1 else 4
-			for j: int in range(bars):
-				var y: float = leaf_h * (float(j) + 1.0) / float(bars + 1)
-				LowPoly.box(st, Vector3(0, y, 0), Vector3(span * 1.7, 0.14, 0.26), dark_wood if level == 1 else iron)
-		else:
-			for side: float in [-1.0, 1.0]:
-				LowPoly.box(st, Vector3(side * span * 0.8, leaf_h * 0.5, thick * 0.5 + span * 0.18), Vector3(0.18, leaf_h, span * 0.36), plank_color)
-			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span * 1.7, 0.06, thick), Color("#6f6556"))
+		LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span * 1.7, 0.06, thick), Color("#6f6556"))
 		return
 	# Levels 3 and 4: stone gatehouse with flanking towers.
 	var tower_h: float = 5.2 if level == 3 else 6.4
@@ -2308,20 +2299,64 @@ static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: boo
 			LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.45, 0), Vector3(tower_w * 1.06, 0.22, thick * 1.1), Color("#b8a064"))
 			LowPoly.box(st, Vector3(side * length * 0.38, tower_h + 1.9, 0), Vector3(0.05, 2.2, 0.05), dark_wood)
 			LowPoly.box(st, Vector3(side * length * 0.38 + 0.4, tower_h + 2.3, 0), Vector3(0.8, 0.55, 0.04), Color("#b8322a"))
-	var door_h: float = tower_h * 0.5
-	var door_color: Color = dark_wood if level == 3 else iron
-	if not open:
-		LowPoly.box(st, Vector3(0, door_h * 0.5, 0), Vector3(span * 0.95, door_h, 0.22), door_color)
-		LowPoly.box(st, Vector3(0, door_h * 0.5, 0.0), Vector3(0.1, door_h, 0.28), iron if level == 3 else Color("#b8a064"))
-		for j: int in range(3):
-			LowPoly.box(st, Vector3(0, door_h * (float(j) + 1.0) / 4.0, 0), Vector3(span * 0.95, 0.14, 0.28), iron if level == 3 else Color("#25282d"))
-		if level >= 4:
-			for j: int in range(5):
-				LowPoly.box(st, Vector3((float(j) - 2.0) * span * 0.2, door_h * 0.5, 0.15), Vector3(0.1, door_h * 0.96, 0.08), Color("#25282d"))
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
+
+
+## The two swinging leaves of a gate, as hinged pivots ("LeafL"/"LeafR"). Each pivot sits on its
+## hinge post; rotating it about Y swings the leaf outward (`swing_gate_leaves`).
+static func gate_leaves(w: float, d: float, level: int) -> Node3D:
+	var length: float = maxf(w, d)
+	var span: float = length * 0.5
+	var holder := Node3D.new()
+	holder.name = "GateLeaves"
+	var dark_wood := Color("#5a3d22")
+	var iron := Color("#3b3f46")
+	var timber := Color("#7a5a3a")
+	var hinge: float
+	var leaf_h: float
+	var colour: Color
+	var bar_colour: Color
+	var bars: int
+	if level <= 2:
+		hinge = span * 0.85
+		leaf_h = (3.6 if level == 1 else 4.2) - 0.7
+		colour = timber if level == 1 else timber.darkened(0.1)
+		bar_colour = dark_wood if level == 1 else iron
+		bars = 2 if level == 1 else 4
 	else:
-		for side: float in [-1.0, 1.0]:
-			LowPoly.box(st, Vector3(side * span * 0.46, door_h * 0.5, thick * 0.5 + span * 0.18), Vector3(0.2, door_h, span * 0.36), door_color)
-		LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
+		var tower_h: float = 5.2 if level == 3 else 6.4
+		hinge = span * 0.475
+		leaf_h = tower_h * 0.5
+		colour = dark_wood if level == 3 else iron
+		bar_colour = iron if level == 3 else Color("#25282d")
+		bars = 3
+	for side: float in [-1.0, 1.0]:
+		var st: SurfaceTool = LowPoly.begin()
+		var half: float = hinge * 0.5
+		var centre_x: float = -side * half
+		LowPoly.box(st, Vector3(centre_x, leaf_h * 0.5, 0), Vector3(hinge, leaf_h, 0.2), colour)
+		for i: int in range(3):
+			LowPoly.box(st, Vector3(centre_x + (float(i) - 1.0) * hinge * 0.3, leaf_h * 0.5, 0.0), Vector3(0.05, leaf_h, 0.24), dark_wood)
+		for j: int in range(bars):
+			var y: float = leaf_h * (float(j) + 1.0) / float(bars + 1)
+			LowPoly.box(st, Vector3(centre_x, y, 0), Vector3(hinge, 0.14, 0.26), bar_colour)
+		if level >= 4:
+			LowPoly.box(st, Vector3(centre_x, leaf_h * 0.5, 0.15), Vector3(0.1, leaf_h * 0.96, 0.08), Color("#b8a064"))
+		var pivot := Node3D.new()
+		pivot.name = "LeafL" if side < 0.0 else "LeafR"
+		pivot.position = Vector3(side * hinge, 0.0, 0.0)
+		pivot.set_meta("side", side)
+		pivot.add_child(mesh_instance(LowPoly.finish(st)))
+		holder.add_child(pivot)
+	return holder
+
+
+## Opens (1) or closes (0) the leaves made by `gate_leaves`.
+static func swing_gate_leaves(holder: Node3D, amount: float) -> void:
+	for child: Node in holder.get_children():
+		var pivot: Node3D = child as Node3D
+		if pivot != null:
+			pivot.rotation.y = float(pivot.get_meta("side", 1.0)) * clampf(amount, 0.0, 1.0) * PI * 0.5 * 0.94
 
 
 static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
