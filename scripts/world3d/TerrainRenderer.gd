@@ -8,11 +8,17 @@ extends Node3D
 
 const SUBDIVISIONS: int = 2
 const WATER_LEVEL: float = -0.14
+## Relief: rocky hills are gentle swells, mountains real massifs. The grid stays
+## flat for gameplay; this is only how high the ground is drawn.
+const HILL_HEIGHT: float = 0.5
+const MOUNTAIN_HEIGHT: float = 4.5
 const MASK_SCALE: int = 4
 const DETAIL_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
 
 const SHORE_GLSL: String = """
 uniform sampler2D shore_mask : filter_linear, repeat_disable;
+uniform sampler2D relief_map : filter_linear, repeat_disable;
+uniform float relief_scale = 4.5;
 uniform vec2 map_size = vec2(256.0, 256.0);
 float hash21(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -30,8 +36,14 @@ float shore_w(vec2 p) {
 	float warp = (vnoise(p * 0.45) - 0.5) * 0.34 + (vnoise(p * 1.3) - 0.5) * 0.16 + (vnoise(p * 3.1) - 0.5) * 0.05;
 	return m + warp * smoothstep(0.0, 0.18, m) * (1.0 - smoothstep(0.85, 1.0, m));
 }
+float relief_at(vec2 p) {
+	return textureLod(relief_map, p / map_size, 0.0).r;
+}
 float ground_h(vec2 p) {
-	return -0.62 * smoothstep(0.36, 0.64, shore_w(p));
+	float r = relief_at(p);
+	// Crags: noise roughens only the high ground, so open land stays smooth.
+	float crag = (vnoise(p * 0.8) - 0.5) * 1.1 * smoothstep(0.35, 0.8, r) + (vnoise(p * 2.3) - 0.5) * 0.3 * smoothstep(0.35, 0.8, r);
+	return r * relief_scale + crag - 0.62 * smoothstep(0.36, 0.64, shore_w(p));
 }
 """
 
@@ -64,6 +76,7 @@ void fragment() {
 	vec3 near_tex = texture(detail, p / near_size + vec2(0.37, 0.11)).rgb;
 	vec3 grain = clamp(mix(far_tex, near_tex, 0.5) * 2.0, 0.45, 1.55);
 	vec3 col = COLOR.rgb * mix(vec3(1.0), grain, strength);
+	float high = relief_at(p);
 	// Soil variation: broad patches of lush, parched and bare ground so open
 	// land never reads as one flat tint. Kept subtle and low-frequency.
 	float lush = vnoise(p * 0.07 + vec2(11.0, 4.0)) * 0.6 + vnoise(p * 0.19) * 0.4;
@@ -101,6 +114,11 @@ void fragment() {
 	snow_cover *= clamp(1.0 - canopy * 0.55 - yard * 0.5 - rubble * 0.4, 0.0, 1.0);
 	snow_cover *= 0.45 + 0.75 * vnoise(p * 2.2) + 0.25 * vnoise(p * 9.0);
 	col = mix(col, vec3(0.88, 0.92, 0.97) * (0.94 + 0.08 * vnoise(p * 17.0)), clamp(snow_cover, 0.0, 0.8));
+	// Bare rock on the high ground, thin snow on the very top in winter.
+	float rock_mix = smoothstep(0.3, 0.7, high);
+	vec3 rock = vec3(0.47, 0.45, 0.42) * (0.8 + 0.35 * vnoise(p * 3.0) + 0.2 * vnoise(p * 11.0));
+	col = mix(col, rock, rock_mix * 0.7);
+	col = mix(col, vec3(0.9, 0.93, 0.97), snow * smoothstep(0.6, 0.85, high) * 0.8);
 	// Drifting cloud shadows.
 	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
 	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
@@ -177,6 +195,9 @@ var _rims: Array[MeshInstance3D] = []
 var _ground_material: ShaderMaterial = null
 var _water_material: ShaderMaterial = null
 var _mask_texture: ImageTexture = null
+var _relief_texture: ImageTexture = null
+var _relief: PackedFloat32Array = PackedFloat32Array()
+var _relief_size: Vector2i = Vector2i.ZERO
 static var _ground_shader: Shader = null
 static var _water_shader: Shader = null
 
@@ -210,9 +231,70 @@ func _materials() -> void:
 	var map_size := Vector2(float(_grid_size.x), float(_grid_size.y)) * _cell
 	_ground_material.set_shader_parameter("map_size", map_size)
 	_water_material.set_shader_parameter("map_size", map_size)
+	_ground_material.set_shader_parameter("relief_scale", MOUNTAIN_HEIGHT)
+	_water_material.set_shader_parameter("relief_scale", MOUNTAIN_HEIGHT)
 	if _mask_texture != null:
 		_ground_material.set_shader_parameter("shore_mask", _mask_texture)
 		_water_material.set_shader_parameter("shore_mask", _mask_texture)
+	if _relief_texture != null:
+		_ground_material.set_shader_parameter("relief_map", _relief_texture)
+		_water_material.set_shader_parameter("relief_map", _relief_texture)
+
+
+## Builds the height map from the terrain: hills and mountains rise, everything
+## else stays at zero. Blurred and smoothly upscaled so slopes are gentle.
+func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int) -> void:
+	var w: int = _grid_size.x
+	var h: int = _grid_size.y
+	if w <= 0 or terrain.size() < w * h:
+		return
+	var heights := PackedFloat32Array()
+	heights.resize(w * h)
+	var hill_level: float = HILL_HEIGHT / MOUNTAIN_HEIGHT
+	for i: int in range(w * h):
+		var kind: int = int(terrain[i])
+		heights[i] = 1.0 if kind == mountain_value else (hill_level if kind == hills_value else 0.0)
+	for _pass: int in range(3):
+		heights = _blur(heights, w, h)
+	# Blurring thins narrow ridges; lift them back so ranges still read as peaks.
+	for i: int in range(w * h):
+		if int(terrain[i]) == mountain_value:
+			heights[i] = maxf(heights[i], 0.55)
+	var image: Image = Image.create_from_data(w, h, false, Image.FORMAT_RF, heights.to_byte_array())
+	image.resize(w * MASK_SCALE, h * MASK_SCALE, Image.INTERPOLATE_CUBIC)
+	_relief_size = Vector2i(image.get_width(), image.get_height())
+	_relief = image.get_data().to_float32_array()
+	var bytes := PackedByteArray()
+	bytes.resize(_relief.size())
+	for i: int in range(_relief.size()):
+		_relief[i] = clampf(_relief[i], 0.0, 1.0)
+		bytes[i] = int(_relief[i] * 255.0)
+	var texture_image: Image = Image.create_from_data(_relief_size.x, _relief_size.y, false, Image.FORMAT_R8, bytes)
+	if _relief_texture == null:
+		_relief_texture = ImageTexture.create_from_image(texture_image)
+	else:
+		_relief_texture.update(texture_image)
+	if _ground_material != null:
+		_ground_material.set_shader_parameter("relief_map", _relief_texture)
+		_water_material.set_shader_parameter("relief_map", _relief_texture)
+
+
+## Ground height (3D units) at a 3D-world x/z position, matching the shader
+## (minus the fine crag noise on high ground, where nothing stands).
+func height_at(x: float, z: float) -> float:
+	if _relief.is_empty():
+		return 0.0
+	var fx: float = clampf(x / (float(_grid_size.x) * _cell), 0.0, 1.0) * float(_relief_size.x) - 0.5
+	var fz: float = clampf(z / (float(_grid_size.y) * _cell), 0.0, 1.0) * float(_relief_size.y) - 0.5
+	var x0: int = clampi(int(floor(fx)), 0, _relief_size.x - 1)
+	var z0: int = clampi(int(floor(fz)), 0, _relief_size.y - 1)
+	var x1: int = mini(x0 + 1, _relief_size.x - 1)
+	var z1: int = mini(z0 + 1, _relief_size.y - 1)
+	var tx: float = clampf(fx - float(x0), 0.0, 1.0)
+	var tz: float = clampf(fz - float(z0), 0.0, 1.0)
+	var row0: float = lerpf(_relief[z0 * _relief_size.x + x0], _relief[z0 * _relief_size.x + x1], tx)
+	var row1: float = lerpf(_relief[z1 * _relief_size.x + x0], _relief[z1 * _relief_size.x + x1], tx)
+	return lerpf(row0, row1, tz) * MOUNTAIN_HEIGHT
 
 
 ## Rebuilds the mask: R water, G trodden yards, B deposit rubble. Cheap enough to

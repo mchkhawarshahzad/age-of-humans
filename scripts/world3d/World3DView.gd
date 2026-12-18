@@ -299,13 +299,19 @@ func ground_point(screen_position: Vector2) -> Vector2:
 		return _view_center
 	var t: float = -origin.y / direction.y
 	var hit: Vector3 = origin + direction * t
+	# Raised ground: re-aim at the plane through the terrain under the first guess.
+	for _i: int in range(3):
+		var level: float = ground_y(hit.x, hit.z)
+		if level < 0.01:
+			break
+		hit = origin + direction * ((level - origin.y) / direction.y)
 	return Vector2(hit.x, hit.z) / S
 
 
 func to_screen(world_position: Vector2) -> Vector2:
 	if camera == null or not camera.is_inside_tree():
 		return world_position
-	return camera.unproject_position(Vector3(world_position.x * S, 0.0, world_position.y * S))
+	return camera.unproject_position(Vector3(world_position.x * S, ground_y(world_position.x * S, world_position.y * S), world_position.y * S))
 
 
 ## Like ground_point, but a click on a roof or a standing person resolves to
@@ -519,6 +525,7 @@ func _rebuild_terrain() -> void:
 				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
 			)
 	_renderer.build(grid.size, cs, corner_colors)
+	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN)
 	_renderer.set_snow(_snow)
 	_rebuild_masks()
 	_rebuild_decor()
@@ -540,6 +547,11 @@ func _rebuild_masks() -> void:
 		if tree != null and not tree.is_depleted():
 			woods[tree.cell] = true
 	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble, woods)
+
+
+## Height of the drawn ground (3D units) under a 3D x/z position.
+func ground_y(x: float, z: float) -> float:
+	return _renderer.height_at(x, z) if _renderer != null else 0.0
 
 
 ## True when an orthogonal neighbour is on the other side of the shore
@@ -699,6 +711,7 @@ func _add_multimesh(
 		for n: int in range(indices.size()):
 			var source: int = indices[n]
 			var local: Transform3D = transforms[source]
+			local.origin.y += ground_y(local.origin.x, local.origin.z)
 			local.origin -= centre
 			multimesh.set_instance_transform(n, local)
 			multimesh.set_instance_color(n, colors[source] if source < colors.size() else Color.WHITE)
@@ -990,7 +1003,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	var holder := Node3D.new()
 	holder.name = "B%d" % instance.id
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
-	holder.position = Vector3(center.x * S, 0.0, center.y * S)
+	holder.position = Vector3(center.x * S, ground_y(center.x * S, center.y * S), center.y * S)
 	holder.add_child(model)
 	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)
 	if instance.state != GameEnums.BuildingState.COMPLETE:
@@ -1320,7 +1333,7 @@ func _update_rally_flag() -> void:
 		var from_world: Vector2 = grid.cell_to_world_top_left(source.origin) + span * grid.cell_size * 0.5
 		_update_rally_line(true, Vector3(from_world.x * S, 0.0, from_world.y * S), Vector3(point.x * S, 0.0, point.y * S))
 	_rally_flag.visible = true
-	_rally_flag.position = Vector3(point.x * S, 0.0, point.y * S)
+	_rally_flag.position = Vector3(point.x * S, ground_y(point.x * S, point.y * S), point.y * S)
 	_rally_flag.rotation.y = sin(_time * 2.0) * 0.12
 
 
@@ -1483,7 +1496,7 @@ func _sync_enemies(delta: float) -> void:
 				rig = Models3D.build_fort()
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
-			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
 			_update_bar(rig, true, raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.is_siege():
@@ -1499,7 +1512,7 @@ func _sync_enemies(delta: float) -> void:
 			if siege_move.length() > 0.05:
 				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(siege_move.x, siege_move.y), clampf(delta * 4.0, 0.0, 1.0))
 			rig["last"] = raider.global_position
-			siege_root.position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			siege_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
 			siege_root.rotation.y = float(rig["yaw"])
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
@@ -1511,7 +1524,7 @@ func _sync_enemies(delta: float) -> void:
 				if _people_synced:
 					_effects.burst("build", Vector3(raider.global_position.x * S, 0.5, raider.global_position.y * S), 1.0)
 			var structure_root: Node3D = rig["root"] as Node3D
-			structure_root.position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			structure_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
 			structure_root.scale = Vector3(1.0, lerpf(0.3, 1.0, clampf(raider.build_progress, 0.0, 1.0)), 1.0)
 			_update_bar(rig, raider.build_progress < 1.0 or raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
@@ -1546,7 +1559,7 @@ func _sync_enemies(delta: float) -> void:
 		rig["last"] = raider.global_position
 		if bool(rig.get("wolf", false)):
 			var wolf_root: Node3D = rig["root"] as Node3D
-			wolf_root.position = Vector3(raider.global_position.x * S, 0.0, raider.global_position.y * S)
+			wolf_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
 			var running: bool = velocity.length() > 6.0
 			if running:
 				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 8.0, 0.0, 1.0))
@@ -1572,7 +1585,7 @@ func _sync_enemies(delta: float) -> void:
 			continue
 		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
 		if raider.on_wall:
-			(rig["root"] as Node3D).position.y = raider.perch
+			(rig["root"] as Node3D).position.y = raider.perch + ground_y(raider.global_position.x * S, raider.global_position.y * S)
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 	# Fog of war: hide what the player has not seen.
@@ -1600,7 +1613,7 @@ func _pose_person(
 	selected: bool, carried: String, activity: int, delta: float
 ) -> void:
 	var root: Node3D = rig["root"] as Node3D
-	var target := Vector3(world_position.x * S, 0.0, world_position.y * S)
+	var target := Vector3(world_position.x * S, ground_y(world_position.x * S, world_position.y * S), world_position.y * S)
 	root.position = target
 	root.scale = Vector3.ONE * PERSON_SCALE
 	root.visible = shown
@@ -2060,7 +2073,7 @@ func _update_ghost() -> void:
 	var height: float = maxf(0.6, float(BUILDING_HEIGHTS.get(definition.id, 2.0)) * 0.75)
 	_ghost.visible = true
 	_ghost.scale = Vector3(float(cells.x) * Models3D.CELL, height, float(cells.y) * Models3D.CELL)
-	_ghost.position = Vector3(center.x * S, height * 0.5, center.y * S)
+	_ghost.position = Vector3(center.x * S, height * 0.5 + ground_y(center.x * S, center.y * S), center.y * S)
 	_ghost_material.albedo_color = Color(0.3, 0.9, 0.35, 0.42) if placement_manager.valid else Color(0.95, 0.25, 0.22, 0.45)
 
 
