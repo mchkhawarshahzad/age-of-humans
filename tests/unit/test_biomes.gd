@@ -48,3 +48,4 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		var expect: float = BiomeMap.farm_yield(BiomeMap.LUSH)
 		a.check(absf(world.get_footprint_yield(spot, Vector2i(1, 1), "farm") - expect) < 0.001, "a farm on lush grass gets the lush bonus")
 	a.equal(world.get_biome(Vector2i(-5, -5)), BiomeMap.TEMPERATE, "lookups outside the map are temperate")
+	session.start_new_game(1)

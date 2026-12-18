@@ -9,12 +9,10 @@ const CELL: float = 2.0
 const HERDS: Array[Dictionary] = [
 	{"terrain": [4], "species": ["Cow", "Cow", "Bull"], "size": 4, "count": 5, "length": 2.2, "speed": 0.7, "radius": 4.5},
 	{"terrain": [4, 0], "species": ["Horse", "Horse_White", "Donkey", "Alpaca"], "size": 3, "count": 3, "length": 2.5, "speed": 1.0, "radius": 6.0},
-	{"terrain": [1], "species": ["Deer", "Stag"], "size": 3, "count": 3, "length": 2.2, "speed": 1.1, "radius": 6.0},
 	{"terrain": [3], "species": ["BoatWSail", "Viking_boat"], "size": 1, "count": 3, "length": 3.6, "speed": 0.5, "radius": 5.0, "water": true},
 	{"terrain": [3], "species": ["Fish1", "Fish2", "Fish3"], "size": 4, "count": 5, "length": 0.9, "speed": 0.9, "radius": 3.5, "water": true},
 	{"terrain": [3], "species": ["Dolphin"], "size": 1, "count": 1, "length": 2.2, "speed": 1.3, "radius": 5.0, "water": true},
 	{"terrain": [4, 0], "species": ["Husky", "ShibaInu"], "size": 1, "count": 2, "length": 1.1, "speed": 1.5, "radius": 8.0},
-	{"terrain": [1], "species": ["Fox"], "size": 1, "count": 2, "length": 1.2, "speed": 1.4, "radius": 7.0},
 ]
 const KEEP_CLEAR_CELLS: float = 16.0
 
@@ -36,6 +34,9 @@ func populate(terrain: PackedByteArray, grid_manager: GridManager, seed_value: i
 	for child: Node in get_children():
 		child.queue_free()
 	_animals.clear()
+	_game.clear()
+	_dying.clear()
+	_game_version = -1
 	if grid == null or terrain.is_empty():
 		return
 	_rng.seed = seed_value ^ 0xA11CE
@@ -65,30 +66,66 @@ func populate(terrain: PackedByteArray, grid_manager: GridManager, seed_value: i
 				placed += 1
 
 
-const GAME_SPECIES: Array[String] = ["Deer", "Stag", "Fox"]
-const HUNT_RADIUS: float = 26.0
-const RESPAWN_SECONDS: float = 90.0
+## Huntable game comes from the simulation (WildlifeSystem); this node only draws it.
+var wildlife: WildlifeSystem = null
+var _game: Dictionary = {}
+var _dying: Dictionary = {}
+var _game_version: int = -1
 
 
-## A hunter has made a kill: the nearest game animal within reach falls, lies
-## there for a while, and is replaced by a new one near its home later.
-func hunt(from_cell: Vector2) -> void:
-	var best: int = -1
-	var best_distance: float = HUNT_RADIUS
-	for i: int in range(_animals.size()):
-		var animal: Dictionary = _animals[i]
-		if not GAME_SPECIES.has(String(animal["species"])) or String(animal["state"]) == "dead":
-			continue
-		var distance: float = from_cell.distance_to(animal["pos"])
-		if distance < best_distance:
-			best_distance = distance
-			best = i
-	if best < 0:
+func _sync_game(delta: float) -> void:
+	if wildlife == null or grid == null:
 		return
-	var victim: Dictionary = _animals[best]
-	victim["state"] = "dead"
-	victim["dead_for"] = 0.0
-	var node: Node3D = victim["node"] as Node3D
+	if wildlife.version != _game_version:
+		_game_version = wildlife.version
+		var alive: Dictionary = {}
+		for animal: Dictionary in wildlife.animals:
+			alive[int(animal["id"])] = true
+		for id: Variant in _game.keys():
+			if not alive.has(id):
+				if is_instance_valid(_game[id]):
+					_start_death(int(id), _game[id] as Node3D)
+				_game.erase(id)
+		for animal: Dictionary in wildlife.animals:
+			var id: int = int(animal["id"])
+			if _game.has(id):
+				continue
+			var data: Dictionary = WildlifeSystem.SPECIES[String(animal["species"])]
+			var model: Node3D = Models3D.prop_fit(String(animal["model"]), float(data["length"])) if Models3D.prop_exists(String(animal["model"])) else null
+			if model == null:
+				continue
+			add_child(model)
+			_game[id] = model
+			model.set_meta("state", "")
+	for animal: Dictionary in wildlife.animals:
+		var raw: Variant = _game.get(int(animal["id"]), null)
+		if raw == null or not is_instance_valid(raw):
+			continue
+		var node: Node3D = raw as Node3D
+		var pos: Vector2 = animal["pos"]
+		node.position = Vector3(pos.x * CELL, 0.0, pos.y * CELL)
+		node.rotation.y = float(animal["yaw"])
+		var state: String = "walk" if bool(animal["moving"]) else "rest"
+		if String(node.get_meta("state", "")) != state:
+			node.set_meta("state", state)
+			Models3D.play_any(node, ["walk"] if state == "walk" else ["eating", "idle"])
+	for id: Variant in _dying.keys():
+		var entry: Dictionary = _dying[id]
+		var body: Node3D = entry["node"] as Node3D if is_instance_valid(entry["node"]) else null
+		entry["time"] = float(entry["time"]) + delta
+		var gone: float = float(entry["time"])
+		if not is_instance_valid(body) or gone > WildlifeSystem.CORPSE_SECONDS:
+			if is_instance_valid(body):
+				body.queue_free()
+			_dying.erase(id)
+		elif gone > WildlifeSystem.CORPSE_SECONDS - 4.0:
+			body.position.y = -clampf((gone - (WildlifeSystem.CORPSE_SECONDS - 4.0)) * 0.4, 0.0, 1.6)
+
+
+func _start_death(id: int, node: Node3D) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	_dying[id] = {"node": node, "time": 0.0}
 	var player: AnimationPlayer = Models3D._find_animation_player(node)
 	if player != null:
 		for clip: String in player.get_animation_list():
@@ -155,6 +192,7 @@ func _walkable(cell: Vector2i, water: bool = false) -> bool:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_sync_game(delta)
 	for animal: Dictionary in _animals:
 		var node: Node3D = animal["node"] as Node3D
 		if not is_instance_valid(node):
@@ -162,19 +200,6 @@ func _process(delta: float) -> void:
 		if bool(animal["water"]):
 			node.position.y = -0.1 + sin(_time * 1.3 + float(animal["home"].x)) * 0.05
 			node.rotation.z = sin(_time * 0.9 + float(animal["home"].y)) * 0.04
-		if String(animal["state"]) == "dead":
-			animal["dead_for"] = float(animal["dead_for"]) + delta
-			var gone: float = float(animal["dead_for"])
-			if gone > 20.0:
-				node.position.y = -clampf((gone - 20.0) * 0.3, 0.0, 1.5)
-			if gone > RESPAWN_SECONDS:
-				node.rotation.z = 0.0
-				node.position = Vector3(float(animal["home"].x) * CELL, 0.0, float(animal["home"].y) * CELL)
-				animal["pos"] = animal["home"]
-				animal["target"] = animal["home"]
-				animal["state"] = ""
-				animal["wait"] = 2.0
-			continue
 		var pos: Vector2 = animal["pos"]
 		var target: Vector2 = animal["target"]
 		var to_target: Vector2 = target - pos

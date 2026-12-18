@@ -244,7 +244,7 @@ func get_stop_reason(building_id: int) -> Dictionary:
 		return {"kind": "", "items": []}
 	if (workplace.get("workers", []) as Array).is_empty():
 		return {"kind": "no_worker", "items": []}
-	var missing: Array = _missing_inputs(definition)
+	var missing: Array = _missing_inputs(definition, building_id)
 	if not missing.is_empty():
 		if missing.has("storage"):
 			return {"kind": "storage", "items": []}
@@ -256,8 +256,10 @@ func get_stop_reason(building_id: int) -> Dictionary:
 
 ## Ingredient ids the workplace lacks right now, or "storage" when the finished
 ## goods would have nowhere to go.
-func _missing_inputs(definition: WorkplaceDefinition) -> Array:
+func _missing_inputs(definition: WorkplaceDefinition, building_id: int = -1) -> Array:
 	var missing: Array = []
+	if definition.source_kind == "game" and building_id >= 0 and game_in_reach(building_id) <= 0:
+		missing.append("game")
 	for resource_id: Variant in definition.inputs.keys():
 		if resource_manager.get_quantity(String(resource_id)) < int(definition.inputs[resource_id]):
 			missing.append(String(resource_id))
@@ -267,10 +269,24 @@ func _missing_inputs(definition: WorkplaceDefinition) -> Array:
 	return missing
 
 
+## How many game animals a hunting lodge can reach.
+const HUNT_REACH: float = 26.0
+
+
+func game_in_reach(building_id: int) -> int:
+	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
+	if instance == null or world_manager == null:
+		return 0
+	return world_manager.wildlife.game_near(Vector2(instance.origin) + Vector2.ONE, HUNT_REACH)
+
+
 ## Terrain under the building and the weather scale how fast it produces.
 func get_environment_rate(building_id: int, definition: WorkplaceDefinition) -> float:
 	var farming: bool = definition.season_modifier == "agriculture"
 	var mining: bool = definition.source_kind == "stone"
+	if definition.source_kind == "game":
+		# Thinned-out woods mean longer hunts: full speed with four or more animals in reach.
+		return clampf(float(game_in_reach(building_id)) / 4.0, 0.3, 1.0)
 	if not farming and not mining:
 		return 1.0
 	var rate: float = 1.0
@@ -446,7 +462,7 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 			continue
 		# Without ingredients (or room for the output) the work simply waits: no
 		# progress is made and no empty cycle is counted.
-		var missing: Array = _missing_inputs(definition)
+		var missing: Array = _missing_inputs(definition, building_id)
 		_waiting[str(building_id)] = missing
 		if not missing.is_empty():
 			continue
@@ -565,7 +581,28 @@ func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: in
 		return 0
 	if definition.source_kind == "stone":
 		return _produce_from_stone(definition, building_id, cycle_count)
+	if definition.source_kind == "game":
+		return _produce_from_game(definition, building_id, cycle_count)
 	return _produce_from_inventory(definition, building_id, cycle_count)
+
+
+## A hunt ends with one animal brought down; the meat depends on the animal.
+func _produce_from_game(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
+	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
+	if instance == null or world_manager == null:
+		return 0
+	var kill: Dictionary = world_manager.wildlife.take_nearest(Vector2(instance.origin) + Vector2.ONE, HUNT_REACH)
+	if kill.is_empty():
+		return 0
+	var meat: int = maxi(1, int(round(float(int(kill["meat"])) * (1.0 + (research.bonus("yield", definition.output_id) if research != null else 0.0)))))
+	if _is_hauled():
+		stash(building_id, meat)
+		return meat
+	var transaction := ResourceTransaction.create("workplace:%s:%d:%d" % [definition.id, building_id, cycle_count], definition.display_name)
+	if transaction.add_credit(definition.output_id, meat) and bool(resource_manager.try_apply(transaction).get("ok", false)):
+		EventBus.resource_gained.emit(definition.output_id, meat, definition.display_name)
+		return meat
+	return 0
 
 
 func _produce_from_inventory(

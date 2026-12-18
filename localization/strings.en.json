@@ -606,6 +606,7 @@
     "hud.food.winter": "Winter: farms, orchards and pastures are idle. Fishing and hunting still work.",
     "advisor.winter": "Winter is coming and farms will stop. Stockpile food and build Fishing Huts or Hunting Lodges, which work all year.",
     "hud.workplace.waiting": "Waiting for: {items}",
+    "hud.workplace.no_game": "game nearby",
     "hud.workplace.storage_full": "storage space"
   }
 }

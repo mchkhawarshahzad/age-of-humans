@@ -56,7 +56,7 @@ func is_valid() -> bool:
 		and not id.is_empty()
 		and not building_id.is_empty()
 		and not profession_id.is_empty()
-		and (source_kind.is_empty() or source_kind == "stone" or source_kind == "trees")
+		and (source_kind.is_empty() or source_kind == "stone" or source_kind == "trees" or source_kind == "game")
 		and not output_id.is_empty()
 		and not season_modifier.is_empty()
 		and yield_amount > 0

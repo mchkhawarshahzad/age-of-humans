@@ -42,6 +42,8 @@ func setup(
 
 ## Climate zone per cell (BiomeMap), derived from the seed; never saved.
 var biomes: PackedByteArray = PackedByteArray()
+## Huntable game (see WildlifeSystem).
+var wildlife := WildlifeSystem.new()
 
 
 func get_biome(cell: Vector2i) -> int:
@@ -65,6 +67,7 @@ func generate(new_seed: int) -> bool:
 	trees = result["trees"]
 	stones = result["stones"]
 	biomes = BiomeMap.generate(grid.size, seed_value, terrain, GameEnums.Terrain.WATER, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
+	wildlife.populate(grid, terrain, biomes, seed_value, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
 	_apply_navigation_solids()
 	_refresh_views()
 	return true
@@ -362,7 +365,7 @@ func serialize() -> Dictionary:
 		var stone: ResourceNode = stones[key] as ResourceNode
 		if stone != null and (stone.amount != stone.initial_amount or stone.harvest_count > 0):
 			nodes.append(stone.serialize())
-	return {"seed": seed_value, "map_type": map_type, "depleted_trees": depleted, "resource_nodes": nodes}
+	return {"seed": seed_value, "map_type": map_type, "depleted_trees": depleted, "resource_nodes": nodes, "wildlife": wildlife.serialize()}
 
 
 func restore(state: Dictionary) -> bool:
@@ -372,6 +375,8 @@ func restore(state: Dictionary) -> bool:
 	map_type = String(state.get("map_type", "classic")) if MapTypes.is_valid(String(state.get("map_type", "classic"))) else "classic"
 	if not generate(saved_seed):
 		return false
+	if typeof(state.get("wildlife", null)) == TYPE_DICTIONARY:
+		wildlife.restore(state["wildlife"] as Dictionary)
 	var nodes: Variant = state.get("resource_nodes", [])
 	if typeof(nodes) == TYPE_ARRAY:
 		for entry: Variant in nodes:

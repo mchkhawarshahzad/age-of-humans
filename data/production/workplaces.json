@@ -213,7 +213,7 @@
       "display_name": "Hunting Lodge",
       "building_id": "hunting_lodge",
       "profession_id": "hunter",
-      "source_kind": "",
+      "source_kind": "game",
       "inputs": {},
       "output_id": "meat",
       "yield_amount": 4,
