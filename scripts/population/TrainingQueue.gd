@@ -65,6 +65,29 @@ func on_simulation_tick(step: float) -> void:
 		job_completed.emit(job, result)
 
 
+## The jobs waiting at one building, in order (index 0 is the one being trained).
+func jobs_at(building_id: int) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for job: Dictionary in jobs:
+		if int(job["building"]) == building_id:
+			list.append(job)
+	return list
+
+
+## Cancels the `index`-th job of a building (0 = the one in progress, whose progress is lost).
+## Costs are only taken when a job finishes, so nothing needs refunding.
+func cancel_job(building_id: int, index: int) -> bool:
+	var seen: int = 0
+	for job: Dictionary in jobs:
+		if int(job["building"]) != building_id:
+			continue
+		if seen == index:
+			jobs.erase(job)
+			return true
+		seen += 1
+	return false
+
+
 func cancel_building(building_id: int) -> int:
 	var kept: Array[Dictionary] = []
 	var removed: int = 0

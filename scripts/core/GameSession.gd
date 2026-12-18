@@ -380,6 +380,7 @@ func _build_systems() -> void:
 	hud = HUD.new()
 	hud.goal_provider = Callable(self, "goal_lines")
 	hud.training_provider = Callable(self, "training_text")
+	hud.queue_provider = Callable(training_queue, "jobs_at")
 	hud.name = "HUD"
 	hud.setup(
 		resource_manager,
@@ -500,6 +501,7 @@ func _connect_signals() -> void:
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_train_villagers.connect(_on_train_villagers)
 	EventBus.command_train_soldier.connect(_on_train_soldier)
+	EventBus.command_cancel_training.connect(_on_cancel_training)
 	EventBus.command_rally_set.connect(_on_rally_set)
 	EventBus.command_gate_mode.connect(func(building_id: int, mode: int) -> void:
 		if defense_system.set_gate_mode(building_id, mode):
@@ -1486,6 +1488,12 @@ func _on_train_soldier(building_id: int, archer: bool) -> void:
 		EventBus.notify("The training queue is full.", GameEnums.NotificationKind.WARNING)
 		return
 	hud.refresh()
+
+
+func _on_cancel_training(building_id: int, index: int) -> void:
+	if training_queue.cancel_job(building_id, index):
+		EventBus.notify("Training cancelled.", GameEnums.NotificationKind.INFO)
+		hud.refresh()
 
 
 ## Called when a job's timer ends: creates the person (costs are taken now).

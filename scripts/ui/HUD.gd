@@ -119,6 +119,8 @@ var train_button: Button = null
 var training_label: Label = null
 ## Called with a building id; returns what it is training ("" when nothing).
 var training_provider: Callable = Callable()
+var queue_provider: Callable = Callable()
+var queue_strip: QueueStrip = null
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var popularity_button: Button = null
@@ -959,6 +961,12 @@ func _build_ui() -> void:
 	training_label.visible = false
 	training_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	building_info_box.add_child(training_label)
+	queue_strip = QueueStrip.new()
+	queue_strip.visible = false
+	queue_strip.cancel_requested.connect(func(index: int) -> void:
+		EventBus.command_cancel_training.emit(_selected_building_id, index))
+	building_info_box.add_child(queue_strip)
+	building_info_box.move_child(queue_strip, bi_health_row.get_index() + 1)
 	unassign_button = Button.new()
 	unassign_button.theme = theme
 	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2565,8 +2573,14 @@ func _update_building_card() -> void:
 			"Train a villager: %s and 1 free housing slot.\nShift-click: train up to 5." % villager_cost
 		)
 	var training: String = String(training_provider.call(instance.id)) if training_provider.is_valid() else ""
+	var trains_units: bool = instance.is_complete() and (instance.definition_id == "keep" or instance.definition_id == "barracks")
+	queue_strip.provider = queue_provider
+	queue_strip.building_id = instance.id
+	queue_strip.visible = trains_units
+	if trains_units:
+		queue_strip.refresh()
 	training_label.text = training
-	training_label.visible = not training.is_empty()
+	training_label.visible = not training.is_empty() and not trains_units
 	unassign_button.tooltip_text = (
 		"Unassign the selected villagers from this site" if under_construction
 		else "Unassign the workers of this building"
