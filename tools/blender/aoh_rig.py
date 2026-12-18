@@ -108,11 +108,14 @@ def add_clips(arm):
 
     def idle_pose(t):
         s = math.sin(t)
+        # relaxed stance: slight knee bend, weight on one leg, arms hanging a little away from the body
         return {
-            "chest": (1.2 * s, 0, 0), "spine": (0.6 * s, 0, 0), "head": (-0.8 * s + 1.0 * math.sin(2 * t), 0, 2.0 * math.sin(t)),
-            "upper_arm.L": (1.0 * s, 0, 4), "upper_arm.R": (1.0 * s, 0, -4),
-            "forearm.L": (-8 + 1.0 * s, 0, 0), "forearm.R": (-8 + 1.0 * s, 0, 0),
-            "hips_loc": (0, 0.004 * s, 0),
+            "chest": (1.2 * s, 0, 1.5), "spine": (0.6 * s + 1.5, 0, -1.0), "head": (-0.8 * s + 1.0 * math.sin(2 * t) - 1.5, 0, 2.0 * math.sin(t) + 2.0),
+            "upper_arm.L": (1.0 * s + 3, 0, 7), "upper_arm.R": (1.0 * s - 2, 0, -8),
+            "forearm.L": (-16 + 1.0 * s, 0, 0), "forearm.R": (-12 + 1.0 * s, 0, 0),
+            "thigh.L": (-3, 0, 0), "thigh.R": (2, 0, 0), "shin.L": (5, 0, 0), "shin.R": (2, 0, 0),
+            "foot.L": (-2, 0, 0), "foot.R": (0, 0, 0),
+            "hips_loc": (0, 0.004 * s - 0.012, 0),
         }
 
 

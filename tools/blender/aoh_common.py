@@ -350,6 +350,10 @@ class Builder:
                 jitter_cache[f[self.sid]] = 1.0 + (self.rng.random() * 2 - 1) * jit
             tint = _hex_to_rgb(PALETTE[f[self.col]][1])
             base = [(c / 255.0) * jitter_cache[f[self.sid]] for c in tint]   # glTF vertex colours are used as stored
+            if self.profile == "character" and key not in ("skin", "hair", "metal", "chain", "gold"):
+                # natural-dye look: faded, slightly desaturated cloth and leather instead of flat primaries
+                grey = sum(base) / 3.0
+                base = [(grey + (c - grey) * 0.68) * 0.92 for c in base]
             # tangent frame for the ambient-occlusion rays
             tz = n.normalized()
             tx = tz.cross(Vector((0, 0, 1)) if abs(tz.z) < 0.9 else Vector((1, 0, 0))).normalized()
@@ -370,6 +374,11 @@ class Builder:
                         hits += 1
                 ao = 1.0 - hits / len(samples)
                 shade = (0.74 + 0.26 * ao) if self.profile == "character" else (0.62 + 0.38 * ao)
+                if self.profile == "character":
+                    # wear: grime gathers towards the hem and boots, plus soft mottling from a low-frequency pattern
+                    grime = 1.0 - 0.22 * max(0.0, min(1.0, (0.75 - co.z) / 0.75)) if key not in ("skin", "hair") else 1.0
+                    mottle = 1.0 + 0.07 * math.sin(co.x * 23.0 + co.z * 9.0) * math.sin(co.y * 19.0 + co.z * 13.0)
+                    shade *= grime * mottle
                 loop[colors] = (base[0] * shade, base[1] * shade, base[2] * shade, 1.0)
         mesh = bpy.data.meshes.new(self.name)
         bm.to_mesh(mesh)

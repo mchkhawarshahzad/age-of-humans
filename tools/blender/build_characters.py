@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from aoh_common import *  # noqa: E402,F403
 from aoh_rig import add_clips, create_rig  # noqa: E402
 
-N = 10
+N = 14
 H = math.pi / N
 ELL = (1.0, 0.7)
 
@@ -38,6 +38,55 @@ SPECS = {
     "knight": dict(skin="skin", hair="hair", style="none", tunic="banner_blue", sleeve="steel", trousers="steel_dark",
                    boots="steel_dark", head="great_helm", extras=["plate", "tabard_blue", "sword", "shield_kite", "cape"]),
 }
+
+
+def torso_radius(z, female=False):
+    """Approximate half-width of the torso at height z (x radius), for cloth panels that hug the body."""
+    pts = ([(0.5, 0.27), (1.06, 0.185), (1.26, 0.17), (1.52, 0.195)] if female
+           else [(0.78, 0.215), (1.08, 0.175), (1.26, 0.18), (1.52, 0.205)])
+    if z <= pts[0][0]:
+        return pts[0][1]
+    for (z0, r0), (z1, r1) in zip(pts[:-1], pts[1:]):
+        if z <= z1:
+            return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    return pts[-1][1]
+
+
+def wrap_panel(b, z0, z1, color, group, half_angle=1.0, lift=0.018, thick=0.014, back=False, female=False,
+               flare=0.0, steps=6, segs=7, offset=0.0):
+    """Cloth strip that follows the torso ellipse (front, or back with back=True), with an optional hem flare."""
+    sign = 1.0 if back else -1.0
+    outer, inner = [], []
+    for i in range(steps + 1):
+        z = z0 + (z1 - z0) * i / steps
+        t = 1.0 - i / steps                      # 1 at the hem
+        r = torso_radius(z, female) + lift + flare * t * t
+        ring_o, ring_i = [], []
+        for k in range(segs + 1):
+            a = offset - half_angle + 2 * half_angle * k / segs
+            x = math.sin(a)
+            y = sign * math.cos(a) * 0.7
+            ring_o.append((x * (r + thick), y * (r + thick), z))
+            ring_i.append((x * r, y * r, z))
+        outer.append(ring_o)
+        inner.append(ring_i)
+    verts = [v for rows in (outer, inner) for row in rows for v in row]
+    def idx(layer, i, k):
+        return layer * (steps + 1) * (segs + 1) + i * (segs + 1) + k
+    faces = []
+    for i in range(steps):
+        for k in range(segs):
+            faces.append((idx(0, i, k), idx(0, i + 1, k), idx(0, i + 1, k + 1), idx(0, i, k + 1)))
+            faces.append((idx(1, i, k + 1), idx(1, i + 1, k + 1), idx(1, i + 1, k), idx(1, i, k)))
+    for i in range(steps):
+        faces.append((idx(0, i, 0), idx(1, i, 0), idx(1, i + 1, 0), idx(0, i + 1, 0)))
+        faces.append((idx(0, i + 1, segs), idx(1, i + 1, segs), idx(1, i, segs), idx(0, i, segs)))
+    for k in range(segs):
+        faces.append((idx(0, 0, k), idx(0, 0, k + 1), idx(1, 0, k + 1), idx(1, 0, k)))
+        faces.append((idx(0, steps, k + 1), idx(0, steps, k), idx(1, steps, k), idx(1, steps, k + 1)))
+    b.smooth_next = True
+    b.solid(verts, faces, color, group)
+    b.smooth_next = False
 
 
 def build_body(name, spec):
@@ -74,13 +123,22 @@ def build_body(name, spec):
     # ---- outfit extras on the torso
     if "apron" in extras or "apron_leather" in extras:
         col = "leather" if "apron_leather" in extras else "apron"
-        b.box((0, -0.15, 1.0), (0.3, 0.03, 0.55), col, group="spine")
-        b.box((0, -0.14, 1.34), (0.2, 0.03, 0.2), col, group="chest")
+        if female:
+            wrap_panel(b, 0.62, 1.04, col, "hips", 0.85, flare=0.025, female=True)
+            wrap_panel(b, 1.04, 1.46, col, "spine", 0.5, female=True)          # bib
+        else:
+            wrap_panel(b, 0.62, 1.04, col, "hips", 0.9, flare=0.02)
+            wrap_panel(b, 1.04, 1.46, col, "spine", 0.5)                      # bib
+        for sx in (-1, 1):
+            b.beam((sx * 0.07, -0.13, 1.46), (sx * 0.13, 0.0, 1.5), 0.02, 0.012, col, group="chest")   # strap over the shoulder
     if "vest" in extras or "vest_leather" in extras:
         col = "leather" if "vest_leather" in extras else "cloth_brown"
-        b.box((0, -0.13, 1.33), (0.08, 0.03, 0.34), col, group="chest")
         for sx in (-1, 1):
-            b.box((sx * 0.1, -0.14, 1.34), (0.1, 0.03, 0.32), col, group="chest")
+            b.smooth_next = False
+            wrap_panel(b, 1.05, 1.5, col, "chest", 0.0001 + 0.0001, lift=0.02) if False else None
+        for off in (-0.72, 0.72):
+            wrap_panel(b, 1.06, 1.48, col, "chest", 0.45, lift=0.02, offset=off, flare=0.012)
+        wrap_panel(b, 1.06, 1.48, col, "chest", 1.1, lift=0.02, back=True)
     if "tool_belt" in extras:
         ring((0, 0, 1.0), 0.19, 0.19, 0.06, "leather_dark", "spine", smooth=False)
         b.box((0.19, -0.04, 0.95), (0.1, 0.12, 0.16), "leather", group="spine")
@@ -90,9 +148,9 @@ def build_body(name, spec):
         ring((0, 0, 0.8), 0.225, 0.19, 0.26, "mail" if "mail" in extras else tunic, "hips")
     if "tabard" in extras or "tabard_blue" in extras:
         col = "banner_blue" if "tabard_blue" in extras else "cloth_red"
-        b.box((0, -0.15, 1.15), (0.28, 0.025, 0.66), col, group="spine")
-        b.box((0, 0.15, 1.15), (0.28, 0.025, 0.66), col, group="spine")
-        b.box((0, -0.16, 1.2), (0.1, 0.01, 0.1), "gold", group="spine")
+        wrap_panel(b, 0.6, 1.5, col, "spine", 0.62, lift=0.03, flare=0.04)
+        wrap_panel(b, 0.6, 1.5, col, "spine", 0.62, lift=0.03, flare=0.04, back=True)
+        b.ellipsoid((0, -0.185, 1.22), (0.045, 0.01, 0.05), "gold", 3, 6, group="spine")
     if "plate" in extras:
         ring((0, 0, 1.24), 0.19, 0.22, 0.27, "steel", "chest")
         ring((0, 0, 1.04), 0.19, 0.19, 0.07, "steel_dark", "spine", smooth=False)
@@ -109,21 +167,21 @@ def build_body(name, spec):
 
     # ---- head
     face = skin
-    b.ellipsoid((0, 0, 1.675), (0.112, 0.122, 0.128), face, 6, N, group="head", smooth=True)
+    b.ellipsoid((0, 0, 1.675), (0.112, 0.122, 0.128), face, 8, N, group="head", smooth=True)
     b.ellipsoid((0, -0.03, 1.605), (0.085, 0.085, 0.07), face, 4, N, group="head", smooth=True)
     if head != "great_helm":
         b.ellipsoid((0, -0.118, 1.655), (0.026, 0.03, 0.04), face, 3, 6, group="head", smooth=True)
         for sx in (-1, 1):
-            b.box((sx * 0.047, -0.1135, 1.68), (0.04, 0.01, 0.026), "white", group="head")
-            b.box((sx * 0.047, -0.1185, 1.68), (0.02, 0.008, 0.022), "eye", group="head")
-            b.box((sx * 0.05, -0.115, 1.717), (0.056, 0.014, 0.014), hair, group="head", rot=(0, sx * 8, 0))
-            b.ellipsoid((sx * 0.118, 0.0, 1.665), (0.014, 0.028, 0.038), face, 3, 6, group="head")
+            b.ellipsoid((sx * 0.045, -0.105, 1.682), (0.017, 0.01, 0.011), "white", 3, 8, group="head", smooth=True)
+            b.ellipsoid((sx * 0.045, -0.113, 1.682), (0.0085, 0.006, 0.009), "eye", 3, 6, group="head", smooth=True)
+            b.ellipsoid((sx * 0.045, -0.106, 1.697), (0.022, 0.011, 0.007), skin, 3, 8, group="head", smooth=True)   # lid
+            b.beam((sx * 0.025, -0.108, 1.714), (sx * 0.07, -0.106, 1.722 - sx * 0.0), 0.04, 0.012, hair)           # brow
+            b.ellipsoid((sx * 0.118, 0.0, 1.665), (0.014, 0.028, 0.038), face, 3, 6, group="head", smooth=True)    # ear
         b.box((0, -0.108, 1.607), (0.05 if not female else 0.04, 0.012, 0.012), "dress_red" if female else "roof_red_dark", group="head")
     style = spec.get("style", "short")
     if style in ("short", "long"):
         b.ellipsoid((0, 0.016, 1.71), (0.125, 0.134, 0.115), hair, 5, N, group="head", smooth=True)
         b.ellipsoid((0, 0.07, 1.645), (0.108, 0.075, 0.115), hair, 4, N, group="head", smooth=True)
-        b.box((0, -0.118, 1.73), (0.19, 0.022, 0.04), hair, group="head")
         for sx in (-1, 1):
             b.box((sx * 0.112, -0.03, 1.69), (0.024, 0.06, 0.07), hair, group="head")
     if style == "long":
@@ -170,31 +228,28 @@ def build_body(name, spec):
         ax = sx * 0.245
         ua, fa, ha = "upper_arm." + side, "forearm." + side, "hand." + side
         b.ellipsoid((ax, 0, 1.44), (0.072, 0.072, 0.075), "steel" if "plate" in extras else tunic, 3, 8, group=ua, smooth=True)
-        ring((ax, 0, 1.17), 0.052, 0.066, 0.29, sleeve if sleeve != tunic or "plate" not in extras else tunic, ua, scale=(1.0, 1.0), sides=8)
-        ring((ax, 0, 1.15), 0.062, 0.058, 0.05, "steel_dark" if "plate" in extras else (sleeve if female else "sleeve"), ua, scale=(1.0, 1.0), sides=8)
+        ring((ax, 0, 1.17), 0.052, 0.066, 0.29, sleeve if sleeve != tunic or "plate" not in extras else tunic, ua, scale=(1.0, 1.0), sides=12)
+        ring((ax, 0, 1.15), 0.062, 0.058, 0.05, "steel_dark" if "plate" in extras else (sleeve if female else "sleeve"), ua, scale=(1.0, 1.0), sides=12)
         b.ellipsoid((ax, 0, 1.17), (0.052, 0.052, 0.048), skin if "plate" not in extras else "steel_dark", 3, 8, group=fa, smooth=True)
         arm_col = "steel" if "plate" in extras else (skin if not ("mail" in extras) else "mail")
-        ring((ax, 0, 0.92), 0.038, 0.05, 0.25, arm_col if "plate" in extras else skin, fa, scale=(1.0, 1.0), sides=8)
+        ring((ax, 0, 0.92), 0.038, 0.05, 0.25, arm_col if "plate" in extras else skin, fa, scale=(1.0, 1.0), sides=12)
         if "plate" in extras or "mail" in extras:
-            ring((ax, 0, 0.94), 0.046, 0.054, 0.15, "steel" if "plate" in extras else "mail", fa, scale=(1.0, 1.0), sides=8)  # vambrace / sleeve
-        ring((ax, 0, 0.935), 0.048, 0.048, 0.035, "leather_dark" if "plate" not in extras else "steel_dark", fa, scale=(1.0, 1.0), sides=8)
+            ring((ax, 0, 0.94), 0.046, 0.054, 0.15, "steel" if "plate" in extras else "mail", fa, scale=(1.0, 1.0), sides=12)  # vambrace / sleeve
+        ring((ax, 0, 0.935), 0.048, 0.048, 0.035, "leather_dark" if "plate" not in extras else "steel_dark", fa, scale=(1.0, 1.0), sides=12)
         glove = "leather" if ("plate" in extras or "soldier" == name) else skin
-        b.box((ax, 0, 0.865), (0.07, 0.04, 0.1), glove, group=ha)
-        b.box((ax, 0.0, 0.8), (0.066, 0.036, 0.06), glove, group=ha)
-        b.box((ax - sx * 0.04, -0.015, 0.87), (0.024, 0.03, 0.06), glove, group=ha, rot=(0, 0, sx * -12))
+        b.ellipsoid((ax, 0, 0.855), (0.036, 0.024, 0.06), glove, 3, 8, group=ha, smooth=True)             # palm
+        b.ellipsoid((ax, -0.004, 0.79), (0.032, 0.02, 0.05), glove, 3, 8, group=ha, smooth=True)          # fingers
+        b.ellipsoid((ax - sx * 0.032, -0.016, 0.85), (0.012, 0.016, 0.034), glove, 3, 6, group=ha, smooth=True)  # thumb
         lx = sx * 0.1
         th, sh, ft = "thigh." + side, "shin." + side, "foot." + side
         if female:
-            ring((lx, 0, 0.53), 0.06, 0.07, 0.3, trousers, th, scale=(1.0, 1.0), sides=8)
+            ring((lx, 0, 0.53), 0.06, 0.07, 0.3, trousers, th, scale=(1.0, 1.0), sides=12)
         else:
-            ring((lx, 0, 0.53), 0.062, 0.088, 0.43, trousers if "plate" not in extras else "steel_dark", th, scale=(1.0, 1.0), sides=8)
+            ring((lx, 0, 0.53), 0.062, 0.088, 0.43, trousers if "plate" not in extras else "steel_dark", th, scale=(1.0, 1.0), sides=12)
         b.ellipsoid((lx, 0, 0.53), (0.064, 0.064, 0.056), trousers if "plate" not in extras else "steel", 3, 8, group=sh, smooth=True)
         leg = trousers if not female else skin
-        ring((lx, 0, 0.1), 0.046, 0.062, 0.43, "steel_dark" if "plate" in extras else leg, sh, scale=(1.0, 1.0), sides=8)
-        if not female and "plate" not in extras:
-            for z in (0.3, 0.37, 0.44):
-                ring((lx, 0, z), 0.06, 0.06, 0.02, "rope", sh, scale=(1.0, 1.0), sides=8, smooth=False)
-        ring((lx, 0, 0.1), 0.068, 0.058, 0.17, boots, sh, scale=(1.0, 1.0), sides=8)
+        ring((lx, 0, 0.1), 0.046, 0.062, 0.43, "steel_dark" if "plate" in extras else leg, sh, scale=(1.0, 1.0), sides=12)
+        ring((lx, 0, 0.1), 0.068, 0.058, 0.17, boots, sh, scale=(1.0, 1.0), sides=12)
         ring((lx, 0, 0.255), 0.072, 0.072, 0.03, "belt" if "plate" not in extras else "steel", sh, scale=(1.0, 1.0), sides=8, smooth=False)
         b.box((lx, -0.06, 0.07), (0.12, 0.27, 0.1), boots, group=ft)
         b.ellipsoid((lx, -0.175, 0.062), (0.062, 0.07, 0.055), boots, 3, 8, group=ft, smooth=True)
