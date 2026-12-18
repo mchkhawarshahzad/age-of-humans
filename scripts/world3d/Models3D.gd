@@ -2263,16 +2263,17 @@ static func _smoke(w: float, d: float, id: String) -> Node3D:
 
 
 ## Rising puffs; phase advances with time.
-static func animate_smoke(smoke: Node3D, time_value: float, dusty: bool) -> void:
+static func animate_smoke(smoke: Node3D, time_value: float, dusty: bool, strength: float = 1.0, lean: Vector2 = Vector2.ZERO) -> void:
 	var count: int = smoke.get_child_count()
 	for i: int in range(count):
 		var puff: MeshInstance3D = smoke.get_child(i) as MeshInstance3D
 		var t: float = fposmod(time_value * 0.35 + float(i) / float(count), 1.0)
-		puff.position = Vector3(sin(float(i) * 2.0 + time_value) * 0.15 * t, t * (0.9 if dusty else 2.2), 0.0)
-		puff.scale = Vector3.ONE * (0.5 + t * (1.0 if dusty else 1.6))
+		var rise: float = t * (0.9 if dusty else 2.2)
+		puff.position = Vector3(sin(float(i) * 2.0 + time_value) * 0.15 * t + lean.x * t * t * 3.2, rise, lean.y * t * t * 3.2)
+		puff.scale = Vector3.ONE * (0.5 + t * (1.0 if dusty else 1.6)) * clampf(strength, 0.4, 1.3)
 		var material: StandardMaterial3D = puff.material_override as StandardMaterial3D
 		if material != null:
-			material.albedo_color.a = (1.0 - t) * 0.5
+			material.albedo_color.a = (1.0 - t) * 0.5 * clampf(strength, 0.3, 1.3)
 
 
 static func scaffold(cells: Vector2i) -> Node3D:

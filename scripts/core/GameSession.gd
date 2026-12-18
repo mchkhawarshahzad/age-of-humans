@@ -706,6 +706,7 @@ func _refresh_world_tint() -> void:
 	world_view.set_season_tint(season_manager.get_tint() * weather_system.get_tint())
 	if view3d != null:
 		view3d.set_snow_target(0.9 if season_manager.get_season_id() == "winter" else 0.0)
+		view3d.set_climate(season_manager.get_season_id(), weather_system.state_id)
 
 
 func _on_season_modifiers_changed(_season_id: String, _year: int, _day: int) -> void:

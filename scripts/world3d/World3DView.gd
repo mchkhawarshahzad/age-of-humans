@@ -26,6 +26,8 @@ var _fog_plane: MeshInstance3D = null
 var _fog_revision: int = -1
 var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
+var _season_id: String = "spring"
+var _weather_id: String = "clear"
 var _deposit_marks: Node3D = null
 var _range_ring: MeshInstance3D = null
 const RALLY_DASH_COUNT: int = 130
@@ -194,6 +196,42 @@ func set_selected_building(building_id: int) -> void:
 
 func set_snow_target(amount: float) -> void:
 	_snow_target = clampf(amount, 0.0, 1.0)
+
+
+## Season and weather steer how often and how strongly house chimneys smoke.
+func set_climate(season_id: String, weather_id: String) -> void:
+	_season_id = season_id
+	_weather_id = weather_id
+
+
+## Smoke for one chimney: {"on": bool, "strength": 0..1, "lean": Vector2 (wind)}.
+## Cold and snow keep fires lit and the smoke thick; storms lay it over in the wind;
+## hot weather lights fires only now and then, and some houses stay cold.
+func chimney_state(building_id: int) -> Dictionary:
+	var slot: int = int(_time / 18.0)
+	var roll: float = float(abs(hash("%d:%d" % [building_id, slot])) % 1000) / 1000.0
+	var chance: float = 0.5
+	var strength: float = 0.8
+	var wind: float = 0.0
+	if _season_id == "winter" or _weather_id == "snow":
+		chance = 1.0
+		strength = 1.2
+	elif _weather_id == "drought" or _season_id == "summer":
+		chance = 0.2
+		strength = 0.5
+	elif _season_id == "autumn":
+		chance = 0.65
+	if _weather_id == "storm":
+		chance = maxf(chance, 0.85)
+		wind = 1.0
+	elif _weather_id == "rain":
+		wind = 0.3
+		chance = maxf(chance, 0.6)
+	var direction: float = 0.6 + sin(_time * 0.05) * 0.3
+	return {
+		"on": roll < chance, "strength": strength,
+		"lean": Vector2(cos(direction), sin(direction)) * wind,
+	}
 
 
 func set_tint(tint: Color) -> void:
@@ -1040,11 +1078,13 @@ func _animate_buildings() -> void:
 			sails.rotation.z += get_process_delta_time() * 1.4
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
-			var smoking: bool = working or Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
+			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
+			var climate: Dictionary = chimney_state(int(id)) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
+			var smoking: bool = bool(climate["on"]) if home else working
 			smoke.visible = smoking
 			if smoking:
 				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
-				Models3D.animate_smoke(smoke, _time, dusty)
+				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
 	_update_rally_flag()
 	_update_deposit_label()
 	# Highlight the selected building.

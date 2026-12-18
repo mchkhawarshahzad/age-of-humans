@@ -2004,6 +2004,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# Clip words resolve the authored clips (no fallback to the first clip).
 	var gl_check: Dictionary = Models3D.build_person("woodcutter", 5)
 	var gl_view := World3DView.new()
+	gl_view.set_climate("winter", "snow")
+	var gl_winter_on: int = 0
+	for gl_w_id: int in range(40):
+		if bool(gl_view.chimney_state(gl_w_id)["on"]):
+			gl_winter_on += 1
+	a.equal(gl_winter_on, 40, "every chimney smokes in winter")
+	gl_view.set_climate("summer", "clear")
+	var gl_summer_on: int = 0
+	for gl_s_id: int in range(200):
+		if bool(gl_view.chimney_state(gl_s_id)["on"]):
+			gl_summer_on += 1
+	a.check(gl_summer_on > 0 and gl_summer_on < 100, "summer chimneys smoke only now and then (%d of 200)" % gl_summer_on)
+	gl_view.set_climate("spring", "storm")
+	a.check((gl_view.chimney_state(1)["lean"] as Vector2).length() > 0.5, "storm smoke leans with the wind")
+	gl_view.set_climate("spring", "clear")
+	a.check((gl_view.chimney_state(1)["lean"] as Vector2).length() < 0.01, "calm weather smoke rises straight")
 	for gl_pair: Array in [["chop", "chop"], ["mine", "mine"], ["build", "build"], ["gather", "gather"], ["attack", "attack"], ["shoot", "shoot"], ["walk", "walk"], ["run", "run"], ["idle", "idle"], ["death", "death"]]:
 		gl_check["clip"] = ""
 		gl_view._play_clip(gl_check, String(gl_pair[0]))
