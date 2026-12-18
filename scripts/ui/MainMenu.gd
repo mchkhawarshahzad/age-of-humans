@@ -490,6 +490,28 @@ func _on_load_slot(slot: String) -> void:
 
 
 func _on_start_skirmish() -> void:
+	var real_display: bool = DisplayServer.get_name() != "headless"
+	var loading: LoadingScreen = null
+	if real_display:
+		loading = LoadingScreen.new()
+		session.add_child(loading)
+		loading.set_progress(0.03, "Preparing…")
+		session.load_progress = loading.set_progress
+		# Let the loading screen appear before the (blocking) world generation starts.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_start_skirmish_now()
+	if loading != null:
+		session.load_progress = Callable()
+		loading.set_progress(0.97, "Building the view…")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		loading.set_progress(1.0, "Ready")
+		await get_tree().process_frame
+		loading.queue_free()
+
+
+func _start_skirmish_now() -> void:
 	var seed_value: int = int(Time.get_unix_time_from_system())
 	var typed: String = _seed_edit.text.strip_edges() if _seed_edit != null else ""
 	if typed.is_valid_int():

@@ -594,9 +594,19 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(func(day: int, season: Variant, year: Variant) -> void: advisor_system.on_day_passed(day, season, year))
 
 
+## Set while a loading screen is up: called with (fraction, text) at the main stages of a new game.
+var load_progress: Callable = Callable()
+
+
+func _report_progress(amount: float, text: String) -> void:
+	if load_progress.is_valid():
+		load_progress.call(amount, text)
+
+
 func start_new_game(seed_value: int) -> bool:
 	if world_manager == null:
 		return false
+	_report_progress(0.1, "Clearing the old settlement…")
 	placement_manager.cancel()
 	selection_controller.clear_selection()
 	population_manager.clear()
@@ -611,6 +621,7 @@ func start_new_game(seed_value: int) -> bool:
 	id_generator.restore(1)
 	if world_view != null and world_view.effects2d != null:
 		world_view.effects2d.reset()
+	_report_progress(0.2, "Shaping the land…")
 	world_manager.map_type = next_map_type if MapTypes.is_valid(next_map_type) else "classic"
 	next_map_type = "classic"
 	if not world_manager.generate(seed_value):
@@ -620,6 +631,7 @@ func start_new_game(seed_value: int) -> bool:
 	SimulationManager.set_paused(false)
 	calendar_manager.reset()
 
+	_report_progress(0.55, "Raising the keep…")
 	var keep_origin: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
 	var keep: BuildingInstance = building_manager.add_building(
 		"keep", keep_origin, 0, GameEnums.BuildingState.COMPLETE, false, 1.0, -1, true
@@ -629,10 +641,12 @@ func start_new_game(seed_value: int) -> bool:
 		return false
 	var spawn_origin: Vector2i = config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
 	var villager_count: int = config.get_int("game.starting_villagers", 5)
+	_report_progress(0.7, "Gathering your villagers…")
 	if not population_manager.spawn_starting_population(
 		villager_count, spawn_origin, seed_value, keep.id
 	):
 		return false
+	_report_progress(0.82, "Preparing the economy…")
 	workplace_system.reset_state()
 	growth_system.reset()
 	raid_system.reset()
@@ -655,6 +669,7 @@ func start_new_game(seed_value: int) -> bool:
 	}
 	camera_controller.restore(initial_camera)
 	population_manager.set_camera_rotation(camera_controller.rotation)
+	_report_progress(0.92, "Lifting the fog…")
 	fog.update(_fog_sources())
 	_refresh_world_tint()
 	hud.set_active_building("")
