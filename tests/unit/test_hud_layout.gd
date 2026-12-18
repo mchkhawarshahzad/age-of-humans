@@ -89,6 +89,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			keep_id = building.id
 	hud._on_selection_changed([], keep_id)
 	await session.get_tree().process_frame
+	for width: float in [1280.0, 1024.0]:
+		hud.root.size = Vector2(width, 720.0)
+		await session.get_tree().process_frame
+		await session.get_tree().process_frame
+		a.check(hud.bottom_bar.get_global_rect().grow(1.0).encloses(hud.minimap_panel.get_global_rect()), "%d wide: minimap panel stays inside the bar with a building selected" % int(width))
+	hud.root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await session.get_tree().process_frame
 	a.check(hud.building_card.visible, "selecting a building shows its commands")
 	a.check(hud.info_panel.is_ancestor_of(hud.building_card), "the commands live in the info panel")
 	a.check(hud.build_area_box.visible, "the construction panel stays available beside the commands")

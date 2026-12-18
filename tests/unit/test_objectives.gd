@@ -34,7 +34,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	hud._update_objectives()
 	a.check(hud.objectives_panel.rows.has("build_keep"), "panel renders a row per objective")
 	a.check(
-		String(hud.objectives_panel.rows["build_keep"].text).begins_with("[x]"),
+		bool(hud.objectives_panel.rows["build_keep"].get_meta("done", false)),
 		"completed objective is checked"
 	)
 	var shown: int = 0
@@ -188,8 +188,8 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 		"objectives live in the top-right column"
 	)
 	a.check(
-		hud.notification_box.get_parent() == hud.top_right_column,
-		"notifications stack under the objectives"
+		hud.root.is_ancestor_of(hud.notification_box),
+		"notifications appear as toasts at the top centre"
 	)
 	a.check(
 		hud.bottom_bar.is_ancestor_of(hud.build_tab_buttons["houses"]),

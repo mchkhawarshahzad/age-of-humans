@@ -62,7 +62,7 @@ const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 const TOP_H: float = 66.0
 const BOTTOM_H: float = 206.0
 const LEFT_W: float = 236.0
-const BUILD_W: float = 500.0
+const BUILD_W: float = 466.0
 ## Days of resource history behind the per-day change shown in the top bar.
 const RATE_WINDOW_DAYS: int = 3
 const SECTION_GAP: int = 8
@@ -144,6 +144,10 @@ var active_build_tab: String = BuildCategories.DEFAULT_TAB
 var top_rates: Dictionary = {}
 var rank_label: Label = null
 var rank_badge: RankBadge = null
+var notification_panel: PanelContainer = null
+var building_icon_frame: PanelContainer = null
+var _bi_health: Label = null
+var _bi_bar: ProgressBar = null
 var top_logo: Control = null
 var top_banner: Control = null
 var info_row_main: Control = null
@@ -285,7 +289,7 @@ func _build_ui() -> void:
 	top_row_resources.name = "ResourceRow"
 	top_row_resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row_resources.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_row_resources.add_theme_constant_override("separation", 6)
+	top_row_resources.add_theme_constant_override("separation", 4)
 	top_row.add_child(top_row_resources)
 	for key: String in ICON_KEYS_ORDER:
 		var label := Label.new()
@@ -307,6 +311,9 @@ func _build_ui() -> void:
 		cell.name = "TopCell_" + key
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		cell.add_theme_constant_override("separation", 6)
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		cell.custom_minimum_size = Vector2(82, 0)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if key == "population":
 			# Click the population to jump to the next idle villager.
 			var jump_idle: Callable = func(event: InputEvent) -> void:
@@ -453,11 +460,25 @@ func _build_ui() -> void:
 	building_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	building_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	building_icon.visible = false
-	info_row.add_child(building_icon)
+	building_icon.custom_minimum_size = Vector2(96, 96)
+	building_icon_frame = PanelContainer.new()
+	building_icon_frame.name = "BuildingIconFrame"
+	building_icon_frame.visible = false
+	var icon_frame_style := StyleBoxFlat.new()
+	icon_frame_style.bg_color = Color("#120c07")
+	icon_frame_style.border_color = ThemeFactory.BORDER
+	icon_frame_style.set_border_width_all(2)
+	icon_frame_style.set_content_margin_all(3)
+	building_icon_frame.add_theme_stylebox_override("panel", icon_frame_style)
+	building_icon_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	info_row.add_child(building_icon_frame)
+	building_icon_frame.add_child(building_icon)
+	building_icon.visibility_changed.connect(func() -> void: building_icon_frame.visible = building_icon.visible)
 	var info_scroll := ScrollContainer.new()
 	info_scroll.name = "SelectionScroll"
 	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	info_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_scroll.custom_minimum_size = Vector2(110, 0)
 	info_row.add_child(info_scroll)
 	var info_column := VBoxContainer.new()
 	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -567,11 +588,11 @@ func _build_ui() -> void:
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(70, 80)
+		tab_button.custom_minimum_size = Vector2(70, 70)
 		ThemeFactory.style_tile_button(tab_button)
 		tab_button.add_theme_font_size_override("font_size", 13)
 		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
-		tab_button.add_theme_constant_override("icon_max_width", 50)
+		tab_button.add_theme_constant_override("icon_max_width", 42)
 		tab_button.add_theme_constant_override("h_separation", 0)
 		tab_button.add_theme_constant_override("outline_size", 0)
 		var tab_art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % String(tab[3]))
@@ -602,7 +623,7 @@ func _build_ui() -> void:
 	build_scroll.name = "BuildMenuScroll"
 	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	build_scroll.custom_minimum_size = Vector2(0, 66)
+	build_scroll.custom_minimum_size = Vector2(0, 86)
 	build_scroll.add_child(build_menu)
 	build_column.add_child(build_scroll)
 
@@ -612,6 +633,7 @@ func _build_ui() -> void:
 	minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minimap.custom_minimum_size = Vector2(0, 80)
 	minimap.setup(world_manager, grid, camera_controller, building_manager)
+	minimap.population_manager = population_manager
 	var map_frame := PanelContainer.new()
 	map_frame.name = "MinimapFrame"
 	map_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -670,7 +692,27 @@ func _build_ui() -> void:
 	notification_box.name = "Notifications"
 	notification_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notification_box.add_theme_constant_override("separation", 3)
-	top_right_column.add_child(notification_box)
+	notification_panel = PanelContainer.new()
+	notification_panel.name = "NotificationPanel"
+	notification_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notification_panel.visible = false
+	var note_style := StyleBoxFlat.new()
+	note_style.bg_color = Color(0.07, 0.045, 0.027, 0.88)
+	note_style.border_color = Color("#7a5e28")
+	note_style.set_border_width_all(1)
+	note_style.set_corner_radius_all(3)
+	note_style.set_content_margin_all(7)
+	notification_panel.add_theme_stylebox_override("panel", note_style)
+	notification_panel.add_child(notification_box)
+	# Toasts sit top-centre, below the bar, so they never cover the minimap or the objectives.
+	notification_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	notification_panel.offset_left = -250.0
+	notification_panel.offset_right = 250.0
+	notification_panel.offset_top = TOP_H + 8.0
+	notification_panel.offset_bottom = TOP_H + 8.0
+	notification_panel.grow_vertical = Control.GROW_DIRECTION_END
+	root.add_child(notification_panel)
+	notification_box.child_order_changed.connect(_sync_notification_panel.call_deferred)
 
 	menu_panel = _make_panel(
 		"SessionMenu", Control.PRESET_TOP_RIGHT, -268.0, TOP_H + 4.0, -8.0, TOP_H + 4.0
@@ -795,7 +837,7 @@ func _build_ui() -> void:
 	card_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_column.add_theme_constant_override("separation", 4)
 	card_scroll.add_child(card_column)
-	building_card.custom_minimum_size = Vector2(190, 0)
+	building_card.custom_minimum_size = Vector2(176, 0)
 	info_row.add_child(building_card)
 	var card_header := HBoxContainer.new()
 	card_header.add_theme_constant_override("separation", 6)
@@ -813,7 +855,31 @@ func _build_ui() -> void:
 	building_card_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	building_card_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	building_card_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_card_title.add_theme_font_size_override("font_size", 21)
+	building_card_title.add_theme_color_override("font_color", ThemeFactory.INK)
 	building_info_box.add_child(building_card_title)
+	var bi_health_row := HBoxContainer.new()
+	bi_health_row.add_theme_constant_override("separation", 6)
+	var bi_heart := TextureRect.new()
+	bi_heart.texture = CommandIcons.make("heart")
+	bi_heart.custom_minimum_size = Vector2(18, 18)
+	bi_heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bi_heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bi_health_row.add_child(bi_heart)
+	_bi_health = Label.new()
+	_bi_health.add_theme_font_size_override("font_size", 14)
+	bi_health_row.add_child(_bi_health)
+	_bi_bar = ProgressBar.new()
+	_bi_bar.show_percentage = false
+	_bi_bar.custom_minimum_size = Vector2(80, 8)
+	_bi_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bi_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bi_fill := StyleBoxFlat.new()
+	bi_fill.bg_color = ThemeFactory.SUCCESS
+	_bi_bar.add_theme_stylebox_override("fill", bi_fill)
+	_bi_bar.add_theme_stylebox_override("background", ThemeFactory.inset_style())
+	bi_health_row.add_child(_bi_bar)
+	building_info_box.add_child(bi_health_row)
 	building_info_label = Label.new()
 	building_info_label.text = "None"
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1131,6 +1197,11 @@ func _fit_top_bar() -> void:
 	top_rank_cell.visible = wide
 
 
+func _sync_notification_panel() -> void:
+	if notification_panel != null and notification_box != null:
+		notification_panel.visible = notification_box.get_child_count() > 0
+
+
 func _top_divider() -> Control:
 	var rule := ColorRect.new()
 	rule.color = Color("#7a5e28")
@@ -1174,7 +1245,7 @@ func _populate_build_menu() -> void:
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button("", theme, true)
 		button.name = "Build_" + definition.id
-		button.custom_minimum_size = Vector2(70, 64)
+		button.custom_minimum_size = Vector2(84, 84)
 		ThemeFactory.style_tile_button(button)
 		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(
@@ -1187,7 +1258,18 @@ func _populate_build_menu() -> void:
 			button.expand_icon = true
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			button.add_theme_constant_override("icon_max_width", 38)
+			button.add_theme_constant_override("icon_max_width", 36)
+		var tile_name := Label.new()
+		tile_name.text = localization.translate("building." + definition.id, definition.display_name)
+		tile_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile_name.clip_text = true
+		tile_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile_name.add_theme_font_size_override("font_size", 11)
+		tile_name.add_theme_font_override("font", ThemeFactory.serif_font())
+		tile_name.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		tile_name.offset_top = -40.0
+		tile_name.offset_bottom = -22.0
+		button.add_child(tile_name)
 		# Cost row along the bottom of the tile: a small resource icon and amount each.
 		var costs := HBoxContainer.new()
 		costs.name = "Costs"
@@ -2082,6 +2164,15 @@ func _update_building_panel_content() -> void:
 		building_info_label.text = localization.translate("hud.building.none", "None")
 		_update_workplace_panel()
 		return
+	var shown_instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
+	var shown_definition: BuildingDefinition = building_manager.get_definition(shown_instance.definition_id) if shown_instance != null else null
+	if shown_definition != null and _bi_bar != null:
+		_bi_bar.max_value = maxf(1.0, shown_definition.max_health)
+		_bi_bar.value = shown_instance.health
+		_bi_health.text = "%d / %d" % [int(shown_instance.health), int(shown_definition.max_health)]
+		var ratio: float = shown_instance.health / maxf(1.0, shown_definition.max_health)
+		var fill_style: StyleBoxFlat = _bi_bar.get_theme_stylebox("fill") as StyleBoxFlat
+		fill_style.bg_color = ThemeFactory.SUCCESS if ratio > 0.6 else (ThemeFactory.WARNING if ratio > 0.3 else ThemeFactory.DANGER)
 	var state_text: String = (
 		localization.translate("hud.building.complete", "Complete")
 		if int(info["state"]) == GameEnums.BuildingState.COMPLETE
@@ -2644,7 +2735,7 @@ func show_notification(text: String, kind: int = GameEnums.NotificationKind.INFO
 	if notification_log != null:
 		notification_log.add(text, kind, _calendar_label())
 		_update_notification_history()
-	while notification_box.get_child_count() >= 5:
+	while notification_box.get_child_count() >= 3:
 		var oldest: Node = notification_box.get_child(0)
 		notification_box.remove_child(oldest)
 		oldest.queue_free()
