@@ -116,6 +116,7 @@ func _create_main_menu() -> void:
 	add_child(main_menu)
 	if DisplayServer.get_name() != "headless":
 		main_menu.open()
+		add_child(SplashScreen.new())
 
 
 ## A fresh settlement asks for a granary first, so workers have somewhere to

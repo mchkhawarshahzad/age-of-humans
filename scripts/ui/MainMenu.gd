@@ -15,6 +15,9 @@ var session: Node = null
 var page: String = PAGE_MAIN
 var _was_paused: bool = false
 var _backdrop: ColorRect = null
+var _scene: Control = null
+var _main_layer: Control = null
+var _page_centre: CenterContainer = null
 var _column: VBoxContainer = null
 var _theme: Theme = null
 var _difficulty: OptionButton = null
@@ -36,9 +39,18 @@ func setup(game_session: Node) -> void:
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_backdrop)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.add_child(center)
+	if DisplayServer.get_name() != "headless":
+		_scene = MenuBackdrop.new()
+		_backdrop.add_child(_scene)
+	_main_layer = Control.new()
+	_main_layer.name = "MainLayer"
+	_main_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_main_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.add_child(_main_layer)
+	_page_centre = CenterContainer.new()
+	_page_centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.add_child(_page_centre)
+	var center: CenterContainer = _page_centre
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", ThemeFactory.dark_panel_style())
 	panel.custom_minimum_size = Vector2(380, 0)
@@ -73,6 +85,14 @@ func show_page(new_page: String) -> void:
 	for child: Node in _column.get_children():
 		_column.remove_child(child)
 		child.queue_free()
+	for child: Node in _main_layer.get_children():
+		_main_layer.remove_child(child)
+		child.queue_free()
+	var on_home: bool = page == PAGE_MAIN or not [PAGE_SKIRMISH, PAGE_LOAD, PAGE_SETTINGS, PAGE_CAMPAIGN].has(page)
+	_page_centre.visible = not on_home
+	_main_layer.visible = on_home
+	# The picture shows through; sub-pages dim it so their panel reads clearly.
+	_backdrop.color = Color(0.03, 0.03, 0.05, 0.0 if (on_home and _scene != null) else (0.45 if _scene != null else 0.93))
 	match page:
 		PAGE_SKIRMISH:
 			_build_skirmish()
@@ -151,19 +171,96 @@ func _header(subtitle: String) -> void:
 
 
 func _build_main() -> void:
-	_header(_t("menu.subtitle", "Medieval colony and defence"))
 	var latest: String = latest_save_slot()
+	var layer: Control = _main_layer
+	# Title, top left
+	var title_box := VBoxContainer.new()
+	title_box.position = Vector2(34, 22)
+	title_box.add_theme_constant_override("separation", 0)
+	layer.add_child(title_box)
+	var title := _title("AGE OF HUMANS", 54)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.add_theme_color_override("font_color", Color("#ecd9a8"))
+	title.add_theme_color_override("font_outline_color", Color("#1a1209"))
+	title.add_theme_constant_override("outline_size", 8)
+	title_box.add_child(title)
+	var subtitle := _title(_t("menu.subtitle", "Medieval colony and defence").to_upper(), 20)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	subtitle.add_theme_color_override("font_color", Color("#e8b94a"))
+	subtitle.add_theme_color_override("font_outline_color", Color("#1a1209"))
+	subtitle.add_theme_constant_override("outline_size", 6)
+	title_box.add_child(subtitle)
+	# Main choices, right side
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 26)
+	column.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	column.offset_left = -520.0
+	column.offset_right = -80.0
+	column.offset_top = -190.0
+	column.offset_bottom = 190.0
+	column.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	layer.add_child(column)
 	var continue_tip: String = SaveManager.slot_summary(latest) if not latest.is_empty() else _t("menu.no_save", "No saved game yet")
-	_button(_t("menu.continue", "Continue"), _on_continue, not latest.is_empty(), continue_tip)
+	_plate(column, _t("menu.continue", "Continue"), "play", _on_continue, not latest.is_empty(), continue_tip)
 	if session.campaign.is_running():
-		_button(_t("menu.restart", "Restart Scenario"), _on_start_campaign.bind(session.campaign.active))
-	_button(_t("menu.new_game", "New Game (Skirmish)"), show_page.bind(PAGE_SKIRMISH))
-	_button(_t("menu.load", "Load Game"), show_page.bind(PAGE_LOAD), has_any_save())
-	_button(_t("menu.campaign", "Campaign"), show_page.bind(PAGE_CAMPAIGN))
-	_button(_t("menu.settings", "Settings"), show_page.bind(PAGE_SETTINGS))
-	_button(_t("menu.help", "How to Play"), _on_help)
-	_button(_t("menu.resume", "Back to Game"), close)
-	_button(_t("menu.quit", "Quit"), _on_quit)
+		_plate(column, _t("menu.restart", "Restart Scenario"), "flag", _on_start_campaign.bind(session.campaign.active))
+	_plate(column, _t("menu.new_game", "New Game (Skirmish)"), "sword", show_page.bind(PAGE_SKIRMISH))
+	_plate(column, _t("menu.campaign", "Campaign"), "scroll", show_page.bind(PAGE_CAMPAIGN))
+	_plate(column, _t("menu.resume", "Back to Game"), "flag", close)
+	# Bottom row: Load Game, emblem, Settings
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 40)
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_top = -86.0
+	bottom.offset_bottom = -22.0
+	layer.add_child(bottom)
+	_plate(bottom, _t("menu.load", "Load Game"), "folder", show_page.bind(PAGE_LOAD), has_any_save(), "", false)
+	var emblem := EmblemArt.new()
+	emblem.custom_minimum_size = Vector2(70, 70)
+	bottom.add_child(emblem)
+	_plate(bottom, _t("menu.settings", "Settings"), "gear", show_page.bind(PAGE_SETTINGS), true, "", false)
+	# Corners: quit (door) and how to play (book)
+	var quit_button: PlateButton = PlateButton.create("", "door", false)
+	quit_button.custom_minimum_size = Vector2(60, 56)
+	quit_button.tooltip_text = _t("menu.quit", "Quit")
+	quit_button.position = Vector2(38, 640)
+	quit_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	quit_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	quit_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	quit_button.badge.position = Vector2(0, 0)
+	quit_button.pressed.connect(_on_quit)
+	layer.add_child(quit_button)
+	var help_button: PlateButton = PlateButton.create("", "book", false)
+	help_button.custom_minimum_size = Vector2(60, 56)
+	help_button.tooltip_text = _t("menu.help", "How to Play")
+	help_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	help_button.offset_left = -100.0
+	help_button.offset_top = -78.0
+	help_button.offset_right = -40.0
+	help_button.offset_bottom = -22.0
+	help_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	help_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	help_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	help_button.badge.position = Vector2(0, 0)
+	help_button.pressed.connect(_on_help)
+	layer.add_child(help_button)
+	var version := Label.new()
+	version.text = "Version " + GameSettings.get_game_version()
+	version.add_theme_font_size_override("font_size", 11)
+	version.add_theme_color_override("font_color", Color("#cfc2a0"))
+	version.position = Vector2(26, 700)
+	layer.add_child(version)
+
+
+func _plate(parent: Control, text: String, glyph: String, callback: Callable, enabled: bool = true, tip: String = "", big: bool = true) -> PlateButton:
+	var button: PlateButton = PlateButton.create(text, glyph, big)
+	button.disabled = not enabled
+	button.tooltip_text = tip
+	if callback.is_valid():
+		button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
 
 
 func _build_skirmish() -> void:
