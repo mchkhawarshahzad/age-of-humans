@@ -78,3 +78,4 @@ All models share a single glTF material (`aoh_atlas`). `Builder.finish` stores t
 that picks the cell from the alpha, tiles the texture inside it and builds the tangent frame from derivatives.
 Tools that load `assets/models_pilot/*.gltf` directly must call `Models3D.apply_atlas(node)`.
 Per asset this is 8 draw calls with shadows on (empty scene 4) instead of 24-48.
+The two atlas PNGs are imported VRAM-compressed with mipmaps (their `.import` files are committed via a `.gitignore` exception); uncompressed they cost 40 MB more texture memory.

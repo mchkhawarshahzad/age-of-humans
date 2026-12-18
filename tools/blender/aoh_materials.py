@@ -288,7 +288,7 @@ MATERIALS = {
     "cloth": (tex_cloth, 0.12, 0.95, 0.0, 0.5),
     "leather": (tex_leather, 0.12, 0.55, 0.0, 1.0),
     "metal": (tex_metal, 0.5, 0.45, 0.35, 1.0),
-    "chain": (tex_chain, 0.1, 0.5, 0.3, 1.5),
+    "chain": (tex_chain, 0.22, 0.5, 0.3, 1.5),
     "skin": (tex_skin, 0.4, 0.6, 0.0, 0.6),
     "hair": (tex_hair, 0.3, 0.6, 0.0, 1.0),
     "soil": (tex_soil, 1.0, 1.0, 0.0, 3.0),
