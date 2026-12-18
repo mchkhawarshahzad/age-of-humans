@@ -110,6 +110,58 @@ static func make(id: String) -> Texture2D:
 			_poly(image, [Vector2(4, 32), Vector2(32, 14), Vector2(60, 32), Vector2(32, 50)], GOLD)
 			_disc(image, Vector2(32, 32), 12.0, DARK)
 			_disc(image, Vector2(32, 32), 6.0, GOLD)
+		"cat_houses":
+			_rect(image, 12, 30, 40, 26, Color("#d9c39a"))
+			_rect(image, 12, 30, 40, 3, Color("#b89c6c"))
+			_poly(image, [Vector2(6, 32), Vector2(32, 8), Vector2(58, 32)], Color("#b5532f"))
+			_poly(image, [Vector2(32, 8), Vector2(58, 32), Vector2(50, 32), Vector2(32, 15)], Color("#8e3d22"))
+			_rect(image, 26, 40, 12, 16, Color("#6b4426"))
+			_rect(image, 15, 38, 8, 8, Color("#5e8fb0"))
+			_rect(image, 42, 38, 8, 8, Color("#5e8fb0"))
+			_rect(image, 44, 12, 6, 12, Color("#8a8a86"))
+		"cat_farms":
+			for stalk: int in range(3):
+				var x: float = 18.0 + float(stalk) * 14.0
+				_seg(image, Vector2(x, 58), Vector2(x + (float(stalk) - 1.0) * 3.0, 20), 2.5, Color("#9db35a"))
+				for k: int in range(5):
+					var y: float = 14.0 + float(k) * 7.0
+					var tx: float = x + (float(stalk) - 1.0) * 3.0 * (1.0 - (y - 14.0) / 44.0)
+					_disc(image, Vector2(tx - 4.0, y + 4.0), 3.2, Color("#e8c24e"))
+					_disc(image, Vector2(tx + 4.0, y + 4.0), 3.2, Color("#e8c24e"))
+				_disc(image, Vector2(x + (float(stalk) - 1.0) * 3.0, 11.0), 3.4, Color("#e8c24e"))
+		"cat_industry":
+			for row: int in range(3):
+				var count: int = 3 - row if row > 0 else 3
+				for k: int in range(count):
+					var cx: float = 14.0 + float(k) * 18.0 + (float(row) * 9.0 if row > 0 else 0.0)
+					var cy: float = 50.0 - float(row) * 15.0
+					_disc(image, Vector2(cx + 4.0, cy), 9.0, Color("#8a5a2c"))
+					_disc(image, Vector2(cx + 2.0, cy), 9.0, Color("#c9894a"))
+					_disc(image, Vector2(cx, cy), 6.0, Color("#e2b074"))
+					_disc(image, Vector2(cx, cy), 2.5, Color("#a8743c"))
+		"cat_military":
+			_seg(image, Vector2(12, 52), Vector2(50, 10), 5.0, STEEL)
+			_seg(image, Vector2(52, 52), Vector2(14, 10), 5.0, STEEL)
+			_seg(image, Vector2(8, 44), Vector2(22, 58), 4.0, GOLD)
+			_seg(image, Vector2(56, 44), Vector2(42, 58), 4.0, GOLD)
+			_seg(image, Vector2(10, 56), Vector2(16, 50), 5.0, Color("#6b4426"))
+			_seg(image, Vector2(54, 56), Vector2(48, 50), 5.0, Color("#6b4426"))
+		"cat_market":
+			_seg(image, Vector2(32, 10), Vector2(32, 54), 3.0, GOLD)
+			_rect(image, 20, 52, 24, 5, GOLD)
+			_seg(image, Vector2(10, 18), Vector2(54, 18), 3.0, GOLD)
+			_disc(image, Vector2(32, 10), 4.0, GOLD)
+			for sx: int in [10, 54]:
+				_seg(image, Vector2(sx, 18), Vector2(sx - 8, 38), 1.5, Color("#c8b070"))
+				_seg(image, Vector2(sx, 18), Vector2(sx + 8, 38), 1.5, Color("#c8b070"))
+				_poly(image, [Vector2(sx - 10, 38), Vector2(sx + 10, 38), Vector2(sx + 6, 46), Vector2(sx - 6, 46)], GOLD)
+		"cat_other":
+			_poly(image, [Vector2(6, 22), Vector2(32, 6), Vector2(58, 22)], Color("#e9dcc0"))
+			_rect(image, 8, 22, 48, 5, Color("#cdbd9c"))
+			for cx: int in [12, 24, 36, 48]:
+				_rect(image, cx, 28, 6, 24, Color("#efe4cc"))
+				_rect(image, cx + 4, 28, 2, 24, Color("#cdbd9c"))
+			_rect(image, 6, 52, 52, 6, Color("#cdbd9c"))
 		"build_menu":
 			for gx: int in range(2):
 				for gy: int in range(2):

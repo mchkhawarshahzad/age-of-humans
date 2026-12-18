@@ -60,7 +60,7 @@ var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
 
 const TOP_H: float = 66.0
-const BOTTOM_H: float = 206.0
+const BOTTOM_H: float = 196.0
 const LEFT_W: float = 236.0
 const BUILD_W: float = 466.0
 ## Days of resource history behind the per-day change shown in the top bar.
@@ -153,6 +153,11 @@ var top_banner: Control = null
 var info_row_main: Control = null
 var active_building_id: String = ""
 var build_preview: Control = null
+var _build_tab_row: Control = null
+var _build_list_column: Control = null
+var _build_back_button: Button = null
+var _build_title_label: Label = null
+var build_view_open: bool = false
 var _bp_icon: TextureRect = null
 var _bp_name: Label = null
 var _bp_desc: Label = null
@@ -239,13 +244,12 @@ func _build_ui() -> void:
 	var banner := PanelContainer.new()
 	banner.name = "TitleBanner"
 	var banner_style := StyleBoxFlat.new()
-	banner_style.bg_color = Color("#1b2f5a")
-	banner_style.border_color = Color("#d8b45c")
-	banner_style.set_border_width_all(2)
-	banner_style.border_width_right = 5
-	banner_style.set_corner_radius_all(2)
+	banner_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	banner_style.border_color = Color("#2d62b4")
+	banner_style.border_width_right = 9
+	banner_style.set_corner_radius_all(1)
 	banner_style.content_margin_left = 6.0
-	banner_style.content_margin_right = 14.0
+	banner_style.content_margin_right = 12.0
 	banner_style.content_margin_top = 1.0
 	banner_style.content_margin_bottom = 1.0
 	top_banner = banner
@@ -381,18 +385,9 @@ func _build_ui() -> void:
 		speed_button.tooltip_text = localization.translate(String(entry[1]), String(entry[2]))
 		speed_button.pressed.connect(Callable(self, "_on_speed_button").bind(speed_value))
 		speed_buttons[speed_value] = speed_button
+		speed_button.visible = not is_equal_approx(speed_value, 1.0)
 		speed_box.add_child(speed_button)
 	top_row.add_child(speed_box)
-	bell_button = _make_button("", theme, true)
-	bell_button.name = "BellButton"
-	ThemeFactory.style_tile_button(bell_button)
-	bell_button.custom_minimum_size = Vector2(42, 42)
-	bell_button.tooltip_text = localization.translate("hud.bell.tooltip", "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.")
-	var bell_icon := BellIcon.new()
-	bell_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bell_button.add_child(bell_icon)
-	bell_button.pressed.connect(func() -> void: EventBus.command_ring_bell.emit())
-	top_row.add_child(bell_button)
 	menu_button = _make_icon_button("gear", theme, true, 42)
 	menu_button.name = "MenuButton"
 	menu_button.tooltip_text = localization.translate("hud.menu", "Menu")
@@ -405,7 +400,9 @@ func _build_ui() -> void:
 	bottom_bar.add_child(bottom_row)
 
 	# Left section: play speed over the minimap.
-	minimap_panel = _section_panel("MinimapPanel", Vector2(LEFT_W + 44.0, 0))
+	minimap_panel = _section_panel("MinimapPanel", Vector2(250, 0))
+	minimap_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minimap_panel.size_flags_stretch_ratio = 22.0
 	var left_column := VBoxContainer.new()
 	left_column.add_theme_constant_override("separation", 6)
 	var panel_row := HBoxContainer.new()
@@ -413,27 +410,46 @@ func _build_ui() -> void:
 	minimap_panel.add_child(panel_row)
 	left_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel_row.add_child(left_column)
+	bell_button = _make_button("", theme, true)
+	bell_button.name = "BellButton"
+	bell_button.name = "BellButton"
+	ThemeFactory.style_tile_button(bell_button)
+	bell_button.custom_minimum_size = Vector2(28, 28)
+	bell_button.tooltip_text = localization.translate("hud.bell.tooltip", "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.")
+	var bell_icon := BellIcon.new()
+	bell_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bell_button.add_child(bell_icon)
+	bell_button.pressed.connect(func() -> void: EventBus.command_ring_bell.emit())
 	# Vertical strip of panel shortcuts beside the map: research, trade, help, 2D/3D view.
 	var side_column := VBoxContainer.new()
 	side_column.name = "SideButtons"
-	side_column.add_theme_constant_override("separation", 4)
+	side_column.add_theme_constant_override("separation", 3)
 	panel_row.add_child(side_column)
-	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["help", "help", "Help"], ["view", "eye", "Switch between the 2D and 3D view [F3]"]]:
-		var side_button: Button = _make_icon_button(String(entry[1]), theme, false, 38)
+	for state: String in ["normal", "hover", "pressed"]:
+		var bell_style := StyleBoxFlat.new()
+		bell_style.bg_color = Color("#1d140b") if state == "normal" else Color("#33240f")
+		bell_style.border_color = Color("#d8b45c")
+		bell_style.set_border_width_all(2)
+		bell_style.set_corner_radius_all(14)
+		bell_button.add_theme_stylebox_override(state, bell_style)
+	side_column.add_child(bell_button)
+	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["mood", "heart", "Mood of your people"], ["view", "eye", "Switch between the 2D and 3D view [F3]"]]:
+		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 28)
 		side_button.name = "Side_" + String(entry[0])
 		for state: String in ["normal", "hover", "pressed"]:
 			var round_style := StyleBoxFlat.new()
 			round_style.bg_color = Color("#1d140b") if state == "normal" else Color("#33240f")
 			round_style.border_color = Color("#d8b45c")
 			round_style.set_border_width_all(2)
-			round_style.set_corner_radius_all(19)
+			round_style.set_corner_radius_all(14)
 			side_button.add_theme_stylebox_override(state, round_style)
 		side_button.tooltip_text = localization.translate("hud.side." + String(entry[0]), String(entry[2]))
 		side_buttons[String(entry[0])] = side_button
 		side_column.add_child(side_button)
 	side_buttons["research"].pressed.connect(func() -> void: EventBus.command_toggle_research.emit())
 	side_buttons["trade"].pressed.connect(func() -> void: EventBus.command_toggle_trade.emit())
-	side_buttons["help"].pressed.connect(func() -> void: EventBus.command_toggle_help.emit())
+	side_buttons["mood"].toggled.connect(func(on: bool) -> void:
+		popularity_button.button_pressed = on)
 	side_buttons["view"].pressed.connect(func() -> void: EventBus.command_toggle_3d.emit())
 
 	# Selected-unit info: big portrait plus the detail rows (they scroll rather
@@ -441,6 +457,7 @@ func _build_ui() -> void:
 	info_panel = PanelContainer.new()
 	info_panel.name = "InfoPanel"
 	info_panel.custom_minimum_size = Vector2(250, 0)
+	info_panel.size_flags_stretch_ratio = 43.0
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_panel.add_theme_stylebox_override("panel", ThemeFactory.panel_style())
 	info_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -533,7 +550,9 @@ func _build_ui() -> void:
 	build_area.name = "BuildArea"
 	build_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_area.add_theme_constant_override("separation", 4)
-	var build_section: PanelContainer = _section_panel("BuildSection", Vector2(BUILD_W, 0))
+	var build_section: PanelContainer = _section_panel("BuildSection", Vector2(404, 0))
+	build_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_section.size_flags_stretch_ratio = 35.0
 	bottom_row.add_child(build_section)
 	build_section.add_child(build_area)
 	bottom_row.add_child(info_panel)
@@ -570,6 +589,16 @@ func _build_ui() -> void:
 	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	title_row.add_child(build_title)
+	_build_back_button = _make_button("", theme, false)
+	_build_back_button.name = "BuildBack"
+	_build_back_button.text = "◂"
+	_build_back_button.flat = true
+	_build_back_button.custom_minimum_size = Vector2(28, 20)
+	_build_back_button.visible = false
+	_build_back_button.tooltip_text = localization.translate("hud.build.back", "Back to categories")
+	_build_back_button.pressed.connect(func() -> void: show_build_categories())
+	title_row.add_child(_build_back_button)
+	_build_title_label = build_title
 	var title_rule := ColorRect.new()
 	title_rule.color = Color("#7a5e28")
 	title_rule.custom_minimum_size = Vector2(0, 1)
@@ -579,26 +608,25 @@ func _build_ui() -> void:
 	build_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	build_body.add_theme_constant_override("separation", 4)
 	build_area.add_child(build_body)
-	var tab_row := GridContainer.new()
+	var tab_row := HBoxContainer.new()
 	tab_row.name = "BuildTabs"
-	tab_row.columns = 6
-	tab_row.add_theme_constant_override("h_separation", 3)
-	tab_row.add_theme_constant_override("v_separation", 3)
+	tab_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tab_row.add_theme_constant_override("separation", 6)
 	build_body.add_child(tab_row)
+	_build_tab_row = tab_row
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(70, 70)
+		tab_button.custom_minimum_size = Vector2(56, 90)
+		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		ThemeFactory.style_tile_button(tab_button)
-		tab_button.add_theme_font_size_override("font_size", 13)
+		tab_button.add_theme_font_size_override("font_size", 14)
 		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
-		tab_button.add_theme_constant_override("icon_max_width", 42)
+		tab_button.add_theme_constant_override("icon_max_width", 52)
 		tab_button.add_theme_constant_override("h_separation", 0)
 		tab_button.add_theme_constant_override("outline_size", 0)
-		var tab_art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % String(tab[3]))
-		if tab_art == null:
-			tab_art = BuildingIcons.make(String(tab[3]))
-		tab_button.icon = tab_art
+		tab_button.icon = CommandIcons.make(String(tab[3]))
 		tab_button.expand_icon = true
 		tab_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -607,6 +635,9 @@ func _build_ui() -> void:
 		tab_row.add_child(tab_button)
 	var build_column := VBoxContainer.new()
 	build_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	build_column.visible = false
+	_build_list_column = build_column
 	build_body.add_child(build_column)
 	build_empty_label = Label.new()
 	build_empty_label.name = "BuildTabEmpty"
@@ -657,6 +688,7 @@ func _build_ui() -> void:
 	# The buttons sit under the map so they never hide a fortress marker.
 	var minimap_buttons := HBoxContainer.new()
 	minimap_buttons.name = "MinimapButtons"
+	minimap_buttons.visible = false
 	minimap_buttons.add_theme_constant_override("separation", 4)
 	left_column.add_child(minimap_buttons)
 	minimap_buttons.add_child(idle_button)
@@ -1218,7 +1250,7 @@ func _make_icon_button(icon_id: String, theme: Theme, toggle: bool, side: int) -
 	button.expand_icon = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	button.add_theme_constant_override("icon_max_width", side - 20)
+	button.add_theme_constant_override("icon_max_width", side - (10 if side < 36 else 20))
 	button.custom_minimum_size = Vector2(side, side)
 	ThemeFactory.style_tile_button(button)
 	return button
@@ -1305,7 +1337,7 @@ func _populate_build_menu() -> void:
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
 	_refresh_build_affordability()
-	set_build_tab(active_build_tab)
+	set_build_tab(active_build_tab, false)
 
 
 ## Centre panel while a building is chosen or hovered in the construction list: preview art,
@@ -1326,7 +1358,7 @@ func _build_preview_panel(theme: Theme) -> void:
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	build_preview.add_child(frame)
 	_bp_icon = TextureRect.new()
-	_bp_icon.custom_minimum_size = Vector2(112, 112)
+	_bp_icon.custom_minimum_size = Vector2(120, 120)
 	_bp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	frame.add_child(_bp_icon)
@@ -1336,7 +1368,7 @@ func _build_preview_panel(theme: Theme) -> void:
 	column.add_theme_constant_override("separation", 5)
 	build_preview.add_child(column)
 	_bp_name = Label.new()
-	_bp_name.add_theme_font_size_override("font_size", 22)
+	_bp_name.add_theme_font_size_override("font_size", 26)
 	_bp_name.add_theme_font_override("font", ThemeFactory.serif_font())
 	_bp_name.add_theme_color_override("font_color", ThemeFactory.INK)
 	column.add_child(_bp_name)
@@ -1386,7 +1418,7 @@ func _build_preview_panel(theme: Theme) -> void:
 	_bp_button.name = "PreviewBuildButton"
 	_bp_button.add_theme_font_size_override("font_size", 20)
 	_bp_button.add_theme_font_override("font", ThemeFactory.serif_font())
-	_bp_button.custom_minimum_size = Vector2(120, 48)
+	_bp_button.custom_minimum_size = Vector2(124, 54)
 	_bp_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_bp_button.pressed.connect(func() -> void:
 		if not _preview_id.is_empty() and _preview_id != active_building_id:
@@ -1398,6 +1430,8 @@ func _refresh_build_preview() -> void:
 	if build_preview == null:
 		return
 	var shown: String = active_building_id if not active_building_id.is_empty() else _hover_id
+	if shown.is_empty() and _selected_villagers.is_empty() and _selected_building_id < 0:
+		shown = _default_preview_id()
 	_preview_id = shown
 	var definition: BuildingDefinition = building_manager.get_definition(shown) if not shown.is_empty() else null
 	build_preview.visible = definition != null
@@ -1439,6 +1473,15 @@ func _refresh_build_preview() -> void:
 	_bp_button.visible = not placing
 
 
+## First building of the open category: the centre card shows it until the player picks something.
+func _default_preview_id() -> String:
+	for id: Variant in build_buttons.keys():
+		var definition: BuildingDefinition = building_manager.get_definition(String(id))
+		if definition != null and BuildCategories.matches(active_build_tab, definition.category):
+			return String(id)
+	return ""
+
+
 func _compact(amount: int) -> String:
 	return "%.1fk" % (float(amount) / 1000.0) if amount >= 1000 else str(amount)
 
@@ -1464,12 +1507,33 @@ func _refresh_build_affordability() -> void:
 		button.tooltip_text = tip
 
 
-func set_build_tab(tab_id: String) -> void:
+## Back to the six big category tiles.
+func show_build_categories() -> void:
+	build_view_open = false
+	_sync_build_view()
+	_refresh_build_preview()
+
+
+func _sync_build_view() -> void:
+	if _build_tab_row == null:
+		return
+	_build_tab_row.visible = not build_view_open
+	_build_list_column.visible = build_view_open
+	_build_back_button.visible = build_view_open
+	var base: String = localization.translate("hud.build.title", "Construction")
+	if build_view_open and build_tab_buttons.has(active_build_tab):
+		base += " · " + (build_tab_buttons[active_build_tab] as Button).text
+	_build_title_label.text = base
+
+
+func set_build_tab(tab_id: String, open_list: bool = true) -> void:
 	if not build_tab_buttons.has(tab_id):
 		return
 	_hover_id = ""
-	_refresh_build_preview()
 	active_build_tab = tab_id
+	build_view_open = open_list
+	_sync_build_view()
+	_refresh_build_preview()
 	var visible_count: int = 0
 	for id: Variant in build_buttons.keys():
 		var definition: BuildingDefinition = building_manager.get_definition(String(id))
@@ -3006,6 +3070,7 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 	_selection_refresh_pending = false
 	_update_selection_panel()
 	_update_building_panel()
+	_refresh_build_preview()
 
 
 func _on_villager_state_changed(villager_id: int) -> void:
@@ -3102,6 +3167,9 @@ func _on_build_button(definition_id: String) -> void:
 
 
 func _on_speed_button(speed: float) -> void:
+	# The play button is hidden (as in the design), so clicking the running speed again resumes normal pace.
+	if not is_equal_approx(speed, 1.0) and is_equal_approx(SimulationManager.get_effective_speed(), speed):
+		speed = 1.0
 	EventBus.command_speed_selected.emit(speed)
 
 
