@@ -561,9 +561,15 @@ func _build_ui() -> void:
 	root.add_child(settings_dialog)
 	view3d_button = settings_dialog.view_toggle
 	wall_toggle_button = settings_dialog.wall_toggle
+	# Language and the notification log no longer sit in the session menu (language is chosen
+	# on the home screen); their controls live in a hidden holder so the HUD logic is unchanged.
+	var retired_menu := VBoxContainer.new()
+	retired_menu.name = "RetiredMenuControls"
+	retired_menu.visible = false
+	root.add_child(retired_menu)
 	var language_row := HBoxContainer.new()
 	language_row.name = "LanguageRow"
-	menu_column.add_child(language_row)
+	retired_menu.add_child(language_row)
 	var language_label := Label.new()
 	_bind_localized(language_label, "hud.language", "Language:")
 	language_row.add_child(language_label)
@@ -582,7 +588,7 @@ func _build_ui() -> void:
 	)
 	notification_toggle_button.custom_minimum_size = Vector2(0, 28)
 	notification_toggle_button.pressed.connect(Callable(self, "_on_toggle_notification_history"))
-	menu_column.add_child(notification_toggle_button)
+	retired_menu.add_child(notification_toggle_button)
 	notification_history_label = RichTextLabel.new()
 	notification_history_label.name = "NotificationHistory"
 	notification_history_label.bbcode_enabled = true
@@ -591,7 +597,7 @@ func _build_ui() -> void:
 	notification_history_label.custom_minimum_size = Vector2(0, 90)
 	notification_history_label.visible = false
 	notification_history_label.add_theme_stylebox_override("normal", ThemeFactory.inset_style())
-	menu_column.add_child(notification_history_label)
+	retired_menu.add_child(notification_history_label)
 	var hint := Label.new()
 	_bind_localized(
 		hint,

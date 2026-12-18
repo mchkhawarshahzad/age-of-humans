@@ -245,6 +245,40 @@ func _build_main() -> void:
 	help_button.badge.position = Vector2(0, 0)
 	help_button.pressed.connect(_on_help)
 	layer.add_child(help_button)
+	# Language, top right
+	var language_box := HBoxContainer.new()
+	language_box.name = "LanguageBox"
+	language_box.add_theme_constant_override("separation", 8)
+	language_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	language_box.offset_left = -300.0
+	language_box.offset_top = 22.0
+	language_box.offset_right = -34.0
+	language_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	layer.add_child(language_box)
+	var language_label := Label.new()
+	language_label.text = _t("hud.language", "Language:")
+	language_label.add_theme_font_override("font", ThemeFactory.serif_font())
+	language_label.add_theme_font_size_override("font_size", 18)
+	language_label.add_theme_color_override("font_color", Color("#f1e6cc"))
+	language_label.add_theme_color_override("font_outline_color", Color("#1a1209"))
+	language_label.add_theme_constant_override("outline_size", 5)
+	language_box.add_child(language_label)
+	var selector := OptionButton.new()
+	selector.name = "LanguageSelector"
+	selector.theme = _theme
+	selector.custom_minimum_size = Vector2(150, 34)
+	var current: String = String(session.hud.localization.get_locale()) if session != null and session.hud != null else "en"
+	for entry: Array in HUD.LOCALES:
+		selector.add_item(String(entry[1]))
+		selector.set_item_metadata(selector.item_count - 1, String(entry[0]))
+		if String(entry[0]) == current:
+			selector.select(selector.item_count - 1)
+	selector.item_selected.connect(func(index: int) -> void:
+		var code: String = String(selector.get_item_metadata(index))
+		session.hud.set_locale(code)
+		GameSettings.preferences.set_locale(code)
+		show_page.call_deferred(PAGE_MAIN))
+	language_box.add_child(selector)
 	var version := Label.new()
 	version.text = "Version " + GameSettings.get_game_version()
 	version.add_theme_font_size_override("font_size", 11)
