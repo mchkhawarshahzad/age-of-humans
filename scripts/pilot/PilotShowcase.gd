@@ -60,7 +60,11 @@ func _build_world() -> void:
 
 func _load(file: String) -> Node3D:
 	var scene: PackedScene = load(DIR + file) as PackedScene
-	return scene.instantiate() as Node3D if scene != null else null
+	if scene == null:
+		return null
+	var model: Node3D = scene.instantiate() as Node3D
+	Models3D.apply_atlas(model)
+	return model
 
 
 func _label(text: String, at: Vector3) -> void:

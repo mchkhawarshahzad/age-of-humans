@@ -37,6 +37,7 @@ func _init() -> void:
 		var clip: String = CLIPS[_part * 5 + row]
 		for col: int in range(COLUMNS):
 			var villager: Node3D = scene.instantiate() as Node3D
+			Models3D.apply_atlas(villager)
 			villager.position = Vector3(float(col) * 2.0, -float(row) * 2.2, 0.0)
 			villager.rotation_degrees.y = 90.0  # face +X, seen from the side
 			root.add_child(villager)

@@ -21,27 +21,16 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"aoh_stone",
-			"normalTexture":{
-				"index":0
-			},
+			"name":"aoh_atlas",
 			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":1
-				},
+				"baseColorFactor":[
+					0.800000011920929,
+					0.800000011920929,
+					0.800000011920929,
+					1
+				],
 				"metallicFactor":0,
-				"roughnessFactor":0.949999988079071
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"aoh_gold",
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":2
-				},
-				"metallicFactor":0.44999998807907104,
-				"roughnessFactor":0.3499999940395355
+				"roughnessFactor":0.5
 			}
 		}
 	],
@@ -58,60 +47,19 @@
 					},
 					"indices":4,
 					"material":0
-				},
-				{
-					"attributes":{
-						"POSITION":5,
-						"NORMAL":6,
-						"TEXCOORD_0":7,
-						"COLOR_0":8
-					},
-					"indices":9,
-					"material":1
 				}
 			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		}
-	],
-	"images":[
-		{
-			"mimeType":"image/png",
-			"name":"aoh_stone_normal",
-			"uri":"aoh_tex/aoh_stone_normal.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"aoh_stone_albedo",
-			"uri":"aoh_tex/aoh_stone_albedo.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"aoh_gold_albedo",
-			"uri":"aoh_tex/aoh_gold_albedo.png"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":440,
+			"count":1176,
 			"max":[
 				0.8638159036636353,
-				0.7277148962020874,
-				0.6659876108169556
+				0.8811296224594116,
+				0.6994654536247253
 			],
 			"min":[
 				-0.8767384886741638,
@@ -123,136 +71,59 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":440,
+			"count":1176,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":440,
+			"count":1176,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":440,
+			"count":1176,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":576,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":736,
-			"max":[
-				0.6078138947486877,
-				0.8811296224594116,
-				0.6994654536247253
-			],
-			"min":[
-				-0.6388846039772034,
-				0.1930566430091858,
-				-0.6444141268730164
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":736,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":736,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":8,
-			"componentType":5123,
-			"count":736,
-			"normalized":true,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":900,
+			"count":1476,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":5280,
+			"byteLength":14112,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5280,
-			"byteOffset":5280,
+			"byteLength":14112,
+			"byteOffset":14112,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3520,
-			"byteOffset":10560,
+			"byteLength":9408,
+			"byteOffset":28224,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3520,
-			"byteOffset":14080,
+			"byteLength":9408,
+			"byteOffset":37632,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1152,
-			"byteOffset":17600,
+			"byteLength":2952,
+			"byteOffset":47040,
 			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":8832,
-			"byteOffset":18752,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":8832,
-			"byteOffset":27584,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":5888,
-			"byteOffset":36416,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":5888,
-			"byteOffset":42304,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1800,
-			"byteOffset":48192,
-			"target":34963
-		}
-	],
-	"samplers":[
-		{
-			"magFilter":9729,
-			"minFilter":9987
 		}
 	],
 	"buffers":[

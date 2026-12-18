@@ -122,42 +122,12 @@ JITTER = {"stone": 0.12, "cobble": 0.12, "planks": 0.09, "timber": 0.08, "shingl
 
 
 def make_material(_unused=None, tex_dir=None):
-    """Returns {surface key: Blender material}; also writes the textures once per run."""
+    """Writes the packed texture atlas once (see aoh_materials.generate); Builder.finish uses one shared material."""
     import aoh_materials
     tex_dir = tex_dir or os.path.join(OUT_DIR, "aoh_tex")
-    if not os.path.exists(os.path.join(tex_dir, "aoh_planks_albedo.png")) or os.environ.get("AOH_REGEN_TEXTURES"):
+    if not os.path.exists(os.path.join(tex_dir, "aoh_atlas.json")) or os.environ.get("AOH_REGEN_TEXTURES"):
         aoh_materials.generate(tex_dir)
-    mats = {}
-    for key, (_fn, _tile, rough, metal, _strength) in aoh_materials.MATERIALS.items():
-        mat = bpy.data.materials.new("aoh_" + key)
-        mat.use_nodes = True
-        nodes, links = mat.node_tree.nodes, mat.node_tree.links
-        bsdf = nodes.get("Principled BSDF")
-        bsdf.inputs["Roughness"].default_value = rough
-        bsdf.inputs["Metallic"].default_value = metal
-        albedo = nodes.new("ShaderNodeTexImage")
-        albedo.image = bpy.data.images.load(os.path.join(tex_dir, "aoh_%s_albedo.png" % key))
-        albedo.image.name = "aoh_%s_albedo" % key
-        albedo.interpolation = "Linear"
-        vcol = nodes.new("ShaderNodeVertexColor")
-        vcol.layer_name = "Col"
-        mix = nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        mix.blend_type = "MULTIPLY"
-        mix.inputs[0].default_value = 1.0
-        links.new(albedo.outputs["Color"], mix.inputs[6])
-        links.new(vcol.outputs["Color"], mix.inputs[7])
-        links.new(mix.outputs[2], bsdf.inputs["Base Color"])
-        if _strength > 0:
-            normal = nodes.new("ShaderNodeTexImage")
-            normal.image = bpy.data.images.load(os.path.join(tex_dir, "aoh_%s_normal.png" % key))
-            normal.image.name = "aoh_%s_normal" % key
-            normal.image.colorspace_settings.name = "Non-Color"
-            nmap = nodes.new("ShaderNodeNormalMap")
-            links.new(normal.outputs["Color"], nmap.inputs["Color"])
-            links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-        mats[key] = mat
-    return mats
+    return {}   # faces share the single atlas material that Builder.finish creates
 
 
 class Builder:
@@ -326,7 +296,7 @@ class Builder:
         uv = bm.loops.layers.uv.new("UVMap")
         colors = bm.loops.layers.float_color.new("Col")
         keys = list(aoh_materials.MATERIALS.keys())
-        used = []
+        used = ["atlas"]            # every face shares one material; the surface id travels in the vertex colour alpha
         jitter_cache = {}
         bvh = BVHTree.FromBMesh(bm)
         # sample directions in the +Z hemisphere (Fibonacci), rotated onto each normal
@@ -339,9 +309,8 @@ class Builder:
         for f in bm.faces:
             name = PALETTE[f[self.col]][0]
             key = self.surface_of(name)
-            if key not in used:
-                used.append(key)
-            f.material_index = used.index(key)
+            f.material_index = 0
+            surface_id = (keys.index(key) + 0.5) / 32.0
             tile = aoh_materials.MATERIALS[key][1]
             n = f.normal
             ax = max(range(3), key=lambda i: abs(n[i]))
@@ -379,7 +348,7 @@ class Builder:
                     grime = 1.0 - 0.22 * max(0.0, min(1.0, (0.75 - co.z) / 0.75)) if key not in ("skin", "hair") else 1.0
                     mottle = 1.0 + 0.07 * math.sin(co.x * 23.0 + co.z * 9.0) * math.sin(co.y * 19.0 + co.z * 13.0)
                     shade *= grime * mottle
-                loop[colors] = (base[0] * shade, base[1] * shade, base[2] * shade, 1.0)
+                loop[colors] = (base[0] * shade, base[1] * shade, base[2] * shade, surface_id)
         mesh = bpy.data.meshes.new(self.name)
         bm.to_mesh(mesh)
         bm.free()
@@ -388,8 +357,8 @@ class Builder:
         attribute = mesh.color_attributes.get("Col")
         mesh.color_attributes.active_color = attribute
         mesh.color_attributes.render_color_index = list(mesh.color_attributes).index(attribute)
-        for key in used:
-            mesh.materials.append(materials[key])
+        atlas_material = bpy.data.materials.get("aoh_atlas") or bpy.data.materials.new("aoh_atlas")
+        mesh.materials.append(atlas_material)
         for name, indices in self.groups.items():
             vg = obj.vertex_groups.new(name=name)
             vg.add(sorted(set(indices)), 1.0, "REPLACE")

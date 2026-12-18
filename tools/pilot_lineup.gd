@@ -38,6 +38,7 @@ func _init() -> void:
 	for i: int in range(NAMES.size()):
 		var scene: PackedScene = load("res://assets/models_pilot/%s.gltf" % NAMES[i]) as PackedScene
 		var node: Node3D = scene.instantiate() as Node3D
+		Models3D.apply_atlas(node)
 		node.position = Vector3(float(i) * 1.5, 0, 0)
 		node.rotation_degrees.y = yaw
 		root.add_child(node)

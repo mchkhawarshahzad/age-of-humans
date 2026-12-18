@@ -68,3 +68,13 @@ gates and the animal/orchard/fishing/hunting buildings remain procedural.
 Generates `deposit_{stone,iron,gold}_{1,2,3}` (faceted rock clusters with iron-ore chunks or gold nuggets and veins)
 and `stump`. `Models3D.tinted_rock` uses them for iron/gold/stone deposit chunks (`granite` is the stone kind) and for
 felled-tree stumps; trees, bushes, grass and plain rocks stay on the licensed Quaternius nature pack.
+
+## One material per model (texture atlas)
+
+All models share a single glTF material (`aoh_atlas`). `Builder.finish` stores the surface id (index in
+`aoh_materials.MATERIALS`) in the vertex colour alpha; `aoh_materials.generate` packs every albedo and normal map into
+`aoh_atlas_albedo.png` / `aoh_atlas_normal.png` (5x4 cells) and writes `aoh_atlas.json` (roughness, metallic). In game
+`Models3D.apply_atlas` (called by `authored()` and `authored_baked()`) swaps the placeholder for one `ShaderMaterial`
+that picks the cell from the alpha, tiles the texture inside it and builds the tangent frame from derivatives.
+Tools that load `assets/models_pilot/*.gltf` directly must call `Models3D.apply_atlas(node)`.
+Per asset this is 8 draw calls with shadows on (empty scene 4) instead of 24-48.

@@ -243,7 +243,9 @@ static func authored(id: String) -> Node3D:
 			continue
 		var resource: Resource = load(path)
 		if resource is PackedScene:
-			return (resource as PackedScene).instantiate() as Node3D
+			var instance: Node3D = (resource as PackedScene).instantiate() as Node3D
+			apply_atlas(instance)
+			return instance
 		if resource is Mesh:
 			var holder := MeshInstance3D.new()
 			holder.mesh = resource as Mesh
@@ -310,13 +312,112 @@ static func nature_mesh(id: String, target: float, by_width: bool = false) -> Me
 	return cached("nature_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
 
 
+# --- authored-model atlas ---------------------------------------------------
+# Every model from tools/blender uses ONE material: the surface (planks, stone,
+# cloth, skin...) is stored in the vertex colour alpha and picks a cell of a packed
+# 5x4 albedo / normal atlas (aoh_atlas_*.png); roughness and metallic come from
+# aoh_atlas.json. That keeps a building or a villager at one draw call per
+# surface group instead of one per material.
+
+const ATLAS_MATERIAL_NAME: String = "aoh_atlas"
+const ATLAS_DIR: String = "res://assets/models/aoh_tex/"
+static var _aoh_material: ShaderMaterial = null
+
+
+static func atlas_material() -> ShaderMaterial:
+	if _aoh_material != null:
+		return _aoh_material
+	var albedo: Texture2D = load(ATLAS_DIR + "aoh_atlas_albedo.png") as Texture2D
+	var normal: Texture2D = load(ATLAS_DIR + "aoh_atlas_normal.png") as Texture2D
+	var table: Dictionary = {}
+	var file := FileAccess.open(ATLAS_DIR + "aoh_atlas.json", FileAccess.READ)
+	if file != null:
+		table = JSON.parse_string(file.get_as_text()) as Dictionary
+	var material := ShaderMaterial.new()
+	material.resource_name = ATLAS_MATERIAL_NAME
+	material.shader = _aoh_shader(int(table.get("columns", 5)), int(table.get("rows", 4)))
+	material.set_shader_parameter("albedo_atlas", albedo)
+	material.set_shader_parameter("normal_atlas", normal)
+	var params := PackedVector4Array()
+	params.resize(32)
+	var surfaces: Array = table.get("surfaces", []) as Array
+	for i: int in range(32):
+		if i < surfaces.size():
+			var entry: Dictionary = surfaces[i] as Dictionary
+			params[i] = Vector4(float(entry["roughness"]), float(entry["metallic"]), 0.0, 0.0)
+		else:
+			params[i] = Vector4(0.8, 0.0, 0.0, 0.0)
+	material.set_shader_parameter("surface_params", params)
+	_aoh_material = material
+	return material
+
+
+## Swaps the placeholder material of an instantiated authored model for the atlas material.
+static func apply_atlas(node: Node) -> void:
+	if node is MeshInstance3D:
+		var instance: MeshInstance3D = node as MeshInstance3D
+		var mesh: Mesh = instance.mesh
+		if mesh != null:
+			for surface: int in range(mesh.get_surface_count()):
+				var material: Material = mesh.surface_get_material(surface)
+				if material != null and material.resource_name == ATLAS_MATERIAL_NAME:
+					instance.set_surface_override_material(surface, atlas_material())
+	for child: Node in node.get_children():
+		apply_atlas(child)
+
+
+static func _aoh_shader(columns: int, rows: int) -> Shader:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D normal_atlas : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 surface_params[32];
+const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
+const float INSET = 0.0006;
+const int COLUMNS = %d;
+void fragment() {
+	int id = int(floor(COLOR.a * 32.0));
+	vec2 origin = vec2(float(id %% COLUMNS), float(id / COLUMNS)) * CELL;
+	vec2 span = CELL - vec2(2.0 * INSET);
+	vec2 uv = origin + vec2(INSET) + fract(UV) * span;
+	vec2 gx = dFdx(UV) * span;
+	vec2 gy = dFdy(UV) * span;
+	vec3 tex = textureGrad(albedo_atlas, uv, gx, gy).rgb;
+	vec3 n = textureGrad(normal_atlas, uv, gx, gy).rgb * 2.0 - 1.0;
+	// tangent frame from screen-space derivatives (the models carry no tangents)
+	vec3 dp1 = dFdx(VERTEX);
+	vec3 dp2 = dFdy(VERTEX);
+	vec2 duv1 = dFdx(UV);
+	vec2 duv2 = dFdy(UV);
+	vec3 dp2perp = cross(dp2, NORMAL);
+	vec3 dp1perp = cross(NORMAL, dp1);
+	vec3 t = dp2perp * duv1.x + dp1perp * duv2.x;
+	vec3 b = -(dp2perp * duv1.y + dp1perp * duv2.y);
+	float invmax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	NORMAL = normalize(mat3(t * invmax, b * invmax, NORMAL) * n);
+	ALBEDO = tex * COLOR.rgb;
+	vec4 p = surface_params[id];
+	ROUGHNESS = p.x;
+	METALLIC = p.y;
+}
+""" % [columns, rows, columns]
+	return shader
+
+
 ## An authored model from res://assets/models/ (not the nature pack) baked into one
 ## mesh like nature_mesh; null when the file is missing.
 static func authored_baked(id: String, target: float, by_width: bool = false) -> Mesh:
 	var path: String = "res://assets/models/%s.gltf" % id
 	if not ResourceLoader.exists(path):
 		return null
-	return cached("baked_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
+	var baked: Mesh = cached("baked_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
+	if baked != null:
+		for surface: int in range(baked.get_surface_count()):
+			var material: Material = baked.surface_get_material(surface)
+			if material != null and material.resource_name == ATLAS_MATERIAL_NAME:
+				baked.surface_set_material(surface, atlas_material())
+	return baked
 
 
 static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMesh:

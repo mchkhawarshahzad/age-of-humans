@@ -22,7 +22,7 @@ IDS = {
 }
 IDS.update(json.load(open("tools/blender/building_ids.json")) if os.path.exists("tools/blender/building_ids.json") else {})
 os.makedirs(os.path.join(DST, "aoh_tex"), exist_ok=True)
-for png in glob.glob(os.path.join(SRC, "aoh_tex", "*.png")):
+for png in glob.glob(os.path.join(SRC, "aoh_tex", "aoh_atlas*.png")) + glob.glob(os.path.join(SRC, "aoh_tex", "aoh_atlas.json")):
     shutil.copy(png, os.path.join(DST, "aoh_tex"))
 for source, target in IDS.items():
     gltf = os.path.join(SRC, source + ".gltf")

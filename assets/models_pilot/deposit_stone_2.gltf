@@ -21,30 +21,16 @@
 	"materials":[
 		{
 			"doubleSided":true,
-			"name":"aoh_stone",
-			"normalTexture":{
-				"index":0
-			},
+			"name":"aoh_atlas",
 			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":1
-				},
+				"baseColorFactor":[
+					0.800000011920929,
+					0.800000011920929,
+					0.800000011920929,
+					1
+				],
 				"metallicFactor":0,
-				"roughnessFactor":0.949999988079071
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"aoh_cobble",
-			"normalTexture":{
-				"index":2
-			},
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":3
-				},
-				"metallicFactor":0,
-				"roughnessFactor":0.949999988079071
+				"roughnessFactor":0.5
 			}
 		}
 	],
@@ -61,72 +47,22 @@
 					},
 					"indices":4,
 					"material":0
-				},
-				{
-					"attributes":{
-						"POSITION":5,
-						"NORMAL":6,
-						"TEXCOORD_0":7,
-						"COLOR_0":8
-					},
-					"indices":9,
-					"material":1
 				}
 			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
-		}
-	],
-	"images":[
-		{
-			"mimeType":"image/png",
-			"name":"aoh_stone_normal",
-			"uri":"aoh_tex/aoh_stone_normal.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"aoh_stone_albedo",
-			"uri":"aoh_tex/aoh_stone_albedo.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"aoh_cobble_normal",
-			"uri":"aoh_tex/aoh_cobble_normal.png"
-		},
-		{
-			"mimeType":"image/png",
-			"name":"aoh_cobble_albedo",
-			"uri":"aoh_tex/aoh_cobble_albedo.png"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":440,
+			"count":620,
 			"max":[
 				0.965349555015564,
 				0.7209863662719727,
 				0.9387422800064087
 			],
 			"min":[
-				-0.5911081433296204,
+				-0.8678142428398132,
 				-0.151933953166008,
 				-0.6220302581787109
 			],
@@ -135,136 +71,59 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":440,
+			"count":620,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":440,
+			"count":620,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":440,
+			"count":620,
 			"normalized":true,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":576,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":180,
-			"max":[
-				0.022636786103248596,
-				0.24856384098529816,
-				0.8069655895233154
-			],
-			"min":[
-				-0.8678142428398132,
-				0.04762979596853256,
-				-0.13375402987003326
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":180,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":180,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":8,
-			"componentType":5123,
-			"count":180,
-			"normalized":true,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":216,
+			"count":792,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":5280,
+			"byteLength":7440,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5280,
-			"byteOffset":5280,
+			"byteLength":7440,
+			"byteOffset":7440,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3520,
-			"byteOffset":10560,
+			"byteLength":4960,
+			"byteOffset":14880,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3520,
-			"byteOffset":14080,
+			"byteLength":4960,
+			"byteOffset":19840,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1152,
-			"byteOffset":17600,
+			"byteLength":1584,
+			"byteOffset":24800,
 			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":2160,
-			"byteOffset":18752,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":2160,
-			"byteOffset":20912,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1440,
-			"byteOffset":23072,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1440,
-			"byteOffset":24512,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":432,
-			"byteOffset":25952,
-			"target":34963
-		}
-	],
-	"samplers":[
-		{
-			"magFilter":9729,
-			"minFilter":9987
 		}
 	],
 	"buffers":[

@@ -298,12 +298,31 @@ MATERIALS = {
 }
 
 
+ATLAS_COLUMNS, ATLAS_ROWS = 5, 4
+
+
 def generate(out_dir):
-    """Writes aoh_<key>_albedo.png and aoh_<key>_normal.png for every material."""
+    """Writes the packed atlas the game uses (the per-material maps only live inside it):
+    aoh_atlas_albedo.png and aoh_atlas_normal.png (5x4 grid of 512 px cells, cell = index in MATERIALS) and
+    aoh_atlas.json (per surface: tile size in metres, roughness, metallic). The game shades all authored models
+    with one material that picks the cell from the vertex colour alpha (see Models3D.atlas_material)."""
+    import json
+
     os.makedirs(out_dir, exist_ok=True)
-    for index, (key, (fn, _tile, _rough, _metal, strength)) in enumerate(MATERIALS.items()):
+    albedo_atlas = np.zeros((ATLAS_ROWS * SIZE, ATLAS_COLUMNS * SIZE, 3), dtype=np.float32)
+    normal_atlas = np.zeros_like(albedo_atlas)
+    normal_atlas[:, :, :] = (0.5, 0.5, 1.0)
+    table = []
+    for index, (key, (fn, tile, rough, metal, strength)) in enumerate(MATERIALS.items()):
         rng = np.random.default_rng(1000 + index)
         lum, height = fn(rng)
         lum = np.clip(lum * (0.9 / max(1e-3, float(lum.mean()))), 0.0, 1.0)   # keep the vertex colour's brightness
-        write_png(os.path.join(out_dir, "aoh_%s_albedo.png" % key), lum)
-        write_png(os.path.join(out_dir, "aoh_%s_normal.png" % key), normal_from_height(height, strength))
+        normal = normal_from_height(height, strength)
+        cx, cy = index % ATLAS_COLUMNS, index // ATLAS_COLUMNS
+        albedo_atlas[cy * SIZE:(cy + 1) * SIZE, cx * SIZE:(cx + 1) * SIZE] = lum[:, :, None] if lum.ndim == 2 else lum
+        normal_atlas[cy * SIZE:(cy + 1) * SIZE, cx * SIZE:(cx + 1) * SIZE] = normal
+        table.append({"key": key, "tile": tile, "roughness": rough, "metallic": metal})
+    write_png(os.path.join(out_dir, "aoh_atlas_albedo.png"), albedo_atlas)
+    write_png(os.path.join(out_dir, "aoh_atlas_normal.png"), normal_atlas)
+    with open(os.path.join(out_dir, "aoh_atlas.json"), "w") as f:
+        json.dump({"columns": ATLAS_COLUMNS, "rows": ATLAS_ROWS, "surfaces": table}, f, indent=1)

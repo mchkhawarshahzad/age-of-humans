@@ -39,7 +39,9 @@ func _init() -> void:
 
 
 func _glb(name: String) -> Node3D:
-	return (load("res://assets/models_pilot/%s.gltf" % name) as PackedScene).instantiate() as Node3D
+	var model: Node3D = (load("res://assets/models_pilot/%s.gltf" % name) as PackedScene).instantiate() as Node3D
+	Models3D.apply_atlas(model)
+	return model
 
 
 func _process(_delta: float) -> bool:
