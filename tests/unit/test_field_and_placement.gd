@@ -76,6 +76,29 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var gate_site: BuildingInstance = session.building_manager.get_at_cell(base + Vector2i(2, 0))
 	a.check(gate_site != null and gate_site.definition_id == "gate", "a gate site stands in the gap")
 
+	a.section("Demolishing refunds 50 to 80 percent")
+	var house: BuildingInstance = null
+	for r: int in range(3, 14):
+		for dx: int in range(-r, r + 1):
+			var cell: Vector2i = keep + Vector2i(dx, -r)
+			if house == null and session.building_manager.validate_placement("house", cell, 0).get("ok", false):
+				house = session.building_manager.add_building("house", cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	a.check(house != null, "a house stands")
+	if house != null:
+		var hdef: BuildingDefinition = session.building_manager.get_definition("house")
+		var cost_wood: int = int(hdef.costs.get("wood", 0))
+		house.health = session.building_manager.max_health_of("house")
+		a.approx(session.building_manager.refund_fraction(house), 0.8, 0.001, "a building in perfect repair returns 80%")
+		house.health = 1.0
+		a.check(absf(session.building_manager.refund_fraction(house) - 0.5) < 0.01, "a wreck returns about 50%")
+		house.health = session.building_manager.max_health_of("house")
+		var before: int = session.resource_manager.get_quantity("wood")
+		session.resource_manager.debit("wood", before, "test:drain")
+		session._on_demolish(house.id)
+		var back: int = session.resource_manager.get_quantity("wood")
+		a.check(back >= int(cost_wood * 0.5) and back <= int(cost_wood * 0.8) + 1, "demolishing a house returns 50-80%% of its wood (%d of %d)" % [back, cost_wood])
+		a.check(back > int(cost_wood * 0.5) or cost_wood < 3, "a sound building returns more than the minimum")
+
 	a.section("Placement ends cleanly")
 	var hud: HUD = session.hud
 	session._on_build_selected("house")

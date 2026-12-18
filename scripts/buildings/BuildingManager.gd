@@ -110,6 +110,37 @@ func validate_placement(
 	return {"ok": true, "reason": "", "footprint": footprint}
 
 
+const REFUND_MIN: float = 0.5
+const REFUND_MAX: float = 0.8
+
+
+## Share of the build cost that comes back when a building is demolished: 80% for one in perfect
+## repair, falling to 50% for a wreck. An unfinished site returns more the less was built.
+func refund_fraction(instance: BuildingInstance) -> float:
+	if instance == null:
+		return REFUND_MIN
+	var condition: float
+	if instance.is_complete():
+		condition = clampf(instance.health / maxf(1.0, max_health_of(instance.definition_id)), 0.0, 1.0)
+	else:
+		condition = 1.0 - clampf(instance.progress, 0.0, 1.0)
+	return lerpf(REFUND_MIN, REFUND_MAX, condition)
+
+
+## What demolishing returns: {resource_id: amount}.
+func refund_for(instance: BuildingInstance) -> Dictionary:
+	var result: Dictionary = {}
+	var definition: BuildingDefinition = get_definition(instance.definition_id) if instance != null else null
+	if definition == null or not (instance.is_complete() or instance.costs_deducted):
+		return result
+	var fraction: float = refund_fraction(instance)
+	for resource_id: Variant in definition.costs.keys():
+		var amount: int = int(floor(float(definition.costs[resource_id]) * fraction))
+		if amount > 0:
+			result[String(resource_id)] = amount
+	return result
+
+
 ## A finished wall piece a gate may be built over (the wall is taken down to make room).
 func is_replaceable_wall(cell: Vector2i) -> bool:
 	var occupant: BuildingInstance = get_at_cell(cell)

@@ -68,6 +68,10 @@ func place_building(
 	if definition_id == "gate":
 		for wall: BuildingInstance in building_manager.walls_under(origin, definition.get_rotated_footprint(rotation)):
 			taken_walls.append({"origin": wall.origin, "health": wall.health})
+			for resource_id: Variant in building_manager.refund_for(wall).keys():
+				var back_amount: int = mini(int(building_manager.refund_for(wall)[resource_id]), resource_manager.get_space(String(resource_id)))
+				if back_amount > 0:
+					resource_manager.credit(String(resource_id), back_amount, "gate_wall:%d:%s" % [wall.id, String(resource_id)])
 			building_manager.remove_building(wall.id)
 	var instance: BuildingInstance = building_manager.add_building(
 		definition_id, origin, rotation, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0

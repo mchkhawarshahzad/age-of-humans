@@ -35,8 +35,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session._on_demolish(house.id), "a house can be demolished")
 	a.check(buildings.get_instance(house.id) == null, "the building is gone")
 	a.check(buildings.get_at_cell(cell) == null, "its tiles are free again")
-	a.equal(resources.get_quantity("wood"), wood_before + 12, "half the wood is refunded")
-	a.equal(resources.get_quantity("stone"), stone_before + 2, "half the stone is refunded")
+	var wood_back: int = resources.get_quantity("wood") - wood_before
+	var stone_back: int = resources.get_quantity("stone") - stone_before
+	a.check(wood_back >= 12 and wood_back <= 20, "50-80%% of the wood is refunded (%d of 25)" % wood_back)
+	a.check(stone_back >= 2 and stone_back <= 4, "50-80%% of the stone is refunded (%d of 5)" % stone_back)
 	a.check(view.get_effect_count() > effects_before, "demolishing starts a collapse animation")
 
 	# The keep is protected.

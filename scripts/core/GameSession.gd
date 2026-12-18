@@ -71,6 +71,7 @@ var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
 var post_system: PostSystem = null
+var _demolish_refund: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
 var alert_pause: bool = false
@@ -1407,11 +1408,12 @@ func _on_demolish(building_id: int) -> bool:
 ## skipped. Returns how many were removed.
 func _on_demolish_many(building_ids: Array) -> int:
 	var removed: int = 0
+	_demolish_refund.clear()
 	for building_id: Variant in building_ids:
 		if _demolish(int(building_id), true):
 			removed += 1
 	if removed > 0:
-		EventBus.notify("%d building(s) demolished." % removed, GameEnums.NotificationKind.INFO)
+		EventBus.notify("%d building(s) demolished.%s" % [removed, _refund_text(_demolish_refund)], GameEnums.NotificationKind.INFO)
 		hud.refresh()
 	elif not building_ids.is_empty():
 		EventBus.notify("Nothing to demolish there (the keep cannot be removed).", GameEnums.NotificationKind.WARNING)
@@ -1429,20 +1431,31 @@ func _demolish(building_id: int, quiet: bool) -> bool:
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	population_manager.cancel_tasks(population_manager.get_assigned_builder_ids(building_id))
 	workplace_system.remove_building(building_id)
-	# Half of the build cost comes back (resources that do not fit are lost).
-	if definition != null and (instance.is_complete() or instance.costs_deducted):
-		for resource_id: Variant in definition.costs.keys():
-			var refund: int = int(definition.costs[resource_id]) / 2
-			if refund > 0:
-				resource_manager.credit(String(resource_id), refund, "demolish:%d:%s" % [building_id, String(resource_id)])
+	# 50-80% of the build cost comes back, more for a building in good repair (resources that do
+	# not fit in the stores are lost).
+	var refund: Dictionary = building_manager.refund_for(instance)
+	var credited: Dictionary = {}
+	for resource_id: Variant in refund.keys():
+		var amount: int = mini(int(refund[resource_id]), resource_manager.get_space(String(resource_id)))
+		if amount > 0 and resource_manager.credit(String(resource_id), amount, "demolish:%d:%s" % [building_id, String(resource_id)]):
+			credited[resource_id] = amount
+			_demolish_refund[resource_id] = int(_demolish_refund.get(resource_id, 0)) + amount
 	training_queue.cancel_building(building_id)
 	building_manager.remove_building(building_id)
 	selection_controller.deselect_building()
 	construction_manager.reconcile_assignments()
 	if not quiet:
-		EventBus.notify("Building demolished.", GameEnums.NotificationKind.INFO)
+		EventBus.notify("Building demolished.%s" % _refund_text(credited), GameEnums.NotificationKind.INFO)
 		hud.refresh()
 	return true
+
+
+## " Refunded: 40 wood, 12 stone." (empty when nothing came back)
+func _refund_text(amounts: Dictionary) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for resource_id: Variant in amounts.keys():
+		parts.append("%d %s" % [int(amounts[resource_id]), resource_manager.get_display_name(String(resource_id)).to_lower()])
+	return "" if parts.is_empty() else " Refunded: %s." % ", ".join(parts)
 
 
 func _on_upgrade_defense(definition_id: String) -> void:
