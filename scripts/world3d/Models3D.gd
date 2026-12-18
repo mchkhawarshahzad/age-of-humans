@@ -352,6 +352,30 @@ static func atlas_material() -> ShaderMaterial:
 	return material
 
 
+const PLAYER_COLORS: Array[Dictionary] = [
+	{"name": "Blue", "color": "#3f6fb5"}, {"name": "Red", "color": "#b5413a"}, {"name": "Green", "color": "#4f8a46"},
+	{"name": "Yellow", "color": "#d2b13a"}, {"name": "Brown", "color": "#8a6238"},
+]
+
+
+## Clothing colour of one villager: the player's colour with a natural spread of shade.
+static func clothing_color(color_index: int, seed_value: int) -> Color:
+	var base := Color(String(PLAYER_COLORS[clampi(color_index, 0, PLAYER_COLORS.size() - 1)]["color"]))
+	var h: float = fposmod(base.h + (float(abs(seed_value * 7) % 21) - 10.0) * 0.003, 1.0)
+	var sat: float = clampf(base.s * (0.82 + float(abs(seed_value * 13) % 19) * 0.011), 0.0, 1.0)
+	var val: float = clampf(base.v * (0.8 + float(abs(seed_value * 5) % 25) * 0.014), 0.0, 1.0)
+	return Color.from_hsv(h, sat, val)
+
+
+## Dyes the cloth parts of an authored character (tunic, sleeves, trousers) in a colour.
+static func dye_cloth(node: Node, color: Color, strength: float = 0.85) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("cloth_tint", color)
+		(node as MeshInstance3D).set_instance_shader_parameter("cloth_strength", strength)
+	for child: Node in node.get_children():
+		dye_cloth(child, color, strength)
+
+
 ## Colours an authored character for a team (enemies look red) without a new material.
 static func tint_team(node: Node, tint: Color) -> void:
 	if node is MeshInstance3D:
@@ -382,6 +406,8 @@ uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2D normal_atlas : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 surface_params[32];
 instance uniform vec3 team_tint : source_color = vec3(1.0);
+instance uniform vec3 cloth_tint : source_color = vec3(1.0);
+instance uniform float cloth_strength = 0.0;
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
@@ -406,7 +432,13 @@ void fragment() {
 	float invmax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
 	NORMAL = normalize(mat3(t * invmax, b * invmax, NORMAL) * n);
 	// the baked atlas reads dark under the game's filmic grading; lift it to match the terrain
-	ALBEDO = min(tex * COLOR.rgb * 1.45, vec3(1.0)) * team_tint;
+	vec3 base = min(tex * COLOR.rgb * 1.45, vec3(1.0));
+	if (id == 8 && cloth_strength > 0.0) {
+		// cloth takes the player's colour but keeps its own light and dark (tunic vs trousers)
+		float lum = dot(base, vec3(0.3, 0.59, 0.11));
+		base = mix(base, min(vec3(lum) * cloth_tint * 1.7, vec3(1.0)), cloth_strength);
+	}
+	ALBEDO = base * team_tint;
 	vec4 p = surface_params[id];
 	ROUGHNESS = p.x;
 	METALLIC = p.y;

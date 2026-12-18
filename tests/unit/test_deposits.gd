@@ -2004,6 +2004,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# Clip words resolve the authored clips (no fallback to the first clip).
 	var gl_check: Dictionary = Models3D.build_person("woodcutter", 5)
 	var gl_view := World3DView.new()
+	var gl_shades: Dictionary = {}
+	for gl_c_id: int in range(30):
+		gl_shades[Models3D.clothing_color(0, gl_c_id).to_html()] = true
+	a.check(gl_shades.size() > 8, "villager clothing varies in shade (%d shades)" % gl_shades.size())
+	a.check(Models3D.clothing_color(0, 4).b > Models3D.clothing_color(0, 4).r, "the default player colour reads as blue")
+	a.check(Models3D.clothing_color(1, 4).r > Models3D.clothing_color(1, 4).b, "red clothing reads as red")
+	session.player_color = 2
+	a.equal(session.serialize()["events"]["toggles"]["player_color"], 2, "the clothing colour is saved")
+	session.player_color = 0
 	gl_view.set_climate("winter", "snow")
 	var gl_winter_on: int = 0
 	for gl_w_id: int in range(40):

@@ -51,6 +51,12 @@ var auto_repair: bool = false
 var soldier_target: int = 0
 ## When on, the bell rings by itself as soon as enemies come close (toggle: L).
 var auto_bell: bool = false
+## Index into Models3D.PLAYER_COLORS: the clothing colour of the player's people.
+var player_color: int = 0:
+	set(value):
+		player_color = clampi(value, 0, Models3D.PLAYER_COLORS.size() - 1)
+		if view3d != null:
+			view3d.player_color = player_color
 const AUTO_REPAIR_RESERVE: int = 20
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
@@ -173,6 +179,7 @@ func _build_systems() -> void:
 	world_view.fog = fog
 	view3d = World3DView.new()
 	view3d.fog = fog
+	view3d.player_color = player_color
 	add_child(view3d)
 	view3d.setup(grid, building_definition_map, terrain_definitions)
 	world_view.view3d = view3d
@@ -1636,7 +1643,7 @@ func serialize() -> Dictionary:
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"fog": fog.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -1734,6 +1741,7 @@ func restore_state(state: Dictionary) -> bool:
 			alert_pause = bool((toggles as Dictionary).get("alert_pause", false))
 			auto_repair = bool((toggles as Dictionary).get("auto_repair", false))
 			auto_bell = bool((toggles as Dictionary).get("auto_bell", false))
+			player_color = int((toggles as Dictionary).get("player_color", 0))
 			soldier_target = clampi(int((toggles as Dictionary).get("soldier_target", 0)), 0, 60)
 		_bookmarks_from_array(events_state.get("bookmarks", []))
 		campaign.active = int(events_state.get("campaign_active", -1))

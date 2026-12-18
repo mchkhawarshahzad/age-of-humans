@@ -26,6 +26,7 @@ var _fog_plane: MeshInstance3D = null
 var _fog_revision: int = -1
 var sun: DirectionalLight3D = null
 var _tint_colour: Color = Color(1, 1, 1)
+var player_color: int = 0
 var _season_id: String = "spring"
 var _weather_id: String = "clear"
 var _deposit_marks: Node3D = null
@@ -1210,13 +1211,18 @@ func _sync_people(delta: float) -> void:
 			if not rig.is_empty():
 				(rig["root"] as Node3D).queue_free()
 			rig = Models3D.build_person(profession, id)
+			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
 			rig["profession"] = profession
+			rig["dyed"] = player_color
 			rig["phase"] = 0.0
 			rig["yaw"] = 0.0
 			_people[id] = rig
 			_people_root.add_child(rig["root"] as Node3D)
 			if _people_synced:
 				_effects.burst("poof", Vector3(node.global_position.x * S, 0.2, node.global_position.y * S), 1.3)
+		if int(rig.get("dyed", player_color)) != player_color:
+			rig["dyed"] = player_color
+			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
 		var held: String = ""
 		if hauling_system != null and hauling_system.get_load_amount(id) > 0:
 			held = hauling_system.get_load_resource(id)

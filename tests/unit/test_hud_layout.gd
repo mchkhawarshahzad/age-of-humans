@@ -163,3 +163,4 @@ func _free_cell(session: GameSession, definition_id: String) -> Vector2i:
 				if bool(session.building_manager.validate_placement(definition_id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)
+

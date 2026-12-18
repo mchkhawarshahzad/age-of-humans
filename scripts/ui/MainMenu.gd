@@ -18,6 +18,7 @@ var _backdrop: ColorRect = null
 var _column: VBoxContainer = null
 var _theme: Theme = null
 var _difficulty: OptionButton = null
+var _clothing: OptionButton = null
 var _seed_edit: LineEdit = null
 var _opponent: OptionButton = null
 var _lords: OptionButton = null
@@ -179,6 +180,18 @@ func _build_skirmish() -> void:
 	_difficulty.select(1)
 	row.add_child(_difficulty)
 	_column.add_child(row)
+	var colour_row := HBoxContainer.new()
+	var colour_label := Label.new()
+	colour_label.text = _t("menu.clothing", "Clothing colour")
+	colour_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colour_row.add_child(colour_label)
+	_clothing = OptionButton.new()
+	_clothing.theme = _theme
+	for entry: Dictionary in Models3D.PLAYER_COLORS:
+		_clothing.add_item(_t("menu.clothing." + String(entry["name"]).to_lower(), String(entry["name"])))
+	_clothing.select(session.player_color if session != null else 0)
+	colour_row.add_child(_clothing)
+	_column.add_child(colour_row)
 	var opponent_row := HBoxContainer.new()
 	var opponent_label := Label.new()
 	opponent_label.text = _t("menu.opponent", "Opponent")
@@ -363,6 +376,8 @@ func _on_start_skirmish() -> void:
 		seed_value = absi(int(typed))
 	var level: int = _difficulty.selected if _difficulty != null else 1
 	_was_paused = false
+	if session != null and _clothing != null:
+		session.player_color = _clothing.selected
 	if session != null and _map_type != null:
 		session.next_map_type = MapTypes.IDS[_map_type.selected]
 	var versus_ai: bool = _opponent != null and _opponent.selected == 1
