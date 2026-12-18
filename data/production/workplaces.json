@@ -223,6 +223,22 @@
       "shift_start_hour": 0.0,
       "shift_end_hour": 24.0,
       "enabled": true
+    },
+    {
+      "id": "woodcutter_camp",
+      "display_name": "Woodcutter's Camp",
+      "building_id": "woodcutter",
+      "profession_id": "woodcutter",
+      "source_kind": "trees",
+      "inputs": {},
+      "output_id": "wood",
+      "yield_amount": 1,
+      "cycle_seconds": 10.0,
+      "work_rate": 1.0,
+      "max_workers": 3,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
+      "enabled": true
     }
   ]
 }

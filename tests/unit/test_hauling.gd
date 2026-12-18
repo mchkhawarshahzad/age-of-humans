@@ -32,7 +32,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var node: Villager = population.get_villager_node(worker_id)
 	node._process(0.0)
 	a.check(node.visible, "a farmer stays visible, tending the field")
-	node.data.profession_id = "woodcutter"
+	node.data.profession_id = "baker"
 	node._process(0.0)
 	a.check(not node.visible, "an indoor worker is hidden inside the building")
 	node.data.profession_id = "farmer"
@@ -70,6 +70,27 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		population.delivery_arrived.emit(cutter_id)
 		a.equal(resources.get_quantity("wood"), wood_before + carried, "delivery adds the wood")
 		a.equal(cutter.current_task.type, GameEnums.TaskType.GATHER, "woodcutter goes back to the trees")
+
+	# A villager assigned to a woodcutter's camp finds and fells trees on their own.
+	var camp_cell: Vector2i = _find_free_cell(session, "woodcutter")
+	if camp_cell.x >= 0:
+		var camp: BuildingInstance = session.building_manager.add_building(
+			"woodcutter", camp_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+		session.workplace_system._register_building(camp)
+		var chopper_id: int = population.get_all_nodes()[2].data.id
+		population.cancel_tasks([chopper_id])
+		var assigned: Dictionary = session.workplace_system.assign(camp.id, chopper_id)
+		a.check(bool(assigned.get("ok", false)), "a villager can be assigned to the woodcutter camp: " + str(assigned))
+		population.cancel_tasks([chopper_id])
+		hauling._tend_timer = 0.0
+		hauling._tend_fields(1.0)
+		var chopper: VillagerData = population.get_villager_data(chopper_id)
+		a.equal(chopper.current_task.type, GameEnums.TaskType.GATHER, "the camp worker heads for a tree by themselves")
+		a.check(session.world_manager.has_tree(chopper.current_task.target_cell), "the chosen tree exists")
+		var wood_stock: int = resources.get_quantity("wood")
+		session.workplace_system.on_simulation_tick(60.0, 0.5, 240.0)
+		a.equal(resources.get_quantity("wood"), wood_stock, "the camp makes no wood out of thin air")
 	hauling.instant = true
 
 

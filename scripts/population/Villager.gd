@@ -88,7 +88,7 @@ func get_movement_status() -> String:
 
 
 ## Workers of these professions tend open fields in plain sight instead of hiding indoors.
-const OPEN_AIR_PROFESSIONS: Array[String] = ["farmer"]
+const OPEN_AIR_PROFESSIONS: Array[String] = ["farmer", "woodcutter"]
 
 var _walk := WalkCycle.new()
 

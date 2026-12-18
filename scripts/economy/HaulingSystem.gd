@@ -231,6 +231,7 @@ func _tend_fields(step: float) -> void:
 		return
 	_tend_timer = 2.0
 	var grid: GridManager = world_manager.grid
+	_send_woodcutters(grid)
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.definition_id != "farm" or not instance.is_complete():
 			continue
@@ -254,6 +255,42 @@ func _tend_fields(step: float) -> void:
 			population_manager.start_walking_task(
 				villager_id, VillagerTask.move(villager_id, grid.cell_to_world(grid.clamp_cell(cell)))
 			)
+
+
+## Villagers assigned to a woodcutter's camp pick a nearby tree themselves, fell it,
+## carry the wood back and carry on; two workers avoid choosing the same tree.
+func _send_woodcutters(grid: GridManager) -> void:
+	if woodcutting_system == null or workplace_system == null:
+		return
+	var targeted: Dictionary = {}
+	for node: Villager in population_manager.get_all_nodes():
+		var task: VillagerTask = node.data.current_task if node.data != null else null
+		if task != null and task.type == GameEnums.TaskType.GATHER:
+			targeted[task.target_cell] = true
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "woodcutter" or not instance.is_complete():
+			continue
+		var workplace: Dictionary = workplace_system.get_workplace(instance.id)
+		if workplace.is_empty():
+			continue
+		var camp_cell: Vector2i = instance.origin
+		for value: Variant in workplace.get("workers", []):
+			var villager_id: int = int(value)
+			var data: VillagerData = population_manager.get_villager_data(villager_id)
+			var node: Villager = population_manager.get_villager_node(villager_id)
+			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty():
+				continue
+			if get_load_amount(villager_id) > 0:
+				continue
+			var tree_cell := Vector2i(-1, -1)
+			for attempt: int in range(4):
+				var around: Vector2i = camp_cell + Vector2i(randi_range(-3, 3), randi_range(-3, 3)) * (1 if attempt == 0 else attempt * 2)
+				var found: Vector2i = woodcutting_system.find_nearest_tree(grid.clamp_cell(around), WoodcuttingSystem.SEARCH_RADIUS)
+				if found.x >= 0 and (not targeted.has(found) or attempt == 3):
+					tree_cell = found
+					break
+			if tree_cell.x >= 0 and population_manager.command_gather([villager_id], tree_cell) > 0:
+				targeted[tree_cell] = true
 
 
 ## Drops a villager's load into stock right now (unassigned, demolished, died).

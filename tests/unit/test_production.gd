@@ -5,12 +5,12 @@ extends RefCounted
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Building-linked production chains")
 	var definitions: Array[WorkplaceDefinition] = DefinitionRepository.load_workplaces()
-	a.equal(definitions.size(), 13, "thirteen static workplace definitions load")
+	a.equal(definitions.size(), 14, "fourteen static workplace definitions load")
 	for definition: WorkplaceDefinition in definitions:
 		a.check(definition.is_valid(), "workplace definition valid: " + definition.id)
 	a.check(session.workplace_system != null, "session owns a workplace system")
 	a.equal(
-		session.workplace_system.definitions.size(), 13, "workplace system registers thirteen chains"
+		session.workplace_system.definitions.size(), 14, "workplace system registers fourteen chains"
 	)
 
 	var quarry_cell: Vector2i = _find_free_cell(session, "quarry")

@@ -559,6 +559,9 @@ func _yield_of(definition: WorkplaceDefinition) -> int:
 
 
 func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
+	if definition.source_kind == "trees":
+		# Woodcutters bring wood in by felling real trees (see HaulingSystem), not by the cycle timer.
+		return 0
 	if definition.source_kind == "stone":
 		return _produce_from_stone(definition, building_id, cycle_count)
 	return _produce_from_inventory(definition, building_id, cycle_count)

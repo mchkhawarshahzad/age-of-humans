@@ -41,7 +41,7 @@ func run(a: TestAssertions, config: ConfigRepository) -> void:
 		"house blueprint has costs and is buildable"
 	)
 	a.check(keep != null and not keep.buildable, "starting keep is not player-buildable")
-	a.equal(workplaces.size(), 13, "13 workplace chain definitions loaded")
+	a.equal(workplaces.size(), 14, "14 workplace chain definitions loaded")
 	for workplace: WorkplaceDefinition in workplaces:
 		a.check(workplace.is_valid(), "workplace definition is valid: " + workplace.id)
 	a.check(
