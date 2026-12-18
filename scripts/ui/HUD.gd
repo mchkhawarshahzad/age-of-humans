@@ -719,6 +719,7 @@ func _build_ui() -> void:
 	objectives_panel = ObjectivesPanel.new()
 	objectives_panel.set_translator(Callable(self, "_translate_objective"))
 	top_right_column.add_child(objectives_panel)
+	objectives_panel.set_collapsed(true)
 
 	notification_box = VBoxContainer.new()
 	notification_box.name = "Notifications"
