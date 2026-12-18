@@ -373,6 +373,42 @@ func reissue_task_path(villager_id: int) -> void:
 	node.set_path(navigation.find_path(node.global_position, data.current_task.destination))
 
 
+## A building has just been put down: anyone standing on its ground is moved out to the nearest
+## open spot, and anyone whose walk crosses it (or ends in it) gets a fresh route. Without this a
+## villager or soldier caught under a new site stays frozen until the player moves them by hand.
+func unblock_area(origin: Vector2i, footprint: Vector2i) -> int:
+	if navigation == null:
+		return 0
+	var area := Rect2i(origin, footprint)
+	var fixed: int = 0
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		var data: VillagerData = villagers.get(id, null) as VillagerData
+		if node == null or data == null or not node.visible and data.activity == GameEnums.Activity.GARRISONED:
+			continue
+		var changed: bool = false
+		if area.has_point(navigation.world_to_cell(node.global_position)):
+			var spot: Vector2 = navigation.get_nearest_walkable_world(node.global_position)
+			node.global_position = spot
+			data.position = spot
+			changed = true
+		var task: VillagerTask = data.current_task
+		if task != null and task.type != GameEnums.TaskType.NONE and not task.completed:
+			if area.has_point(navigation.world_to_cell(task.destination)) and task.type != GameEnums.TaskType.BUILD:
+				task.destination = navigation.get_nearest_walkable_world(task.destination)
+				changed = true
+			if not changed:
+				for point: Vector2 in node.path:
+					if area.has_point(navigation.world_to_cell(point)):
+						changed = true
+						break
+			if changed:
+				reissue_task_path(int(id))
+		if changed:
+			fixed += 1
+	return fixed
+
+
 ## Starts a walking task (move or deliver) for one villager.
 func start_walking_task(villager_id: int, task: VillagerTask) -> bool:
 	var node: Villager = get_villager_node(villager_id)

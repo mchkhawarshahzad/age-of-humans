@@ -263,8 +263,11 @@ func _missing_inputs(definition: WorkplaceDefinition, building_id: int = -1) -> 
 	for resource_id: Variant in definition.inputs.keys():
 		if resource_manager.get_quantity(String(resource_id)) < int(definition.inputs[resource_id]):
 			missing.append(String(resource_id))
-	if missing.is_empty() and not _is_hauled() and definition.source_kind != "stone":
-		if resource_manager.get_space(definition.output_id) < _yield_of(definition):
+	# No room for the goods (counting what is already waiting at the workplace): stop working
+	# until storage is freed or a new store is built, instead of piling up output.
+	if missing.is_empty() and definition.source_kind != "trees":
+		var waiting: int = get_pending(building_id) if building_id >= 0 else 0
+		if resource_manager.get_space(definition.output_id) - waiting < _yield_of(definition):
 			missing.append("storage")
 	return missing
 

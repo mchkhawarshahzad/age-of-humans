@@ -99,6 +99,50 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(back >= int(cost_wood * 0.5) and back <= int(cost_wood * 0.8) + 1, "demolishing a house returns 50-80%% of its wood (%d of %d)" % [back, cost_wood])
 		a.check(back > int(cost_wood * 0.5) or cost_wood < 3, "a sound building returns more than the minimum")
 
+	a.section("Full storage stops production")
+	var mill_spot: BuildingInstance = null
+	for r: int in range(3, 16):
+		for dx: int in range(-r, r + 1):
+			var cell: Vector2i = keep + Vector2i(dx, r)
+			if mill_spot == null and session.building_manager.validate_placement("farm", cell, 0).get("ok", false):
+				mill_spot = session.building_manager.add_building("farm", cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	if mill_spot != null:
+		session.workplace_system._register_building(mill_spot)
+		var second_id: int = session.population_manager.get_all_nodes()[1].data.id
+		session.workplace_system.assign(mill_spot.id, second_id)
+		var wheat_def: WorkplaceDefinition = session.workplace_system.get_definition("farm_wheat")
+		var space: int = session.resource_manager.get_space("wheat")
+		if space > 0:
+			session.resource_manager.credit("wheat", space, "test:fill_store")
+		a.equal(session.resource_manager.get_space("wheat"), 0, "the food store is full")
+		a.check(session.workplace_system._missing_inputs(wheat_def, mill_spot.id).has("storage"), "a farm with a full store reports it has nowhere to put the crop")
+		var before_progress: float = session.workplace_system.get_progress(mill_spot.id)
+		for _i: int in range(10):
+			session.workplace_system.on_simulation_tick(1.0, 0.1, 8.0)
+		a.approx(session.workplace_system.get_progress(mill_spot.id), before_progress, 0.0001, "no work is done while storage is full")
+		a.equal(String(session.workplace_system.get_stop_reason(mill_spot.id).get("kind", "")), "storage", "the building card says storage is the problem")
+		session.resource_manager.debit("wheat", session.resource_manager.get_quantity("wheat"), "test:empty_store")
+		a.check(not session.workplace_system._missing_inputs(wheat_def, mill_spot.id).has("storage"), "work resumes once there is room")
+
+	a.section("Building on top of people frees them")
+	var stuck_id: int = session.population_manager.get_all_nodes()[2].data.id
+	var site: Vector2i = keep + Vector2i(-14, -14)
+	for r: int in range(0, 10):
+		for dy: int in range(-r, r + 1):
+			for dx: int in range(-r, r + 1):
+				if session.building_manager.validate_placement("house", site, 0).get("ok", false):
+					break
+				site = keep + Vector2i(-14 + dx, -14 + dy)
+	var stuck_node: Villager = session.population_manager.get_villager_node(stuck_id)
+	var spot_world: Vector2 = session.grid.cell_to_world(site + Vector2i(1, 1))
+	stuck_node.global_position = spot_world
+	session.population_manager.get_villager_data(stuck_id).position = spot_world
+	var placed_house: BuildingInstance = session.building_manager.add_building("house", site, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+	a.check(placed_house != null, "a house site is placed")
+	if placed_house != null:
+		var now_cell: Vector2i = session.grid.world_to_cell(stuck_node.global_position)
+		a.check(session.navigation.is_walkable_cell(now_cell), "a villager caught under the new site is moved to open ground")
+
 	a.section("Placement ends cleanly")
 	var hud: HUD = session.hud
 	session._on_build_selected("house")

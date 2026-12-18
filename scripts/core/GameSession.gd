@@ -595,6 +595,10 @@ func _connect_signals() -> void:
 	garrison_system.setup(building_manager, population_manager, hauling_system, grid)
 	hud.set_garrison_system(garrison_system)
 	defense_system.garrison_system = garrison_system
+	building_manager.building_added.connect(func(placed: BuildingInstance) -> void:
+		var placed_definition: BuildingDefinition = building_manager.get_definition(placed.definition_id)
+		if placed_definition != null:
+			population_manager.unblock_area(placed.origin, placed.get_footprint(placed_definition)))
 	post_system = PostSystem.new()
 	post_system.name = "PostSystem"
 	add_child(post_system)
