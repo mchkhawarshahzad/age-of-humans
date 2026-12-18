@@ -50,6 +50,10 @@ var placement_manager: PlacementManager = null
 var hauling_system: HaulingSystem = null
 var workplace_system: WorkplaceSystem = null
 var building_manager: BuildingManager = null
+var territory: TerritorySystem = null
+var _territory_mesh: MeshInstance3D = null
+var _territory_version: int = -1
+var _territory_color: int = -1
 
 var _terrain: PackedByteArray = PackedByteArray()
 var _terrain_seed: int = 0
@@ -414,7 +418,7 @@ func _build_fog_plane() -> void:
 	material.albedo_texture = fog.texture
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.render_priority = 20
+	material.render_priority = 200
 	_fog_plane = MeshInstance3D.new()
 	_fog_plane.name = "FogOfWar"
 	_fog_plane.mesh = mesh
@@ -429,7 +433,7 @@ func _build_overlays() -> void:
 	_mark_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mark_material.albedo_color = Color(1.0, 0.85, 0.2, 0.5)
-	_mark_material.no_depth_test = false
+	_mark_material.no_depth_test = true
 	_ghost = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
@@ -1029,6 +1033,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	_update_territory_border()
 	if _fog_plane != null and fog != null:
 		_fog_plane.visible = fog.enabled
 	_update_sun()
@@ -2062,3 +2067,68 @@ func _hash01(x: int, y: int, salt: int) -> float:
 	value = (value ^ (value >> 13)) * 1274126177
 	value = value ^ (value >> 16)
 	return float(value & 0xFFFF) / 65535.0
+
+
+## Territory border: a soft ribbon in the player's colour laid along the contour of the claimed
+## ground. It is rebuilt only when the territory or the colour changes.
+func _update_territory_border() -> void:
+	if territory == null or grid == null:
+		return
+	territory.update()
+	if territory.version == _territory_version and player_color == _territory_color and _territory_mesh != null:
+		return
+	_territory_version = territory.version
+	_territory_color = player_color
+	if _territory_mesh == null:
+		_territory_mesh = MeshInstance3D.new()
+		_territory_mesh.name = "TerritoryBorder"
+		_territory_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.vertex_color_use_as_albedo = true
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.no_depth_test = true
+		material.render_priority = 20
+		_territory_mesh.material_override = material
+		add_child(_territory_mesh)
+	_territory_mesh.mesh = _territory_ribbon()
+
+
+func _territory_ribbon() -> ArrayMesh:
+	var colour := Color(String(Models3D.PLAYER_COLORS[clampi(player_color, 0, Models3D.PLAYER_COLORS.size() - 1)]["color"])).lightened(0.25)
+	var cell_world: float = grid.cell_size * S
+	var vertices := PackedVector3Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	var half: float = 0.7 * cell_world  # ribbon half-width
+	var y: float = 0.3
+	for segment: Array in territory.segments:
+		var a: Vector2 = (segment[0] as Vector2) * cell_world
+		var b: Vector2 = (segment[1] as Vector2) * cell_world
+		var along: Vector2 = (b - a)
+		if along.length() < 0.0001:
+			continue
+		var normal: Vector2 = Vector2(-along.y, along.x).normalized() * half
+		var base: int = vertices.size()
+		# outer edge fades out, the centre line is solid, the inner edge fades out again
+		for point: Vector2 in [a, b]:
+			vertices.append(Vector3(point.x + normal.x, y, point.y + normal.y))
+			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
+			vertices.append(Vector3(point.x, y, point.y))
+			colours.append(Color(colour.r, colour.g, colour.b, 0.95))
+			vertices.append(Vector3(point.x - normal.x, y, point.y - normal.y))
+			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
+		# vertices: 0 a+n, 1 a, 2 a-n, 3 b+n, 4 b, 5 b-n
+		for quad: Array in [[0, 1, 4, 3], [1, 2, 5, 4]]:
+			indices.append_array(PackedInt32Array([base + quad[0], base + quad[1], base + quad[2], base + quad[0], base + quad[2], base + quad[3]]))
+	var mesh := ArrayMesh.new()
+	if vertices.is_empty():
+		return mesh
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

@@ -31,6 +31,7 @@ var achievements: AchievementSystem = null
 var rival_lord: RivalLord = null  # the first lord of the council
 var rival_council: RivalCouncil = null
 var training_queue: TrainingQueue = null
+var territory: TerritorySystem = null
 ## Map preset (MapTypes) for the next new game; consumed by start_new_game.
 var next_map_type: String = "classic"
 ## Peaceful skirmish: no raid waves and no wolves.
@@ -359,6 +360,9 @@ func _build_systems() -> void:
 	ending_system = EndingSystem.new()
 	ending_system.setup(config, raid_system, population_manager, military_system)
 	ending_system.extra_provider = Callable(self, "ending_extras")
+	territory = TerritorySystem.new()
+	territory.setup(building_manager, grid.size)
+	view3d.territory = territory
 	training_queue = TrainingQueue.new()
 	training_queue.finish = Callable(self, "_finish_training")
 	training_queue.job_completed.connect(_on_training_done)
