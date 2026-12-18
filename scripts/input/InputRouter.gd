@@ -35,17 +35,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key_event.ctrl_pressed:
 		match code:
 			KEY_S:
-				EventBus.command_save_game.emit()
+				EventBus.command_open_save_dialog.emit()
 				get_viewport().set_input_as_handled()
 				return
 			KEY_L:
-				EventBus.command_load_game.emit()
+				EventBus.command_open_load_dialog.emit()
 				get_viewport().set_input_as_handled()
 				return
 			KEY_N:
 				EventBus.command_new_game.emit()
 				get_viewport().set_input_as_handled()
 				return
+	code = KeyBindings.resolve(code)
+	if code < 0:
+		return
 	match code:
 		KEY_E:
 			EventBus.command_rotate_camera.emit(1)

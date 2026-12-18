@@ -57,6 +57,8 @@ var player_color: int = 0:
 		player_color = clampi(value, 0, Models3D.PLAYER_COLORS.size() - 1)
 		if view3d != null:
 			view3d.player_color = player_color
+		if hud != null:
+			hud.player_color_index = player_color
 const AUTO_REPAIR_RESERVE: int = 20
 var ending_system: EndingSystem = null
 var sfx: SfxPlayer = null
@@ -461,6 +463,7 @@ func _connect_signals() -> void:
 	EventBus.command_speed_selected.connect(_on_speed_selected)
 	EventBus.command_new_game.connect(_on_new_game)
 	EventBus.command_save_game.connect(_on_save_game)
+	EventBus.command_set_player_color.connect(func(index: Variant) -> void: player_color = int(index))
 	EventBus.day_passed.connect(_on_day_passed_autosave)
 	EventBus.command_load_game.connect(_on_load_game)
 	EventBus.command_center_selection.connect(_on_center_selection)

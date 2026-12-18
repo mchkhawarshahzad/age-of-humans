@@ -35,6 +35,12 @@ var workplace_system: WorkplaceSystem = null
 var workplace_info_label: Label = null
 var wall_toggle_button: Button = null
 var slot_button: Button = null
+var save_dialog: SaveLoadDialog = null
+var settings_dialog: SettingsDialog = null
+var current_speed: float = 1.0
+var view3d_on: bool = true
+var wall_repeat_on: bool = false
+var player_color_index: int = 0
 var help_panel: PanelContainer = null
 var trade_panel: PanelContainer = null
 var trade_list: VBoxContainer = null
@@ -171,6 +177,7 @@ func _ready() -> void:
 		localization.set_locale(GameSettings.get_string("localization.fallback_locale", "en"))
 	_build_ui()
 	_connect_signals()
+	CursorStyles.apply()
 	_populate_build_menu()
 	refresh()
 
@@ -529,11 +536,6 @@ func _build_ui() -> void:
 	_bind_localized(save_button, "hud.session.save", "Save [Ctrl+S]")
 	save_button.pressed.connect(Callable(self, "_on_save_game"))
 	menu_column.add_child(save_button)
-	slot_button = _make_button("", theme, false)
-	slot_button.name = "SaveSlotButton"
-	slot_button.pressed.connect(Callable(self, "_on_slot_pressed"))
-	menu_column.add_child(slot_button)
-	_refresh_slot_button()
 	var home_button := _make_button(localization.translate("hud.session.home", "Main Menu [F10]"), theme, false)
 	_bind_localized(home_button, "hud.session.home", "Main Menu [F10]")
 	home_button.name = "HomeButton"
@@ -546,55 +548,19 @@ func _build_ui() -> void:
 	_bind_localized(load_button, "hud.session.load", "Load [Ctrl+L]")
 	load_button.pressed.connect(Callable(self, "_on_load_game"))
 	menu_column.add_child(load_button)
-	for channel: String in ["music", "effects"]:
-		var row := HBoxContainer.new()
-		var label := Label.new()
-		label.text = localization.translate("hud.volume." + channel, channel.capitalize())
-		label.custom_minimum_size = Vector2(64, 0)
-		label.add_theme_font_size_override("font_size", 12)
-		row.add_child(label)
-		var slider := HSlider.new()
-		slider.name = "Volume_" + channel
-		slider.min_value = 0.0
-		slider.max_value = 1.0
-		slider.step = 0.05
-		slider.value = GameSettings.preferences.get_float(channel + "_level", 1.0)
-		slider.custom_minimum_size = Vector2(110, 18)
-		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slider.value_changed.connect(Callable(self, "_on_volume_changed").bind(channel))
-		row.add_child(slider)
-		menu_column.add_child(row)
-	var research_button := _make_button(localization.translate("hud.session.research", "Research [T]"), theme, false)
-	_bind_localized(research_button, "hud.session.research", "Research [T]")
-	research_button.pressed.connect(Callable(self, "_toggle_research"))
-	menu_column.add_child(research_button)
-	var trade_button := _make_button(localization.translate("hud.session.trade", "Trade [B]"), theme, false)
-	_bind_localized(trade_button, "hud.session.trade", "Trade [B]")
-	trade_button.pressed.connect(Callable(self, "_toggle_trade"))
-	menu_column.add_child(trade_button)
-	var help_button := _make_button(localization.translate("hud.session.help", "Help [H]"), theme, false)
-	_bind_localized(help_button, "hud.session.help", "Help [H]")
-	help_button.pressed.connect(Callable(self, "_toggle_help"))
-	menu_column.add_child(help_button)
-	var raiders_button := _make_button(
-		localization.translate("hud.session.raiders", "Call Raiders"), theme, false
-	)
-	_bind_localized(raiders_button, "hud.session.raiders", "Call Raiders")
-	raiders_button.pressed.connect(func() -> void: EventBus.command_spawn_raiders.emit())
-	menu_column.add_child(raiders_button)
-	view3d_button = _make_button("", theme, true)
-	view3d_button.name = "View3DButton"
-	view3d_button.text = "3D View [F3]"
-	view3d_button.custom_minimum_size = Vector2(0, 30)
-	view3d_button.toggled.connect(func(_on: bool) -> void: EventBus.command_toggle_3d.emit())
-	menu_column.add_child(view3d_button)
-	wall_toggle_button = _make_button(
-		localization.translate("hud.wall.toggle", "Wall Segment (repeat)"), theme, true
-	)
-	_bind_localized(wall_toggle_button, "hud.wall.toggle", "Wall Segment (repeat)")
-	wall_toggle_button.custom_minimum_size = Vector2(0, 30)
-	wall_toggle_button.toggled.connect(Callable(self, "_on_wall_toggled"))
-	menu_column.add_child(wall_toggle_button)
+	var settings_button := _make_button(localization.translate("hud.session.settings", "Settings"), theme, false)
+	settings_button.name = "SettingsButton"
+	_bind_localized(settings_button, "hud.session.settings", "Settings")
+	settings_button.pressed.connect(Callable(self, "_open_settings"))
+	menu_column.add_child(settings_button)
+	save_dialog = SaveLoadDialog.new()
+	save_dialog.setup_dialog(theme)
+	root.add_child(save_dialog)
+	settings_dialog = SettingsDialog.new()
+	settings_dialog.setup_dialog(self, theme)
+	root.add_child(settings_dialog)
+	view3d_button = settings_dialog.view_toggle
+	wall_toggle_button = settings_dialog.wall_toggle
 	var language_row := HBoxContainer.new()
 	language_row.name = "LanguageRow"
 	menu_column.add_child(language_row)
@@ -1078,6 +1044,9 @@ func _localized_resource(id: String) -> String:
 func _on_volume_changed(value: float, channel: String) -> void:
 	GameSettings.preferences.set_value(channel + "_level", value)
 	if sfx_source != null:
+		sfx_source.speech_level = GameSettings.preferences.get_float("speech_level", 1.0)
+		if channel == "speech":
+			sfx_source.play("grunt")
 		sfx_source.set_levels(
 			GameSettings.preferences.get_float("music_level", 1.0),
 			GameSettings.preferences.get_float("effects_level", 1.0)
@@ -1319,6 +1288,8 @@ func _connect_signals() -> void:
 	EventBus.command_toggle_trade.connect(_toggle_trade)
 	EventBus.command_toggle_research.connect(_toggle_research)
 	EventBus.command_toggle_help.connect(_toggle_help)
+	EventBus.command_open_save_dialog.connect(_open_save_dialog)
+	EventBus.command_open_load_dialog.connect(_open_load_dialog)
 	EventBus.game_ended.connect(_on_game_ended)
 	EventBus.resource_inventory_changed.connect(_on_inventory_changed)
 	EventBus.resource_gained.connect(_on_resource_gained)
@@ -2330,11 +2301,13 @@ func set_workplace_system(system: WorkplaceSystem) -> void:
 
 
 func set_view3d_state(enabled: bool) -> void:
+	view3d_on = enabled
 	if view3d_button != null:
 		view3d_button.set_pressed_no_signal(enabled)
 
 
 func set_wall_toggle_state(enabled: bool) -> void:
+	wall_repeat_on = enabled
 	if wall_toggle_button != null:
 		wall_toggle_button.set_pressed_no_signal(enabled)
 
@@ -2453,7 +2426,8 @@ func _on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 	_update_top_bar()
 
 
-func _on_speed_changed(_speed: float, _paused: bool) -> void:
+func _on_speed_changed(speed: float, paused: bool) -> void:
+	current_speed = 0.0 if paused else speed
 	_update_top_bar()
 
 
@@ -2535,7 +2509,7 @@ func _on_tool_changed(tool_id: int) -> void:
 	if demolish_tool_active:
 		Input.set_custom_mouse_cursor(CommandIcons.demolish_cursor(), Input.CURSOR_ARROW, Vector2(8, 8))
 	else:
-		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+		CursorStyles.apply()
 
 
 func _on_build_selected_command(definition_id: String) -> void:
@@ -2572,6 +2546,29 @@ func _on_cancel() -> void:
 	EventBus.command_cancel.emit()
 
 
+func _open_save_dialog() -> void:
+	if save_dialog == null:
+		return
+	menu_panel.visible = false
+	var player: String = String(GameSettings.preferences.get_value("player_name", "Lord"))
+	var label: String = _calendar_label().replace(" · ", " ").replace("·", "")
+	save_dialog.open_for("save", ("%s - %s" % [player, label]).strip_edges())
+
+
+func _open_load_dialog() -> void:
+	if save_dialog == null:
+		return
+	menu_panel.visible = false
+	save_dialog.open_for("load")
+
+
+func _open_settings() -> void:
+	if settings_dialog == null:
+		return
+	menu_panel.visible = false
+	settings_dialog.open_modal()
+
+
 func _on_new_game() -> void:
 	EventBus.command_new_game.emit()
 
@@ -2591,8 +2588,8 @@ func _on_slot_pressed() -> void:
 
 
 func _on_save_game() -> void:
-	EventBus.command_save_game.emit()
+	EventBus.command_open_save_dialog.emit()
 
 
 func _on_load_game() -> void:
-	EventBus.command_load_game.emit()
+	EventBus.command_open_load_dialog.emit()

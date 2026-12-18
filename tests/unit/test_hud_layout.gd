@@ -68,8 +68,18 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"notification log toggle sits inside the menu"
 	)
 	a.check(
-		hud.menu_panel.is_ancestor_of(hud.wall_toggle_button), "wall toggle lives in the menu"
+		not hud.menu_panel.is_ancestor_of(hud.wall_toggle_button)
+		and hud.settings_dialog.is_ancestor_of(hud.wall_toggle_button),
+		"wall toggle lives in the settings dialog, not the menu"
 	)
+	for gone: String in ["Research", "Trade", "Help", "Call Raiders", "3D View", "Wall Segment"]:
+		var found: bool = false
+		for button: Node in hud.menu_panel.find_children("*", "Button", true, false):
+			if (button as Button).text.begins_with(gone):
+				found = true
+		a.check(not found, "menu no longer lists %s" % gone)
+	a.check(hud.menu_panel.find_child("SettingsButton", true, false) != null, "menu has a Settings button")
+	a.check(hud.menu_panel.find_child("Volume_music", true, false) == null, "menu has no volume sliders")
 
 	# Selecting a building puts its commands in the bottom-middle pane and its
 	# details in the bottom-right pane.

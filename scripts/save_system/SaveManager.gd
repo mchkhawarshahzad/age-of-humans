@@ -18,8 +18,62 @@ func get_save_path() -> String:
 	return GameSettings.get_string("save.path", DEFAULT_PATH)
 
 
+const NAMED_PREFIX: String = "named:"
+const MAX_NAME_LENGTH: int = 40
+
+
+## The slot key of a player-named save ("named:<safe name>").
+func named_slot(save_name: String) -> String:
+	return NAMED_PREFIX + safe_name(save_name)
+
+
+## A file-system-safe version of a save name (spaces kept, odd characters dropped).
+func safe_name(save_name: String) -> String:
+	var result: String = ""
+	for i: int in range(save_name.strip_edges().length()):
+		var character: String = save_name.strip_edges()[i]
+		if "\\/:*?\"<>|.".contains(character) or character.unicode_at(0) < 32:
+			continue
+		result += character
+	return result.strip_edges().left(MAX_NAME_LENGTH)
+
+
+func named_directory() -> String:
+	return get_save_path().get_base_dir().path_join("named")
+
+
+## Every readable save, newest first: named saves, the numbered slots and the autosave.
+## Each entry: {slot, name, stamp, modified, summary}.
+func list_saves() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var directory: DirAccess = DirAccess.open(named_directory())
+	if directory != null:
+		for file_name: String in directory.get_files():
+			if file_name.get_extension() != "json":
+				continue
+			var base: String = file_name.get_basename()
+			var slot: String = NAMED_PREFIX + base
+			if slot_summary(slot).is_empty():
+				continue
+			result.append(_entry(slot, base))
+	for slot: String in SLOTS:
+		if FileAccess.file_exists(path_for(slot)) and not slot_summary(slot).is_empty():
+			result.append(_entry(slot, "Autosave" if slot == "autosave" else "Slot " + slot_label(slot)))
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["modified"]) > int(b["modified"]))
+	return result
+
+
+func _entry(slot: String, display_name: String) -> Dictionary:
+	return {
+		"slot": slot, "name": display_name, "stamp": slot_stamp(slot),
+		"modified": int(FileAccess.get_modified_time(path_for(slot))), "summary": slot_summary(slot),
+	}
+
+
 func path_for(slot: String = "") -> String:
 	var chosen: String = current_slot if slot.is_empty() else slot
+	if chosen.begins_with(NAMED_PREFIX):
+		return named_directory().path_join(chosen.substr(NAMED_PREFIX.length()) + ".json")
 	var base: String = get_save_path()
 	if chosen == "slot1" or not SLOTS.has(chosen):
 		return base
@@ -33,6 +87,8 @@ func cycle_slot() -> String:
 
 func slot_label(slot: String = "") -> String:
 	var chosen: String = current_slot if slot.is_empty() else slot
+	if chosen.begins_with(NAMED_PREFIX):
+		return chosen.substr(NAMED_PREFIX.length())
 	return String(SLOT_LABELS.get(chosen, chosen))
 
 

@@ -37,6 +37,10 @@ func set_locale(code: String) -> bool:
 	return set_value("locale", code)
 
 
+func get_value(key: String, fallback: Variant = null) -> Variant:
+	return _values.get(key, fallback)
+
+
 func get_float(key: String, fallback: float) -> float:
 	var value: Variant = _values.get(key, fallback)
 	if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:

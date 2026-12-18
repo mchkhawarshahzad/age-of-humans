@@ -15,6 +15,9 @@ var music_player: AudioStreamPlayer = null
 var music_db: float = -20.0
 var music_level: float = 1.0
 var effects_level: float = 1.0
+## Voices (grunts, cries, war cries) have their own level on top of the effects level.
+var speech_level: float = 1.0
+const SPEECH_SOUNDS: Array[String] = ["grunt", "cry", "warcry"]
 const BASE_MUSIC_DB: float = -20.0
 const BASE_EFFECTS_DB: float = -9.0
 var _players: Array[AudioStreamPlayer] = []
@@ -36,6 +39,7 @@ static func _to_db(level: float) -> float:
 
 
 func _ready() -> void:
+	speech_level = GameSettings.preferences.get_float("speech_level", 1.0)
 	set_levels(
 		GameSettings.preferences.get_float("music_level", 1.0),
 		GameSettings.preferences.get_float("effects_level", 1.0)
@@ -192,7 +196,8 @@ func play(name: String, offset_db: float = 0.0) -> void:
 	for player: AudioStreamPlayer in _players:
 		if not player.playing:
 			player.stream = SfxBank.get_stream(name)
-			player.volume_db = volume_db + offset_db + randf_range(-1.5, 1.0)
+			var voice_db: float = _to_db(speech_level) if SPEECH_SOUNDS.has(name) else 0.0
+			player.volume_db = volume_db + offset_db + voice_db + randf_range(-1.5, 1.0)
 			player.pitch_scale = randf_range(0.92, 1.08)
 			player.play()
 			played += 1

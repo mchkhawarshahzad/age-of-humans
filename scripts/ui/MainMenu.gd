@@ -257,11 +257,9 @@ func _build_skirmish() -> void:
 
 func _build_load() -> void:
 	_header(_t("menu.load", "Load Game"))
-	for slot: String in SaveManager.SLOTS:
-		var summary: String = SaveManager.slot_summary(slot)
-		var stamp: String = SaveManager.slot_stamp(slot)
-		var text: String = "%s  %s" % [_t("menu.slot", "Slot") + " " + SaveManager.slot_label(slot), summary if not summary.is_empty() else _t("menu.empty", "(empty)")]
-		_button(text, _on_load_slot.bind(slot), not summary.is_empty(), stamp)
+	for entry: Dictionary in SaveManager.list_saves():
+		var text: String = "%s  %s" % [String(entry["name"]), String(entry["summary"])]
+		_button(text, _on_load_slot.bind(String(entry["slot"])), true, String(entry["stamp"]))
 	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
 
 
@@ -337,17 +335,8 @@ func _build_settings() -> void:
 
 ## The most recently written save slot, or "" when there are none.
 func latest_save_slot() -> String:
-	var best: String = ""
-	var best_time: int = -1
-	for slot: String in SaveManager.SLOTS:
-		var path: String = SaveManager.path_for(slot)
-		if not FileAccess.file_exists(path) or SaveManager.slot_summary(slot).is_empty():
-			continue
-		var modified: int = int(FileAccess.get_modified_time(path))
-		if modified > best_time:
-			best_time = modified
-			best = slot
-	return best
+	var saves: Array[Dictionary] = SaveManager.list_saves()
+	return String(saves[0]["slot"]) if not saves.is_empty() else ""
 
 
 func has_any_save() -> bool:
