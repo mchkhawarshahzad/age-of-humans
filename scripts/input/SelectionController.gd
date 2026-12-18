@@ -151,6 +151,10 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			if not placement_manager.is_active():
 				set_tool(GameEnums.Tool.SELECT)
 			get_viewport().set_input_as_handled()
+		elif not _dragging:
+			# The press was taken by the interface (a command button, say): this release
+			# must not select or deselect anything in the world.
+			return
 		else:
 			_dragging = false
 			hud.set_drag_rect(Rect2(), false)

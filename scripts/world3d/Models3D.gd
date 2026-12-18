@@ -2264,30 +2264,30 @@ static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: boo
 		# Timber posts and a lintel; level 2 adds iron straps and a stronger frame.
 		var post_h: float = 3.6 if level == 1 else 4.2
 		for side: float in [-1.0, 1.0]:
-			LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.5, 0), Vector3(0.7, post_h, thick * 0.8), timber)
+			LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.5, 0), Vector3(0.7, post_h, thick * 0.8), timber)
 			if level == 2:
-				LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.5, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
-				LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.2, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
-				LowPoly.box(st, Vector3(side * span * 0.52, post_h * 0.8, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.5, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.2, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.8, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
 				for brace: float in [-1.0, 1.0]:
-					var tilt := Transform3D(Basis(Vector3(0, 0, 1), brace * side * 0.7), Vector3(side * span * 0.38, post_h - 0.5, 0))
+					var tilt := Transform3D(Basis(Vector3(0, 0, 1), brace * side * 0.7), Vector3(side * span * 0.7, post_h - 0.5, 0))
 					LowPoly.box(st, Vector3.ZERO, Vector3(0.18, 1.1, thick * 0.5), dark_wood, tilt)
-		LowPoly.box(st, Vector3(0, post_h + 0.1, 0), Vector3(span * 1.2, 0.5, thick * 0.9), dark_wood)
-		LowPoly.box(st, Vector3(0, post_h + 0.5, 0), Vector3(span * 1.3, 0.2, thick), timber.lightened(0.05))
+		LowPoly.box(st, Vector3(0, post_h + 0.1, 0), Vector3(span * 2.0, 0.5, thick * 0.9), dark_wood)
+		LowPoly.box(st, Vector3(0, post_h + 0.5, 0), Vector3(span * 2.05, 0.2, thick), timber.lightened(0.05))
 		var leaf_h: float = post_h - 0.7
 		var plank_color: Color = timber if level == 1 else timber.darkened(0.1)
 		if not open:
-			LowPoly.box(st, Vector3(0, leaf_h * 0.5, 0), Vector3(span * 0.95, leaf_h, 0.2), plank_color)
+			LowPoly.box(st, Vector3(0, leaf_h * 0.5, 0), Vector3(span * 1.7, leaf_h, 0.2), plank_color)
 			for i: int in range(5):
-				LowPoly.box(st, Vector3((float(i) - 2.0) * span * 0.2, leaf_h * 0.5, 0.0), Vector3(0.05, leaf_h, 0.24), dark_wood)
+				LowPoly.box(st, Vector3((float(i) - 2.0) * span * 0.36, leaf_h * 0.5, 0.0), Vector3(0.05, leaf_h, 0.24), dark_wood)
 			var bars: int = 2 if level == 1 else 4
 			for j: int in range(bars):
 				var y: float = leaf_h * (float(j) + 1.0) / float(bars + 1)
-				LowPoly.box(st, Vector3(0, y, 0), Vector3(span * 0.95, 0.14, 0.26), dark_wood if level == 1 else iron)
+				LowPoly.box(st, Vector3(0, y, 0), Vector3(span * 1.7, 0.14, 0.26), dark_wood if level == 1 else iron)
 		else:
 			for side: float in [-1.0, 1.0]:
-				LowPoly.box(st, Vector3(side * span * 0.46, leaf_h * 0.5, thick * 0.5 + span * 0.18), Vector3(0.18, leaf_h, span * 0.36), plank_color)
-			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
+				LowPoly.box(st, Vector3(side * span * 0.8, leaf_h * 0.5, thick * 0.5 + span * 0.18), Vector3(0.18, leaf_h, span * 0.36), plank_color)
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span * 1.7, 0.06, thick), Color("#6f6556"))
 		return
 	# Levels 3 and 4: stone gatehouse with flanking towers.
 	var tower_h: float = 5.2 if level == 3 else 6.4
