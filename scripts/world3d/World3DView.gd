@@ -25,6 +25,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"burning_stake": 3.4, "pillory": 2.2, "stocks": 1.0, "gallows": 4.2, "whipping_post": 2.4, "iron_cages": 3.4, "dungeon": 2.2,
 }
 
+var defense_system: DefenseSystem = null  ## for the range ring (levels and workshops extend reach)
 var camera: Camera3D = null
 var fog: FogOfWar = null
 var _fog_plane: MeshInstance3D = null
@@ -2823,14 +2824,14 @@ func _update_range_ring() -> void:
 	if placement_manager != null and not placement_manager.active_definition_id.is_empty():
 		var placing: BuildingDefinition = definitions.get(placement_manager.active_definition_id, null) as BuildingDefinition
 		if placing != null and placing.attack_range > 0.0:
-			reach = placing.attack_range
+			reach = defense_system.range_of(placing) if defense_system != null else placing.attack_range
 			var cells: Vector2i = placement_manager.footprint
 			centre = grid.cell_to_world_top_left(placement_manager.hover_cell) + Vector2(cells) * grid.cell_size * 0.5
 	elif building_manager != null and _selected_building_id >= 0:
 		var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
 		var chosen: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition if instance != null else null
 		if chosen != null and chosen.attack_range > 0.0:
-			reach = chosen.attack_range
+			reach = defense_system.range_of(chosen) if defense_system != null else chosen.attack_range
 			centre = grid.cell_to_world_top_left(instance.origin) + Vector2(chosen.footprint) * grid.cell_size * 0.5
 	if reach <= 0.0:
 		if _range_ring != null:

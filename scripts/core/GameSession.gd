@@ -332,6 +332,8 @@ func _build_systems() -> void:
 	projectile_system.setup(military_system, population_manager)
 	defense_system = DefenseSystem.new()
 	defense_system.projectiles = projectile_system
+	if view3d != null:
+		view3d.defense_system = defense_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
 	population_manager.rank_provider = Callable(military_system, "rank_of")
 	healing_system = HealingSystem.new()
