@@ -95,3 +95,10 @@ running the test suite, not from visual review on a real GPU.
 - Raiders that reach the keep now batter it (2 structure points a blow); masons mend 20 a day; a fallen keep loses the game.
 - A seven-page first-run walkthrough (once per player, replayable from Help), English and Spanish.
 - Verified by unit tests (2453 checks). A software-GL screenshot shows all ten new models render and sit next to each other, but the scene was dim (rain, overcast), so their look has not been judged. Balance numbers are first guesses, not play-tested. Still not done: hand-painted art, final audio, campaign, multiplayer, a graphical (non-headless) Linux export, and a real play-tested balance pass.
+
+## Play-report fixes
+- Bell: it now tolls every 2.4 s until stopped, a pulsing red glow rings the screen edge while it sounds, and stragglers (late arrivals, newborns, anyone pulled back to work) are called to shelter every 1.5 s. Villagers still cannot enter a full shelter.
+- Raiders circling: military buildings (archery range, stable, armory, siege workshop) and the moat no longer count as walls; a raider that has slid along a wall for 4 s now breaks it instead of circling forever. Seen only in unit tests, not in a played raid.
+- Assigning workers: an explicit order moves already-employed villagers to the new farm or pasture if it has room, and the refusal names the reason.
+- Build panel: tiles show only a picture; name, cost and description appear on hover and in the preview card. 14 buildings that had no picture now have one rendered from their model (`tools/render_building_icons.gd --only=...`).
+- The market and help windows have a frame and padding.

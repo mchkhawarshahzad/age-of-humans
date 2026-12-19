@@ -84,6 +84,9 @@ var _next_wind: float = 12.0
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if _alarm_source != null and _alarm_source.bell_active and _clock >= _next_alarm:
+		_next_alarm = _clock + ALARM_INTERVAL
+		play("bell", -2.0)
 	_bed_clock += delta
 	if _bed_clock >= 0.5:
 		_bed_clock = 0.0
@@ -123,8 +126,19 @@ func _update_beds() -> void:
 		(_beds["water"] as AudioStreamPlayer).volume_db = -80.0 if (quiet or nearby <= 0.0) else volume_db - 24.0 + 12.0 * nearby
 
 
+var _alarm_source: GarrisonSystem = null
+var _next_alarm: float = 0.0
+
+
 func connect_garrison(garrison: GarrisonSystem) -> void:
-	garrison.bell_rung.connect(func() -> void: play("bell", -2.0))
+	_alarm_source = garrison
+	garrison.bell_rung.connect(func() -> void:
+		play("bell", -2.0)
+		_next_alarm = _clock + ALARM_INTERVAL)
+
+
+## The bell keeps tolling until the player stops it.
+const ALARM_INTERVAL: float = 2.4
 
 
 func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> void:

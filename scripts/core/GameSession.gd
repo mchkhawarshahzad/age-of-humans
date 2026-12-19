@@ -1401,13 +1401,26 @@ func _on_assign_workers(building_id: int) -> void:
 
 func _assign_workers_to(building_id: int, ids: Array[int]) -> int:
 	var assigned: int = 0
+	var first_reason: String = ""
 	for villager_id: int in ids:
-		if bool(workplace_system.assign(building_id, villager_id).get("ok", false)):
+		# An explicit order moves a villager from their old workplace, if the new one has room.
+		var previous: int = workplace_system.get_assignment(villager_id)
+		if previous == building_id:
+			continue
+		if previous >= 0 and not military_system.is_soldier(villager_id):
+			if workplace_system.free_slots(building_id) <= 0:
+				first_reason = "Workplace is at capacity." if first_reason.is_empty() else first_reason
+				continue
+			workplace_system.unassign(villager_id)
+		var result: Dictionary = workplace_system.assign(building_id, villager_id)
+		if bool(result.get("ok", false)):
 			assigned += 1
+		elif first_reason.is_empty():
+			first_reason = String(result.get("reason", ""))
 	if assigned > 0:
 		EventBus.notify("%d worker(s) assigned." % assigned, GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify("No villagers could be assigned.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify("No villagers could be assigned." + ("" if first_reason.is_empty() else " " + first_reason), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 	return assigned
 

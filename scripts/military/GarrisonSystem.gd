@@ -28,6 +28,9 @@ var where: Dictionary = {}  # villager_id -> building_id (inside)
 var heading: Dictionary = {}  # villager_id -> {"building": int, "waited": float}
 var saved_tasks: Dictionary = {}  # villager_id -> VillagerTask or null
 var bell_active: bool = false
+var _bell_timer: float = 0.0
+## While the bell rings, stragglers (late arrivals, anyone pulled back to work) are called in again this often.
+const BELL_RECALL_SECONDS: float = 1.5
 
 
 func setup(
@@ -157,18 +160,10 @@ func ring_bell() -> void:
 	bell_active = not bell_active
 	bell_rung.emit()
 	if bell_active:
-		var sheltered: int = 0
-		var left_out: int = 0
-		for node: Villager in population_manager.get_all_nodes():
-			if node.data == null or is_garrisoned(node.data.id) or heading.has(node.data.id):
-				continue
-			if node.data.profession_id == "soldier":
-				continue
-			var shelter: int = nearest_shelter(node.global_position)
-			if shelter < 0:
-				left_out += 1
-				continue
-			sheltered += send_to([node.data.id], shelter)
+		_bell_timer = 0.0
+		var counts: Vector2i = _shelter_everyone()
+		var sheltered: int = counts.x
+		var left_out: int = counts.y
 		if sheltered == 0:
 			EventBus.notify("No shelter with room: build towers or enlarge the keep.", GameEnums.NotificationKind.WARNING)
 		else:
@@ -179,6 +174,24 @@ func ring_bell() -> void:
 		release_all()
 		EventBus.notify("The bell rings again: villagers return to work.", GameEnums.NotificationKind.INFO)
 	bell_changed.emit(bell_active)
+
+
+## Sends every villager who is neither inside nor on the way to the nearest shelter with room.
+## Returns (sent, found no room).
+func _shelter_everyone() -> Vector2i:
+	var sent: int = 0
+	var left_out: int = 0
+	for node: Villager in population_manager.get_all_nodes():
+		if node.data == null or is_garrisoned(node.data.id) or heading.has(node.data.id):
+			continue
+		if node.data.profession_id == "soldier":
+			continue
+		var shelter: int = nearest_shelter(node.global_position)
+		if shelter < 0:
+			left_out += 1
+			continue
+		sent += send_to([node.data.id], shelter)
+	return Vector2i(sent, left_out)
 
 
 ## Lets out `count` villagers (or everyone when count < 0). Returns how many left.
@@ -266,6 +279,11 @@ func _enter(villager_id: int, building_id: int) -> void:
 # --- simulation ----------------------------------------------------------------
 
 func on_simulation_tick(step: float) -> void:
+	if bell_active:
+		_bell_timer += step
+		if _bell_timer >= BELL_RECALL_SECONDS:
+			_bell_timer = 0.0
+			_shelter_everyone()
 	for id: Variant in heading.keys():
 		var entry: Dictionary = heading[id]
 		var building_id: int = int(entry["building"])

@@ -38,6 +38,7 @@ var slot_button: Button = null
 var save_dialog: SaveLoadDialog = null
 var settings_dialog: SettingsDialog = null
 var tutorial_dialog: TutorialDialog = null
+var alarm_overlay: AlarmOverlay = null
 var current_speed: float = 1.0
 var wall_repeat_on: bool = false
 var player_color_index: int = 0
@@ -1379,13 +1380,15 @@ func _populate_build_menu() -> void:
 			button.icon = art
 			button.expand_icon = true
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			button.add_theme_constant_override("icon_max_width", 36)
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+			button.add_theme_constant_override("icon_max_width", 68)
 		var tile_name := Label.new()
 		tile_name.text = localization.translate("building." + definition.id, definition.display_name)
 		tile_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tile_name.clip_text = true
 		tile_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Tiles show only the picture; name and cost appear on hover (tooltip and the preview card).
+		tile_name.visible = false
 		tile_name.add_theme_font_size_override("font_size", 11)
 		tile_name.add_theme_font_override("font", ThemeFactory.serif_font())
 		tile_name.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -1395,6 +1398,7 @@ func _populate_build_menu() -> void:
 		# Cost row along the bottom of the tile: a small resource icon and amount each.
 		var costs := HBoxContainer.new()
 		costs.name = "Costs"
+		costs.visible = false
 		costs.alignment = BoxContainer.ALIGNMENT_CENTER
 		costs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		costs.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -1695,7 +1699,10 @@ func _toggle_trade() -> void:
 		trade_panel = PanelContainer.new()
 		trade_panel.name = "TradePanel"
 		trade_panel.set_anchors_preset(Control.PRESET_CENTER)
-		trade_panel.custom_minimum_size = Vector2(460, 360)
+		trade_panel.custom_minimum_size = Vector2(540, 400)
+		var trade_frame: StyleBox = ThemeFactory.panel_style()
+		trade_frame.set_content_margin_all(22.0)
+		trade_panel.add_theme_stylebox_override("panel", trade_frame)
 		trade_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		trade_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 		var column := VBoxContainer.new()
@@ -1792,7 +1799,10 @@ func _toggle_help() -> void:
 		help_panel = PanelContainer.new()
 		help_panel.name = "HelpPanel"
 		help_panel.set_anchors_preset(Control.PRESET_CENTER)
-		help_panel.custom_minimum_size = Vector2(620, 460)
+		help_panel.custom_minimum_size = Vector2(660, 480)
+		var help_frame: StyleBox = ThemeFactory.panel_style()
+		help_frame.set_content_margin_all(22.0)
+		help_panel.add_theme_stylebox_override("panel", help_frame)
 		help_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 		var column := VBoxContainer.new()
@@ -2554,7 +2564,13 @@ func set_garrison_system(system: GarrisonSystem) -> void:
 	garrison_system = system
 	if bell_button != null:
 		bell_button.set_pressed_no_signal(system.bell_active)
+	if alarm_overlay == null:
+		alarm_overlay = AlarmOverlay.new()
+		root.add_child(alarm_overlay)
+		root.move_child(alarm_overlay, 0)
+	alarm_overlay.set_ringing(system.bell_active)
 	system.bell_changed.connect(func(active: bool) -> void:
+		alarm_overlay.set_ringing(active)
 		if bell_button != null:
 			bell_button.set_pressed_no_signal(active))
 	system.garrison_changed.connect(func(_building_id: int) -> void: refresh())

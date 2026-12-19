@@ -19,6 +19,8 @@ var world_view: WorldView = null
 var id_generator: IdGenerator = null
 var _obstacles: Dictionary = {}
 var _count_cache: Dictionary = {}
+## Military buildings that raiders walk past instead of having to break through.
+const NON_BLOCKING: Array[String] = ["moat", "archery_range", "stable", "armory", "siege_workshop"]
 ## Returns the settlement's current age index (see AgeSystem); unset means no age limits.
 var age_lookup: Callable = Callable()
 
@@ -298,7 +300,7 @@ func is_blocking_at(cell: Vector2i) -> BuildingInstance:
 	if instance == null or not instance.is_complete():
 		return null
 	var definition: BuildingDefinition = get_definition(instance.definition_id)
-	if definition == null or definition.category != "defense":
+	if definition == null or definition.category != "defense" or NON_BLOCKING.has(instance.definition_id):
 		return null
 	return instance
 

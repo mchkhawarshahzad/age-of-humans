@@ -59,6 +59,9 @@ const RAIDER_RANGE: float = 24.0
 const RAIDER_COOLDOWN: float = 1.5
 const RAIDER_SPEED: float = 55.0
 const MOAT_SLOW: float = 0.4
+## Raiders that have slid along a wall this long give up circling and break it down.
+const SLIDE_PATIENCE: float = 4.0
+var _slide_time: Dictionary = {}
 ## Structure points raiders strip from the keep with each blow while they loot it.
 const KEEP_SIEGE_DAMAGE: float = 2.0
 var _keep_fallen: bool = false
@@ -533,6 +536,7 @@ func clear() -> void:
 			raider.queue_free()
 	enemies.clear()
 	_keep_fallen = false
+	_slide_time.clear()
 	orders.clear()
 	archers.clear()
 	soldier_kills.clear()
@@ -870,11 +874,14 @@ func _tick_enemies(step: float) -> void:
 			var advance: Vector2 = to_goal.normalized() * speed * step
 			var blocker: BuildingInstance = _blocker_on_route(raider.position, advance)
 			if blocker == null:
+				_slide_time.erase(enemy_id)
 				_walk_toward(raider, goal, speed, step)
 			else:
 				# Walls, towers and gates stop raiders until they are broken down.
 				var slide: Vector2 = _slide_around(raider.position, advance)
-				if slide != Vector2.ZERO:
+				var sliding: float = float(_slide_time.get(enemy_id, 0.0)) + step
+				_slide_time[enemy_id] = sliding
+				if slide != Vector2.ZERO and (sliding < SLIDE_PATIENCE or wolf):
 					raider.position = _clamp_to_world(raider.position + slide)
 				elif cooldown <= 0.0 and not wolf:
 					_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN

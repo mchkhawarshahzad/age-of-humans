@@ -350,6 +350,17 @@ func get_assignment(villager_id: int) -> int:
 	return int(assignments.get(str(villager_id), -1))
 
 
+## Open worker places at a completed workplace.
+func free_slots(building_id: int) -> int:
+	var workplace: Dictionary = get_workplace(building_id)
+	if workplace.is_empty():
+		return 0
+	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+	if definition == null:
+		return 0
+	return maxi(0, definition.max_workers - (workplace.get("workers", []) as Array).size())
+
+
 func assign(building_id: int, villager_id: int) -> Dictionary:
 	var workplace: Dictionary = get_workplace(building_id)
 	if workplace.is_empty():

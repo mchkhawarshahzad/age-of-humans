@@ -4,7 +4,7 @@ extends SceneTree
 ##   xvfb-run -a godot4 --rendering-method gl_compatibility --path . --resolution 256x256 \
 ##     --script tools/render_building_icons.gd -- [--out=res://assets/buildings]
 
-const IDS: Array[String] = [
+var IDS: Array[String] = [
 	"house", "house_stone", "tower", "bakery", "smithy", "tavern", "chapel", "storage", "woodcutter",
 	"granary", "market", "keep", "farm", "quarry", "iron_mine", "gold_mine", "barracks", "tech_center",
 ]
@@ -21,6 +21,10 @@ func _init() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out_dir = arg.get_slice("=", 1)
+		elif arg.begins_with("--only="):
+			IDS.clear()
+			for id: String in arg.get_slice("=", 1).split(","):
+				IDS.append(id)
 	root.size = Vector2i(SIZE, SIZE)
 	root.transparent_bg = true
 	root.msaa_3d = Viewport.MSAA_4X
@@ -57,6 +61,15 @@ func _process(_delta: float) -> bool:
 	_node = Models3D.authored(IDS[_index])
 	if _node == null and IDS[_index] == "tech_center":
 		_node = Models3D.build_building("tech_center", Vector2i(2, 3))["root"] as Node3D
+	if _node == null:
+		# No authored model: draw the procedural one at its footprint.
+		var file: FileAccess = FileAccess.open("res://data/buildings/buildings.json", FileAccess.READ)
+		var cells := Vector2i(2, 2)
+		for entry: Variant in JSON.parse_string(file.get_as_text()):
+			if String((entry as Dictionary).get("id", "")) == IDS[_index]:
+				var f: Array = (entry as Dictionary).get("footprint", [2, 2])
+				cells = Vector2i(int(f[0]), int(f[1]))
+		_node = Models3D.build_building(IDS[_index], cells)["root"] as Node3D
 	if _node == null:
 		push_error("missing model " + IDS[_index])
 		return false
