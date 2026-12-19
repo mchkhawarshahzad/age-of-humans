@@ -10,12 +10,12 @@ running the test suite, not from visual review on a real GPU.
 |---|---|---|
 | 1 | 3D is the only view. Removed the 2D toggle (F3, side button, settings, start option) and the 2D renderers (buildings, resource nodes, fog, terrain tilemap, boundary, effects, arrows, unit and corpse drawing, walk cycle) with their 2D-only tests. Simulation, saves, HUD, minimap and the screen-space rain overlay stay. | done |
 | 2 | Graphics settings (Low / Medium / High / Ultra) and camera upgrade (tilt, smooth transitions, close-up). Quality is in Settings > Graphics and saved; first run picks a level from the GPU type. Camera: Page Up/Down or Ctrl+wheel tilt, eased zoom/turn/tilt, zoom-to-cursor, zoom up to 4x. | done |
-| 3 | Living world: night lighting and torches, windmill/water wheel/forge animation, working villagers visible in buildings, construction stages. | todo |
-| 4 | Effects and audio: wakes, splashes, falling trees, research and construction finish effects, projectile trails, ambient sound. | todo |
-| 5 | Military: formations, siege animation, gate movement, shield and weapon variety. | todo |
-| 6 | Naval gameplay: free ship movement and commands, transport, warships, shipyard, sails reacting to wind. | todo |
-| 7 | AI and gameplay depth: smarter enemy AI, naval AI, events and objectives. | todo |
-| 8 | Performance pass with real benchmarks (tools/benchmark.gd), LOD, culling, shadow tuning. | todo |
+| 3 | Living world: night lighting and torches, windmill/water wheel/forge animation, working villagers visible in buildings, construction stages. | done (see notes below); villagers do not gather at markets |
+| 4 | Effects and audio: wakes, splashes, falling trees, research and construction finish effects, projectile trails, ambient sound. | done (sounds are synthesised, no looping ambient beds) |
+| 5 | Military: formations, siege animation, gate movement, shield and weapon variety. | formations and siege animation done; gates unchanged; no new shield/weapon variety |
+| 6 | Naval gameplay: free ship movement and commands, transport, warships, shipyard, sails reacting to wind. | done except a separate shipyard building (ships are built at the dock) and sail flapping (hulls heel instead) |
+| 7 | AI and gameplay depth: smarter enemy AI, naval AI, events and objectives. | army retreat, pirate and rival raiding fleets; no new objectives or events beyond pirates |
+| 8 | Performance pass with real benchmarks (tools/benchmark.gd), LOD, culling, shadow tuning. | measured; people shadows off when zoomed out; no real-GPU timing |
 
 ## Requirement audit
 
@@ -80,3 +80,7 @@ running the test suite, not from visual review on a real GPU.
 - Transport ships (built): a Transport (100 wood, carries 8) ferries villagers. Order villagers to a shore they cannot walk to; if a free transport waits at a dock, they walk to the dock, ride the boat along a water route, and are put ashore near the target. Ships now follow real water routes around land (A* over water cells) instead of straight lines. Unit-tested on an artificially isolated shore; ferry jobs are not saved (a save mid-crossing leaves the riders where they are, in the water, and they walk out). Not seen in a screenshot.
 - Rival navies (built, simple): with rival lords in the game, pirate raids come more often and in bigger fleets (+1 ship per lord, max 4), announced as the rival lord's raiding ships. No rival lord owns or builds ships.
 - Character impostors / merged meshes: not needed. A corrected census (visible-in-tree only) shows people are about 130 meshes for 70 figures (the earlier "11 per figure" counted hidden procedural parts), and the skinned figures already carry engine-generated LODs. The draw calls come from the ~800 scenery and ~590 decoration multimesh chunks and from shadows.
+- Destination markers: a ring contracts and fades where an order was sent (green move, red attack, blue sail). Unit-tested; the one screenshot I took missed it because it had already faded.
+- Dawn mist and weather haze: fog density rises after dawn and in rain, snow and storms. Unit-tested for the curve; not compared in screenshots.
+- Water: it already has waves, a sky reflection that grows at grazing angles, foam and caustics. It does not reflect buildings or ships (no screen-space reflections in the compatibility renderer).
+- Still open at the end of this pass: villagers gathering at markets, a separate shipyard building, looping ambient sound beds, new events/objectives, real-GPU timings.
