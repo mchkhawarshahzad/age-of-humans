@@ -19,6 +19,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
 		if not mouse_event.pressed:
 			return
+		if mouse_event.ctrl_pressed and (mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP or mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			camera_controller.tilt_camera(4.0 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP else -4.0)
+			get_viewport().set_input_as_handled()
+			return
 		if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			camera_controller.apply_zoom(1, mouse_event.position)
 			get_viewport().set_input_as_handled()
@@ -46,6 +50,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				EventBus.command_new_game.emit()
 				get_viewport().set_input_as_handled()
 				return
+	if code == KEY_PAGEUP or code == KEY_PAGEDOWN:
+		camera_controller.tilt_camera(5.0 if code == KEY_PAGEUP else -5.0)
+		get_viewport().set_input_as_handled()
+		return
 	code = KeyBindings.resolve(code)
 	if code < 0:
 		return

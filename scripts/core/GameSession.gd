@@ -121,12 +121,23 @@ func _create_main_menu() -> void:
 
 ## A fresh settlement asks for a granary first, so workers have somewhere to
 ## carry the food they make. Skipped when running headless (tests).
+## Test helper: back to the headless state (no 3D takeover of picking).
+func deactivate_3d() -> void:
+	if view3d == null:
+		return
+	view3d.activate(false)
+	world_view.visible = true
+	camera_controller.view3d = null
+
+
 ## The game is rendered in 3D only. The flat world node stays hidden; it just hosts the
 ## unit and obstacle layers the simulation uses. Skipped when running headless (tests).
 func activate_3d() -> void:
 	if view3d == null:
 		return
 	view3d.activate(true)
+	view3d.smooth_camera = true
+	view3d.apply_quality(GraphicsQuality.saved_level())
 	world_view.visible = false
 	camera_controller.view3d = view3d
 	view3d.set_view(camera_controller.position, camera_controller.zoom.x, camera_controller.rotation)
@@ -608,6 +619,10 @@ func _connect_signals() -> void:
 	EventBus.command_post_man.connect(func(building_id: int) -> void:
 		post_system.man(building_id, 1)
 		hud.refresh())
+	EventBus.command_set_graphics.connect(func(level: int) -> void:
+		GameSettings.preferences.set_value(GraphicsQuality.PREFERENCE_KEY, float(level))
+		view3d.apply_quality(level)
+		EventBus.notify("Graphics: %s." % GraphicsQuality.name_of(level), GameEnums.NotificationKind.INFO))
 	EventBus.command_post_man_all.connect(func(definition_id: String) -> void:
 		var sent: int = post_system.man_all(definition_id)
 		EventBus.notify("%d soldier(s) sent to their posts." % sent if sent > 0 else "No free soldiers or free posts.", GameEnums.NotificationKind.INFO)

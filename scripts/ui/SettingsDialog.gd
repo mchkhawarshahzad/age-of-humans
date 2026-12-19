@@ -5,6 +5,7 @@ extends ModalDialog
 
 var hud: Object = null
 var sliders: Dictionary = {}
+var graphics_selector: OptionButton = null
 var speed_selector: OptionButton = null
 var wall_toggle: CheckButton = null
 var cursor_selector: OptionButton = null
@@ -38,6 +39,15 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 		slider.value = GameSettings.preferences.get_float(String(channel[0]) + "_level", 1.0)
 		slider.value_changed.connect(func(value: float) -> void: hud.call("_on_volume_changed", value, String(channel[0])))
 		sliders[String(channel[0])] = slider
+	_heading(body, "Graphics")
+	graphics_selector = OptionButton.new()
+	graphics_selector.name = "GraphicsSelector"
+	graphics_selector.theme = theme
+	for label: String in GraphicsQuality.NAMES:
+		graphics_selector.add_item(label)
+	graphics_selector.select(GraphicsQuality.saved_level())
+	graphics_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_graphics.emit(index))
+	_row(body, "Quality", graphics_selector)
 	_heading(body, "Game")
 	speed_selector = OptionButton.new()
 	speed_selector.name = "SpeedSelector"
@@ -140,6 +150,7 @@ func refresh() -> void:
 		(sliders[channel] as HSlider).set_value_no_signal(GameSettings.preferences.get_float(channel + "_level", 1.0))
 	var speed: float = float(hud.get("current_speed"))
 	speed_selector.select(maxi(0, SPEEDS.find(speed)))
+	graphics_selector.select(GraphicsQuality.saved_level())
 	wall_toggle.set_pressed_no_signal(bool(hud.get("wall_repeat_on")))
 	cursor_selector.select(maxi(0, CursorStyles.STYLES.find(CursorStyles.current())))
 	color_selector.select(int(hud.get("player_color_index")))

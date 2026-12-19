@@ -1,0 +1,82 @@
+class_name TestGraphics
+extends RefCounted
+
+## Graphics presets and the strategy camera (tilt, smooth easing, anchored zoom).
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Graphics quality and camera")
+	session.start_new_game(1)
+	session.activate_3d()
+	var view: World3DView = session.view3d
+	a.check(GraphicsQuality.NAMES.size() == 4, "four quality levels exist")
+	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
+	view.apply_quality(GraphicsQuality.LOW)
+	a.check(not view.sun.shadow_enabled and not view.world_environment.environment.ssao_enabled, "Low turns shadows and SSAO off")
+	var low_total: int = _decor_instances(view)
+	view.apply_quality(GraphicsQuality.ULTRA)
+	a.check(view.sun.shadow_enabled and view.world_environment.environment.ssao_enabled, "Ultra turns shadows and SSAO on")
+	a.equal(view.sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "Ultra uses four shadow splits")
+	a.equal(view.get_viewport().msaa_3d, Viewport.MSAA_4X, "Ultra uses 4x anti-aliasing")
+	var ultra_total: int = _decor_instances(view)
+	a.check(low_total < ultra_total, "Low keeps fewer decorations than Ultra (%d < %d)" % [low_total, ultra_total])
+	view.apply_quality(GraphicsQuality.HIGH)
+	a.equal(view.get_viewport().scaling_3d_scale, 1.0, "High renders at full scale")
+
+	# Camera: tilt is clamped and changes the view.
+	var cam: CameraController = session.camera_controller
+	view.smooth_camera = false
+	cam.tilt_camera(-200.0)
+	a.approx(view.pitch_degrees, World3DView.PITCH_MIN, 0.001, "tilt stops at the lowest angle")
+	cam.tilt_camera(500.0)
+	a.approx(view.pitch_degrees, World3DView.PITCH_MAX, 0.001, "tilt stops at the highest angle")
+	view.pitch_degrees = World3DView.PITCH_DEGREES
+	cam.center_on(cam.position)
+	var height_52: float = view.camera.global_position.y
+	cam.tilt_camera(20.0)
+	a.check(view.camera.global_position.y > height_52, "tilting up raises the camera")
+	cam.tilt_camera(-20.0)
+
+	# Zoom keeps the point under the cursor in place.
+	var screen: Vector2 = session.get_viewport().get_visible_rect().size * Vector2(0.7, 0.4)
+	cam.zoom = Vector2(1.0, 1.0)
+	cam.center_on(cam.position)
+	var before: Vector2 = cam.screen_to_world(screen)
+	cam.apply_zoom(1, screen)
+	var after: Vector2 = cam.screen_to_world(screen)
+	a.check(before.distance_to(after) < 3.0, "zooming keeps the cursor point fixed (%.2f px)" % before.distance_to(after))
+
+	# Smoothing eases towards the target rather than jumping.
+	view.smooth_camera = true
+	view.set_view(cam.position, 1.0, 0.0)
+	view._ease_camera(5.0)
+	var near_distance: float = view.camera.global_position.distance_to(Vector3(cam.position.x, 0.0, cam.position.y) * World3DView.S)
+	view.set_view(cam.position, 3.0, 0.0)
+	var before_ease: float = view._shown_zoom
+	view._ease_camera(0.05)
+	a.check(view._shown_zoom > before_ease and view._shown_zoom < 3.0, "the shown zoom glides towards its target")
+	view._ease_camera(5.0)
+	a.approx(view._shown_zoom, 3.0, 0.01, "and arrives")
+	view.smooth_camera = false
+	view.set_view(cam.position, 1.0, 0.0)
+	a.check(near_distance > 0.0, "camera sits away from its target")
+	session.deactivate_3d()
+	session.start_new_game(1)
+
+
+func _decor_instances(view: World3DView) -> int:
+	for child: Node in view._decor_root.get_children():
+		child.queue_free()
+	var transforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	for i: int in range(2000):
+		transforms.append(Transform3D(Basis.IDENTITY, Vector3(float(i % 60), 0.0, float(i / 60))))
+		colors.append(Color.WHITE)
+	var before: int = view._decor_root.get_child_count()
+	view._add_multimesh(view._decor_root, Models3D.grass_tuft_mesh(), transforms, colors, 70.0, false)
+	var total: int = 0
+	for child: Node in view._decor_root.get_children():
+		var instance: MultiMeshInstance3D = child as MultiMeshInstance3D
+		if instance != null and not instance.is_queued_for_deletion():
+			total += instance.multimesh.instance_count
+	return total + 0 * before

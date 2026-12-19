@@ -55,7 +55,7 @@
     "edge_scroll_speed": 420.0,
     "edge_scroll_enabled": true,
     "zoom_min": 0.5,
-    "zoom_max": 2.5,
+    "zoom_max": 4.0,
     "zoom_step": 0.12,
     "initial_zoom": 1.0,
     "limit_margin": 96.0

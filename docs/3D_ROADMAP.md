@@ -9,7 +9,7 @@ running the test suite, not from visual review on a real GPU.
 | Phase | Goal | State |
 |---|---|---|
 | 1 | 3D is the only view. Removed the 2D toggle (F3, side button, settings, start option) and the 2D renderers (buildings, resource nodes, fog, terrain tilemap, boundary, effects, arrows, unit and corpse drawing, walk cycle) with their 2D-only tests. Simulation, saves, HUD, minimap and the screen-space rain overlay stay. | done |
-| 2 | Graphics settings (Low / Medium / High / Ultra) and camera upgrade (tilt, smooth transitions, close-up). | todo |
+| 2 | Graphics settings (Low / Medium / High / Ultra) and camera upgrade (tilt, smooth transitions, close-up). Quality is in Settings > Graphics and saved; first run picks a level from the GPU type. Camera: Page Up/Down or Ctrl+wheel tilt, eased zoom/turn/tilt, zoom-to-cursor, zoom up to 4x. | done |
 | 3 | Living world: night lighting and torches, windmill/water wheel/forge animation, working villagers visible in buildings, construction stages. | todo |
 | 4 | Effects and audio: wakes, splashes, falling trees, research and construction finish effects, projectile trails, ambient sound. | todo |
 | 5 | Military: formations, siege animation, gate movement, shield and weapon variety. | todo |
@@ -48,7 +48,7 @@ running the test suite, not from visual review on a real GPU.
 - Free movement, transports, warships, naval AI, wakes, sail animation: todo.
 
 ### 6. Camera
-- Zoom, rotation, pan, edge scroll, bounds: done. Tilt, cinematic close-up: todo.
+- Zoom, rotation, pan, edge scroll, bounds, tilt, eased transitions, close-up zoom: done. Free (non-90°) rotation: todo.
 
 ### 7. Interface
 - Resource bar, build panel, minimap with territory, queues, research, health bars, selection rings, notifications: done.
@@ -59,7 +59,7 @@ running the test suite, not from visual review on a real GPU.
 - Naval warfare, smarter AI: todo.
 
 ### 9. Performance
-- MultiMesh, distance culling, GPU vegetation: done. LOD: partial. Quality presets: todo.
+- MultiMesh, distance culling, GPU vegetation: done. LOD: partial. Quality presets: done (no frame-time numbers measured yet).
 - Benchmarks must be run before any claim.
 
 ### 10. Migration

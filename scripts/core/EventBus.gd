@@ -77,6 +77,7 @@ signal command_ring_bell
 signal command_garrison_release(building_id, count)
 signal command_post_man(building_id)
 signal command_post_release(building_id)
+signal command_set_graphics(level)
 signal command_post_man_all(definition_id)
 signal command_build_ship(building_id, kind)
 signal command_select_soldiers

@@ -127,10 +127,22 @@ func apply_zoom(direction: int, screen_position: Vector2) -> void:
 	if is_equal_approx(new_zoom, zoom.x):
 		return
 	zoom = Vector2(new_zoom, new_zoom)
+	var after: Vector2
+	if view3d != null:
+		after = view3d.ground_point_at(screen_position, position, new_zoom, rotation)
+	else:
+		after = screen_to_world(screen_position)
+	position = _clamp_position(position + before - after)
 	if view3d != null:
 		view3d.set_view(position, zoom.x, rotation)
-	var after: Vector2 = screen_to_world(screen_position)
-	position = _clamp_position(position + before - after)
+
+
+## Raises or lowers the viewing angle (degrees; positive looks more from above).
+func tilt_camera(degrees: float) -> void:
+	if view3d == null:
+		return
+	view3d.pitch_degrees = clampf(view3d.pitch_degrees + degrees, World3DView.PITCH_MIN, World3DView.PITCH_MAX)
+	view3d.set_view(position, zoom.x, rotation)
 
 
 func center_on(world_position: Vector2) -> void:

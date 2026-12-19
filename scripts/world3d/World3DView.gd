@@ -256,18 +256,72 @@ func set_tint(tint: Color) -> void:
 
 # --- camera -----------------------------------------------------------------
 
-## Mirrors the 2D camera state. `rotation_radians` follows the 2D camera.
+## The strategy camera. The controller feeds a target (centre, zoom, yaw); the view eases
+## the shown zoom, yaw and tilt towards it so zooming, turning and tilting glide. The
+## centre follows exactly because panning is already velocity-based. Smoothing is off
+## until `smooth_camera` is set (headless tests move the camera instantly).
+const PITCH_MIN: float = 26.0
+const PITCH_MAX: float = 80.0
+var pitch_degrees: float = PITCH_DEGREES
+var smooth_camera: bool = false
+var _target_zoom: float = 1.0
+var _target_yaw: float = 0.0
+var _target_pitch: float = PITCH_DEGREES
+var _shown_zoom: float = 1.0
+var _shown_yaw: float = 0.0
+var _shown_pitch: float = PITCH_DEGREES
+var _camera_ready: bool = false
+
+
 func set_view(center: Vector2, zoom_value: float, rotation_radians: float) -> void:
 	if camera == null or not camera.is_inside_tree():
 		return
 	_view_center = center
+	_target_zoom = zoom_value
+	_target_yaw = rotation_radians
+	_target_pitch = clampf(pitch_degrees, PITCH_MIN, PITCH_MAX)
+	if not smooth_camera or not _camera_ready:
+		_shown_zoom = _target_zoom
+		_shown_yaw = _target_yaw
+		_shown_pitch = _target_pitch
+		_camera_ready = true
+	_place_camera(_view_center, _shown_zoom, _shown_yaw, _shown_pitch)
+
+
+func _place_camera(center: Vector2, zoom_value: float, yaw: float, pitch_deg: float) -> void:
 	var target := Vector3(center.x * S, 0.0, center.y * S)
 	var distance: float = BASE_DISTANCE / maxf(0.1, zoom_value)
-	var pitch: float = deg_to_rad(PITCH_DEGREES)
-	var forward := Vector3(sin(rotation_radians), 0.0, -cos(rotation_radians))
+	var pitch: float = deg_to_rad(pitch_deg)
+	var forward := Vector3(sin(yaw), 0.0, -cos(yaw))
 	var position_3d: Vector3 = target - forward * distance * cos(pitch) + Vector3.UP * distance * sin(pitch)
 	camera.look_at_from_position(position_3d, target, Vector3.UP)
 	_fit_shadows(distance)
+
+
+## Ease the shown camera towards its target (called every frame).
+func _ease_camera(delta: float) -> void:
+	if not smooth_camera or camera == null or not camera.is_inside_tree():
+		return
+	var blend: float = 1.0 - exp(-delta * 11.0)
+	_shown_zoom = lerpf(_shown_zoom, _target_zoom, blend)
+	_shown_yaw = lerp_angle(_shown_yaw, _target_yaw, blend)
+	_shown_pitch = lerpf(_shown_pitch, _target_pitch, blend)
+	_place_camera(_view_center, _shown_zoom, _shown_yaw, _shown_pitch)
+
+
+## Where a screen point would land on the ground if the camera already sat at the given
+## target. Used to keep the point under the cursor fixed while zooming.
+func ground_point_at(screen_position: Vector2, center: Vector2, zoom_value: float, yaw: float) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return screen_position
+	var saved: Transform3D = camera.global_transform
+	var saved_center: Vector2 = _view_center
+	_view_center = center
+	_place_camera(center, zoom_value, yaw, _shown_pitch)
+	var result: Vector2 = ground_point(screen_position)
+	camera.global_transform = saved
+	_view_center = saved_center
+	return result
 
 
 ## Shadows are the most expensive part of this view: every tree and building
@@ -278,10 +332,10 @@ func set_view(center: Vector2, zoom_value: float, rotation_radians: float) -> vo
 func _fit_shadows(camera_distance: float) -> void:
 	if sun == null:
 		return
-	var wanted: bool = camera_distance < SHADOWS_OFF_DISTANCE
+	var wanted: bool = _quality_shadows and camera_distance < maxf(SHADOWS_OFF_DISTANCE, _quality_shadow_range)
 	if sun.shadow_enabled != wanted:
 		sun.shadow_enabled = wanted
-	sun.directional_shadow_max_distance = clampf(camera_distance * 1.8, 50.0, 90.0)
+	sun.directional_shadow_max_distance = clampf(camera_distance * 1.8, 40.0, maxf(50.0, _quality_shadow_range * 1.5))
 
 
 ## Where a screen point lands on flat ground, in 2D world coordinates.
@@ -723,6 +777,20 @@ func _add_multimesh(
 ) -> void:
 	if transforms.is_empty():
 		return
+	if parent == _decor_root and _density < 0.999:
+		# Thin out decoration on lower settings (deterministic, so the world does not shimmer).
+		var kept: Array[Transform3D] = []
+		var kept_colors: Array[Color] = []
+		for i: int in range(transforms.size()):
+			if _hash01(i, int(transforms[i].origin.x * 7.0), 211) < _density:
+				kept.append(transforms[i])
+				kept_colors.append(colors[i] if i < colors.size() else Color.WHITE)
+		transforms = kept
+		colors = kept_colors
+		if transforms.is_empty():
+			return
+	if range_end > 0.0:
+		range_end *= _range_scale
 	var chunk_size: float = CHUNK_CELLS * grid.cell_size * S
 	var buckets: Dictionary = {}
 	for i: int in range(transforms.size()):
@@ -753,7 +821,7 @@ func _add_multimesh(
 			instance.visibility_range_end = range_end
 			instance.visibility_range_end_margin = 6.0
 			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		if not shadows:
+		if not shadows and not _quality_small_shadows:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(instance)
 
@@ -1085,6 +1153,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	_ease_camera(delta)
 	_update_territory_border()
 	_update_wind(delta)
 	if _fog_plane != null and fog != null:
@@ -1170,6 +1239,55 @@ func _sync_ships(delta: float) -> void:
 			_ships.erase(key)
 
 
+## --- graphics quality ------------------------------------------------------
+var quality: int = GraphicsQuality.HIGH
+var _density: float = 1.0
+var _range_scale: float = 1.0
+var _quality_shadows: bool = true
+var _quality_shadow_range: float = 60.0
+var _quality_small_shadows: bool = false
+
+
+## Applies a preset (Low / Medium / High / Ultra). Shadows, SSAO, glow, anti-aliasing and
+## render scale change at once; decoration density and view range rebuild the scenery.
+func apply_quality(level: int) -> void:
+	quality = clampi(level, GraphicsQuality.LOW, GraphicsQuality.ULTRA)
+	var preset: Dictionary = GraphicsQuality.preset(quality)
+	var rebuild: bool = not is_equal_approx(_density, float(preset["density"])) or not is_equal_approx(_range_scale, float(preset["range"])) or _quality_small_shadows != bool(preset["small_shadows"])
+	_density = float(preset["density"])
+	_range_scale = float(preset["range"])
+	_quality_shadows = bool(preset["shadows"])
+	_quality_shadow_range = float(preset["shadow_range"])
+	_quality_small_shadows = bool(preset["small_shadows"])
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.ssao_enabled = bool(preset["ssao"])
+		world_environment.environment.glow_enabled = bool(preset["glow"])
+	if sun != null:
+		sun.shadow_enabled = _quality_shadows
+		match int(preset["splits"]):
+			1:
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			2:
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			_:
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = float(preset["shadow_distance"])
+	var viewport: Viewport = get_viewport()
+	if viewport != null:
+		viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(int(preset["msaa"]), 0, 2)]
+		viewport.scaling_3d_scale = float(preset["scale"])
+	if _bird_flock != null:
+		_bird_flock.visible = bool(preset["birds"])
+	_birds_enabled = bool(preset["birds"])
+	if rebuild:
+		_dirty_terrain = true
+		_dirty_resources = true
+		_dirty_masks = true
+
+
+var _birds_enabled: bool = true
+
+
 ## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the
 ## sky, low sun gives long warm shadows, high sun is bright and neutral.
 const DAY_CYCLE: float = 300.0
@@ -1189,6 +1307,12 @@ func _update_sun() -> void:
 
 
 func _update_birds(delta: float) -> void:
+	if not _birds_enabled:
+		if _bird_flock != null:
+			_bird_flock.visible = false
+		return
+	if _bird_flock != null:
+		_bird_flock.visible = true
 	if _bird_flock == null:
 		_bird_flock = Birds.new()
 		_bird_flock.name = "Birds"
