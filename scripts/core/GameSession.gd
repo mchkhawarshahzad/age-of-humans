@@ -510,6 +510,9 @@ func _connect_signals() -> void:
 			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
+	EventBus.command_cycle_formation.connect(func() -> void:
+		population_manager.formation = Formation.next(population_manager.formation)
+		EventBus.notify("Formation: %s." % Formation.NAMES[population_manager.formation], GameEnums.NotificationKind.INFO))
 	EventBus.command_toggle_auto_bell.connect(func() -> void:
 		auto_bell = not auto_bell
 		EventBus.notify("Lookouts: ON. The bell rings itself when enemies come close." if auto_bell else "Lookouts: OFF.", GameEnums.NotificationKind.INFO))

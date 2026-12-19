@@ -52,6 +52,7 @@ signal command_gate_mode(building_id, mode)
 signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_auto_staff
+signal command_cycle_formation
 signal command_toggle_auto_bell
 signal command_soldier_target(delta)
 signal command_open_main_menu

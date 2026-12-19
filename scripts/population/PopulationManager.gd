@@ -199,22 +199,29 @@ func get_villager_at_world(world_position: Vector2, radius: float = 14.0) -> int
 	return best_id
 
 
+## Group move shape (see Formation); cycled with C.
+var formation: int = Formation.SQUARE
+
+
 func command_move(villager_ids: Array, destination: Vector2) -> int:
-	var columns: int = maxi(1, int(ceil(sqrt(float(maxi(1, villager_ids.size()))))))
+	var members: Array[int] = []
+	var centre := Vector2.ZERO
+	for value: Variant in villager_ids:
+		var node: Villager = get_villager_node(int(value))
+		if node != null and get_villager_data(int(value)) != null:
+			members.append(int(value))
+			centre += node.global_position
+	if members.is_empty():
+		return 0
+	centre /= float(members.size())
+	var spacing: float = world_manager.grid.cell_size * 0.8
+	var places: Array[Vector2] = Formation.offsets(formation, members.size(), destination - centre, spacing)
 	var index: int = 0
 	var commanded: int = 0
-	for value: Variant in villager_ids:
-		var villager_id: int = int(value)
+	for villager_id: int in members:
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null:
-			continue
-		var offset := (
-			Vector2(float(index % columns) - float(columns - 1) * 0.5, float(int(index / columns)))
-			* world_manager.grid.cell_size
-			* 0.8
-		)
-		var target: Vector2 = navigation.get_nearest_walkable_world(destination + offset)
+		var target: Vector2 = navigation.get_nearest_walkable_world(destination + places[index])
 		_path_retry_countdown.erase(villager_id)
 		data.current_task = VillagerTask.move(villager_id, target)
 		data.activity = GameEnums.Activity.MOVING

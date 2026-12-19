@@ -68,6 +68,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_rotate_camera.emit(1)
 		KEY_Q:
 			EventBus.command_rotate_camera.emit(-1)
+		KEY_C:
+			EventBus.command_cycle_formation.emit()
 		KEY_R:
 			EventBus.command_rotate_building.emit()
 		KEY_H:
