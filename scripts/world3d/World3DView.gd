@@ -2181,12 +2181,13 @@ func _clear_ghost_model() -> void:
 
 
 func _update_ghost_model(definition_id: String, cells: Vector2i, at: Vector3, valid: bool) -> void:
-	var key: String = "%s:%d:%d:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation]
+	var level: int = building_manager.level_of(definition_id) if building_manager != null else 1
+	var key: String = "%s:%d:%d:%d:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation, level]
 	var recolour: bool = false
 	if key != _ghost_key or _ghost_model == null:
 		recolour = true
 		_clear_ghost_model()
-		var built: Dictionary = Models3D.build_building(definition_id, cells, 1, placement_manager.rotation, false)
+		var built: Dictionary = Models3D.build_building(definition_id, cells, level, placement_manager.rotation, false)
 		var model: Node3D = built.get("root", null) as Node3D
 		if model == null:
 			return
