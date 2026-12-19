@@ -256,7 +256,11 @@ func serialize() -> Dictionary:
 	var out_building: Dictionary = {}
 	for dock_id: Variant in building.keys():
 		out_building[str(dock_id)] = (building[dock_id] as Dictionary).duplicate()
-	return {"ships": out_ships, "building": out_building}
+	var out_pirates: Array = []
+	for pirate: Dictionary in pirates:
+		var at: Vector2 = pirate["pos"]
+		out_pirates.append({"id": pirate["id"], "x": at.x, "y": at.y, "hp": pirate["hp"], "dock": pirate["dock"]})
+	return {"ships": out_ships, "building": out_building, "pirates": out_pirates}
 
 
 func restore(state: Dictionary) -> void:
@@ -276,6 +280,12 @@ func restore(state: Dictionary) -> void:
 					list.append(restored)
 			if not list.is_empty():
 				ships[int(key)] = list
+	var raw_pirates: Variant = state.get("pirates", [])
+	if typeof(raw_pirates) == TYPE_ARRAY:
+		for entry: Variant in raw_pirates:
+			if typeof(entry) == TYPE_DICTIONARY:
+				_pirate_serial = maxi(_pirate_serial, int((entry as Dictionary).get("id", 0)))
+				pirates.append({"id": int(entry.get("id", 0)), "pos": Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0))), "hp": float(entry.get("hp", PIRATE_HEALTH)), "dock": int(entry.get("dock", -1))})
 	var raw_building: Variant = state.get("building", {})
 	if typeof(raw_building) == TYPE_DICTIONARY:
 		for key: Variant in (raw_building as Dictionary).keys():
