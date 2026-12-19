@@ -22,6 +22,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	await _test_work_areas(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
+	_test_crowd_performance(a, session)
 	session.start_new_game(1)
 
 
@@ -650,4 +651,35 @@ func _test_banners(a: TestAssertions, session: GameSession) -> void:
 	panel.setup(banners, null)
 	a.check(panel.find_child("Pick_pattern", true, false) != null, "the designer panel builds")
 	panel.queue_free()
+	session.start_new_game(1)
+
+
+func _test_crowd_performance(a: TestAssertions, session: GameSession) -> void:
+	a.section("Crowd performance")
+	session.start_new_game(1)
+	var military: MilitarySystem = session.military_system
+	var population: PopulationManager = session.population_manager
+	var keep: Vector2 = military.get_keep_position()
+	var ids: Array[int] = []
+	for index: int in range(150):
+		var id: int = population.create_villager(-1, keep + Vector2(float(index % 15) * 24.0 - 180.0, 160.0 + float(index / 15) * 24.0))
+		population._assign_profession(id, "soldier")
+		ids.append(id)
+	var route: Array[Vector2] = [keep + Vector2(-200, 300), keep + Vector2(200, 300)]
+	military.order_patrol(ids, route)
+	for index: int in range(20):
+		military.spawn_raider(keep + Vector2(float(index) * 30.0 - 300.0, 420.0))
+	var start: int = Time.get_ticks_usec()
+	var ticks: int = 120
+	for tick: int in range(ticks):
+		military.on_simulation_tick(0.1)
+		population.on_simulation_tick(0.1)
+	var per_tick_ms: float = float(Time.get_ticks_usec() - start) / 1000.0 / float(ticks)
+	print("PERF 150 soldiers + 20 raiders, military+population tick: %.2f ms" % per_tick_ms)
+	a.check(per_tick_ms < 25.0, "150 soldiers and 20 raiders simulate in %.2f ms per tick" % per_tick_ms)
+	var formation_start: int = Time.get_ticks_usec()
+	for kind: int in range(Formation.NAMES.size()):
+		Formation.offsets(kind, 150, Vector2.RIGHT, 20.0)
+	a.check(float(Time.get_ticks_usec() - formation_start) / 1000.0 < 50.0, "all thirteen formations for 150 units compute instantly")
+	military.clear()
 	session.start_new_game(1)
