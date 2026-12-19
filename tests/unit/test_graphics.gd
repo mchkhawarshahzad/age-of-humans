@@ -104,6 +104,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(view._markers.size(), 1, "an order drops a destination marker")
 	view._update_markers(2.0)
 	a.equal(view._markers.size(), 0, "and it fades away")
+	view._weather_id = "clear"
+	a.check(view.mist_amount(0.29) > 0.8 and view.mist_amount(0.6) < 0.01, "mist gathers around dawn and clears by afternoon")
+	view._weather_id = "storm"
+	a.check(view.mist_amount(0.6) >= 1.0, "storms thicken the air")
+	view._weather_id = "clear"
 	var shops: Dictionary = view.workshops_nearby()
 	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
 	view._felled_ready = true

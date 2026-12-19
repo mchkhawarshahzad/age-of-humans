@@ -1572,6 +1572,13 @@ func night_amount() -> float:
 	return _night
 
 
+## Low mist: thickest just after dawn, and heavier in rain, snow and storms (0 clear .. ~1.3).
+func mist_amount(phase: float) -> float:
+	var dawn: float = 1.0 - clampf(absf(phase - 0.29) / 0.09, 0.0, 1.0)
+	var weather: float = {"rain": 0.5, "snow": 0.6, "storm": 1.0}.get(_weather_id, 0.0)
+	return clampf(dawn * 0.9 + weather, 0.0, 1.3)
+
+
 func _update_sun() -> void:
 	if sun == null:
 		return
@@ -1594,6 +1601,7 @@ func _update_sun() -> void:
 		env.ambient_light_color = Color("#2a3558").lerp(Color("#d6cdb2"), daylight)
 		env.ambient_light_energy = lerpf(0.26, 0.7, daylight)
 		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
+		env.fog_density = 0.0016 * (1.0 + 3.0 * mist_amount(phase))
 	if night_lights != null:
 		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())
 
