@@ -127,3 +127,6 @@ running the test suite, not from visual review on a real GPU.
 - Wheat rows are now real plants (slim stalks, nodding ears with awns, leaf blades; green while growing, straw-gold when ripe) instead of cones. Checked in a software-GL screenshot with the growth timer forced.
 - Farmers on shift now step into the field (the in-field job also applies while the sim says "gathering", and within 7 units of the farm); not watched live.
 - Builders turn to face the site while building and kick up chips with each hammer blow; not watched live.
+
+### Pass: quarry workers
+- Quarrymen used to swing their pick on the grass beside the quarry (they were drawn at their simulated position, the pad's edge). On shift they now walk onto the quarry pad and work at the rock face (rotated with the building), with the chips thrown there. Seen once in a software-GL screenshot with one worker; mines (workers inside) unchanged.

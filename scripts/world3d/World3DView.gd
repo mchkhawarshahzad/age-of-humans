@@ -2103,9 +2103,7 @@ func _sync_people(delta: float) -> void:
 				rig["strike"] = float(rig.get("strike", randf() * 1.6)) - delta
 				if float(rig["strike"]) <= 0.0:
 					rig["strike"] = 1.1 + randf() * 0.5
-					var spot := Vector3(node.global_position.x * S, 0.6, node.global_position.y * S) + Vector3(sin(float(rig["yaw"])), 0.0, cos(float(rig["yaw"]))) * 0.7
-					_effects.burst("debris", spot, 0.7)
-					_effects.burst("dust", spot, 0.6)
+					rig["strike_fire"] = true
 		var shown_position: Vector2 = node.global_position
 		var shown_velocity: Vector2 = node.velocity
 		var shown_visible: bool = node.visible
@@ -2140,6 +2138,41 @@ func _sync_people(delta: float) -> void:
 				shown_activity = GameEnums.Activity.GATHERING
 				rig["yaw"] = PI
 				rig["tool_override"] = String(INDOOR_WORK_TOOLS[node.data.profession_id])
+		if node.data.profession_id == "stone_miner" and node.visible and node.data.workplace_id >= 0 and held.is_empty():
+			# Quarrymen work at the rock face inside the quarry, not on the grass beside it.
+			var quarry_entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+			var quarry_at: Variant = null
+			if not quarry_entry.is_empty() and String(quarry_entry["definition_id"]) == "quarry" and workplace_system != null and workplace_system.is_working(node.data.workplace_id):
+				var quarry_pos: Vector3 = quarry_entry["position"] as Vector3
+				var gap: Vector2 = Vector2(node.global_position.x * S - quarry_pos.x, node.global_position.y * S - quarry_pos.z)
+				if absf(gap.x) < 7.0 and absf(gap.y) < 7.0:
+					var crew: Array = workplace_system.get_workplace(node.data.workplace_id).get("workers", []) as Array
+					var slot: int = maxi(0, crew.find(int(id))) % 3
+					var quarry_instance: BuildingInstance = building_manager.get_instance(node.data.workplace_id) if building_manager != null else null
+					var turn: float = -float(quarry_instance.rotation if quarry_instance != null else 0) * PI * 0.5
+					var local := Vector3(lerpf(-1.1, 1.1, float(slot) / 2.0), 0.0, -0.8)
+					var world_spot: Vector3 = quarry_pos + Basis(Vector3.UP, turn) * local
+					quarry_at = Vector2(world_spot.x, world_spot.z) / S
+					rig["quarry_yaw"] = PI + turn
+			if quarry_at != null or rig.has("off"):
+				var wanted: Vector2 = quarry_at as Vector2 if quarry_at != null else node.global_position
+				var standing: Vector2 = rig.get("off", node.global_position) as Vector2
+				var way: Vector2 = wanted - standing
+				if way.length() > 3.0:
+					standing += way.normalized() * minf(way.length(), 75.0 * delta)
+					shown_velocity = way.normalized() * 75.0
+				else:
+					standing = wanted
+					shown_velocity = Vector2.ZERO
+					if quarry_at != null:
+						rig["yaw"] = float(rig["quarry_yaw"])
+						rig["tool_override"] = "pick"
+						shown_activity = GameEnums.Activity.GATHERING
+				shown_position = standing
+				if quarry_at == null and shown_velocity == Vector2.ZERO:
+					rig.erase("off")
+				else:
+					rig["off"] = standing
 		if node.data.profession_id == "farmer" and node.visible:
 			var job: Dictionary = {}
 			if node.data.workplace_id >= 0 and held.is_empty() and (
@@ -2176,6 +2209,12 @@ func _sync_people(delta: float) -> void:
 					rig.erase("off")
 				else:
 					rig["off"] = here
+		if bool(rig.get("strike_fire", false)):
+			rig["strike_fire"] = false
+			if _effects != null and shown_visible:
+				var chip_spot := Vector3(shown_position.x * S, 0.6, shown_position.y * S) + Vector3(sin(float(rig["yaw"])), 0.0, cos(float(rig["yaw"]))) * 0.7
+				_effects.burst("debris", chip_spot, 0.7)
+				_effects.burst("dust", chip_spot, 0.6)
 		if node.data.activity == GameEnums.Activity.BUILDING and node.data.current_task != null and node.data.current_task.type == GameEnums.TaskType.BUILD and node.velocity == Vector2.ZERO:
 			# Builders stand at the wall facing the site, hammering; chips fly with each blow.
 			var site_entry: Dictionary = _building_nodes.get(node.data.current_task.target_id, {}) as Dictionary
