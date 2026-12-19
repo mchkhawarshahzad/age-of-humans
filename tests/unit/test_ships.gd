@@ -165,6 +165,18 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(ships.launch_pirates(dock_id), "rival lords' raiding ships can sail too")
 	ships.rival_probe = Callable()
 	ships.pirates.clear()
+	# Foreign merchants visit a harbour with a market.
+	ships.pirates.clear()
+	var market_yard: BuildingInstance = _place(session, "market", found.origin + Vector2i(-6, -6))
+	if market_yard != null:
+		session.resource_manager.debit("wood", 150, "visitor_room", "test")
+		var gold_visit: int = session.resource_manager.get_quantity("gold")
+		for day_index: int in range(16, 260):
+			ships.on_day_passed(day_index, "spring", 1)
+			if session.resource_manager.get_quantity("gold") > gold_visit:
+				break
+		a.check(session.resource_manager.get_quantity("gold") > gold_visit, "foreign merchants eventually put in and pay")
+		ships.pirates.clear()
 	# Losing the dock loses the ships
 	session.building_manager.remove_building(dock_id)
 	ships.on_day_passed(1, "spring", 1)

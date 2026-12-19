@@ -30,6 +30,8 @@ const SPEED: float = 70.0  # world pixels per second
 const GALLEY_RANGE: float = 300.0
 const GALLEY_DAMAGE: float = 9.0
 const GALLEY_COOLDOWN: float = 2.5
+const VISITOR_CHANCE: float = 0.05
+const VISITOR_GOLD: int = 20
 const PIRATE_HEALTH: float = 60.0
 const PIRATE_SPEED: float = 28.0
 const PIRATE_CREW: int = 3
@@ -184,6 +186,13 @@ func on_simulation_tick(step: float) -> void:
 
 
 func on_day_passed(day: int, _season_id: String, _year: int) -> void:
+	if day >= 15 and has_market() and _rng.randf() < VISITOR_CHANCE:
+		for dock_key: Variant in ships.keys():
+			if is_dock(int(dock_key)):
+				var gift: int = VISITOR_GOLD
+				if resource_manager.credit("gold", gift, "visitor:%d:%d" % [day, Time.get_ticks_usec()], "foreign traders"):
+					EventBus.notify("Foreign merchants put in at your harbour and buy your goods: +%d gold." % gift, GameEnums.NotificationKind.SUCCESS)
+				break
 	var lords: int = int(rival_probe.call()) if rival_probe.is_valid() else 0
 	if day >= PIRATE_FIRST_DAY and pirates.is_empty() and _rng.randf() < PIRATE_CHANCE * float(1 + lords):
 		# Rival lords send their own raiding ships on top of the pirates.
