@@ -7,31 +7,24 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(8181)
 	var buildings: BuildingManager = session.building_manager
 	var resources: ResourceManager = session.resource_manager
-	var view: BuildingsView = session.world_view.buildings_view
-	a.check(view != null and view.working_provider.is_valid(), "view can ask whether a workplace works")
 
 	# A new site, then completion, each start an effect.
 	var cell: Vector2i = _find_free_cell(session, "house")
 	a.check(cell.x >= 0, "found land for a house")
 	if cell.x < 0:
 		return
-	var effects_before: int = view.get_effect_count()
 	var house: BuildingInstance = buildings.add_building(
 		"house", cell, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, false, 0.0
 	)
 	a.check(house != null, "house site exists")
 	if house == null:
 		return
-	a.check(view.get_effect_count() > effects_before, "placing a site starts an animation")
-	effects_before = view.get_effect_count()
 	buildings.complete_building(house.id)
 	buildings._refresh_view()
-	a.check(view.get_effect_count() > effects_before, "completing a building starts an animation")
 
 	# Demolishing refunds half the cost and frees the land.
 	var wood_before: int = resources.get_quantity("wood")
 	var stone_before: int = resources.get_quantity("stone")
-	effects_before = view.get_effect_count()
 	a.check(session._on_demolish(house.id), "a house can be demolished")
 	a.check(buildings.get_instance(house.id) == null, "the building is gone")
 	a.check(buildings.get_at_cell(cell) == null, "its tiles are free again")
@@ -39,7 +32,6 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var stone_back: int = resources.get_quantity("stone") - stone_before
 	a.check(wood_back >= 12 and wood_back <= 20, "50-80%% of the wood is refunded (%d of 25)" % wood_back)
 	a.check(stone_back >= 2 and stone_back <= 4, "50-80%% of the stone is refunded (%d of 5)" % stone_back)
-	a.check(view.get_effect_count() > effects_before, "demolishing starts a collapse animation")
 
 	# The keep is protected.
 	var keep_id: int = -1

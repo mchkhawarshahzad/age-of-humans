@@ -1,9 +1,9 @@
 extends SceneTree
 ## Rendering and simulation benchmark.
 ##
-##   xvfb-run -a godot4 --path . --rendering-method gl_compatibility --script tools/benchmark.gd -- [--out=path.json] [--frames=240] [--only=3d|2d]
+##   xvfb-run -a godot4 --path . --rendering-method gl_compatibility --script tools/benchmark.gd -- [--out=path.json] [--frames=240] [--only=3d]
 ##
-## It starts the real game, runs fixed camera scenarios in the 2D and the 3D
+## It starts the real game, runs fixed camera scenarios in the 3D view
 ## view and records engine monitors (frame time, draw calls, objects, texture
 ## and buffer memory, node count) plus separately timed simulation parts
 ## (simulation tick, villager movement/animation tick, path queries).
@@ -25,8 +25,6 @@ var _phases: Array[Dictionary] = []
 var _only: String = ""
 
 const PHASES: Array[Dictionary] = [
-	{"name": "2d_overview", "view3d": false, "zoom": 0.6},
-	{"name": "2d_close", "view3d": false, "zoom": 1.4},
 	{"name": "3d_overview", "view3d": true, "zoom": 0.6},
 	{"name": "3d_close", "view3d": true, "zoom": 1.4},
 ]
@@ -101,7 +99,7 @@ func _next_phase() -> void:
 		quit()
 		return
 	var cfg: Dictionary = _phases[_phase]
-	_session.set_view_3d(bool(cfg["view3d"]))
+	_session.activate_3d()
 	_session.camera_controller.zoom = Vector2(float(cfg["zoom"]), float(cfg["zoom"]))
 	_session.camera_controller.center_on(_session.military_system.get_keep_position())
 

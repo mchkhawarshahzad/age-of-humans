@@ -36,8 +36,6 @@ func setup(
 	world_manager = world
 	world_view = view
 	id_generator = ids
-	if world_view != null:
-		world_view.buildings_view.setup(grid, definitions)
 
 
 func get_definition(definition_id: String) -> BuildingDefinition:

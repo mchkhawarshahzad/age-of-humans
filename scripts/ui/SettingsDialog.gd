@@ -6,7 +6,6 @@ extends ModalDialog
 var hud: Object = null
 var sliders: Dictionary = {}
 var speed_selector: OptionButton = null
-var view_toggle: CheckButton = null
 var wall_toggle: CheckButton = null
 var cursor_selector: OptionButton = null
 var name_edit: LineEdit = null
@@ -47,13 +46,6 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 		speed_selector.add_item(label)
 	speed_selector.item_selected.connect(func(index: int) -> void: EventBus.command_speed_selected.emit(SPEEDS[index]))
 	_row(body, "Game speed", speed_selector)
-	view_toggle = CheckButton.new()
-	view_toggle.name = "View3DToggle"
-	view_toggle.theme = theme
-	view_toggle.text = "3D view (F3)"
-	view_toggle.focus_mode = Control.FOCUS_NONE
-	view_toggle.toggled.connect(func(_on: bool) -> void: EventBus.command_toggle_3d.emit())
-	body.add_child(view_toggle)
 	wall_toggle = CheckButton.new()
 	wall_toggle.name = "WallRepeatToggle"
 	wall_toggle.theme = theme
@@ -148,7 +140,6 @@ func refresh() -> void:
 		(sliders[channel] as HSlider).set_value_no_signal(GameSettings.preferences.get_float(channel + "_level", 1.0))
 	var speed: float = float(hud.get("current_speed"))
 	speed_selector.select(maxi(0, SPEEDS.find(speed)))
-	view_toggle.set_pressed_no_signal(bool(hud.get("view3d_on")))
 	wall_toggle.set_pressed_no_signal(bool(hud.get("wall_repeat_on")))
 	cursor_selector.select(maxi(0, CursorStyles.STYLES.find(CursorStyles.current())))
 	color_selector.select(int(hud.get("player_color_index")))

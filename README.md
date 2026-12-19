@@ -1,6 +1,6 @@
 # Age of Humans
 
-An original, single-player medieval colony and defence RTS for Linux, written in statically typed GDScript for Godot 4.8. It has a true low-poly 3D view (with a flat 2D view on F3) and a data-driven economy, population, defence and combat model.
+An original, single-player medieval colony and defence RTS for Linux, written in statically typed GDScript for Godot 4.8. It is rendered entirely in 3D (the old flat 2D view was removed) and has a data-driven economy, population, defence and combat model.
 
 > No proprietary sprites, UI, maps, sounds or names from commercial games are used. Procedural art is generated in code; optional third-party models (Quaternius, CC0/free licence, quaternius.com) live in `assets/models/props/`. See `LICENSE` (MIT), `assets/README.md` and `assets/ART_GUIDE.md`.
 

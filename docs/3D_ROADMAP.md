@@ -8,7 +8,7 @@ running the test suite, not from visual review on a real GPU.
 
 | Phase | Goal | State |
 |---|---|---|
-| 1 | 3D is the only view. Remove the 2D toggle and the 2D renderers (buildings, fog, resource nodes, weather, boundary, effects, unit drawing) once 3D covers them. Keep simulation, saves, HUD and minimap. | in progress |
+| 1 | 3D is the only view. Removed the 2D toggle (F3, side button, settings, start option) and the 2D renderers (buildings, resource nodes, fog, terrain tilemap, boundary, effects, arrows, unit and corpse drawing, walk cycle) with their 2D-only tests. Simulation, saves, HUD, minimap and the screen-space rain overlay stay. | done |
 | 2 | Graphics settings (Low / Medium / High / Ultra) and camera upgrade (tilt, smooth transitions, close-up). | todo |
 | 3 | Living world: night lighting and torches, windmill/water wheel/forge animation, working villagers visible in buildings, construction stages. | todo |
 | 4 | Effects and audio: wakes, splashes, falling trees, research and construction finish effects, projectile trails, ambient sound. | todo |

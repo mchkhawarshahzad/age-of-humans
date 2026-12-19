@@ -4,7 +4,6 @@ extends Node
 ## Run with: godot --headless --rendering-method dummy --path . res://tests/Tests.tscn
 
 const TestDefinitionsScript = preload("res://tests/unit/test_definitions.gd")
-const TestVisualAssetsScript = preload("res://tests/unit/test_visual_assets.gd")
 const TestWorldScript = preload("res://tests/unit/test_world.gd")
 const TestCameraScript = preload("res://tests/unit/test_camera.gd")
 const TestHudLayoutScript = preload("res://tests/unit/test_hud_layout.gd")
@@ -55,7 +54,6 @@ const TestSmartCommandScript = preload("res://tests/unit/test_smart_command.gd")
 const TestProductionScript = preload("res://tests/unit/test_production.gd")
 const TestWorkSchedulesScript = preload("res://tests/unit/test_work_schedules.gd")
 const TestWallsScript = preload("res://tests/unit/test_walls.gd")
-const TestWallConnectivityScript = preload("res://tests/unit/test_wall_connectivity.gd")
 const TestCalendarScript = preload("res://tests/unit/test_calendar.gd")
 const TestPersistenceScript = preload("res://tests/integration/test_persistence.gd")
 const TestPlaythroughScript = preload("res://tests/integration/test_playthrough.gd")
@@ -104,7 +102,6 @@ func _run() -> void:
 	session.raid_system.enabled = false
 	await TestDefinitionsScript.new().run(assertions, config)
 	await TestWorldScript.new().run(assertions, session)
-	await TestVisualAssetsScript.new().run(assertions, session)
 	await TestCameraScript.new().run(assertions, session)
 	await TestHudLayoutScript.new().run(assertions, session)
 	await TestMenusScript.new().run(assertions, session)
@@ -139,7 +136,6 @@ func _run() -> void:
 	await TestProductionScript.new().run(assertions, session)
 	await TestWorkSchedulesScript.new().run(assertions, session)
 	await TestWallsScript.new().run(assertions, session)
-	await TestWallConnectivityScript.new().run(assertions, session)
 	await TestCalendarScript.new().run(assertions, session)
 	await TestPersistenceScript.new().run(assertions, session)
 	await TestPlaythroughScript.new().run(assertions, session)

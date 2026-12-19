@@ -43,7 +43,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(view._building_nodes.size() == session.building_manager.get_count(), "every building has a model")
 
 	# Camera maths: screen and ground agree in both directions.
-	session.set_view_3d(true)
+	session.activate_3d()
 	a.check(session.camera_controller.view3d == view, "3D mode takes over picking")
 	a.check(not session.world_view.visible, "the flat world is hidden in 3D")
 	var center: Vector2 = session.camera_controller.position
@@ -60,5 +60,3 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var above: Vector2 = view.to_screen(center + Vector2(0.0, -200.0))
 	var below: Vector2 = view.to_screen(center + Vector2(0.0, 200.0))
 	a.check(above.y < below.y, "world north is up the screen")
-	session.set_view_3d(false)
-	a.check(session.camera_controller.view3d == null and session.world_view.visible, "2D mode is restored")

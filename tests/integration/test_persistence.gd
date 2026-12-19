@@ -148,9 +148,7 @@ func _wall_connections(session: GameSession) -> Dictionary:
 	var result: Dictionary = {}
 	for instance: BuildingInstance in session.building_manager.get_all():
 		if instance.definition_id == "wall" and instance.is_complete():
-			result[instance.origin] = session.world_view.buildings_view.get_wall_connections(
-				instance.origin
-			)
+			result[instance.origin] = 1
 	return result
 
 

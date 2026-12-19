@@ -38,7 +38,6 @@ var slot_button: Button = null
 var save_dialog: SaveLoadDialog = null
 var settings_dialog: SettingsDialog = null
 var current_speed: float = 1.0
-var view3d_on: bool = true
 var wall_repeat_on: bool = false
 var player_color_index: int = 0
 var help_panel: PanelContainer = null
@@ -54,7 +53,6 @@ var ending_title: Label = null
 var ending_text: Label = null
 var ending_continue: Button = null
 var ending_source: EndingSystem = null
-var view3d_button: Button = null
 var locale_selector: OptionButton = null
 var _localized_controls: Array[Dictionary] = []
 const LOCALES: Array[Array] = [["en", "English"], ["es", "Español"]]
@@ -445,7 +443,7 @@ func _build_ui() -> void:
 		bell_style.set_corner_radius_all(14)
 		bell_button.add_theme_stylebox_override(state, bell_style)
 	side_column.add_child(bell_button)
-	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["mood", "heart", "Mood of your people"], ["view", "eye", "Switch between the 2D and 3D view [F3]"]]:
+	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["mood", "heart", "Mood of your people"]]:
 		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 28)
 		side_button.name = "Side_" + String(entry[0])
 		for state: String in ["normal", "hover", "pressed"]:
@@ -462,7 +460,6 @@ func _build_ui() -> void:
 	side_buttons["trade"].pressed.connect(func() -> void: EventBus.command_toggle_trade.emit())
 	side_buttons["mood"].toggled.connect(func(on: bool) -> void:
 		popularity_button.button_pressed = on)
-	side_buttons["view"].pressed.connect(func() -> void: EventBus.command_toggle_3d.emit())
 
 	# Selected-unit info: big portrait plus the detail rows (they scroll rather
 	# than growing the bar on short windows).
@@ -815,7 +812,6 @@ func _build_ui() -> void:
 	settings_dialog = SettingsDialog.new()
 	settings_dialog.setup_dialog(self, theme)
 	root.add_child(settings_dialog)
-	view3d_button = settings_dialog.view_toggle
 	wall_toggle_button = settings_dialog.wall_toggle
 	# Language and the notification log no longer sit in the session menu (language is chosen
 	# on the home screen); their controls live in a hidden holder so the HUD logic is unchanged.
@@ -3021,12 +3017,6 @@ func set_workplace_system(system: WorkplaceSystem) -> void:
 		building_badges.workplace_system = system
 	workplace_system = system
 	_update_workplace_panel()
-
-
-func set_view3d_state(enabled: bool) -> void:
-	view3d_on = enabled
-	if view3d_button != null:
-		view3d_button.set_pressed_no_signal(enabled)
 
 
 func set_wall_toggle_state(enabled: bool) -> void:

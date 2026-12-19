@@ -11,7 +11,7 @@ xvfb-run -a godot4 --rendering-method gl_compatibility --path . \
 ```
 
 `tools/benchmark.gd` starts the real game with 60 villagers and a 10-man raid,
-then samples four fixed camera set-ups (2D and 3D, overview zoom 0.6 and close
+then samples four fixed camera set-ups (3D, overview zoom 0.6 and close
 zoom 1.4): engine monitors (draw calls, objects, primitives, texture/buffer
 memory, node count) plus timed simulation costs.
 

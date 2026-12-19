@@ -102,15 +102,10 @@ func _ready() -> void:
 	_connect_signals()
 	GameManager.register_session(self)
 	if start_new_game(GameSettings.get_default_seed()):
-		if DisplayServer.get_name() != "headless" and wants_3d_on_start():
-			set_view_3d(true)
+		if DisplayServer.get_name() != "headless":
+			activate_3d()
 		_offer_granary()
 	_create_main_menu()
-
-
-## The 3D view is on at start unless the config or the player's preference turns it off.
-func wants_3d_on_start() -> bool:
-	return config.get_bool("view.start_in_3d", true) and GameSettings.preferences.get_float("start_in_3d", 1.0) >= 0.5
 
 
 ## The home screen sits on top of the (paused) settlement. Skipped headless so
@@ -126,24 +121,16 @@ func _create_main_menu() -> void:
 
 ## A fresh settlement asks for a granary first, so workers have somewhere to
 ## carry the food they make. Skipped when running headless (tests).
-## Switches between the flat 2D world and the 3D world. Same game either way.
-func set_view_3d(enabled: bool) -> void:
+## The game is rendered in 3D only. The flat world node stays hidden; it just hosts the
+## unit and obstacle layers the simulation uses. Skipped when running headless (tests).
+func activate_3d() -> void:
 	if view3d == null:
 		return
-	view3d.activate(enabled)
-	world_view.visible = not enabled
-	camera_controller.view3d = view3d if enabled else null
-	if enabled:
-		view3d.set_view(camera_controller.position, camera_controller.zoom.x, camera_controller.rotation)
-		_refresh_world_tint()
-	hud.set_view3d_state(enabled)
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	var key: InputEventKey = event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.keycode == KEY_F3:
-		set_view_3d(not view3d.is_active())
-		get_viewport().set_input_as_handled()
+	view3d.activate(true)
+	world_view.visible = false
+	camera_controller.view3d = view3d
+	view3d.set_view(camera_controller.position, camera_controller.zoom.x, camera_controller.rotation)
+	_refresh_world_tint()
 
 
 func _offer_granary() -> void:
@@ -182,7 +169,7 @@ func _build_systems() -> void:
 	world_view = WorldView.new()
 	world_view.name = "WorldView"
 	add_child(world_view)
-	world_view.setup(grid, terrain_definitions, building_definition_map)
+	world_view.setup(grid)
 	fog.setup(grid.size, grid.cell_size)
 	world_view.fog = fog
 	view3d = World3DView.new()
@@ -329,17 +316,8 @@ func _build_systems() -> void:
 	military_system.navigation = navigation
 	military_system.fog = fog
 	military_system.soldier_trained.connect(_on_soldier_trained)
-	world_view.effects2d = Effects2D.new()
-	world_view.effects2d.name = "Effects2D"
-	world_view.add_child(world_view.effects2d)
-	world_view.effects2d.setup(population_manager, military_system, world_view)
 	projectile_system = ProjectileSystem.new()
 	projectile_system.setup(military_system, population_manager)
-	var projectile_view := ProjectileView.new()
-	projectile_view.name = "ProjectileView"
-	projectile_view.projectiles = projectile_system
-	projectile_view.z_index = 20
-	world_view.units_layer.add_child(projectile_view)
 	defense_system = DefenseSystem.new()
 	defense_system.projectiles = projectile_system
 	defense_system.setup(building_manager, military_system, resource_manager, grid, config)
@@ -450,7 +428,6 @@ func _build_systems() -> void:
 	hud.set_sfx_player(sfx)
 	hud.set_research_system(research_system)
 	hud.set_trade_system(trade_system)
-	world_view.buildings_view.working_provider = Callable(workplace_system, "is_working")
 
 	input_router = InputRouter.new()
 	input_router.name = "InputRouter"
@@ -510,7 +487,6 @@ func _connect_signals() -> void:
 	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)
 	EventBus.command_convert_gate.connect(_on_convert_gate)
-	EventBus.command_toggle_3d.connect(func() -> void: set_view_3d(not view3d.is_active()))
 	EventBus.command_train_villager.connect(_on_train_villager)
 	EventBus.command_train_villagers.connect(_on_train_villagers)
 	EventBus.command_train_soldier.connect(_on_train_soldier)
@@ -676,8 +652,6 @@ func start_new_game(seed_value: int) -> bool:
 	construction_manager.reset()
 	fog.reset()
 	id_generator.restore(1)
-	if world_view != null and world_view.effects2d != null:
-		world_view.effects2d.reset()
 	_report_progress(0.2, "Shaping the land…")
 	world_manager.map_type = next_map_type if MapTypes.is_valid(next_map_type) else "classic"
 	next_map_type = "classic"
@@ -1775,8 +1749,6 @@ func serialize() -> Dictionary:
 
 
 func restore_state(state: Dictionary) -> bool:
-	if world_view != null and world_view.effects2d != null:
-		world_view.effects2d.reset()
 	var validation: Dictionary = SaveValidator.validate(state)
 	if not bool(validation.get("ok", false)):
 		push_warning(

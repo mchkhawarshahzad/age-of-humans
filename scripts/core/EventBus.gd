@@ -36,7 +36,6 @@ signal command_demolish_many(building_ids)
 signal command_repair(building_id)
 signal command_upgrade_defense(definition_id)
 signal command_convert_gate(wall_id, include_neighbour)
-signal command_toggle_3d
 signal command_toggle_help
 signal command_research(tech_id)
 signal command_toggle_research

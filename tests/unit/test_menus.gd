@@ -37,7 +37,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var settings: SettingsDialog = hud.settings_dialog
 	settings.open_modal()
 	a.check(settings.visible and settings.sliders.size() == 3, "settings has effects, music and speech sliders")
-	a.check(settings.speed_selector != null and settings.view_toggle != null and settings.cursor_selector != null, "settings has speed, view and cursor controls")
+	a.check(settings.speed_selector != null and settings.cursor_selector != null, "settings has speed and cursor controls")
 	a.check(settings.name_edit != null and settings.color_selector.item_count == Models3D.PLAYER_COLORS.size(), "settings has player name and colour")
 	a.check(settings.key_buttons.size() == KeyBindings.ACTIONS.size(), "every shortcut can be rebound")
 	settings.close_modal()
