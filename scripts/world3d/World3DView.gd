@@ -27,6 +27,9 @@ var fog: FogOfWar = null
 var _fog_plane: MeshInstance3D = null
 var _fog_revision: int = -1
 var sun: DirectionalLight3D = null
+var moon: DirectionalLight3D = null
+var night_lights: NightLights = null
+var _night: float = 0.0
 var _tint_colour: Color = Color(1, 1, 1)
 var player_color: int = 0
 var _season_id: String = "spring"
@@ -473,6 +476,16 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 90.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.rotation_degrees = Vector3(-48.0, 140.0, 0.0)
+	moon.light_color = Color(0.55, 0.65, 0.95)
+	moon.light_energy = 0.0
+	moon.shadow_enabled = false
+	add_child(moon)
+	night_lights = NightLights.new()
+	night_lights.name = "NightLights"
+	add_child(night_lights)
 
 
 ## A dark sheet above the ground whose alpha comes from the fog-of-war texture.
@@ -1073,6 +1086,8 @@ func _rebuild_buildings() -> void:
 			(entry["root"] as Node3D).queue_free()
 		var fresh: Dictionary = _make_building_entry(instance, definition, signature)
 		_building_nodes[instance.id] = fresh
+		if night_lights != null:
+			night_lights.register(instance.id, fresh["root"] as Node3D, instance.definition_id, instance.get_footprint(definition), bool(fresh["complete"]))
 		if effects_on and _effects != null:
 			var spot: Vector3 = fresh["position"] as Vector3
 			var reach: float = float(fresh["half_size"])
@@ -1093,7 +1108,21 @@ func _rebuild_buildings() -> void:
 				_effects.burst_area("debris", at + Vector3(0, 0.4, 0), span, 6, 1.0 + span * 0.2)
 				_effects.burst_area("dust", at, span, 6, 1.6)
 			(gone["root"] as Node3D).queue_free()
+			if night_lights != null:
+				night_lights.unregister(int(id))
 			_building_nodes.erase(id)
+
+
+## Which side of the building water is on, as a unit step (x, z), or ZERO when there is none.
+func _water_side(instance: BuildingInstance, cells: Vector2i) -> Vector2i:
+	if grid == null or _terrain.is_empty():
+		return Vector2i.ZERO
+	var mid := Vector2i(instance.origin.x + cells.x / 2, instance.origin.y + cells.y / 2)
+	for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var edge := Vector2i(mid.x + step.x * (cells.x / 2 + 1), mid.y + step.y * (cells.y / 2 + 1))
+		if grid.is_inside(edge) and int(_terrain[grid.index(edge)]) == GameEnums.Terrain.WATER:
+			return step
+	return Vector2i.ZERO
 
 
 func defense_level(definition_id: String) -> int:
@@ -1116,6 +1145,22 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		var progress: float = clampf(instance.progress, 0.05, 1.0)
 		model.scale = Vector3(1.0, progress, 1.0)
 		holder.add_child(Models3D.scaffold(cells))
+		holder.add_child(Models3D.site_materials(cells, progress))
+	var wheel: Node3D = null
+	if instance.definition_id == "mill" and instance.state == GameEnums.BuildingState.COMPLETE:
+		var shore: Vector2i = _water_side(instance, cells)
+		if shore != Vector2i.ZERO:
+			# A mill beside water is a watermill: the sails come off and a wheel dips into the stream.
+			var sails_node: Node3D = built.get("sails", null) as Node3D
+			if sails_node != null:
+				sails_node.visible = false
+			wheel = Models3D.water_wheel()
+			var half_w: float = float(cells.x) * Models3D.CELL * 0.5
+			var half_d: float = float(cells.y) * Models3D.CELL * 0.5
+			wheel.position = Vector3(float(shore.x) * (half_w + 0.35), 1.2, float(shore.y) * (half_d + 0.35))
+			if shore.x != 0:
+				wheel.rotation.y = PI * 0.5
+			holder.add_child(wheel)
 	var interior: Node3D = null
 	if instance.definition_id == "bakery" and instance.state == GameEnums.BuildingState.COMPLETE:
 		interior = Models3D.bakery_interior()
@@ -1136,6 +1181,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"root": holder,
 		"signature": signature,
 		"sails": built.get("sails", null),
+		"wheel": wheel,
 		"leaves": built.get("leaves", null),
 		"gate_t": 1.0 if instance.gate_open else 0.0,
 		"gate_target": 1.0 if instance.gate_open else 0.0,
@@ -1278,6 +1324,8 @@ func apply_quality(level: int) -> void:
 		viewport.scaling_3d_scale = float(preset["scale"])
 	if _bird_flock != null:
 		_bird_flock.visible = bool(preset["birds"])
+	if night_lights != null:
+		night_lights.max_lights = int(preset["lights"])
 	_birds_enabled = bool(preset["birds"])
 	if rebuild:
 		_dirty_terrain = true
@@ -1293,17 +1341,40 @@ var _birds_enabled: bool = true
 const DAY_CYCLE: float = 300.0
 
 
+## Time of day on the visual clock: dawn at 0.25, noon at 0.5, dusk at 0.75.
+func day_phase() -> float:
+	return fposmod(_time / DAY_CYCLE + 0.4, 1.0)
+
+
+## 0 (full day) .. 1 (deep night).
+func night_amount() -> float:
+	return _night
+
+
 func _update_sun() -> void:
 	if sun == null:
 		return
-	var phase: float = fposmod(_time / DAY_CYCLE, 1.0)
-	var height: float = sin(phase * TAU) * 0.5 + 0.5  # 0 low .. 1 high
-	var pitch: float = lerpf(-30.0, -62.0, height)
+	var phase: float = day_phase()
+	var elevation: float = sin((phase - 0.25) * TAU)  # -1 midnight .. 1 noon
+	var daylight: float = smoothstep(-0.1, 0.3, elevation)
+	_night = 1.0 - daylight
+	var height: float = clampf(elevation, 0.0, 1.0)
+	var pitch: float = lerpf(-8.0, -62.0, height)
 	sun.rotation_degrees = Vector3(pitch, -38.0 + cos(phase * TAU) * 55.0, 0.0)
-	sun.light_energy = lerpf(0.85, 1.15, height)
-	var warm := Color(1.0, 0.78, 0.58)
+	sun.light_energy = daylight * lerpf(0.85, 1.15, height)
+	var warm := Color(1.0, 0.7, 0.5)
 	var noon := Color(1.0, 0.95, 0.84)
 	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
+	if moon != null:
+		moon.light_energy = _night * 0.32
+	if world_environment != null and world_environment.environment != null:
+		var env: Environment = world_environment.environment
+		env.background_color = Color("#0c1322").lerp(Color("#a9c3d6").lerp(Color("#e0a878"), (1.0 - smoothstep(0.0, 0.35, elevation)) * daylight * 0.55), daylight)
+		env.ambient_light_color = Color("#2a3558").lerp(Color("#d6cdb2"), daylight)
+		env.ambient_light_energy = lerpf(0.26, 0.7, daylight)
+		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
+	if night_lights != null:
+		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())
 
 
 func _update_birds(delta: float) -> void:
@@ -1339,6 +1410,9 @@ func _animate_buildings() -> void:
 		var sails: Node3D = entry["sails"] as Node3D
 		if sails != null and working:
 			sails.rotation.z += get_process_delta_time() * 1.4
+		var wheel_node: Node3D = entry.get("wheel", null) as Node3D
+		if wheel_node != null and working:
+			wheel_node.rotation.x -= get_process_delta_time() * 1.1
 		var leaves: Node3D = entry.get("leaves", null) as Node3D
 		if leaves != null:
 			var gate_now: float = float(entry["gate_t"])

@@ -60,6 +60,23 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view.smooth_camera = false
 	view.set_view(cam.position, 1.0, 0.0)
 	a.check(near_distance > 0.0, "camera sits away from its target")
+	# Day/night cycle, lamps, water wheel and construction materials.
+	view._time = view.DAY_CYCLE * 0.1  # phase 0.5 = noon
+	view._update_sun()
+	a.check(view.night_amount() < 0.05, "noon is fully bright")
+	view._time = view.DAY_CYCLE * 0.6  # phase 0 = midnight
+	view._update_sun()
+	a.check(view.night_amount() > 0.9, "midnight is dark (%.2f)" % view.night_amount())
+	view._rebuild_buildings()
+	a.check(view.night_lights.lamp_count() > 0, "the starting keep carries lamps")
+	view.apply_quality(GraphicsQuality.LOW)
+	a.equal(view.night_lights.max_lights, 0, "Low quality uses no dynamic lamp lights")
+	view.apply_quality(GraphicsQuality.HIGH)
+	a.check(view.night_lights.max_lights > 0, "High quality allows dynamic lamp lights")
+	a.check(Models3D.water_wheel().get_child_count() > 0, "water wheel model has parts")
+	a.check(Models3D.site_materials(Vector2i(3, 3), 0.5).get_child_count() > 0, "building sites show stacked materials")
+	view._time = 0.0
+
 	session.deactivate_3d()
 	session.start_new_game(1)
 

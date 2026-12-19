@@ -15,10 +15,10 @@ const PREFERENCE_KEY: String = "graphics_quality"
 ## index), render scale, share of decorative grass and flowers kept, view-range factor
 ## for scenery and trees, and the share of birds and particles kept.
 const PRESETS: Array[Dictionary] = [
-	{"shadows": false, "splits": 1, "shadow_distance": 40.0, "shadow_range": 40.0, "ssao": false, "glow": false, "msaa": 0, "scale": 0.8, "density": 0.35, "range": 0.55, "birds": false, "particles": 0.4, "small_shadows": false},
-	{"shadows": true, "splits": 2, "shadow_distance": 60.0, "shadow_range": 60.0, "ssao": false, "glow": true, "msaa": 0, "scale": 1.0, "density": 0.65, "range": 0.8, "birds": true, "particles": 0.7, "small_shadows": false},
-	{"shadows": true, "splits": 2, "shadow_distance": 90.0, "shadow_range": 60.0, "ssao": true, "glow": true, "msaa": 1, "scale": 1.0, "density": 1.0, "range": 1.0, "birds": true, "particles": 1.0, "small_shadows": false},
-	{"shadows": true, "splits": 4, "shadow_distance": 140.0, "shadow_range": 110.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.0, "density": 1.0, "range": 1.5, "birds": true, "particles": 1.0, "small_shadows": true},
+	{"shadows": false, "splits": 1, "shadow_distance": 40.0, "shadow_range": 40.0, "ssao": false, "glow": false, "msaa": 0, "scale": 0.8, "density": 0.35, "range": 0.55, "birds": false, "particles": 0.4, "small_shadows": false, "lights": 0},
+	{"shadows": true, "splits": 2, "shadow_distance": 60.0, "shadow_range": 60.0, "ssao": false, "glow": true, "msaa": 0, "scale": 1.0, "density": 0.65, "range": 0.8, "birds": true, "particles": 0.7, "small_shadows": false, "lights": 6},
+	{"shadows": true, "splits": 2, "shadow_distance": 90.0, "shadow_range": 60.0, "ssao": true, "glow": true, "msaa": 1, "scale": 1.0, "density": 1.0, "range": 1.0, "birds": true, "particles": 1.0, "small_shadows": false, "lights": 12},
+	{"shadows": true, "splits": 4, "shadow_distance": 140.0, "shadow_range": 110.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.0, "density": 1.0, "range": 1.5, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 20},
 ]
 
 

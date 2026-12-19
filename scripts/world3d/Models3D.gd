@@ -2621,6 +2621,43 @@ static func animate_smoke(smoke: Node3D, time_value: float, dusty: bool, strengt
 			material.albedo_color.a = (1.0 - t) * 0.5 * clampf(strength, 0.3, 1.3)
 
 
+## A paddle wheel that turns about its x axis (rotate the returned node's rotation.x).
+static func water_wheel() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "WaterWheel"
+	var st: SurfaceTool = LowPoly.begin()
+	var radius: float = 1.25
+	LowPoly.cylinder(st, Vector3.ZERO, 0.14, 0.9, 6, Color("#4f3a22"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	for k: int in range(10):
+		var angle: float = float(k) / 10.0 * TAU
+		var spoke := Basis(Vector3.RIGHT, angle)
+		for side: float in [-0.38, 0.38]:
+			LowPoly.box(st, Vector3(side, radius * 0.5, 0), Vector3(0.07, radius, 0.09), Color("#6e5233"), Transform3D(spoke, Vector3.ZERO))
+		LowPoly.box(st, Vector3(0, radius, 0), Vector3(0.85, 0.12, 0.34), Color("#8a6b44"), Transform3D(spoke, Vector3.ZERO))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
+
+
+## Building-site extras that grow with `progress`: a stone footing, then stacks of timber
+## and cut stone beside it that shrink as the walls go up.
+static func site_materials(cells: Vector2i, progress: float) -> Node3D:
+	var w: float = float(cells.x) * CELL
+	var d: float = float(cells.y) * CELL
+	var holder := Node3D.new()
+	holder.name = "SiteMaterials"
+	var st: SurfaceTool = LowPoly.begin()
+	LowPoly.box(st, Vector3(0, 0.07, 0), Vector3(w * 1.02, 0.14, d * 1.02), Color("#8d887c"))
+	var left: float = clampf(1.0 - progress, 0.0, 1.0)
+	var logs: int = 1 + int(round(left * 4.0))
+	for i: int in range(logs):
+		LowPoly.cylinder(st, Vector3(w * 0.5 + 0.35, 0.14 + float(i % 2) * 0.22, -d * 0.3 + float(i) * 0.16), 0.1, 1.0, 6, Color("#8a6238"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	var blocks: int = 1 + int(round(left * 5.0))
+	for i: int in range(blocks):
+		LowPoly.box(st, Vector3(-w * 0.5 - 0.4, 0.14 + float(i / 3) * 0.26, d * 0.2 - float(i % 3) * 0.34), Vector3(0.5, 0.26, 0.3), Color("#a8a396"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
+
+
 static func scaffold(cells: Vector2i) -> Node3D:
 	var w: float = float(cells.x) * CELL
 	var d: float = float(cells.y) * CELL
