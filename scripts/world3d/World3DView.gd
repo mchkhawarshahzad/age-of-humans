@@ -430,7 +430,8 @@ func _build_fog_plane() -> void:
 	material.albedo_texture = fog.texture
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.render_priority = 200
+	# Default priority (0): the territory border (20) and health bars (10/11) draw over the fog.
+	# (The old value of 200 exceeded the engine's maximum of 127 and logged an error at start-up.)
 	_fog_plane = MeshInstance3D.new()
 	_fog_plane.name = "FogOfWar"
 	_fog_plane.mesh = mesh
