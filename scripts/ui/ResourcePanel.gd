@@ -88,6 +88,11 @@ func _listed_resources() -> Array[String]:
 	for resource_id: Variant in resources.definitions.keys():
 		if resources.get_quantity(String(resource_id)) > 0 and not ids.has(String(resource_id)):
 			ids.append(String(resource_id))
+	var preferred: Array[String] = ["wood", "stone", "food", "meat", "fish", "apples", "wheat", "flour", "bread", "milk", "cheese", "leather", "iron", "gold", "tools"]
+	ids.sort_custom(func(first: String, second: String) -> bool:
+		var first_index: int = preferred.find(first) if preferred.has(first) else 99
+		var second_index: int = preferred.find(second) if preferred.has(second) else 99
+		return first_index < second_index)
 	return ids
 
 
@@ -187,7 +192,8 @@ func refresh() -> void:
 		(row["mode"] as OptionButton).tooltip_text = ResourceLimits.MODE_HINTS[mode]
 		var spin: SpinBox = row["spin"] as SpinBox
 		var editable: bool = mode == ResourceLimits.FIXED or mode == ResourceLimits.POPULATION
-		(row["limit_box"] as Control).visible = editable
+		for child: Node in (row["limit_box"] as Control).get_children():
+			(child as Control).visible = editable
 		spin.value = limits.entry(id)["per_head"] if mode == ResourceLimits.POPULATION else limits.entry(id)["target"]
 		spin.suffix = " / person" if mode == ResourceLimits.POPULATION else ""
 		(row["priority"] as OptionButton).select(limits.priority_of(id) - 1)
