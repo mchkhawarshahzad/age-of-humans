@@ -7,6 +7,8 @@ extends Node
 signal building_added(instance)
 signal building_completed(instance)
 signal building_removed(building_id)
+## An age advance rebuilt this building in better materials (see BuildingUpgrades).
+signal building_upgraded(building_id, tier)
 
 const DEPOSIT_REACH: int = 2
 
@@ -25,6 +27,7 @@ const NON_BLOCKING: Array[String] = ["moat", "archery_range", "stable", "armory"
 var age_lookup: Callable = Callable()
 ## Optional: tech id -> bool, whether it has been researched.
 var tech_lookup: Callable = Callable()
+var upgrades: BuildingUpgrades = BuildingUpgrades.load_default()
 
 
 func setup(
@@ -326,11 +329,41 @@ func level_of(definition_id: String) -> int:
 	return 1
 
 
-func max_health_of(definition_id: String) -> float:
+func max_health_of(definition_id: String, age: int = -1) -> float:
 	var definition: BuildingDefinition = get_definition(definition_id)
 	if definition == null:
 		return 100.0
-	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1)) * (1.0 + health_bonus)
+	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1)) * (1.0 + health_bonus) * upgrades.health_multiplier(definition_id, _age(age))
+
+
+func _age(age: int) -> int:
+	if age >= 0:
+		return age
+	return int(age_lookup.call()) if age_lookup.is_valid() else 0
+
+
+## Age tier (0 = original) of buildings of this type right now.
+func age_tier_of(definition_id: String) -> int:
+	return upgrades.tier_at(definition_id, _age(-1))
+
+
+## The settlement just moved from `previous_age`: every building whose tier changed is upgraded in
+## place. Health keeps its percentage. Returns how many buildings changed.
+func apply_age_upgrades(previous_age: int) -> int:
+	var changed: int = 0
+	for instance: BuildingInstance in get_all():
+		var before: int = upgrades.tier_at(instance.definition_id, previous_age)
+		var after: int = age_tier_of(instance.definition_id)
+		if after == before:
+			continue
+		var old_max: float = max_health_of(instance.definition_id, previous_age)
+		var new_max: float = max_health_of(instance.definition_id)
+		instance.health = clampf(instance.health / maxf(1.0, old_max) * new_max, 1.0, new_max)
+		building_upgraded.emit(instance.id, after)
+		changed += 1
+	if changed > 0:
+		_refresh_view()
+	return changed
 
 
 func get_instance(building_id: int) -> BuildingInstance:

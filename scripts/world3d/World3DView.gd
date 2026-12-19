@@ -1108,7 +1108,7 @@ func _rebuild_buildings() -> void:
 		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
 		if definition == null:
 			continue
-		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), 0]
+		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0]
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty():
 			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
@@ -1126,6 +1126,13 @@ func _rebuild_buildings() -> void:
 			var reach: float = float(fresh["half_size"])
 			if entry.is_empty():
 				_effects.burst_area("dust", spot, reach, 4, 0.9)
+			elif bool(fresh["complete"]) and was_complete and String(entry["signature"]).split(":")[4] != String(signature).split(":")[4]:
+				# Age upgrade: the new masonry rises out of the ground in a cloud of dust.
+				fresh["rise"] = 0.0
+				fresh["site_height"] = maxf(float(fresh["site_height"]), _model_top(fresh["model"] as Node3D) * 1.05)
+				_set_build_cut(fresh["model"] as Node3D, spot.y)
+				_effects.burst_area("dust", spot, reach, 12, 1.6)
+				_effects.burst_area("build", spot + Vector3(0, 0.5, 0), reach, 8, 1.6)
 			elif bool(fresh["complete"]) and not was_complete:
 				_effects.burst_area("build", spot + Vector3(0, 0.5, 0), reach, 6, 1.2)
 				_effects.burst_area("dust", spot, reach, 4, 1.0)
@@ -1164,6 +1171,19 @@ func defense_level(definition_id: String) -> int:
 	return 1
 
 
+## Wall material of a building: its category style, or the plaster/stone of its age tier.
+func _wall_style_of(instance: BuildingInstance, definition: BuildingDefinition) -> int:
+	var tier: int = building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0
+	var style: int = int(building_manager.upgrades.tier_info(tier).get("wall_style", -1)) if tier > 0 else -1
+	return style if style >= 0 else Models3D.wall_style_for(instance.definition_id, definition.category)
+
+
+func _wall_level_of(instance: BuildingInstance) -> int:
+	var tier: int = building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0
+	var level: int = int(building_manager.upgrades.tier_info(tier).get("wall_level", 0)) if tier > 0 else 0
+	return maxi(defense_level(instance.definition_id) + tech_tier, level)
+
+
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
 	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open)
@@ -1174,7 +1194,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
 	holder.position = Vector3(center.x * S, ground_y(center.x * S, center.y * S), center.y * S)
 	holder.add_child(model)
-	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)
+	Models3D.set_wall_style(model, _wall_style_of(instance, definition), _wall_level_of(instance))
 	if instance.state != GameEnums.BuildingState.COMPLETE:
 		var progress: float = clampf(instance.progress, 0.02, 1.0)
 		holder.add_child(Models3D.scaffold(cells))
@@ -1929,7 +1949,18 @@ func _animate_buildings() -> void:
 				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
 		if not (entry["crops"] as Dictionary).is_empty():
 			_animate_farm(int(id), entry)
-		if float(entry.get("site_height", 0.0)) > 0.0 and building_manager != null:
+		if entry.has("rise"):
+			var rise: float = minf(1.0, float(entry["rise"]) + get_process_delta_time() / 3.0)
+			entry["rise"] = rise
+			if rise >= 1.0:
+				entry.erase("rise")
+				_set_build_cut(entry["model"] as Node3D, 100000.0)
+			else:
+				_set_build_cut(entry["model"] as Node3D, (entry["position"] as Vector3).y + float(entry["site_height"]) * rise)
+			if int(rise * 10.0) != int(float(entry.get("rise_fx", 0.0)) * 10.0) and _effects != null:
+				entry["rise_fx"] = rise
+				_effects.burst_area("dust", entry["position"] as Vector3, float(entry["half_size"]), 2, 0.7)
+		elif float(entry.get("site_height", 0.0)) > 0.0 and building_manager != null:
 			var site: BuildingInstance = building_manager.get_instance(int(id))
 			if site != null and site.state != GameEnums.BuildingState.COMPLETE:
 				var target: float = clampf(site.progress, 0.02, 1.0)
@@ -3273,4 +3304,4 @@ func set_tech_tier(tier: int) -> void:
 		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id) if instance != null else null
 		var entry: Dictionary = _building_nodes[id]
 		if definition != null and entry.has("root"):
-			Models3D.set_wall_style(entry["root"] as Node3D, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)
+			Models3D.set_wall_style(entry["root"] as Node3D, _wall_style_of(instance, definition), _wall_level_of(instance))

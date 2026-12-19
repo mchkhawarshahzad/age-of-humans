@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "tiers": [
+    {"id": "wood", "age": 0, "label": "Wooden", "health": 1.0, "wall_style": -1, "wall_level": 0},
+    {"id": "improved", "age": 1, "label": "Improved", "health": 1.2, "wall_style": 2, "wall_level": 1},
+    {"id": "stone", "age": 2, "label": "Stone", "health": 1.5, "wall_style": 3, "wall_level": 2},
+    {"id": "grand", "age": 4, "label": "Grand", "health": 1.9, "wall_style": 3, "wall_level": 3}
+  ],
+  "buildings": ["house", "wall", "gate", "tower", "guard_post", "barracks", "storage", "granary", "warehouse", "keep"]
+}

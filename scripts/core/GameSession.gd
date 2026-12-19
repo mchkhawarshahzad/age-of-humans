@@ -1399,6 +1399,10 @@ func _on_advance_age_command() -> void:
 func _on_age_advanced(index: int) -> void:
 	EventBus.notify("Your settlement enters the %s! New buildings and technologies are unlocked." % age_system.name_of(index), GameEnums.NotificationKind.SUCCESS)
 	_age_hint_shown = -1
+	var upgraded: int = building_manager.apply_age_upgrades(index - 1)
+	if upgraded > 0:
+		EventBus.notify("%d buildings were rebuilt in better materials." % upgraded, GameEnums.NotificationKind.SUCCESS)
+		sfx.play("thud")
 	hud.refresh_build_buttons()
 
 

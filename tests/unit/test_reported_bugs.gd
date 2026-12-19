@@ -20,6 +20,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_universal_rally(a, session)
 	_test_resource_limits(a, session)
 	await _test_work_areas(a, session)
+	_test_age_upgrades(a, session)
 	session.start_new_game(1)
 
 
@@ -564,4 +565,40 @@ func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
 	panel.setup(areas, null)
 	a.check(panel.find_child("Mark_forest", true, false) != null, "the panel can mark a forest")
 	panel.queue_free()
+	session.start_new_game(1)
+
+
+func _test_age_upgrades(a: TestAssertions, session: GameSession) -> void:
+	a.section("Buildings upgrade with the ages")
+	session.start_new_game(1)
+	var bm: BuildingManager = session.building_manager
+	a.check(_place_complete(session, "house") and _place_complete(session, "barracks"), "a house and a barracks stand")
+	var house: BuildingInstance = null
+	var barracks: BuildingInstance = null
+	for instance: BuildingInstance in bm.get_all():
+		if instance.definition_id == "house":
+			house = instance
+		elif instance.definition_id == "barracks":
+			barracks = instance
+	a.equal(bm.age_tier_of("house"), 0, "houses start as the original wooden tier")
+	house.health = bm.max_health_of("house") * 0.5
+	var origin: Vector2i = house.origin
+	var rotation: int = house.rotation
+	var workers: Array[int] = house.assigned_workers.duplicate()
+	var rally: Vector2 = Vector2(700, 700)
+	session.military_system.set_rally(barracks.id, rally)
+	var upgraded: Array[int] = []
+	bm.building_upgraded.connect(func(id: Variant, _tier: Variant) -> void: upgraded.append(int(id)))
+	var old_max: float = bm.max_health_of("house")
+	session.age_system.index = 2
+	a.equal(bm.apply_age_upgrades(0), upgraded.size(), "every changed building announces its upgrade")
+	a.check(upgraded.has(house.id), "the house was upgraded")
+	a.equal(bm.age_tier_of("house"), 2, "by the Medieval Age houses are stone")
+	a.check(bm.max_health_of("house") > old_max, "the upgraded house is sturdier")
+	a.approx(house.health / bm.max_health_of("house"), 0.5, 0.01, "health keeps its percentage")
+	a.check(house.origin == origin and house.rotation == rotation and house.assigned_workers == workers and bm.get_instance(house.id) == house, "same building: position, facing and workers kept")
+	a.check(session.military_system.has_rally(barracks.id), "the rally point survives the upgrade")
+	a.equal(bm.age_tier_of("market"), 0, "buildings with no upgrade path stay as they are")
+	a.equal(bm.apply_age_upgrades(2), 0, "nothing changes when the age does not")
+	session.age_system.index = 0
 	session.start_new_game(1)
