@@ -76,6 +76,7 @@ const RAIDER_ARCHER_HEALTH: float = 42.0
 const RAIDER_ARCHER_DAMAGE: float = 4.0
 const RAIDER_ARCHER_RANGE: float = 170.0
 const RAIDER_ARCHER_COOLDOWN: float = 2.2
+const RAIDER_ARCHER_BUILDING_DAMAGE: float = 5.0
 ## Raiders and wolves appear this far from the keep (about 47 cells) and walk in.
 const RAID_DISTANCE: float = 1500.0
 const FORT_HEALTH: float = 1500.0
@@ -860,6 +861,19 @@ func _tick_enemies(step: float) -> void:
 						attack_performed.emit("raider", enemy_id, goal)
 						damage_building(target_farm.id, SIEGE_DAMAGE)
 					continue
+		if shooter and victim_id < 0 and projectiles != null:
+			# Archers never walk up to the walls: they stop at bow range and shoot whatever
+			# stands in reach (towers and walls first, then anything else, then the keep).
+			var mark: BuildingInstance = _shooter_mark(raider.position, attack_range)
+			if mark != null:
+				var mark_centre: Vector2 = _building_centre(mark)
+				var mark_distance: float = raider.position.distance_to(mark_centre)
+				if mark_distance <= attack_range:
+					if cooldown <= 0.0:
+						_enemy_cooldowns[enemy_id] = attack_cooldown
+						attack_performed.emit("raider", enemy_id, mark_centre)
+						projectiles.fire(raider.position, "building", mark.id, RAIDER_ARCHER_BUILDING_DAMAGE)
+					continue
 		var to_goal: Vector2 = goal - raider.position
 		if victim_id >= 0 and to_goal.length() <= attack_range:
 			if cooldown <= 0.0:
@@ -1285,6 +1299,40 @@ func _leave_corpse(world_position: Vector2, tint: Color) -> void:
 
 
 ## Raiders that reach the keep batter it as they loot. At zero structure points it falls.
+## The building a raider archer shoots at from where it stands: defences first, then any other
+## finished building in bow range, nearest first. Null when nothing is in range.
+func _shooter_mark(origin: Vector2, reach: float) -> BuildingInstance:
+	var best: BuildingInstance = null
+	var best_score: float = INF
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "moat" or instance.health <= 0.0:
+			continue
+		var distance: float = origin.distance_to(_building_centre(instance))
+		if distance > reach:
+			continue
+		var defence: bool = ["tower", "wall", "gate", "guard_post", "platform"].has(instance.definition_id)
+		var score: float = distance - (60.0 if defence else 0.0)
+		if score < best_score:
+			best_score = score
+			best = instance
+	return best
+
+
+## An arrow from a raider archer lands on a building (the keep takes it as siege damage).
+func arrow_hits_building(building_id: int, amount: float) -> void:
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance == null:
+		return
+	if instance.definition_id == "keep":
+		_assault_keep()
+	else:
+		damage_building(building_id, amount)
+
+
+func building_centre(instance: BuildingInstance) -> Vector2:
+	return _building_centre(instance)
+
+
 func _assault_keep() -> void:
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.definition_id != "keep":

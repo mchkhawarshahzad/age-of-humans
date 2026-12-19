@@ -118,3 +118,7 @@ running the test suite, not from visual review on a real GPU.
 - Double right-click makes the selected units run (1.8x speed, run clip) until the path ends or a new order is given.
 - Construction: buildings under construction are revealed from the ground up by a per-instance height cut in the shared shaders (procedural models now use a ShaderMaterial instead of StandardMaterial3D); flags appear on completion. Seen once in a software-GL screenshot (barracks at 50%); wind-sway, night look and other shaders were not re-compared.
 - Pasture and sheep pen: trough and hay moved to the front side (+z) instead of the back.
+
+### Pass: raider archers
+- Raider archers used to walk up to the keep and silently chip it (and bash walls in melee). They now stop at bow range and shoot arrows at the nearest building (towers, walls, gates and posts first, then anything, then the keep); arrows fly and damage on landing. Unit test only (an archer in range keeps firing, holds position, wears the keep down); not watched in a live raid.
+- A headless 40-day playthrough-bot run showed no script errors but ended with a food shortage (2 farms, 10 villagers); not investigated whether that is balance or a regression.

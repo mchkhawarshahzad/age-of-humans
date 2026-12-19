@@ -30,7 +30,7 @@ func reset() -> void:
 	arrows.clear()
 
 
-## target_kind is "enemy" or "villager".
+## target_kind is "enemy", "villager" or "building".
 func fire(from_position: Vector2, target_kind: String, target_id: int, damage: float, shooter_id: int = -1) -> void:
 	var target: Vector2 = _target_position(target_kind, target_id, from_position)
 	arrows.append({
@@ -67,6 +67,8 @@ func _hit(arrow: Dictionary) -> void:
 	var target_id: int = int(arrow["target_id"])
 	if String(arrow["kind"]) == "enemy":
 		military_system.damage_enemy(target_id, float(arrow["damage"]), int(arrow.get("shooter", -1)))
+	elif String(arrow["kind"]) == "building":
+		military_system.arrow_hits_building(target_id, float(arrow["damage"]))
 	elif population_manager.has_villager(target_id):
 		military_system.damage_villager(target_id, float(arrow["damage"]))
 
@@ -75,5 +77,8 @@ func _target_position(kind: String, target_id: int, fallback: Vector2) -> Vector
 	if kind == "enemy":
 		var raider: Raider = military_system.get_enemy(target_id)
 		return raider.position if raider != null else fallback
+	if kind == "building":
+		var instance: BuildingInstance = military_system.building_manager.get_instance(target_id)
+		return military_system.building_centre(instance) if instance != null else fallback
 	var node: Villager = population_manager.get_villager_node(target_id)
 	return node.global_position if node != null else fallback

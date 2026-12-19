@@ -13,6 +13,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_decorations(a, session)
 	_test_flags_and_markers(a, session)
 	_test_run_and_construction(a, session)
+	_test_raider_archers(a, session)
 	session.start_new_game(1)
 
 
@@ -235,3 +236,31 @@ func _test_run_and_construction(a: TestAssertions, session: GameSession) -> void
 		session.view3d._rebuild_buildings()
 		var entry: Dictionary = session.view3d._building_nodes.get(site.id, {})
 		a.check(not entry.is_empty() and float(entry.get("site_height", 0.0)) > 1.0, "a site knows how tall it will be")
+
+
+func _test_raider_archers(a: TestAssertions, session: GameSession) -> void:
+	a.section("Raider archers shoot from range")
+	session.start_new_game(1)
+	var military: MilitarySystem = session.military_system
+	var keep: Vector2 = military.get_keep_position()
+	for node: Villager in session.population_manager.get_all_nodes():
+		node.global_position = Vector2(20, 20)
+	var id: int = military.spawn_raider(keep + Vector2(MilitarySystem.RAIDER_ARCHER_RANGE * 0.8, 0), -1, -1.0, "raider_archer")
+	var shots: Array[int] = [0]
+	session.projectile_system.arrow_fired.connect(func() -> void: shots[0] += 1)
+	var start_hp: float = 0.0
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "keep":
+			start_hp = instance.health
+	var start: Vector2 = military.get_enemy(id).position
+	for tick: int in range(260):
+		military.on_simulation_tick(0.1)
+		session.projectile_system.on_simulation_tick(0.1)
+	a.check(shots[0] >= 3, "an archer in range keeps firing arrows (%d)" % shots[0])
+	a.check(military.get_enemy(id).position.distance_to(start) < 40.0, "and stays at bow range instead of walking up")
+	var hp: float = 0.0
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "keep":
+			hp = instance.health
+	a.check(hp < start_hp, "the arrows wear the keep down")
+	military.discard_enemy(id)
