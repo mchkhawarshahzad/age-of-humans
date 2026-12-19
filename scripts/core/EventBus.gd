@@ -52,6 +52,7 @@ signal command_gate_mode(building_id, mode)
 signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_auto_staff
+signal destination_marked(world_position, kind)
 signal command_ship_move(world_position)
 signal command_ship_recall
 signal command_cycle_formation

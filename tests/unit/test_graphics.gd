@@ -100,6 +100,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(absf(view.ship_heel(0.0, ShipSystem.TRADE_COG)) > 0.05, "a sailing ship heels in a side wind")
 	a.check(absf(view.ship_heel(PI * 0.5, ShipSystem.TRADE_COG)) < 0.01, "and sits upright with the wind astern")
 	a.check(absf(view.ship_heel(0.0, ShipSystem.FISHING_BOAT)) < absf(view.ship_heel(0.0, ShipSystem.TRADE_COG)), "a rowing boat leans less")
+	view.show_destination(Vector2(500, 500), "move")
+	a.equal(view._markers.size(), 1, "an order drops a destination marker")
+	view._update_markers(2.0)
+	a.equal(view._markers.size(), 0, "and it fades away")
 	var shops: Dictionary = view.workshops_nearby()
 	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
 	view._felled_ready = true

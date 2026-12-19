@@ -328,6 +328,8 @@ func order_attack(villager_ids: Array, enemy_id: int) -> int:
 		orders[villager_id] = enemy_id
 		_chase_destinations.erase(villager_id)
 		ordered += 1
+	if ordered > 0:
+		EventBus.destination_marked.emit(get_enemy(enemy_id).position, "attack")
 	return ordered
 
 

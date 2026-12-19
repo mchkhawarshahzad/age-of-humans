@@ -1251,6 +1251,7 @@ func _process(delta: float) -> void:
 	_animate_buildings()
 	_update_hover()
 	_update_people_lod(delta)
+	_update_markers(delta)
 	_sync_people(delta)
 	_sync_enemies(delta)
 	_sync_ships(delta)
@@ -1328,6 +1329,52 @@ func _update_falling(delta: float) -> void:
 				sfx.play("treefall", sfx.distance_db(Vector2(node.position.x, node.position.z) / S))
 			node.queue_free()
 			_falling.erase(entry)
+
+
+## Order markers: a ring that contracts and fades where units were sent (green move, red attack, blue sail).
+var _markers: Array[Dictionary] = []
+const MARKER_SECONDS: float = 1.4
+
+
+func show_destination(world_position: Variant, kind: Variant) -> void:
+	if not visible or not world_position is Vector2:
+		return
+	var at: Vector2 = world_position
+	while _markers.size() >= 6:
+		((_markers.pop_front() as Dictionary)["node"] as Node3D).queue_free()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.7
+	torus.outer_radius = 0.85
+	torus.rings = 16
+	torus.ring_segments = 6
+	var ring := MeshInstance3D.new()
+	ring.mesh = torus
+	var colour: Color = {"attack": Color("#e0453a"), "sail": Color("#58b4ff")}.get(String(kind), Color("#7be06a"))
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = colour
+	material.no_depth_test = true
+	ring.material_override = material
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(at.x * S, ground_y(at.x * S, at.y * S) + 0.15, at.y * S)
+	add_child(ring)
+	_markers.append({"node": ring, "t": 0.0, "colour": colour, "material": material})
+
+
+func _update_markers(delta: float) -> void:
+	for entry: Dictionary in _markers.duplicate():
+		entry["t"] = float(entry["t"]) + delta
+		var t: float = float(entry["t"]) / MARKER_SECONDS
+		var node: Node3D = entry["node"]
+		if t >= 1.0:
+			node.queue_free()
+			_markers.erase(entry)
+			continue
+		node.scale = Vector3.ONE * lerpf(2.2, 0.8, 1.0 - pow(1.0 - t, 2.0))
+		var faded: Color = entry["colour"]
+		faded.a = 1.0 - t
+		(entry["material"] as StandardMaterial3D).albedo_color = faded
 
 
 ## Research finished: a shower of light over the Technology Center (or the town centre).

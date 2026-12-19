@@ -438,6 +438,7 @@ func _build_systems() -> void:
 	sfx.listener_probe = func() -> Vector3: return Vector3(camera_controller.position.x, camera_controller.position.y, camera_controller.zoom.x)
 	hud.set_sfx_player(sfx)
 	view3d.sfx = sfx
+	EventBus.destination_marked.connect(view3d.show_destination)
 	sfx.workshop_probe = Callable(view3d, "workshops_nearby")
 	EventBus.research_completed.connect(view3d.on_research_completed)
 	hud.set_research_system(research_system)
