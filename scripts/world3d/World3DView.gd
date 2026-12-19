@@ -1547,6 +1547,12 @@ func _sync_ships(delta: float) -> void:
 				pmodel = Node3D.new()
 			var pholder := Node3D.new()
 			pholder.add_child(pmodel)
+			# A tall black pennant with a red band marks it as a raider.
+			var flag_st: SurfaceTool = LowPoly.begin()
+			LowPoly.box(flag_st, Vector3(0, 3.0, 0), Vector3(0.08, 3.4, 0.08), Color("#2a1c12"))
+			LowPoly.box(flag_st, Vector3(0.0, 4.4, 0.45), Vector3(0.05, 0.7, 0.9), Color("#151515"))
+			LowPoly.box(flag_st, Vector3(0.0, 4.4, 0.45), Vector3(0.06, 0.18, 0.92), Color("#b02a22"))
+			pholder.add_child(Models3D.mesh_instance(LowPoly.finish(flag_st)))
 			add_child(pholder)
 			pentry = {"node": pholder, "kind": "pirate", "pos": pirate["pos"], "yaw": 0.0, "last": pirate["pos"]}
 			_ships[pkey] = pentry
