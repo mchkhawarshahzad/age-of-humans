@@ -701,6 +701,7 @@
     "building.gallows": "Horca",
     "building.whipping_post": "Poste de azotes",
     "building.iron_cages": "Jaulas de hierro",
-    "building.dungeon": "Mazmorra"
+    "building.dungeon": "Mazmorra",
+    "hud.workplace.no_deposit": "mineral o roca que extraer"
   }
 }

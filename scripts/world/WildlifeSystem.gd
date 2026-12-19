@@ -38,6 +38,7 @@ func populate(grid_manager: GridManager, terrain_values: PackedByteArray, biome_
 	biomes = biome_values
 	animals.clear()
 	carcasses.clear()
+	hunt_marks.clear()
 	_breed_timer = 0.0
 	_initial.clear()
 	_rng.seed = seed_value ^ 0x6A3E
@@ -115,6 +116,55 @@ func game_near(from: Vector2, radius: float) -> int:
 	return n
 
 
+## Animals a lodge's hunter has picked out: building id -> animal id. They stand still (alert)
+## until the shot, so the hunter can walk up to them.
+var hunt_marks: Dictionary = {}
+
+
+func _index_of(animal_id: int) -> int:
+	for i: int in range(animals.size()):
+		if int(animals[i]["id"]) == animal_id:
+			return i
+	return -1
+
+
+## The animal a lodge is hunting now (picking and marking the nearest unmarked one when it has
+## none), or {} when nothing is in reach. The animal is not hurt yet.
+func hunt_target(building_id: int, from: Vector2, radius: float) -> Dictionary:
+	var held: int = _index_of(int(hunt_marks.get(building_id, -1)))
+	if held >= 0:
+		return animals[held]
+	hunt_marks.erase(building_id)
+	var taken: Array = hunt_marks.values()
+	var best: int = -1
+	var best_distance: float = radius
+	for i: int in range(animals.size()):
+		if taken.has(int(animals[i]["id"])):
+			continue
+		var distance: float = from.distance_to(animals[i]["pos"] as Vector2)
+		if distance <= best_distance:
+			best_distance = distance
+			best = i
+	if best < 0:
+		return {}
+	hunt_marks[building_id] = int(animals[best]["id"])
+	animals[best]["moving"] = false
+	return animals[best]
+
+
+func clear_hunt(building_id: int) -> void:
+	hunt_marks.erase(building_id)
+
+
+## The shot lands: the animal this lodge marked dies. Returns species/meat like take_nearest.
+func kill_marked(building_id: int) -> Dictionary:
+	var index: int = _index_of(int(hunt_marks.get(building_id, -1)))
+	hunt_marks.erase(building_id)
+	if index < 0:
+		return {}
+	return _kill(index)
+
+
 ## The hunter's kill: the nearest animal in reach dies. Returns its species and meat, or {}.
 func take_nearest(from: Vector2, radius: float) -> Dictionary:
 	var best: int = -1
@@ -126,6 +176,10 @@ func take_nearest(from: Vector2, radius: float) -> Dictionary:
 			best = i
 	if best < 0:
 		return {}
+	return _kill(best)
+
+
+func _kill(best: int) -> Dictionary:
 	var victim: Dictionary = animals[best]
 	animals.remove_at(best)
 	carcasses.append({"id": victim["id"], "model": victim["model"], "pos": victim["pos"], "yaw": victim["yaw"], "left": CORPSE_SECONDS, "fresh": true})
@@ -151,6 +205,9 @@ func on_simulation_tick(step: float) -> void:
 
 
 func _wander(animal: Dictionary, step: float) -> void:
+	if hunt_marks.values().has(int(animal["id"])):
+		animal["moving"] = false
+		return  # watching the hunter approach
 	var species: Dictionary = SPECIES[String(animal["species"])]
 	if float(animal["wait"]) > 0.0:
 		animal["wait"] = float(animal["wait"]) - step
@@ -242,6 +299,7 @@ func restore(state: Dictionary) -> void:
 		return
 	animals.clear()
 	carcasses.clear()
+	hunt_marks.clear()
 	for entry: Variant in list:
 		if typeof(entry) != TYPE_DICTIONARY or not SPECIES.has(String((entry as Dictionary).get("s", ""))):
 			continue

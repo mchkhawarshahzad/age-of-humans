@@ -72,6 +72,8 @@ func reset_state() -> void:
 			population_manager.clear_workplace(int(key))
 	assignments.clear()
 	_progress.clear()
+	_kills.clear()
+	_exhausted_told.clear()
 	_cycle_counts.clear()
 	_produced.clear()
 	_waiting.clear()
@@ -261,6 +263,12 @@ func _missing_inputs(definition: WorkplaceDefinition, building_id: int = -1) -> 
 	var missing: Array = []
 	if definition.source_kind == "game" and building_id >= 0 and game_in_reach(building_id) <= 0:
 		missing.append("game")
+	if definition.source_kind == "stone" and building_id >= 0 and world_manager != null and _deposits_for(definition, building_id).is_empty():
+		# The rock face is worked out: the quarry or mine has nothing left to dig.
+		missing.append("deposit")
+		if not _exhausted_told.has(building_id):
+			_exhausted_told[building_id] = true
+			EventBus.notify("%s has run out of rock to work. Build a new one near a fresh deposit." % definition.display_name, GameEnums.NotificationKind.WARNING)
 	for resource_id: Variant in definition.inputs.keys():
 		if resource_manager.get_quantity(String(resource_id)) < int(definition.inputs[resource_id]):
 			missing.append(String(resource_id))
@@ -314,6 +322,15 @@ func get_environment_rate(building_id: int, definition: WorkplaceDefinition) -> 
 ## Happy workers work faster: 0.7x at zero morale, 1.0x at 60, 1.2x at 100.
 static func morale_factor(morale: float) -> float:
 	return 0.7 + clampf(morale, 0.0, 100.0) * 0.005
+
+
+## How far through its cycle a workplace is, 0..1.
+func progress_fraction(building_id: int) -> float:
+	var workplace: Dictionary = get_workplace(building_id)
+	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", ""))) if not workplace.is_empty() else null
+	if definition == null or definition.cycle_seconds <= 0.0:
+		return 0.0
+	return clampf(get_progress(building_id) / definition.cycle_seconds, 0.0, 1.0)
 
 
 func get_progress(building_id: int) -> float:
@@ -510,6 +527,8 @@ func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day
 			* get_environment_rate(building_id, definition)
 			* worker_power
 		)
+		if definition.source_kind == "game" and world_manager != null:
+			_hunt_progress(building_id, current / cycle)
 		var cycles: int = 0
 		while current >= cycle and cycles < 4:
 			current -= cycle
@@ -611,12 +630,35 @@ func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: in
 	return _produce_from_inventory(definition, building_id, cycle_count)
 
 
+## What the hunter's shot at half-cycle brought down, waiting for the end of the cycle.
+var _kills: Dictionary = {}
+var _exhausted_told: Dictionary = {}
+
+
+## The hunter picks a target at the start of a hunt and the shot lands halfway through it, so
+## the animal visibly falls where the hunter walked to.
+func _hunt_progress(building_id: int, fraction: float) -> void:
+	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
+	if instance == null:
+		return
+	var lodge: Vector2 = Vector2(instance.origin) + Vector2.ONE
+	var wildlife: WildlifeSystem = world_manager.wildlife
+	if fraction < 0.5:
+		wildlife.hunt_target(building_id, lodge, HUNT_REACH)
+	elif not _kills.has(building_id) and wildlife.hunt_marks.has(building_id):
+		_kills[building_id] = wildlife.kill_marked(building_id)
+
+
 ## A hunt ends with one animal brought down; the meat depends on the animal.
 func _produce_from_game(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
 	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
 	if instance == null or world_manager == null:
 		return 0
-	var kill: Dictionary = world_manager.wildlife.take_nearest(Vector2(instance.origin) + Vector2.ONE, HUNT_REACH)
+	var kill: Dictionary = _kills.get(building_id, {}) as Dictionary
+	_kills.erase(building_id)
+	world_manager.wildlife.clear_hunt(building_id)
+	if kill.is_empty():
+		kill = world_manager.wildlife.take_nearest(Vector2(instance.origin) + Vector2.ONE, HUNT_REACH)
 	if kill.is_empty():
 		return 0
 	var meat: int = maxi(1, int(round(float(int(kill["meat"])) * (1.0 + (research.bonus("yield", definition.output_id) if research != null else 0.0)))))

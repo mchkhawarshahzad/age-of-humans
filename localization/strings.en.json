@@ -701,6 +701,7 @@
     "building.gallows": "Gallows",
     "building.whipping_post": "Whipping Post",
     "building.iron_cages": "Iron Cages",
-    "building.dungeon": "Dungeon"
+    "building.dungeon": "Dungeon",
+    "hud.workplace.no_deposit": "ore or rock left to dig"
   }
 }

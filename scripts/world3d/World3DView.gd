@@ -1763,6 +1763,10 @@ func _animate_buildings() -> void:
 			wheel_node.rotation.x -= get_process_delta_time() * 1.1
 		var leaves: Node3D = entry.get("leaves", null) as Node3D
 		if leaves != null:
+			# Follow the live gate state every frame (auto gates change without a rebuild).
+			var gate_instance: BuildingInstance = building_manager.get_instance(int(id)) if building_manager != null else null
+			if gate_instance != null:
+				entry["gate_target"] = 1.0 if gate_instance.gate_open else 0.0
 			var gate_now: float = float(entry["gate_t"])
 			var gate_goal: float = float(entry["gate_target"])
 			if not is_equal_approx(gate_now, gate_goal):
@@ -1835,6 +1839,58 @@ func _set_build_cut(node: Node, world_height: float) -> void:
 		(node as MeshInstance3D).set_instance_shader_parameter("build_cut", world_height)
 	for child: Node in node.get_children():
 		_set_build_cut(child, world_height)
+
+
+const HUNT_RUN_SPEED: float = 110.0
+
+
+## One hunt as the hunter is drawn (see WorkplaceSystem._hunt_progress for the sim side): out
+## from the lodge to the marked animal, aim and shoot at half-cycle, pick the kill up, carry it
+## home and dress it at the doorstep before the meat goes to the store. `p` is the cycle
+## fraction, so the picture always matches the real kill.
+func _hunter_round(building_id: int, villager_id: int, rig: Dictionary) -> Dictionary:
+	var lodge: Dictionary = _building_nodes.get(building_id, {}) as Dictionary
+	if lodge.is_empty() or not bool(lodge["complete"]) or world_manager == null:
+		return {}
+	var p: float = workplace_system.progress_fraction(building_id)
+	if p < float(rig.get("hunt_p", 0.0)) - 0.2:
+		rig.erase("prey")
+		rig["shot"] = false
+	rig["hunt_p"] = p
+	var half: float = float(lodge["half_size"])
+	var base: Vector3 = lodge["position"] as Vector3
+	var door: Vector3 = base + Vector3(half * 0.45 + float(villager_id % 2) * 0.6, 0.0, half + 0.8)
+	if not rig.has("prey") and p < 0.5:
+		var wildlife: WildlifeSystem = world_manager.wildlife
+		var marked: int = int(wildlife.hunt_marks.get(building_id, -1))
+		for animal: Dictionary in wildlife.animals:
+			if int(animal["id"]) == marked:
+				var cell_pos: Vector2 = animal["pos"] as Vector2
+				rig["prey"] = Vector3(cell_pos.x * grid.cell_size * S, 0.0, cell_pos.y * grid.cell_size * S)
+	var idle: Dictionary = {"pos": door, "vel": Vector2.ZERO, "activity": GameEnums.Activity.IDLE, "held": "", "yaw": 0.0}
+	if not rig.has("prey"):
+		return idle
+	var prey: Vector3 = rig["prey"] as Vector3
+	var to_prey: Vector3 = prey - door
+	var heading: Vector3 = to_prey.normalized() if to_prey.length() > 0.1 else Vector3(0, 0, 1)
+	var stand_off: Vector3 = prey - heading * 2.4
+	var face: float = atan2(heading.x, heading.z)
+	var run := Vector2(heading.x, heading.z) * HUNT_RUN_SPEED
+	if p < 0.35:
+		var t: float = smoothstep(0.0, 1.0, p / 0.35)
+		return {"pos": door.lerp(stand_off, t), "vel": run if t < 0.98 else Vector2.ZERO, "activity": GameEnums.Activity.IDLE, "held": ""}
+	if p < 0.5:
+		if p > 0.45 and not bool(rig.get("shot", false)):
+			rig["shot"] = true
+			add_tracer(Vector2(stand_off.x, stand_off.z) / S, Vector2(prey.x, prey.z) / S)
+		return {"pos": stand_off, "vel": Vector2.ZERO, "activity": GameEnums.Activity.IDLE, "held": "", "yaw": face}
+	if p < 0.6:
+		var u: float = smoothstep(0.0, 1.0, (p - 0.5) / 0.1)
+		return {"pos": stand_off.lerp(prey, u), "vel": run * 0.4 if u < 0.98 else Vector2.ZERO, "activity": GameEnums.Activity.GATHERING if u >= 0.98 else GameEnums.Activity.IDLE, "held": "", "yaw": face}
+	if p < 0.9:
+		var back: float = smoothstep(0.0, 1.0, (p - 0.6) / 0.3)
+		return {"pos": prey.lerp(door, back), "vel": -run * 0.6 if back < 0.98 else Vector2.ZERO, "activity": GameEnums.Activity.IDLE, "held": "meat"}
+	return {"pos": door, "vel": Vector2.ZERO, "activity": GameEnums.Activity.GATHERING, "held": "", "yaw": PI}
 
 
 const FARM_PERIOD: float = 150.0
@@ -2139,6 +2195,18 @@ func _sync_people(delta: float) -> void:
 				shown_activity = GameEnums.Activity.GATHERING
 				rig["yaw"] = PI
 				rig["tool_override"] = String(INDOOR_WORK_TOOLS[node.data.profession_id])
+		if node.data.profession_id == "hunter" and node.data.workplace_id >= 0 and held.is_empty() \
+				and node.data.activity == GameEnums.Activity.IDLE and workplace_system != null and workplace_system.is_working(node.data.workplace_id):
+			var hunt: Dictionary = _hunter_round(node.data.workplace_id, int(id), rig)
+			if not hunt.is_empty():
+				var spot_h: Vector3 = hunt["pos"] as Vector3
+				shown_position = Vector2(spot_h.x, spot_h.z) / S
+				shown_velocity = hunt["vel"] as Vector2
+				shown_visible = true
+				shown_activity = int(hunt["activity"])
+				held = String(hunt["held"])
+				if hunt.has("yaw"):
+					rig["yaw"] = float(hunt["yaw"])
 		if node.data.profession_id == "stone_miner" and node.visible and node.data.workplace_id >= 0 and held.is_empty():
 			# Quarrymen work at the rock face inside the quarry, not on the grass beside it.
 			var quarry_entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary

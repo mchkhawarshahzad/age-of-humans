@@ -130,3 +130,9 @@ running the test suite, not from visual review on a real GPU.
 
 ### Pass: quarry workers
 - Quarrymen used to swing their pick on the grass beside the quarry (they were drawn at their simulated position, the pad's edge). On shift they now walk onto the quarry pad and work at the rock face (rotated with the building), with the chips thrown there. Seen once in a software-GL screenshot with one worker; mines (workers inside) unchanged.
+
+### Pass: gates, hunting, exhausted quarries
+- Gates: the drawn gate only learned its open/closed state when buildings were rebuilt, so auto and manual gates never swung. The view now follows the live gate state every frame (unit test checks the target and that the leaves start to swing; not watched live).
+- Hunting is now a visible trip tied to the real kill: the lodge's hunter marks a nearby animal (it stands still), the hunter walks out, aims and shoots at half-cycle (tracer), the animal dies at that moment, the hunter walks back carrying the meat, dresses it at the doorstep, and the existing hauling then carries the meat to a store. Hunt cycle lengthened from 10 s to 24 s so there is time to walk; meat per day is therefore lower (balance untested). Seen in a software-GL run with the progress forced (out, carrying, doorstep); the shot/tracer and a full natural cycle were not watched. No cut-away like the bakery: the dressing happens at the doorstep.
+- Quarries/mines with no deposit left in reach now wait with "ore or rock left to dig" and warn once, instead of silently producing nothing.
+- Hunting lodge walls and roof lightened (they read almost black).

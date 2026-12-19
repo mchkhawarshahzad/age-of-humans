@@ -2144,7 +2144,7 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 
 
 static func _hunting_lodge(st: SurfaceTool, w: float, d: float) -> void:
-	_cottage(st, w, d, Color("#6e5236"), Color("#3f5a34"))
+	_cottage(st, w, d, Color("#9a7a52"), Color("#6f8f4c"))
 	# Antlers over the door, a hide-drying rack and a woodpile.
 	for side: float in [-1.0, 1.0]:
 		LowPoly.box(st, Vector3(side * 0.25, 2.1, d * 0.5 + 0.05), Vector3(0.07, 0.5, 0.07), Color("#d8cfb4"))

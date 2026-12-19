@@ -14,6 +14,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_flags_and_markers(a, session)
 	_test_run_and_construction(a, session)
 	_test_raider_archers(a, session)
+	_test_gate_swing(a, session)
+	_test_hunter_round(a, session)
 	session.start_new_game(1)
 
 
@@ -264,3 +266,63 @@ func _test_raider_archers(a: TestAssertions, session: GameSession) -> void:
 			hp = instance.health
 	a.check(hp < start_hp, "the arrows wear the keep down")
 	military.discard_enemy(id)
+
+
+func _test_gate_swing(a: TestAssertions, session: GameSession) -> void:
+	a.section("Gates swing open")
+	session.start_new_game(1)
+	var origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var gate: BuildingInstance = null
+	for radius: int in range(4, 30):
+		for x: int in range(origin.x - radius, origin.x + radius):
+			if gate == null:
+				gate = session.building_manager.add_building("gate", Vector2i(x, origin.y + radius), 0, GameEnums.BuildingState.COMPLETE, true, 1.0, -1, true)
+	a.check(gate != null, "a gate can be placed")
+	if gate == null:
+		return
+	session.view3d.set_buildings(session.building_manager.get_all())
+	session.view3d._rebuild_buildings()
+	session.defense_system.set_gate_mode(gate.id, DefenseSystem.GATE_OPEN)
+	session.defense_system.update_gates(0.1)
+	a.check(gate.gate_open, "a gate set to open opens")
+	var entry: Dictionary = session.view3d._building_nodes[gate.id]
+	for i: int in range(120):
+		session.view3d._animate_buildings()
+	a.check(float(entry["gate_target"]) == 1.0, "the drawn gate follows without a rebuild")
+	a.check(float(entry["gate_t"]) > 0.0, "and its leaves start to swing")
+
+
+func _test_hunter_round(a: TestAssertions, session: GameSession) -> void:
+	a.section("The hunter walks out, shoots, carries the kill home")
+	session.start_new_game(1)
+	var wild: WildlifeSystem = session.world_manager.wildlife
+	var origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var lodge: BuildingInstance = null
+	for radius: int in range(3, 30):
+		for y: int in range(origin.y - radius, origin.y + radius + 1):
+			for x: int in range(origin.x - radius, origin.x + radius + 1):
+				if lodge == null and bool(session.building_manager.validate_placement("hunting_lodge", Vector2i(x, y), 0).get("ok", false)):
+					lodge = session.building_manager.add_building("hunting_lodge", Vector2i(x, y), 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+	a.check(lodge != null and session.building_manager.complete_building(lodge.id), "a lodge is built")
+	wild.animals.clear()
+	var at: Vector2 = Vector2(lodge.origin) + Vector2(8, 3)
+	var deer: Dictionary = wild._add("deer", at)
+	var marked: Dictionary = wild.hunt_target(lodge.id, Vector2(lodge.origin) + Vector2.ONE, 26.0)
+	a.equal(int(marked.get("id", -1)), int(deer["id"]), "the hunter picks the animal in reach")
+	var before: Vector2 = deer["pos"]
+	wild._wander(deer, 5.0)
+	a.equal(deer["pos"], before, "a marked animal stands still")
+	a.equal(wild.hunt_target(lodge.id, Vector2.ZERO, 1.0).get("id", -1), deer["id"], "the lodge keeps its target")
+	var kill: Dictionary = wild.kill_marked(lodge.id)
+	a.equal(String(kill.get("species", "")), "deer", "the shot brings down the marked animal")
+	a.equal(wild.count(), 0, "and it is gone from the herd")
+	var meat_before: int = session.resource_manager.get_quantity("meat")
+	session.view3d.set_buildings(session.building_manager.get_all())
+	session.view3d._rebuild_buildings()
+	wild.animals.clear()
+	wild._add("deer", at)
+	session.workplace_system._hunt_progress(lodge.id, 0.1)
+	a.check(wild.hunt_marks.has(lodge.id), "the work cycle marks a target early on")
+	session.workplace_system._hunt_progress(lodge.id, 0.6)
+	a.check(not wild.hunt_marks.has(lodge.id) and wild.count() == 0, "and the shot lands at half-cycle")
+	a.check(session.resource_manager.get_quantity("meat") >= meat_before, "meat is not lost")

@@ -233,7 +233,7 @@
       "inputs": {},
       "output_id": "meat",
       "yield_amount": 4,
-      "cycle_seconds": 10.0,
+      "cycle_seconds": 24.0,
       "work_rate": 1.0,
       "max_workers": 2,
       "shift_start_hour": 0.0,
