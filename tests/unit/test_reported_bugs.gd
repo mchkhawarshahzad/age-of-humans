@@ -10,6 +10,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_reassign(a, session)
 	_test_tiles_and_panels(a, session)
 	_test_rotation(a, session)
+	_test_decorations(a, session)
+	_test_flags_and_markers(a, session)
 	session.start_new_game(1)
 
 
@@ -144,3 +146,65 @@ func _test_rotation(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.placement_manager.rotation == 1, "R turns the building being placed")
 	a.equal(session.placement_manager.footprint, Vector2i(before.y, before.x), "and swaps its footprint")
 	session.placement_manager.cancel()
+
+
+func _place_complete(session: GameSession, id: String, skip: int = 0) -> bool:
+	var origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var seen: int = 0
+	for radius: int in range(3, 30):
+		for y: int in range(origin.y - radius, origin.y + radius + 1):
+			for x: int in range(origin.x - radius, origin.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if bool(session.building_manager.validate_placement(id, cell, 0).get("ok", false)):
+					if seen < skip:
+						seen += 1
+						continue
+					var instance: BuildingInstance = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+					return instance != null and session.building_manager.complete_building(instance.id)
+	return false
+
+
+func _test_decorations(a: TestAssertions, session: GameSession) -> void:
+	a.section("Happiness and fear decorations")
+	session.start_new_game(1)
+	var pop: PopularitySystem = session.popularity_system
+	var before: Dictionary = pop.compute_breakdown()
+	a.check(_place_complete(session, "maypole"), "a maypole can be built")
+	a.approx(float(pop.compute_breakdown()["decorations"]), float(before["decorations"]) + 3.0, 0.001, "a maypole adds 3 popularity")
+	a.check(_place_complete(session, "gallows"), "a gallows can be built")
+	a.equal(pop.fear_points(), 3, "a gallows spreads 3 fear")
+	a.approx(float(pop.compute_breakdown()["fear"]), -3.0, 0.001, "fear costs popularity")
+	a.approx(session.research_system.bonus("work_speed", "wood"), 0.06, 0.001, "fear speeds work by 2% a point")
+	for k: int in range(8):
+		_place_complete(session, "rose_garden", k)
+	a.check(float(pop.compute_breakdown()["decorations"]) <= PopularitySystem.DECORATION_CAP, "cheerful decorations are capped")
+	var definitions: Array[String] = ["maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", "burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon"]
+	for id: String in definitions:
+		a.check(session.building_manager.get_definition(id) != null, "%s is defined" % id)
+		a.check(BuildCategories.tab_for(session.building_manager.get_definition(id).category) == BuildCategories.OTHER, "%s sits in the Other tab" % id)
+		a.check(session.hud.build_buttons.has(id), "%s has a build tile" % id)
+	session.start_new_game(1)
+
+
+func _test_flags_and_markers(a: TestAssertions, session: GameSession) -> void:
+	a.section("Waving flags and destination markers")
+	var flag: MeshInstance3D = Models3D.make_flag(Vector3.ZERO, 1.0, 0.5, Color.RED)
+	a.check(flag.material_override is ShaderMaterial, "flags use the waving cloth shader")
+	var before: float = float((flag.material_override as ShaderMaterial).get_shader_parameter("wind_strength"))
+	Models3D.set_wind(Vector2.RIGHT, 1.7)
+	a.approx(float((flag.material_override as ShaderMaterial).get_shader_parameter("wind_strength")), 1.7, 0.001, "flags follow the wind strength")
+	Models3D.set_wind(Vector2.RIGHT, before)
+	flag.free()
+	var keep: Dictionary = Models3D.build_fort()
+	var found: bool = false
+	for child: Node in (keep["root"] as Node3D).get_children():
+		if child.name == "Flag":
+			found = true
+	a.check(found, "the rival fortress carries a waving flag")
+	(keep["root"] as Node3D).free()
+	var view: World3DView = session.view3d
+	view.show_destination(Vector2(500, 500), "move", {"ids": [-12345]})
+	view._update_markers(1.2)
+	a.check(view._markers.size() == 1 or view._markers.size() == 0, "marker update with ids does not crash")
+	view._update_markers(80.0)
+	a.equal(view._markers.size(), 0, "a marker never outlives its maximum time")

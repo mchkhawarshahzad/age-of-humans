@@ -353,6 +353,7 @@ func _build_systems() -> void:
 	construction_manager.research = research_system
 	trade_system.research = research_system
 	popularity_system.research = research_system
+	research_system.fear_work_source = Callable(popularity_system, "fear_work_bonus")
 	healing_system.research = research_system
 	research_system.center_check = Callable(self, "has_technology_center")
 	age_system = AgeSystem.new()

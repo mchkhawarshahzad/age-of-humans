@@ -236,7 +236,7 @@ func command_move(villager_ids: Array, destination: Vector2, skip_ferry: bool = 
 		index += 1
 		commanded += 1
 	if commanded > 0:
-		EventBus.destination_marked.emit(destination, "move")
+		EventBus.destination_marked.emit(destination, "move", {"ids": members})
 	return commanded
 
 

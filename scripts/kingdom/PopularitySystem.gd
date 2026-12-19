@@ -111,6 +111,8 @@ func compute_breakdown(season_id: String = "") -> Dictionary:
 	var hungry: bool = subsistence_system != null and subsistence_system.shortage_today
 	result["hunger"] = -10.0 if hungry else 0.0
 	result["amenities"] = _amenity_bonus()
+	result["decorations"] = decoration_bonus()
+	result["fear"] = -float(fear_points())
 	result["season"] = float(SEASON_EFFECTS.get(season_id, 0.0))
 	result["weather"] = weather_system.get_mood() if weather_system != null else 0.0
 	return result
@@ -129,6 +131,45 @@ func _amenity_bonus() -> float:
 		elif instance.definition_id == "chapel":
 			total += 4.0
 	return minf(total, 12.0) + (research.bonus("popularity") if research != null else 0.0)
+
+
+## Popularity each cheerful decoration adds (capped at DECORATION_CAP in all).
+const DECORATION_POPULARITY: Dictionary = {
+	"maypole": 3.0, "flower_bed": 1.0, "rose_garden": 4.0, "wayside_shrine": 2.0,
+	"wooden_cross": 1.0, "lily_pond": 2.0, "heraldic_banners": 1.0,
+}
+const DECORATION_CAP: float = 12.0
+## Fear each instrument of justice spreads: every point costs 1 popularity and speeds work by
+## FEAR_WORK_BONUS (capped at FEAR_CAP points).
+const FEAR_POINTS: Dictionary = {
+	"burning_stake": 2, "pillory": 1, "stocks": 1, "gallows": 3, "whipping_post": 1,
+	"iron_cages": 2, "dungeon": 3,
+}
+const FEAR_CAP: int = 10
+const FEAR_WORK_BONUS: float = 0.02
+
+
+func decoration_bonus() -> float:
+	if building_manager == null:
+		return 0.0
+	var total: float = 0.0
+	for id: String in DECORATION_POPULARITY:
+		total += float(DECORATION_POPULARITY[id]) * float(building_manager.complete_count(id))
+	return minf(total, DECORATION_CAP)
+
+
+func fear_points() -> int:
+	if building_manager == null:
+		return 0
+	var total: int = 0
+	for id: String in FEAR_POINTS:
+		total += int(FEAR_POINTS[id]) * building_manager.complete_count(id)
+	return mini(total, FEAR_CAP)
+
+
+## Extra work speed from fear (+2% per point, up to +20%).
+func fear_work_bonus() -> float:
+	return float(fear_points()) * FEAR_WORK_BONUS
 
 
 ## Set by the session from the settlement rank (+10% per rank above Hamlet).

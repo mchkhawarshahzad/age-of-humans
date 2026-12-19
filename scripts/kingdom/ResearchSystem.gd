@@ -107,9 +107,15 @@ func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 		EventBus.research_completed.emit(finished)
 
 
+## Optional Callable returning the work-speed bonus from fear (set by the session).
+var fear_work_source: Callable = Callable()
+
+
 ## Summed effect value of one kind (for "yield" the resource id must match).
 func bonus(kind: String, resource_id: String = "") -> float:
 	var total: float = 0.0
+	if kind == "work_speed" and fear_work_source.is_valid():
+		total += float(fear_work_source.call())
 	for id: Variant in completed.keys():
 		var effect: Dictionary = get_tech(String(id)).get("effect", {})
 		if String(effect.get("type", "")) != kind:

@@ -29,6 +29,7 @@ const CATEGORY_TO_TAB: Dictionary = {
 	"defense": MILITARY,
 	"commerce": MARKET,
 	"civic": OTHER,
+	"decoration": OTHER,
 }
 
 

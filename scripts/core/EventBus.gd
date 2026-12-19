@@ -54,7 +54,8 @@ signal command_gate_mode(building_id, mode)
 signal command_rally_set(building_id, world_position)
 signal command_select_idle
 signal command_auto_staff
-signal destination_marked(world_position, kind)
+## `info` may hold "ids" (units walking there) or "enemy" (the target) so the ring lasts until they arrive.
+signal destination_marked(world_position, kind, info)
 signal command_ship_move(world_position)
 signal command_ship_recall
 signal command_cycle_formation

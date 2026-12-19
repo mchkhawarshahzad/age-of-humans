@@ -748,6 +748,103 @@ static func _material_for_nature(path: String) -> ShaderMaterial:
 	return material
 
 
+# --- Waving flags -----------------------------------------------------------------------------
+# Flags are tiny separate meshes whose vertex shader ripples cloth along its length; the ripple
+# gets faster and wider with `wind_strength` (set_wind updates every flag material).
+
+const FLAG_SHADER: String = """shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform vec4 albedo : source_color = vec4(0.7, 0.2, 0.17, 1.0);
+uniform float flag_len = 1.0;
+uniform float hang = 0.0;
+uniform float wind_strength = 0.6;
+uniform float phase = 0.0;
+void vertex() {
+	float t = mix(VERTEX.x, -VERTEX.y, hang) / flag_len;
+	t = clamp(t, 0.0, 1.0);
+	float speed = 2.6 + wind_strength * 3.2;
+	float amp = (0.05 + 0.13 * wind_strength) * flag_len * t;
+	float wave = sin(t * 7.0 - TIME * speed + phase) + 0.35 * sin(t * 13.0 - TIME * speed * 1.7 + phase);
+	VERTEX.z += wave * amp;
+	VERTEX.y -= (1.0 - hang) * t * t * flag_len * 0.05 * (0.3 + wind_strength);
+}
+void fragment() {
+	ALBEDO = albedo.rgb;
+	ROUGHNESS = 0.9;
+}
+"""
+
+static var _flag_shader: Shader = null
+static var _flag_materials: Array[ShaderMaterial] = []
+static var _flag_queue: Array = []
+
+
+## A cloth flag: `anchor` is the pole-side edge (flags extend along +x; hanging banners hang down
+## from it). Returns a MeshInstance3D whose cloth ripples in the wind.
+static func make_flag(anchor: Vector3, length: float, height: float, color: Color, hanging: bool = false) -> MeshInstance3D:
+	if _flag_shader == null:
+		_flag_shader = Shader.new()
+		_flag_shader.code = FLAG_SHADER
+	var columns: int = 8
+	var rows: int = 2
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	# Local frame: x runs along the cloth, y is its width (down from the top edge when hanging).
+	var run: float = height if hanging else length
+	var across: float = length if hanging else height
+	for i: int in range(columns + 1):
+		for j: int in range(rows + 1):
+			var along: float = run * float(i) / float(columns)
+			var cross: float = across * (float(j) / float(rows) - 0.5)
+			if hanging:
+				vertices.append(Vector3(cross, -along, 0.0))
+			else:
+				vertices.append(Vector3(along, cross, 0.0))
+			normals.append(Vector3(0, 0, 1))
+	for i: int in range(columns):
+		for j: int in range(rows):
+			var a: int = i * (rows + 1) + j
+			var b: int = a + 1
+			var c: int = a + rows + 1
+			var d: int = c + 1
+			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := ShaderMaterial.new()
+	material.shader = _flag_shader
+	material.set_shader_parameter("albedo", color)
+	material.set_shader_parameter("flag_len", run)
+	material.set_shader_parameter("hang", 1.0 if hanging else 0.0)
+	material.set_shader_parameter("wind_strength", wind_strength)
+	material.set_shader_parameter("phase", fmod(anchor.x * 1.7 + anchor.z * 2.3, TAU))
+	_flag_materials.append(material)
+	var instance := MeshInstance3D.new()
+	instance.name = "Flag"
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = anchor
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
+
+
+## Queues a flag for the building being built; `build_building` (or `flush_flags`) attaches it.
+static func flag(anchor: Vector3, length: float, height: float, color: Color, hanging: bool = false) -> void:
+	_flag_queue.append([anchor, length, height, color, hanging])
+
+
+## Adds every queued flag to `root`.
+static func flush_flags(root: Node3D) -> void:
+	for spec: Array in _flag_queue:
+		root.add_child(make_flag(spec[0] as Vector3, float(spec[1]), float(spec[2]), spec[3] as Color, bool(spec[4])))
+	_flag_queue.clear()
+
+
 ## Sets the wind everywhere: `direction` on the ground plane, `strength` 0 (calm) to about 2 (storm).
 static func set_wind(direction: Vector2, strength: float) -> void:
 	wind_direction = direction.normalized() if direction.length() > 0.001 else wind_direction
@@ -755,6 +852,11 @@ static func set_wind(direction: Vector2, strength: float) -> void:
 	for material: ShaderMaterial in _wind_materials:
 		material.set_shader_parameter("wind_dir", wind_direction)
 		material.set_shader_parameter("wind_strength", wind_strength)
+	# Dead flag materials (freed buildings) drop out; live ones follow the wind.
+	for material: ShaderMaterial in _flag_materials:
+		material.set_shader_parameter("wind_strength", wind_strength)
+	if _flag_materials.size() > 400:
+		_flag_materials = _flag_materials.slice(_flag_materials.size() - 200)
 
 
 ## Samples the atlas with the model's own UVs repeated inside its cell (the
@@ -1670,8 +1772,9 @@ static func build_fort() -> Dictionary:
 		LowPoly.box(st, Vector3(tower_x, 5.0, 0), Vector3(2.2, 0.4, 2.2), dark)
 	LowPoly.box(st, Vector3(0, 1.0, 2.6), Vector3(1.6, 2.0, 0.2), Color("#3a2a20"))
 	LowPoly.box(st, Vector3(0, 5.2, 0), Vector3(0.12, 4.0, 0.12), Color("#3a2a20"))
-	LowPoly.box(st, Vector3(0.7, 6.6, 0), Vector3(1.4, 0.9, 0.06), Color("#a02a24"))
+	flag(Vector3(0.06, 6.6, 0), 1.4, 0.9, Color("#a02a24"))
 	root.add_child(mesh_instance(LowPoly.finish(st)))
+	flush_flags(root)
 	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "fort": true}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)
@@ -1746,8 +1849,9 @@ static func build_rival_structure(type: String) -> Dictionary:
 		if wall:
 			top = 2.4
 		LowPoly.box(st, Vector3(0.9, top, 0), Vector3(0.1, 2.0, 0.1), Color("#3a2a20"))
-		LowPoly.box(st, Vector3(1.4, top + 0.6, 0), Vector3(1.0, 0.7, 0.05), Color("#a02a24"))
+		flag(Vector3(0.95, top + 0.6, 0), 1.0, 0.7, Color("#a02a24"))
 		root.add_child(mesh_instance(LowPoly.finish(st)))
+		flush_flags(root)
 	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails")}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)
@@ -1844,6 +1948,16 @@ static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
 
 
 static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
+	_flag_queue.clear()
+	var result: Dictionary = _build_building_core(definition_id, cells, level, rotation, open)
+	var built_root: Node3D = result.get("root") as Node3D
+	if built_root != null:
+		flush_flags(built_root)
+	_flag_queue.clear()
+	return result
+
+
+static func _build_building_core(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
 	var width: float = float(cells.x) * CELL
 	var depth: float = float(cells.y) * CELL
 	var result: Dictionary = {"sails": null, "smoke": null}
@@ -1937,6 +2051,9 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_platform(st, width, depth)
 		"moat":
 			_moat(st, width, depth)
+		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
+		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
+			_decoration(st, definition_id, width, depth)
 		"pasture":
 			_pasture(st, width, depth)
 		"hunting_lodge":
@@ -2227,10 +2344,10 @@ static func _keep(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(0, 0.9, inner_d * 0.5 + 0.05), Vector3(1.3, 1.8, 0.2), Color("#3b2a1c"))
 	LowPoly.box(st, Vector3(0, 1.9, inner_d * 0.5 + 0.05), Vector3(1.5, 0.25, 0.25), Color("#8f8a7e"))
 	LowPoly.cylinder(st, Vector3(0, 3.5, 0), 0.05, 2.6, 4, Color("#4a3524"))
-	LowPoly.box(st, Vector3(0.45, 5.8, 0), Vector3(0.9, 0.55, 0.05), Color("#b0382c"))
+	flag(Vector3(0.0, 5.8, 0), 0.9, 0.55, Color("#b0382c"))
 	# Hanging heraldic banners flanking the gate, with gold trim.
 	for bx: float in [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(bx * 1.2, 2.4, inner_d * 0.5 + 0.08), Vector3(0.5, 1.5, 0.05), Color("#a52a22"))
+		flag(Vector3(bx * 1.2, 3.15, inner_d * 0.5 + 0.1), 0.5, 1.5, Color("#a52a22"), true)
 		LowPoly.box(st, Vector3(bx * 1.2, 3.2, inner_d * 0.5 + 0.1), Vector3(0.62, 0.08, 0.08), Color("#c9a23a"))
 		LowPoly.box(st, Vector3(bx * 1.2, 2.4, inner_d * 0.5 + 0.11), Vector3(0.14, 0.7, 0.02), Color("#c9a23a"))
 
@@ -2536,6 +2653,131 @@ static func _platform(st: SurfaceTool, w: float, d: float) -> void:
 		LowPoly.box(st, Vector3(0, 0.3 + float(i) * 0.55, d * 0.46), Vector3(w * 0.2, 0.06, 0.1), Color("#5a3d22"))
 
 
+static func _decoration(st: SurfaceTool, id: String, w: float, d: float) -> void:
+	var wood := Color("#7a5a3a")
+	var dark_wood := Color("#4a3322")
+	var iron := Color("#3b3f46")
+	var stone := Color("#a8a396")
+	var grass := Color("#6a9a4a")
+	var m: float = minf(w, d)
+	match id:
+		"maypole":
+			LowPoly.cylinder(st, Vector3(0, 0, 0), m * 0.34, 0.2, 8, Color("#7fa656"))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.13, 5.0, 6, Color("#e8dfc8"))
+			for k: int in range(5):
+				LowPoly.box(st, Vector3(0, 0.7 + float(k) * 0.85, 0), Vector3(0.28, 0.4, 0.28), Color("#b8322a") if k % 2 == 0 else Color("#e8dfc8"))
+			LowPoly.cylinder(st, Vector3(0, 4.7, 0), 0.5, 0.1, 10, Color("#4f8a3a"))
+			var ribbons: Array[Color] = [Color("#c9382c"), Color("#2f6fb0"), Color("#e0b33a"), Color("#4a9a52")]
+			for k: int in range(4):
+				var a: float = float(k) * TAU / 4.0
+				LowPoly.box(st, Vector3(cos(a) * 0.55, 3.2, sin(a) * 0.55), Vector3(0.07, 3.0, 0.07), ribbons[k], Transform3D(Basis(Vector3(-sin(a), 0, cos(a)), 0.28), Vector3.ZERO))
+		"flower_bed":
+			LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(w * 0.92, 0.24, d * 0.92), Color("#8c877c"))
+			LowPoly.box(st, Vector3(0, 0.22, 0), Vector3(w * 0.8, 0.12, d * 0.8), Color("#5a3d22"))
+			var hues: Array[Color] = [Color("#e24a6a"), Color("#f2d23a"), Color("#8a5ad0"), Color("#f5f0e6")]
+			for gx: int in range(3):
+				for gz: int in range(3):
+					LowPoly.cone(st, Vector3((float(gx) - 1.0) * w * 0.25, 0.26, (float(gz) - 1.0) * d * 0.25), 0.16, 0.34, 5, hues[(gx + gz * 2) % 4])
+		"rose_garden":
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), grass)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(0, 0.3, side * d * 0.44), Vector3(w * 0.9, 0.6, 0.3), Color("#3f7a34"))
+				LowPoly.box(st, Vector3(side * w * 0.44, 0.3, 0), Vector3(0.3, 0.6, d * 0.9), Color("#3f7a34"))
+			for gx: int in range(4):
+				for gz: int in range(4):
+					var p := Vector3((float(gx) - 1.5) * w * 0.2, 0.0, (float(gz) - 1.5) * d * 0.2)
+					LowPoly.sphere(st, p + Vector3(0, 0.42, 0), 0.26, Color("#2f6a2c"), Vector3(1, 0.8, 1))
+					LowPoly.sphere(st, p + Vector3(0, 0.62, 0), 0.12, Color("#d6354a") if (gx + gz) % 2 == 0 else Color("#f0a3b4"))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.4, 0.5, 8, stone)
+			LowPoly.sphere(st, Vector3(0, 0.75, 0), 0.3, Color("#d6354a"))
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * 0.7, 1.0, d * 0.46), Vector3(0.12, 2.0, 0.12), wood)
+			LowPoly.box(st, Vector3(0, 2.0, d * 0.46), Vector3(1.5, 0.14, 0.14), wood)
+		"wayside_shrine":
+			LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(m * 0.8, 0.3, m * 0.8), stone.darkened(0.12))
+			LowPoly.box(st, Vector3(0, 0.75, 0), Vector3(m * 0.5, 0.9, m * 0.5), stone)
+			LowPoly.box(st, Vector3(0, 0.85, m * 0.26), Vector3(m * 0.28, 0.5, 0.05), Color("#1c1813"))
+			LowPoly.cone(st, Vector3(0, 1.2, 0), m * 0.46, 0.6, 4, Color("#9a3f2c"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+			LowPoly.box(st, Vector3(0, 1.95, 0), Vector3(0.06, 0.42, 0.06), Color("#d4b25a"))
+			LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(0.26, 0.06, 0.06), Color("#d4b25a"))
+		"wooden_cross":
+			LowPoly.cylinder(st, Vector3.ZERO, m * 0.34, 0.18, 7, Color("#7fa656"))
+			LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.18, 2.2, 0.18), wood)
+			LowPoly.box(st, Vector3(0, 1.65, 0), Vector3(1.0, 0.16, 0.16), wood)
+		"lily_pond":
+			LowPoly.cylinder(st, Vector3.ZERO, m * 0.46, 0.22, 12, stone)
+			LowPoly.cylinder(st, Vector3(0, 0.1, 0), m * 0.38, 0.14, 12, Color("#2f6f96"))
+			for k: int in range(6):
+				var a: float = float(k) * 1.1
+				var r: float = m * (0.1 + 0.07 * float(k % 3))
+				LowPoly.cylinder(st, Vector3(cos(a) * r, 0.24, sin(a) * r), 0.17, 0.03, 7, Color("#3f8f3e"))
+				if k % 2 == 0:
+					LowPoly.cone(st, Vector3(cos(a) * r, 0.26, sin(a) * r), 0.07, 0.12, 5, Color("#f4a6c0"))
+		"heraldic_banners":
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(side * 0.45, 0, 0), 0.05, 3.9, 5, dark_wood)
+				LowPoly.sphere(st, Vector3(side * 0.45, 3.95, 0), 0.09, Color("#d4b25a"))
+				LowPoly.box(st, Vector3(side * 0.45, 0.15, 0), Vector3(0.3, 0.3, 0.3), stone)
+				flag(Vector3(side * 0.45, 3.7, 0.0), 0.5, 1.8, Color("#2c4f9a"), true)
+				flag(Vector3(side * 0.45 + 0.17, 3.7, 0.02), 0.16, 1.8, Color("#f1ede0"), true)
+		"burning_stake":
+			LowPoly.cylinder(st, Vector3.ZERO, 0.8, 0.12, 8, Color("#5a5148"))
+			for k: int in range(8):
+				var a: float = float(k) * TAU / 8.0
+				LowPoly.box(st, Vector3(cos(a) * 0.4, 0.38, sin(a) * 0.4), Vector3(0.1, 0.8, 0.1), wood, Transform3D(Basis(Vector3(-sin(a), 0, cos(a)), 0.55), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.1, 3.2, 6, dark_wood)
+			LowPoly.cone(st, Vector3(0, 0.3, 0), 0.5, 1.5, 6, Color("#e8622a"))
+			LowPoly.cone(st, Vector3(0.05, 0.55, 0), 0.3, 1.1, 6, Color("#f6b43a"))
+			LowPoly.cone(st, Vector3(0, 0.9, 0), 0.14, 0.7, 5, Color("#fbe48a"))
+			LowPoly.box(st, Vector3(0, 1.8, 0.14), Vector3(0.7, 0.05, 0.05), iron)
+		"pillory":
+			LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(m * 0.9, 0.3, m * 0.9), Color("#8a6b44"))
+			LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.2, 1.8, 0.2), wood)
+			LowPoly.box(st, Vector3(0, 1.45, 0), Vector3(0.9, 0.12, 0.28), dark_wood)
+			LowPoly.box(st, Vector3(0, 1.2, 0), Vector3(0.9, 0.12, 0.28), dark_wood)
+			LowPoly.box(st, Vector3(0.38, 1.1, 0), Vector3(0.1, 0.9, 0.2), wood)
+			LowPoly.box(st, Vector3(-0.38, 1.1, 0), Vector3(0.1, 0.9, 0.2), wood)
+		"stocks":
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * 0.5, 0.4, 0), Vector3(0.14, 0.8, 0.5), wood)
+			LowPoly.box(st, Vector3(0, 0.62, 0), Vector3(1.0, 0.1, 0.4), dark_wood)
+			LowPoly.box(st, Vector3(0, 0.32, 0), Vector3(1.0, 0.1, 0.4), dark_wood)
+			LowPoly.box(st, Vector3(0, 0.12, 0.7), Vector3(0.8, 0.24, 0.3), Color("#8a6b44"))
+		"gallows":
+			LowPoly.box(st, Vector3(0, 0.35, 0), Vector3(w * 0.9, 0.7, d * 0.7), Color("#8a6b44"))
+			LowPoly.box(st, Vector3(-w * 0.3, 2.4, 0), Vector3(0.24, 4.0, 0.24), dark_wood)
+			LowPoly.box(st, Vector3(0, 4.2, 0), Vector3(w * 0.9, 0.22, 0.22), dark_wood)
+			LowPoly.box(st, Vector3(-w * 0.15, 3.85, 0), Vector3(0.1, 0.5, 0.1), wood, Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3(w * 0.2, 2.8, 0), 0.025, 1.4, 4, Color("#cdbf95"))
+			LowPoly.box(st, Vector3(w * 0.2, 2.78, 0), Vector3(0.28, 0.06, 0.06), Color("#cdbf95"))
+			LowPoly.box(st, Vector3(w * 0.4, 0.5, 0), Vector3(0.5, 0.14, 0.6), Color("#6a4c2e"))
+		"whipping_post":
+			LowPoly.cylinder(st, Vector3.ZERO, m * 0.4, 0.24, 8, Color("#8a6b44"))
+			LowPoly.cylinder(st, Vector3(0, 0.24, 0), 0.12, 2.2, 6, dark_wood)
+			LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(0.5, 0.07, 0.07), iron)
+			LowPoly.box(st, Vector3(0, 1.0, 0.13), Vector3(0.16, 0.16, 0.05), iron)
+		"iron_cages":
+			LowPoly.box(st, Vector3(0, 0.1, 0), Vector3(w * 0.9, 0.2, d * 0.9), Color("#5a5148"))
+			LowPoly.box(st, Vector3(0, 1.9, 0), Vector3(0.2, 3.6, 0.2), dark_wood)
+			LowPoly.box(st, Vector3(0, 3.6, 0), Vector3(w * 0.8, 0.16, 0.16), dark_wood)
+			for side: float in [-1.0, 1.0]:
+				var cx: float = side * w * 0.3
+				LowPoly.box(st, Vector3(cx, 3.3, 0), Vector3(0.04, 0.6, 0.04), iron)
+				for bx: int in range(3):
+					for bz: int in range(3):
+						if bx != 1 or bz != 1:
+							LowPoly.box(st, Vector3(cx + (float(bx) - 1.0) * 0.28, 2.45, (float(bz) - 1.0) * 0.28), Vector3(0.05, 1.0, 0.05), iron)
+				LowPoly.box(st, Vector3(cx, 2.95, 0), Vector3(0.7, 0.06, 0.7), iron)
+				LowPoly.box(st, Vector3(cx, 1.95, 0), Vector3(0.7, 0.06, 0.7), iron)
+		"dungeon":
+			LowPoly.box(st, Vector3(0, 0.6, 0), Vector3(w * 0.9, 1.2, d * 0.9), Color("#8a8578"))
+			LowPoly.cylinder(st, Vector3(0, 0.9, 0), minf(w, d) * 0.4, 0.6, 8, grass, Transform3D(Basis.IDENTITY, Vector3.ZERO), minf(w, d) * 0.22)
+			LowPoly.box(st, Vector3(0, 0.55, d * 0.46), Vector3(1.1, 1.1, 0.2), Color("#15110e"))
+			LowPoly.box(st, Vector3(0, 1.2, d * 0.46), Vector3(1.4, 0.24, 0.3), stone.darkened(0.1))
+			for k: int in range(4):
+				LowPoly.box(st, Vector3((float(k) - 1.5) * 0.24, 0.55, d * 0.49), Vector3(0.05, 1.0, 0.05), iron)
+
+
 static func _moat(st: SurfaceTool, w: float, d: float) -> void:
 	# A stone-lipped ditch filled with dark water.
 	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), Color("#8c877c"))
@@ -2631,8 +2873,7 @@ static func _upgrade_tower(holder: Node3D, model: Node3D, width: float, depth: f
 	if level >= 3:
 		LowPoly.box(st, Vector3(0, height * 0.7, 0), Vector3(half * 1.62, 0.16, half * 1.62), Color("#d4b25a"))
 		LowPoly.cylinder(st, Vector3(0, height - 0.1, 0), 0.05, 2.2, 5, Color("#6b4a2e"))
-		LowPoly.box(st, Vector3(0.55, height + 1.7, 0), Vector3(1.0, 0.6, 0.05), Color("#b8322a"))
-		LowPoly.box(st, Vector3(0.55, height + 1.7, 0), Vector3(0.9, 0.1, 0.06), Color("#d4b25a"))
+		flag(Vector3(0.05, height + 1.7, 0), 1.0, 0.6, Color("#b8322a"))
 	holder.add_child(mesh_instance(LowPoly.finish(st)))
 
 
@@ -2679,7 +2920,7 @@ static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: boo
 		for side: float in [-1.0, 1.0]:
 			LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.45, 0), Vector3(tower_w * 1.06, 0.22, thick * 1.1), Color("#b8a064"))
 			LowPoly.box(st, Vector3(side * length * 0.38, tower_h + 1.9, 0), Vector3(0.05, 2.2, 0.05), dark_wood)
-			LowPoly.box(st, Vector3(side * length * 0.38 + 0.4, tower_h + 2.3, 0), Vector3(0.8, 0.55, 0.04), Color("#b8322a"))
+			flag(Vector3(side * length * 0.38 + 0.03, tower_h + 2.3, 0), 0.8, 0.55, Color("#b8322a"))
 	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
 
 

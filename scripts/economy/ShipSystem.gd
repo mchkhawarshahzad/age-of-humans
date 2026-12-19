@@ -407,7 +407,7 @@ func order_move(dock_id: int, index: int, target: Vector2) -> Dictionary:
 	ship["route"] = route
 	ship["goal"] = grid.cell_to_world(cell)
 	ship["ordered"] = true
-	EventBus.destination_marked.emit(ship["goal"], "sail")
+	EventBus.destination_marked.emit(ship["goal"], "sail", {})
 	return {"ok": true, "reason": ""}
 
 

@@ -104,3 +104,11 @@ running the test suite, not from visual review on a real GPU.
 - The market and help windows have a frame and padding.
 - Territory border is now a dashed line whose dashes march along it (shader on the ribbon). A software-GL screenshot pair shows the dashes and a change between frames.
 - Buildings really rotate: the model is built for the unrotated footprint and turned a quarter per press of R (button or key), in the placement preview and once built; night lamps follow. A screenshot of four barracks at rotations 0-3 shows them facing different ways (the chimney and door sides differ). Gates and the bakery interior/farm crops are not turned.
+
+### Pass: marker, panel, flags, border, decorations
+- Destination rings now stay (pulsing) until every ordered villager/soldier arrives, the target dies, or 60 s pass; unit tests cover the lifetime cap only, not a live walk.
+- Construction panel: "Back" sits at the right of the title, tiles are 60 px with the scrollbar hidden (mouse wheel still scrolls). Checked in a software-GL screenshot.
+- Flags are separate meshes with a wind-driven cloth shader (keep/fort/tower/gate banners, rival banners, rally flag, pirate pennant, heraldic banners); amplitude and speed follow wind strength. Only the unit tests and an icon render exercise it; waving itself was not watched in motion.
+- Territory border is draped on the terrain (per-vertex ground height, depth-tested). Not checked on steep hills.
+- Raiders/enemies glide toward their simulated position with smoothed velocity to reduce leg jitter; not verified in a real raid.
+- 14 decorations (Other tab): maypole, flower bed, rose garden, wayside shrine, wooden cross, lily pond, heraldic banners add popularity (cap +12); burning stake, pillory, stocks, gallows, whipping post, iron cages, dungeon add fear (cap 10): -1 popularity and +2% work speed per point. Models are original procedural meshes; icons rendered from them. Balance numbers are untested guesses.

@@ -686,6 +686,21 @@
     "tutorial.5.title": "Ages",
     "tutorial.5.body": "Your settlement starts in the Tribal Age. Open the Technology window (T) to see what the next age needs: villagers, buildings and technologies. Each age unlocks new buildings (warehouse, trading post, armory, stable, merchant house, siege workshop...) and technologies.",
     "tutorial.6.title": "Controls",
-    "tutorial.6.body": "WASD or screen edges pan, the wheel zooms, Q/E turn the camera (middle-mouse drag turns it freely), Page Up/Down tilts it.\n\nSpace pauses, C cycles formations, M mutes, H opens Help, T research, Esc the menu. The Objectives panel (top right) guides your first steps."
+    "tutorial.6.body": "WASD or screen edges pan, the wheel zooms, Q/E turn the camera (middle-mouse drag turns it freely), Page Up/Down tilts it.\n\nSpace pauses, C cycles formations, M mutes, H opens Help, T research, Esc the menu. The Objectives panel (top right) guides your first steps.",
+    "hud.build.back_short": "Back",
+    "building.maypole": "Maypole",
+    "building.flower_bed": "Flower Bed",
+    "building.rose_garden": "Rose Garden",
+    "building.wayside_shrine": "Wayside Shrine",
+    "building.wooden_cross": "Wooden Cross",
+    "building.lily_pond": "Lily Pond",
+    "building.heraldic_banners": "Heraldic Banners",
+    "building.burning_stake": "Burning Stake",
+    "building.pillory": "Pillory",
+    "building.stocks": "Stocks",
+    "building.gallows": "Gallows",
+    "building.whipping_post": "Whipping Post",
+    "building.iron_cages": "Iron Cages",
+    "building.dungeon": "Dungeon"
   }
 }

@@ -601,11 +601,16 @@ func _build_ui() -> void:
 	build_title.add_theme_font_override("font", ThemeFactory.serif_font())
 	build_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	title_row.add_child(build_title)
+	var back_spacer := Control.new()
+	back_spacer.name = "BuildBackSpacer"
+	back_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(back_spacer)
 	_build_back_button = _make_button("", theme, false)
 	_build_back_button.name = "BuildBack"
-	_build_back_button.text = "◂"
+	_bind_localized(_build_back_button, "hud.build.back_short", "Back")
 	_build_back_button.flat = true
-	_build_back_button.custom_minimum_size = Vector2(28, 20)
+	_build_back_button.custom_minimum_size = Vector2(64, 20)
 	_build_back_button.visible = false
 	_build_back_button.tooltip_text = localization.translate("hud.build.back", "Back to categories")
 	_build_back_button.pressed.connect(func() -> void: show_build_categories())
@@ -665,8 +670,9 @@ func _build_ui() -> void:
 	var build_scroll := ScrollContainer.new()
 	build_scroll.name = "BuildMenuScroll"
 	build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	build_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	build_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	build_scroll.custom_minimum_size = Vector2(0, 86)
+	build_scroll.custom_minimum_size = Vector2(0, 64)
 	build_scroll.add_child(build_menu)
 	build_column.add_child(build_scroll)
 
@@ -1368,7 +1374,7 @@ func _populate_build_menu() -> void:
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button("", theme, true)
 		button.name = "Build_" + definition.id
-		button.custom_minimum_size = Vector2(84, 84)
+		button.custom_minimum_size = Vector2(60, 60)
 		ThemeFactory.style_tile_button(button)
 		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(
@@ -1381,7 +1387,7 @@ func _populate_build_menu() -> void:
 			button.expand_icon = true
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-			button.add_theme_constant_override("icon_max_width", 68)
+			button.add_theme_constant_override("icon_max_width", 50)
 		var tile_name := Label.new()
 		tile_name.text = localization.translate("building." + definition.id, definition.display_name)
 		tile_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

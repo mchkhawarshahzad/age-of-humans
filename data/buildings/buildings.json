@@ -884,5 +884,313 @@
     "passable": true,
     "max_health": 100.0,
     "min_age": 2
+  },
+  {
+    "id": "maypole",
+    "display_name": "Maypole",
+    "category": "decoration",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 5
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A ribboned pole for dancing. Cheers the people (+3 popularity)."
+  },
+  {
+    "id": "flower_bed",
+    "display_name": "Flower Bed",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 8,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A small bed of wildflowers (+1 popularity)."
+  },
+  {
+    "id": "rose_garden",
+    "display_name": "Rose Garden",
+    "category": "decoration",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 15
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A walled rose garden fit for a lord (+4 popularity)."
+  },
+  {
+    "id": "wayside_shrine",
+    "display_name": "Wayside Shrine",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 5,
+      "stone": 15
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A little stone shrine to a saint (+2 popularity)."
+  },
+  {
+    "id": "wooden_cross",
+    "display_name": "Wooden Cross",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 12,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A simple cross for quiet prayer (+1 popularity)."
+  },
+  {
+    "id": "lily_pond",
+    "display_name": "Lily Pond",
+    "category": "decoration",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 0,
+      "stone": 25
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A still pond with lily pads (+2 popularity)."
+  },
+  {
+    "id": "heraldic_banners",
+    "display_name": "Heraldic Banners",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 15,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Blue and white banners that flutter in the wind (+1 popularity)."
+  },
+  {
+    "id": "burning_stake",
+    "display_name": "Burning Stake",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A public burning. Fear 2: work faster, but folk grow resentful."
+  },
+  {
+    "id": "pillory",
+    "display_name": "Pillory",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 15,
+      "stone": 5
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Public shaming. Fear 1."
+  },
+  {
+    "id": "stocks",
+    "display_name": "Stocks",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 12,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Wooden stocks for petty offenders. Fear 1."
+  },
+  {
+    "id": "gallows",
+    "display_name": "Gallows",
+    "category": "decoration",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 35,
+      "stone": 10
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "The sight of the gallows keeps order. Fear 3."
+  },
+  {
+    "id": "whipping_post",
+    "display_name": "Whipping Post",
+    "category": "decoration",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 10,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A post for lashings. Fear 1."
+  },
+  {
+    "id": "iron_cages",
+    "display_name": "Iron Cages",
+    "category": "decoration",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 20
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Hanging cages of prisoners. Fear 2."
+  },
+  {
+    "id": "dungeon",
+    "display_name": "Dungeon",
+    "category": "decoration",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 40
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A dark dungeon beneath the keep yard. Fear 3."
   }
 ]

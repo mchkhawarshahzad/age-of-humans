@@ -21,6 +21,8 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
 	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "dock": 1.6, "shipyard": 2.4, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
 	"warehouse": 3.6, "trading_post": 2.4, "merchant_house": 5.0, "archery_range": 2.0, "stable": 3.0, "armory": 3.4, "siege_workshop": 3.2, "guard_post": 4.2, "platform": 5.0, "moat": 0.2,
+	"maypole": 5.6, "flower_bed": 0.5, "rose_garden": 1.8, "wayside_shrine": 2.0, "wooden_cross": 2.4, "lily_pond": 0.3, "heraldic_banners": 4.2,
+	"burning_stake": 3.4, "pillory": 2.2, "stocks": 1.0, "gallows": 4.2, "whipping_post": 2.4, "iron_cages": 3.4, "dungeon": 2.2,
 }
 
 var camera: Camera3D = null
@@ -1394,10 +1396,13 @@ func _update_shoppers(delta: float) -> void:
 
 ## Order markers: a ring that contracts and fades where units were sent (green move, red attack, blue sail).
 var _markers: Array[Dictionary] = []
-const MARKER_SECONDS: float = 1.4
+const MARKER_MIN_SECONDS: float = 1.0
+const MARKER_MAX_SECONDS: float = 60.0
+const MARKER_FADE_SECONDS: float = 0.5
+const MARKER_PULSE: float = 0.9
 
 
-func show_destination(world_position: Variant, kind: Variant) -> void:
+func show_destination(world_position: Variant, kind: Variant, info: Variant = {}) -> void:
 	if not visible or not world_position is Vector2:
 		return
 	var at: Vector2 = world_position
@@ -1420,21 +1425,59 @@ func show_destination(world_position: Variant, kind: Variant) -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.position = Vector3(at.x * S, ground_y(at.x * S, at.y * S) + 0.15, at.y * S)
 	add_child(ring)
-	_markers.append({"node": ring, "t": 0.0, "colour": colour, "material": material})
+	_markers.append({"node": ring, "t": 0.0, "colour": colour, "material": material, "kind": String(kind), "info": info if typeof(info) == TYPE_DICTIONARY else {}, "at": at})
 
 
+## True while someone is still on the way to the marked spot (or the marked enemy still stands).
+func _marker_wanted(entry: Dictionary) -> bool:
+	var info: Dictionary = entry["info"]
+	match String(entry["kind"]):
+		"sail":
+			if ship_system == null:
+				return false
+			for dock_key: Variant in ship_system.ships.keys():
+				for ship: Dictionary in ship_system.ships[dock_key]:
+					if bool(ship.get("ordered", false)) and ship.has("goal") and (ship["goal"] as Vector2).distance_to(entry["at"]) < 4.0:
+						return true
+			return false
+		"attack":
+			if military_system == null or military_system.get_enemy(int(info.get("enemy", -1))) == null:
+				return false
+			for id: Variant in info.get("ids", []):
+				if int(military_system.orders.get(int(id), -1)) == int(info.get("enemy", -1)):
+					return true
+			return false
+		_:
+			if population_manager == null:
+				return false
+			for id: Variant in info.get("ids", []):
+				var data: VillagerData = population_manager.get_villager_data(int(id))
+				if data != null and data.activity == GameEnums.Activity.MOVING and data.current_task != null and not data.current_task.completed and data.current_task.type == GameEnums.TaskType.MOVE and data.current_task.destination.distance_to(entry["at"]) < 160.0:
+					return true
+			return false
+
+
+## Rings pulse over the destination until everyone sent there has arrived (at most a minute), then fade.
 func _update_markers(delta: float) -> void:
 	for entry: Dictionary in _markers.duplicate():
 		entry["t"] = float(entry["t"]) + delta
-		var t: float = float(entry["t"]) / MARKER_SECONDS
 		var node: Node3D = entry["node"]
-		if t >= 1.0:
-			node.queue_free()
-			_markers.erase(entry)
-			continue
-		node.scale = Vector3.ONE * lerpf(2.2, 0.8, 1.0 - pow(1.0 - t, 2.0))
+		var age: float = float(entry["t"])
+		var wanted: bool = age < MARKER_MIN_SECONDS or (age < MARKER_MAX_SECONDS and _marker_wanted(entry))
+		if not wanted and not entry.has("fade"):
+			entry["fade"] = 0.0
+		var alpha: float = 1.0
+		if entry.has("fade"):
+			entry["fade"] = float(entry["fade"]) + delta
+			alpha = 1.0 - float(entry["fade"]) / MARKER_FADE_SECONDS
+			if alpha <= 0.0:
+				node.queue_free()
+				_markers.erase(entry)
+				continue
+		var pulse: float = fmod(age, MARKER_PULSE) / MARKER_PULSE
+		node.scale = Vector3.ONE * lerpf(1.9, 0.8, 1.0 - pow(1.0 - pulse, 2.0))
 		var faded: Color = entry["colour"]
-		faded.a = 1.0 - t
+		faded.a = alpha * (0.45 + 0.55 * (1.0 - pulse))
 		(entry["material"] as StandardMaterial3D).albedo_color = faded
 
 
@@ -1554,9 +1597,10 @@ func _sync_ships(delta: float) -> void:
 			# A tall black pennant with a red band marks it as a raider.
 			var flag_st: SurfaceTool = LowPoly.begin()
 			LowPoly.box(flag_st, Vector3(0, 3.0, 0), Vector3(0.08, 3.4, 0.08), Color("#2a1c12"))
-			LowPoly.box(flag_st, Vector3(0.0, 4.4, 0.45), Vector3(0.05, 0.7, 0.9), Color("#151515"))
-			LowPoly.box(flag_st, Vector3(0.0, 4.4, 0.45), Vector3(0.06, 0.18, 0.92), Color("#b02a22"))
 			pholder.add_child(Models3D.mesh_instance(LowPoly.finish(flag_st)))
+			var pennant: MeshInstance3D = Models3D.make_flag(Vector3(0.0, 4.4, 0.04), 0.95, 0.7, Color("#1b1b1b"))
+			pennant.rotation.y = -PI * 0.5
+			pholder.add_child(pennant)
 			add_child(pholder)
 			pentry = {"node": pholder, "kind": "pirate", "pos": pirate["pos"], "yaw": 0.0, "last": pirate["pos"]}
 			_ships[pkey] = pentry
@@ -1909,8 +1953,8 @@ func _update_rally_flag() -> void:
 		_rally_flag.name = "RallyFlag"
 		var st: SurfaceTool = LowPoly.begin()
 		LowPoly.cylinder(st, Vector3.ZERO, 0.06, 2.2, 5, Color("#5a4630"))
-		LowPoly.box(st, Vector3(0.38, 1.85, 0), Vector3(0.75, 0.5, 0.04), Color("#c0392b"))
 		_rally_flag.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
+		_rally_flag.add_child(Models3D.make_flag(Vector3(0.02, 1.85, 0), 0.75, 0.5, Color("#c0392b")))
 		_rally_flag.visible = false
 		add_child(_rally_flag)
 	if military_system == null or not military_system.has_rally(_selected_building_id):
@@ -2165,12 +2209,21 @@ func _sync_enemies(delta: float) -> void:
 			_people_root.add_child(rig["root"] as Node3D)
 			if _people_synced:
 				_effects.burst("dust", Vector3(raider.global_position.x * S, 0.2, raider.global_position.y * S), 0.8)
-		var last: Vector2 = rig.get("last", raider.global_position)
-		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
+		# The simulation moves enemies in steps, so frame-to-frame motion alternates between nothing
+		# and a jump: that made legs shake. Glide the drawn position toward the simulated one and
+		# smooth the speed that drives the walk cycle.
+		var shown: Vector2 = rig.get("shown", raider.global_position)
+		var glide: Vector2 = shown.lerp(raider.global_position, 1.0 - exp(-delta * 9.0))
+		if glide.distance_to(raider.global_position) > 160.0:
+			glide = raider.global_position
+		var raw_velocity: Vector2 = (glide - shown) / maxf(0.0001, delta)
+		var velocity: Vector2 = (rig.get("smooth_velocity", Vector2.ZERO) as Vector2).lerp(raw_velocity, 1.0 - exp(-delta * 8.0))
+		rig["shown"] = glide
+		rig["smooth_velocity"] = velocity
 		rig["last"] = raider.global_position
 		if bool(rig.get("wolf", false)):
 			var wolf_root: Node3D = rig["root"] as Node3D
-			wolf_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			wolf_root.position = Vector3(glide.x * S, ground_y(glide.x * S, glide.y * S), glide.y * S)
 			var running: bool = velocity.length() > 6.0
 			if running:
 				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 8.0, 0.0, 1.0))
@@ -2182,7 +2235,7 @@ func _sync_enemies(delta: float) -> void:
 			continue
 		if raider.kind == "caravan":
 			rig["profession"] = "merchant"
-			_pose_person(rig, raider.global_position, velocity, true, false, raider.job, GameEnums.Activity.MOVING, delta)
+			_pose_person(rig, glide, velocity, true, false, raider.job, GameEnums.Activity.MOVING, delta)
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.kind == "peasant":
@@ -2191,12 +2244,12 @@ func _sync_enemies(delta: float) -> void:
 			var peasant_activity: int = GameEnums.Activity.MOVING
 			if raider.working:
 				peasant_activity = GameEnums.Activity.BUILDING if raider.job == "build" or raider.job == "repair" or raider.job == "rebuild" else GameEnums.Activity.GATHERING
-			_pose_person(rig, raider.global_position, velocity, true, false, raider.job if raider.carrying else "", peasant_activity, delta)
+			_pose_person(rig, glide, velocity, true, false, raider.job if raider.carrying else "", peasant_activity, delta)
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
-		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
+		_pose_person(rig, glide, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
 		if raider.on_wall:
-			(rig["root"] as Node3D).position.y = raider.perch + ground_y(raider.global_position.x * S, raider.global_position.y * S)
+			(rig["root"] as Node3D).position.y = raider.perch + ground_y(glide.x * S, glide.y * S)
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 	# Fog of war: hide what the player has not seen.
@@ -2795,7 +2848,7 @@ func _update_territory_border() -> void:
 
 ## The border is a dashed line whose dashes march along it (UV.x is the distance along the contour).
 const TERRITORY_SHADER: String = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_test_disabled, blend_mix;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform float dash_length = 4.5;
 uniform float speed = 0.45;
 void fragment() {
@@ -2814,34 +2867,36 @@ func _territory_ribbon() -> ArrayMesh:
 	var colours := PackedColorArray()
 	var indices := PackedInt32Array()
 	var half: float = 0.7 * cell_world  # ribbon half-width
-	var y: float = 0.3
 	var uvs := PackedVector2Array()
 	var travelled: float = 0.0
+	const SUBDIVISIONS: int = 4
 	for segment: Array in territory.segments:
-		var a: Vector2 = (segment[0] as Vector2) * cell_world
-		var b: Vector2 = (segment[1] as Vector2) * cell_world
-		var along: Vector2 = (b - a)
-		if along.length() < 0.0001:
+		var whole_a: Vector2 = (segment[0] as Vector2) * cell_world
+		var whole_b: Vector2 = (segment[1] as Vector2) * cell_world
+		if (whole_b - whole_a).length() < 0.0001:
 			continue
-		var normal: Vector2 = Vector2(-along.y, along.x).normalized() * half
-		var base: int = vertices.size()
-		var starts: float = travelled
-		travelled += along.length()
-		# outer edge fades out, the centre line is solid, the inner edge fades out again
-		for point: Vector2 in [a, b]:
-			var u: float = starts if point == a else travelled
-			uvs.append(Vector2(u, 0.0))
-			uvs.append(Vector2(u, 0.5))
-			uvs.append(Vector2(u, 1.0))
-			vertices.append(Vector3(point.x + normal.x, y, point.y + normal.y))
-			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
-			vertices.append(Vector3(point.x, y, point.y))
-			colours.append(Color(colour.r, colour.g, colour.b, 0.95))
-			vertices.append(Vector3(point.x - normal.x, y, point.y - normal.y))
-			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
-		# vertices: 0 a+n, 1 a, 2 a-n, 3 b+n, 4 b, 5 b-n
-		for quad: Array in [[0, 1, 4, 3], [1, 2, 5, 4]]:
-			indices.append_array(PackedInt32Array([base + quad[0], base + quad[1], base + quad[2], base + quad[0], base + quad[2], base + quad[3]]))
+		# Short pieces let the ribbon follow hills; every vertex is draped on the terrain.
+		for piece: int in range(SUBDIVISIONS):
+			var a: Vector2 = whole_a.lerp(whole_b, float(piece) / float(SUBDIVISIONS))
+			var b: Vector2 = whole_a.lerp(whole_b, float(piece + 1) / float(SUBDIVISIONS))
+			var along: Vector2 = b - a
+			var normal: Vector2 = Vector2(-along.y, along.x).normalized() * half
+			var base: int = vertices.size()
+			var starts: float = travelled
+			travelled += along.length()
+			# outer edge fades out, the centre line is solid, the inner edge fades out again
+			for point: Vector2 in [a, b]:
+				var u: float = starts if point == a else travelled
+				for lateral: int in range(3):
+					var side: float = 1.0 - float(lateral)
+					var px: float = point.x + normal.x * side
+					var pz: float = point.y + normal.y * side
+					uvs.append(Vector2(u, float(lateral) * 0.5))
+					vertices.append(Vector3(px, ground_y(px, pz) + 0.14, pz))
+					colours.append(Color(colour.r, colour.g, colour.b, 0.95 if lateral == 1 else 0.0))
+			# vertices: 0 a+n, 1 a, 2 a-n, 3 b+n, 4 b, 5 b-n
+			for quad: Array in [[0, 1, 4, 3], [1, 2, 5, 4]]:
+				indices.append_array(PackedInt32Array([base + quad[0], base + quad[1], base + quad[2], base + quad[0], base + quad[2], base + quad[3]]))
 	var mesh := ArrayMesh.new()
 	if vertices.is_empty():
 		return mesh

@@ -686,6 +686,21 @@
     "tutorial.5.title": "Edades",
     "tutorial.5.body": "Tu asentamiento empieza en la Edad Tribal. Abre la ventana de tecnología (T) para ver qué pide la siguiente edad: aldeanos, edificios y tecnologías. Cada edad desbloquea nuevos edificios (almacén grande, puesto comercial, armería, establo, casa de mercaderes, taller de asedio...) y tecnologías.",
     "tutorial.6.title": "Controles",
-    "tutorial.6.body": "WASD o los bordes desplazan la vista, la rueda hace zoom, Q/E giran la cámara (arrastrar con el botón central la gira libremente), AvPág/RePág la inclinan.\n\nEspacio pausa, C cambia la formación, M silencia, H abre la ayuda, T investigación, Esc el menú. El panel de objetivos (arriba a la derecha) guía tus primeros pasos."
+    "tutorial.6.body": "WASD o los bordes desplazan la vista, la rueda hace zoom, Q/E giran la cámara (arrastrar con el botón central la gira libremente), AvPág/RePág la inclinan.\n\nEspacio pausa, C cambia la formación, M silencia, H abre la ayuda, T investigación, Esc el menú. El panel de objetivos (arriba a la derecha) guía tus primeros pasos.",
+    "hud.build.back_short": "Atrás",
+    "building.maypole": "Palo de mayo",
+    "building.flower_bed": "Parterre de flores",
+    "building.rose_garden": "Jardín de rosas",
+    "building.wayside_shrine": "Capilla del camino",
+    "building.wooden_cross": "Cruz de madera",
+    "building.lily_pond": "Estanque de nenúfares",
+    "building.heraldic_banners": "Estandartes heráldicos",
+    "building.burning_stake": "Hoguera de ejecución",
+    "building.pillory": "Picota",
+    "building.stocks": "Cepo",
+    "building.gallows": "Horca",
+    "building.whipping_post": "Poste de azotes",
+    "building.iron_cages": "Jaulas de hierro",
+    "building.dungeon": "Mazmorra"
   }
 }
