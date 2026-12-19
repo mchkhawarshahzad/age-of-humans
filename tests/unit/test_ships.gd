@@ -77,6 +77,29 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(bool(ships.ship_at_index(dock_id, galley_index).get("ordered", false)), "ship orders survive saving")
 	a.check(ships.recall(dock_id, galley_index), "an ordered ship can be recalled")
 	a.check(not bool(ships.ship_at_index(dock_id, galley_index).get("ordered", false)), "recalled ships return to duty")
+	# Pirates
+	session.resource_manager.debit("wood", 100, "pirate_test_room", "test")
+	var gold_pirate: int = session.resource_manager.get_quantity("gold")
+	a.check(ships.launch_pirates(dock_id), "pirates can appear off a dock")
+	a.equal(ships.pirates.size(), 1, "one pirate ship sails")
+	ships.order_move(dock_id, galley_index, sea)
+	ships.on_simulation_tick(60.0)
+	var galley_at: Vector2 = ships.position_of(dock_id, galley_index)
+	ships.pirates[0]["pos"] = galley_at + Vector2(ships.route_for(dock_id)["dir"]) * 250.0
+	ships.pirates[0]["hp"] = 20.0
+	for i: int in range(40):
+		ships._move_pirates(1.0)
+	a.equal(ships.pirates.size(), 0, "a war galley in range sinks the pirate ship")
+	a.check(session.resource_manager.get_quantity("gold") > gold_pirate, "sinking it pays a bounty (%d -> %d, space %d)" % [gold_pirate, session.resource_manager.get_quantity("gold"), session.resource_manager.get_space("gold")])
+	ships.recall(dock_id, galley_index)
+	ships.launch_pirates(dock_id)
+	var raiders_before: int = session.military_system.get_enemy_count()
+	ships.pirates[0]["pos"] = (ships.route_for(dock_id)["berth"] as Array)[0] + Vector2(10, 0)
+	var galleys_away: Array = ships.ships_at(dock_id)
+	for ship_entry: Dictionary in galleys_away:
+		ship_entry["kind"] = ShipSystem.FISHING_BOAT
+	ships._move_pirates(1.0)
+	a.check(session.military_system.get_enemy_count() > raiders_before, "unopposed pirates land raiders")
 	# Losing the dock loses the ships
 	session.building_manager.remove_building(dock_id)
 	ships.on_day_passed(1, "spring", 1)

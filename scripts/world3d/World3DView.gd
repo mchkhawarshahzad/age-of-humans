@@ -1394,6 +1394,26 @@ func _sync_ships(delta: float) -> void:
 				_ship_ring.position = Vector3(position.x * S, 0.15, position.y * S)
 			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
 			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03 * (0.5 + _wind_smooth), float(entry["yaw"]), ship_heel(float(entry["yaw"]), kind))
+	for pirate: Dictionary in ship_system.pirates:
+		var pkey: String = "pirate:%d" % int(pirate["id"])
+		seen[pkey] = true
+		var pentry: Dictionary = _ships.get(pkey, {})
+		if pentry.is_empty():
+			var pmodel: Node3D = Models3D.prop_fit("Viking_boat", 4.0)
+			if pmodel == null:
+				pmodel = Node3D.new()
+			var pholder := Node3D.new()
+			pholder.add_child(pmodel)
+			add_child(pholder)
+			pentry = {"node": pholder, "kind": "pirate", "pos": pirate["pos"], "yaw": 0.0, "last": pirate["pos"]}
+			_ships[pkey] = pentry
+		var pnode: Node3D = pentry["node"]
+		var pstep: Vector2 = Vector2(pirate["pos"]) - Vector2(pentry["last"])
+		if pstep.length() > 0.01:
+			pentry["yaw"] = lerp_angle(float(pentry["yaw"]), atan2(pstep.x, pstep.y), clampf(delta * 3.0, 0.0, 1.0))
+		pentry["last"] = pirate["pos"]
+		pnode.position = Vector3(Vector2(pirate["pos"]).x * S, -0.1 + sin(_time * 1.6 + float(pirate["id"])) * 0.05, Vector2(pirate["pos"]).y * S)
+		pnode.rotation = Vector3(0.0, float(pentry["yaw"]), ship_heel(float(pentry["yaw"]), "pirate"))
 	for key: Variant in _ships.keys().duplicate():
 		if not seen.has(key):
 			((_ships[key] as Dictionary)["node"] as Node3D).queue_free()
