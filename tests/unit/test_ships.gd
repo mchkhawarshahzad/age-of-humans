@@ -78,6 +78,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(ships.recall(dock_id, galley_index), "an ordered ship can be recalled")
 	a.check(not bool(ships.ship_at_index(dock_id, galley_index).get("ordered", false)), "recalled ships return to duty")
 	# Pirates
+	var fleet_before: int = ships.ships_at(dock_id).size()
+	a.check(ships.health_of(ships.ship_at_index(dock_id, 0)) > 0.0, "ships have health")
 	session.resource_manager.debit("wood", 100, "pirate_test_room", "test")
 	var gold_pirate: int = session.resource_manager.get_quantity("gold")
 	a.check(ships.launch_pirates(dock_id), "pirates can appear off a dock")
@@ -93,6 +95,18 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.resource_manager.get_quantity("gold") > gold_pirate, "sinking it pays a bounty (%d -> %d, space %d)" % [gold_pirate, session.resource_manager.get_quantity("gold"), session.resource_manager.get_space("gold")])
 	ships.recall(dock_id, galley_index)
 	ships.launch_pirates(dock_id)
+	# A pirate in range shoots a ship; enough hits sink it.
+	ships.recall(dock_id, galley_index)
+	var victim: Vector2 = ships.position_of(dock_id, 0)
+	ships.pirates[0]["pos"] = victim + Vector2(60, 0)
+	ships.pirates[0]["hp"] = 500.0
+	var before_hp: float = ships.health_of(ships.ship_at_index(dock_id, 0))
+	ships._pirate_fire(ships.pirates[0], 10.0)
+	a.check(ships.health_of(ships.ship_at_index(dock_id, 0)) < before_hp or ships.ships_at(dock_id).size() < fleet_before, "pirates shoot the nearest ship")
+	for i: int in range(20):
+		ships._pirate_fire(ships.pirates[0], 10.0)
+	a.check(ships.ships_at(dock_id).size() < fleet_before, "ships that take enough fire are sunk")
+	ships.pirates[0]["hp"] = 20.0
 	var pirate_state: Dictionary = ships.serialize()
 	ships.reset()
 	ships.restore(pirate_state)

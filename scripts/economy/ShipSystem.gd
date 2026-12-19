@@ -31,6 +31,10 @@ const PIRATE_CREW: int = 3
 const PIRATE_BOUNTY: int = 30
 const PIRATE_FIRST_DAY: int = 25
 const PIRATE_CHANCE: float = 0.07
+const PIRATE_RANGE: float = 190.0
+const PIRATE_DAMAGE: float = 7.0
+const PIRATE_COOLDOWN: float = 3.0
+const SHIP_HEALTH: Dictionary = {"fishing_boat": 40.0, "trade_cog": 60.0, "war_galley": 90.0}
 const FISHING_BONUS: float = 0.35
 const VOYAGE_DAYS: int = 4
 const VOYAGE_GOLD: int = 45
@@ -159,7 +163,9 @@ func on_simulation_tick(step: float) -> void:
 
 func on_day_passed(day: int, _season_id: String, _year: int) -> void:
 	if day >= PIRATE_FIRST_DAY and pirates.is_empty() and _rng.randf() < PIRATE_CHANCE:
-		launch_pirates()
+		var fleet: int = clampi(1 + (day - PIRATE_FIRST_DAY) / 30, 1, 3)
+		for i: int in range(fleet):
+			launch_pirates(-1, float(i) * 90.0)
 	for dock_id: Variant in ships.keys().duplicate():
 		if not is_dock(int(dock_id)):
 			ships.erase(dock_id)
@@ -244,6 +250,8 @@ func serialize() -> Dictionary:
 		var saved: Array = []
 		for ship: Dictionary in ships[dock_id]:
 			var copy: Dictionary = {"kind": ship["kind"], "away": ship["away"]}
+			if ship.has("hp"):
+				copy["hp"] = ship["hp"]
 			if bool(ship.get("ordered", false)):
 				copy["ordered"] = true
 				var pos: Vector2 = ship["pos"]
@@ -272,6 +280,8 @@ func restore(state: Dictionary) -> void:
 			for entry: Variant in (raw_ships as Dictionary)[key]:
 				if typeof(entry) == TYPE_DICTIONARY and TYPES.has(String((entry as Dictionary).get("kind", ""))):
 					var restored: Dictionary = {"kind": String(entry["kind"]), "away": maxi(0, int(entry.get("away", 0)))}
+					if entry.has("hp"):
+						restored["hp"] = float(entry["hp"])
 					if bool(entry.get("ordered", false)) and typeof(entry.get("pos")) == TYPE_ARRAY and (entry["pos"] as Array).size() >= 2:
 						restored["ordered"] = true
 						restored["pos"] = Vector2(float(entry["pos"][0]), float(entry["pos"][1]))
@@ -372,7 +382,7 @@ func recall(dock_id: int, index: int) -> bool:
 
 
 ## A pirate ship appears at sea off a random dock and heads for it. Returns false with no dock.
-func launch_pirates(dock_id: int = -1) -> bool:
+func launch_pirates(dock_id: int = -1, extra_distance: float = 0.0) -> bool:
 	var docks: Array[int] = []
 	for key: Variant in ships.keys():
 		if is_dock(int(key)):
@@ -384,7 +394,7 @@ func launch_pirates(dock_id: int = -1) -> bool:
 	var route: Dictionary = route_for(dock_id)
 	if route.is_empty() or (route["berth"] as Array).is_empty():
 		return false
-	var start: Vector2 = (route["sea"] as Vector2) + Vector2(route["dir"]) * 520.0
+	var start: Vector2 = (route["sea"] as Vector2) + Vector2(route["dir"]) * (520.0 + extra_distance)
 	_pirate_serial += 1
 	pirates.append({"id": _pirate_serial, "pos": start, "hp": PIRATE_HEALTH, "dock": dock_id})
 	EventBus.notify("Pirate sails on the horizon! Man your war galleys.", GameEnums.NotificationKind.ERROR)
@@ -405,6 +415,7 @@ func _move_pirates(step: float) -> void:
 				if cooldown <= 0.0 and position_of(int(dock_key), index).distance_to(pirate["pos"]) <= GALLEY_RANGE:
 					_cooldowns[key] = GALLEY_COOLDOWN
 					pirate["hp"] = float(pirate["hp"]) - GALLEY_DAMAGE * (1.0 + (research.bonus("ranged_damage") if research != null else 0.0))
+		_pirate_fire(pirate, step)
 		if float(pirate["hp"]) <= 0.0:
 			pirates.erase(pirate)
 			if resource_manager.credit("gold", PIRATE_BOUNTY, "pirate:%d:%d" % [int(pirate["id"]), Time.get_ticks_usec()], "pirate bounty"):
@@ -424,6 +435,42 @@ func _move_pirates(step: float) -> void:
 			EventBus.notify("Pirates have landed at the dock!", GameEnums.NotificationKind.ERROR)
 		else:
 			pirate["pos"] = here + to_dock.normalized() * minf(PIRATE_SPEED * step, to_dock.length())
+
+
+## A pirate ship shoots the nearest of your ships within range; a ship with no health left sinks.
+func _pirate_fire(pirate: Dictionary, step: float) -> void:
+	var key: String = "pf%d" % int(pirate["id"])
+	var cooldown: float = maxf(0.0, float(_cooldowns.get(key, 0.0)) - step)
+	_cooldowns[key] = cooldown
+	if cooldown > 0.0:
+		return
+	var best := Vector2i(-1, -1)
+	var best_distance: float = PIRATE_RANGE
+	for dock_key: Variant in ships.keys():
+		var list: Array = ships[dock_key]
+		for index: int in range(list.size()):
+			if int((list[index] as Dictionary)["away"]) > 0:
+				continue
+			var d: float = position_of(int(dock_key), index).distance_to(pirate["pos"])
+			if d <= best_distance:
+				best_distance = d
+				best = Vector2i(int(dock_key), index)
+	if best.x < 0:
+		return
+	_cooldowns[key] = PIRATE_COOLDOWN
+	var ship: Dictionary = ship_at_index(best.x, best.y)
+	ship["hp"] = health_of(ship) - PIRATE_DAMAGE
+	if float(ship["hp"]) <= 0.0:
+		var name: String = String(TYPES[String(ship["kind"])]["name"]).to_lower()
+		(ships[best.x] as Array).remove_at(best.y)
+		if selected == best:
+			selected = Vector2i(-1, -1)
+		seen_positions.clear()
+		EventBus.notify("A %s was sunk by pirates!" % name, GameEnums.NotificationKind.ERROR)
+
+
+func health_of(ship: Dictionary) -> float:
+	return float(ship.get("hp", SHIP_HEALTH.get(String(ship["kind"]), 40.0)))
 
 
 func _move_and_fire(step: float) -> void:

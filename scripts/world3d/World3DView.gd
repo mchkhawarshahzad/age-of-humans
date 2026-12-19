@@ -1250,6 +1250,7 @@ func _process(delta: float) -> void:
 		_rebuild_buildings()
 	_animate_buildings()
 	_update_hover()
+	_update_people_lod(delta)
 	_sync_people(delta)
 	_sync_enemies(delta)
 	_sync_ships(delta)
@@ -1257,6 +1258,41 @@ func _process(delta: float) -> void:
 	_update_falling(delta)
 	_update_corpses(delta)
 	_update_ghost()
+
+
+## Far-out views: people stop casting shadows (they are a few pixels tall and each one is
+## around eleven extra draw calls in the shadow pass).
+var _people_shadows: bool = true
+var _lod_clock: float = 0.0
+
+
+func _update_people_lod(delta: float) -> void:
+	_lod_clock += delta
+	if _lod_clock < 0.4:
+		return
+	_lod_clock = 0.0
+	var want: bool = _shown_zoom >= PEOPLE_SHADOW_ZOOM
+	if want == _people_shadows:
+		return
+	_people_shadows = want
+	_set_shadows(_people_root, want)
+
+
+const PEOPLE_SHADOW_ZOOM: float = 0.8
+
+
+func _set_shadows(node: Node, on: bool) -> void:
+	for child: Node in node.get_children():
+		var mesh: MeshInstance3D = child as MeshInstance3D
+		if mesh != null:
+			if on:
+				if mesh.has_meta("shadow_was"):
+					mesh.cast_shadow = int(mesh.get_meta("shadow_was")) as GeometryInstance3D.ShadowCastingSetting
+					mesh.remove_meta("shadow_was")
+			elif not mesh.has_meta("shadow_was"):
+				mesh.set_meta("shadow_was", int(mesh.cast_shadow))
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_set_shadows(child, on)
 
 
 ## Felling animation: the crown tips over, then dust and leaves puff up.
@@ -1823,6 +1859,8 @@ func _sync_people(delta: float) -> void:
 			rig["yaw"] = 0.0
 			_people[id] = rig
 			_people_root.add_child(rig["root"] as Node3D)
+			if not _people_shadows:
+				_set_shadows(rig["root"] as Node3D, false)
 			if _people_synced:
 				_effects.burst("poof", Vector3(node.global_position.x * S, 0.2, node.global_position.y * S), 1.3)
 		if int(rig.get("dyed", player_color)) != player_color:
