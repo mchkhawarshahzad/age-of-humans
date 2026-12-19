@@ -1684,8 +1684,8 @@ static func build_siege(kind: String) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "Siege_" + kind
 	var st: SurfaceTool = LowPoly.begin()
-	var wood := Color("#7a5a38")
-	var dark := Color("#4a3622")
+	var wood := Color("#a07a4c")
+	var dark := Color("#6a4c2e")
 	var moving: MeshInstance3D = null
 	if kind == "ram":
 		LowPoly.box(st, Vector3(0, 0.55, 0), Vector3(0.9, 0.1, 2.2), dark)
@@ -1712,6 +1712,7 @@ static func build_siege(kind: String) -> Dictionary:
 	root.add_child(mesh_instance(LowPoly.finish(st)))
 	if moving != null:
 		root.add_child(moving)
+	root.scale = Vector3.ONE * 1.6
 	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "siege": true, "moving": moving}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)
