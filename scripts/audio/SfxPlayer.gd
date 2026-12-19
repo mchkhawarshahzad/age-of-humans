@@ -6,7 +6,7 @@ extends Node
 ## Press M to mute.
 
 const POOL_SIZE: int = 10
-const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0}
+const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2}
 
 var muted: bool = false
 var volume_db: float = -9.0
@@ -100,6 +100,7 @@ func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> vo
 			play("coin")
 		elif String(id) == "wood":
 			play("chop"))
+	EventBus.research_completed.connect(func(_tech: Variant) -> void: play("chime", -2.0))
 	EventBus.notification.connect(_on_notification)
 	EventBus.game_ended.connect(func(won: bool, _progress: Variant) -> void: play("win" if won else "lose"))
 	EventBus.command_save_game.connect(func() -> void: play("click"))

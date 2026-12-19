@@ -437,6 +437,8 @@ func _build_systems() -> void:
 	sfx.water_probe = Callable(view3d, "water_nearby")
 	sfx.listener_probe = func() -> Vector3: return Vector3(camera_controller.position.x, camera_controller.position.y, camera_controller.zoom.x)
 	hud.set_sfx_player(sfx)
+	view3d.sfx = sfx
+	EventBus.research_completed.connect(view3d.on_research_completed)
 	hud.set_research_system(research_system)
 	hud.set_trade_system(trade_system)
 

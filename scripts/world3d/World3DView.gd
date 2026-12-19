@@ -139,6 +139,12 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 
 var projectile_system: ProjectileSystem = null
 var _effects: Effects3D = null
+## Optional sound player (set by the session) for felled trees and ships.
+var sfx: SfxPlayer = null
+var _felled_seen: Dictionary = {}
+var _falling: Array = []
+var _wake_timer: float = 0.0
+var _trail_timer: float = 0.0
 ## False until the first sync of people / buildings: whatever exists at load time is not "created".
 var _people_synced: bool = false
 var _buildings_synced: bool = false
@@ -197,6 +203,8 @@ func set_terrain(terrain: PackedByteArray, seed_value: int, biomes: PackedByteAr
 
 func set_resources(trees: Dictionary, stones: Dictionary) -> void:
 	_trees = trees
+	_felled_seen.clear()
+	_felled_ready = false
 	_dirty_masks = true
 	_stones = stones
 	_dirty_resources = true
@@ -840,6 +848,7 @@ func _add_multimesh(
 
 
 func _rebuild_resources() -> void:
+	set_deferred("_felled_ready", true)  # felling animations start after the first pass
 	_dirty_resources = false
 	_marks_dirty = true
 	for child: Node in _resource_root.get_children():
@@ -860,7 +869,11 @@ func _rebuild_resources() -> void:
 		if node.is_depleted():
 			if grid != null and grid.is_occupied(node.cell):
 				continue  # a building now stands on this stump
-			# A felled tree leaves a stump.
+			# A felled tree leaves a stump (and, the first time, falls over).
+			var fell_key: Variant = key
+			if not _felled_seen.has(fell_key):
+				_felled_seen[fell_key] = true
+				_start_fall(node.cell)
 			if not under.has("stump"):
 				under["stump"] = [] as Array[Transform3D]
 			var sbasis := Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 19) * TAU).scaled(Vector3.ONE * (0.9 + 0.3 * _hash01(node.cell.x, node.cell.y, 17)))
@@ -1226,8 +1239,58 @@ func _process(delta: float) -> void:
 	_sync_enemies(delta)
 	_sync_ships(delta)
 	_sync_arrows(delta)
+	_update_falling(delta)
 	_update_corpses(delta)
 	_update_ghost()
+
+
+## Felling animation: the crown tips over, then dust and leaves puff up.
+func _start_fall(cell: Vector2i) -> void:
+	if _effects == null or not visible or _falling.size() >= 8 or not _felled_ready:
+		return
+	var cs: float = grid.cell_size * S
+	var foot := Vector3((float(cell.x) + 0.5) * cs, 0.0, (float(cell.y) + 0.5) * cs)
+	if Vector2(foot.x, foot.z).distance_to(_view_center * S) > 70.0:
+		return
+	var node := Models3D.mesh_instance(Models3D.falling_tree_mesh())
+	node.position = foot
+	add_child(node)
+	_falling.append({"node": node, "t": 0.0, "yaw": _hash01(cell.x, cell.y, 5) * TAU})
+
+
+var _felled_ready: bool = false
+
+
+func _update_falling(delta: float) -> void:
+	for entry: Dictionary in _falling.duplicate():
+		var node: Node3D = entry["node"]
+		entry["t"] = float(entry["t"]) + delta
+		var t: float = clampf(float(entry["t"]) / 1.0, 0.0, 1.0)
+		var tilt: float = t * t * (PI * 0.5)
+		node.rotation = Vector3(0.0, 0.0, 0.0)
+		node.basis = Basis(Vector3.UP, float(entry["yaw"])) * Basis(Vector3.RIGHT, tilt)
+		if t >= 1.0:
+			var at: Vector3 = node.position + node.basis * Vector3(0, 0.3, 2.4)
+			_effects.burst("dust", at, 1.0)
+			_effects.burst("leaves", at + Vector3(0, 0.8, 0), 1.2)
+			if sfx != null:
+				sfx.play("treefall", sfx.distance_db(Vector2(node.position.x, node.position.z) / S))
+			node.queue_free()
+			_falling.erase(entry)
+
+
+## Research finished: a shower of light over the Technology Center (or the town centre).
+func on_research_completed(_tech_id: Variant) -> void:
+	if _effects == null:
+		return
+	var spot := Vector3(_view_center.x * S, 2.0, _view_center.y * S)
+	if building_manager != null:
+		for instance: BuildingInstance in building_manager.get_all():
+			if instance.definition_id == "tech_center" and _building_nodes.has(instance.id):
+				spot = ((_building_nodes[instance.id] as Dictionary)["root"] as Node3D).global_position + Vector3(0, 3.0, 0)
+				break
+	_effects.burst("sparkle", spot, 1.6)
+	_effects.burst("sparkle", spot + Vector3(0, 1.0, 0), 1.0)
 
 
 ## Ships moored at docks. Fishing boats put out to sea while their dock has a crew;
@@ -1276,6 +1339,14 @@ func _sync_ships(delta: float) -> void:
 				position += to_goal.normalized() * minf(to_goal.length(), 70.0 * delta)
 				entry["pos"] = position
 				entry["yaw"] = lerp_angle(float(entry["yaw"]), atan2(to_goal.x, to_goal.y), clampf(delta * 3.0, 0.0, 1.0))
+			if to_goal.length() > 4.0 and node.visible and _effects != null:
+				_wake_timer -= delta
+				if _wake_timer <= 0.0:
+					_wake_timer = 0.35
+					var behind: Vector3 = -Vector3(sin(float(entry["yaw"])), 0.0, cos(float(entry["yaw"])))
+					_effects.burst("foam", node.position + behind * 1.6 + Vector3(0, 0.1, 0), 0.8)
+					if sfx != null and randf() < 0.08:
+						sfx.play("creak", sfx.distance_db(position) - 8.0)
 			node.visible = not (away and to_goal.length() < 6.0) and position.distance_to(berth) < 800.0
 			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
 			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03, float(entry["yaw"]), 0.0)
@@ -2263,6 +2334,10 @@ func _sync_arrows(delta: float) -> void:
 		var node: Node3D = entry["node"] as Node3D
 		var before: Vector3 = node.position
 		node.position = before.move_toward(goal, 26.0 * delta + before.distance_to(goal) * 0.35)
+		_trail_timer -= delta
+		if _trail_timer <= 0.0 and _effects != null:
+			_trail_timer = 0.05
+			_effects.burst("trail", node.position, 0.6)
 		var heading: Vector3 = goal - before
 		if heading.length() > 0.01:
 			node.look_at(node.position + heading, Vector3.UP)

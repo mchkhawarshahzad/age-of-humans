@@ -1057,6 +1057,16 @@ static func peak_mesh() -> Mesh:
 
 
 ## Arrow: shaft, steel head and feather fletching, pointing along -Z.
+## A whole tree lying along +Z from its foot, used for the felling animation.
+static func falling_tree_mesh() -> Mesh:
+	return cached("falling_tree", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.cylinder(st, Vector3.ZERO, 0.22, 2.6, 6, Color("#6b4a2b"), Transform3D.IDENTITY, 0.14)
+		LowPoly.cone(st, Vector3(0, 1.4, 0), 1.0, 2.4, 7, Color("#3f7a3a"))
+		LowPoly.cone(st, Vector3(0, 2.4, 0), 0.7, 1.7, 7, Color("#4d8c43"))
+		return LowPoly.finish(st))
+
+
 static func arrow_mesh() -> Mesh:
 	return cached("arrow", func() -> ArrayMesh:
 		var st: SurfaceTool = LowPoly.begin()

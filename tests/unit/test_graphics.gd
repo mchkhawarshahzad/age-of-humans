@@ -77,6 +77,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(Models3D.site_materials(Vector2i(3, 3), 0.5).get_child_count() > 0, "building sites show stacked materials")
 	view._time = 0.0
 
+	# Effects and sounds added for water, research, trees and arrows.
+	for kind: String in ["splash", "foam", "sparkle", "leaves", "trail"]:
+		var before_bursts: int = view._effects.burst_count
+		view._effects.burst(kind, Vector3.ZERO)
+		a.check(view._effects.burst_count == before_bursts + 1 and view._effects.last_kind == kind, "effect '%s' fires" % kind)
+	for sound: String in ["splash", "treefall", "chime", "creak", "hammer"]:
+		a.check(SfxBank.get_stream(sound).get_length() > 0.1, "sound '%s' is synthesised" % sound)
+	var before_sparkles: int = view._effects.burst_count
+	view.on_research_completed("x")
+	a.check(view._effects.burst_count > before_sparkles, "finishing research bursts into sparkles")
+	view._felled_ready = true
+	view._start_fall(Vector2i(session.grid.size.x / 2, session.grid.size.y / 2))
+	a.equal(view._falling.size(), 1, "a felled tree starts its fall animation")
+	view._update_falling(2.0)
+	a.equal(view._falling.size(), 0, "and finishes it")
+
 	session.deactivate_3d()
 	session.start_new_game(1)
 

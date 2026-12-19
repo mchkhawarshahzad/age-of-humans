@@ -22,6 +22,11 @@ const KINDS: Dictionary = {
 	"dust": {"amount": 12, "life": 1.1, "speed": [0.5, 1.4], "gravity": -0.4, "size": 0.7, "colors": [Color(0.72, 0.64, 0.5, 0.55)], "spread": 85.0, "mesh": "puff"},
 	"poof": {"amount": 14, "life": 0.9, "speed": [0.8, 2.2], "gravity": -0.5, "size": 0.35, "colors": [Color(0.95, 0.97, 1.0, 0.8), Color(0.7, 0.85, 1.0, 0.7)], "spread": 90.0, "mesh": "puff"},
 	"build": {"amount": 16, "life": 1.0, "speed": [1.5, 3.5], "gravity": 2.0, "size": 0.09, "colors": [Color("#ffe27a"), Color("#fff6c8")], "spread": 80.0, "mesh": "box"},
+	"splash": {"amount": 16, "life": 0.7, "speed": [1.8, 4.0], "gravity": 9.0, "size": 0.1, "colors": [Color("#d8f0ff"), Color("#9cc8e8")], "spread": 40.0, "mesh": "box"},
+	"foam": {"amount": 6, "life": 1.4, "speed": [0.2, 0.6], "gravity": 0.0, "size": 0.3, "colors": [Color(0.95, 0.98, 1.0, 0.7)], "spread": 85.0, "mesh": "puff"},
+	"sparkle": {"amount": 24, "life": 1.3, "speed": [1.5, 3.5], "gravity": -1.0, "size": 0.09, "colors": [Color("#fff2a8"), Color("#9fd8ff")], "spread": 90.0, "mesh": "box"},
+	"leaves": {"amount": 14, "life": 1.4, "speed": [1.0, 3.0], "gravity": 2.5, "size": 0.14, "colors": [Color("#4f8a3a"), Color("#8fb84a")], "spread": 80.0, "mesh": "box"},
+	"trail": {"amount": 3, "life": 0.5, "speed": [0.0, 0.15], "gravity": 0.0, "size": 0.12, "colors": [Color(0.9, 0.9, 0.9, 0.5)], "spread": 90.0, "mesh": "puff"},
 	"debris": {"amount": 22, "life": 1.0, "speed": [2.5, 6.0], "gravity": 11.0, "size": 0.16, "colors": [Color("#6e5535"), Color("#8c8a84"), Color("#a07a4a")], "spread": 75.0, "mesh": "box"},
 }
 
