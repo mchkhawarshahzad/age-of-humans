@@ -1,0 +1,66 @@
+# Age of Humans: 3D-only migration roadmap
+
+Status key: **done** (in the game and tested), **partial** (exists, needs work), **todo**.
+Audit date: start of the 3D-only direction. Statuses come from reading the code and
+running the test suite, not from visual review on a real GPU.
+
+## Phase plan (each phase ends with the test suite and a screenshot check)
+
+| Phase | Goal | State |
+|---|---|---|
+| 1 | 3D is the only view. Remove the 2D toggle and the 2D renderers (buildings, fog, resource nodes, weather, boundary, effects, unit drawing) once 3D covers them. Keep simulation, saves, HUD and minimap. | in progress |
+| 2 | Graphics settings (Low / Medium / High / Ultra) and camera upgrade (tilt, smooth transitions, close-up). | todo |
+| 3 | Living world: night lighting and torches, windmill/water wheel/forge animation, working villagers visible in buildings, construction stages. | todo |
+| 4 | Effects and audio: wakes, splashes, falling trees, research and construction finish effects, projectile trails, ambient sound. | todo |
+| 5 | Military: formations, siege animation, gate movement, shield and weapon variety. | todo |
+| 6 | Naval gameplay: free ship movement and commands, transport, warships, shipyard, sails reacting to wind. | todo |
+| 7 | AI and gameplay depth: smarter enemy AI, naval AI, events and objectives. | todo |
+| 8 | Performance pass with real benchmarks (tools/benchmark.gd), LOD, culling, shadow tuning. | todo |
+
+## Requirement audit
+
+### 1. Graphics
+- Terrain with hills, mountains, relief shader, biomes: done (no tile edges via shader blending).
+- Water: partial (shaded water and shore foam; no real reflections or waves).
+- Forests, grass, flowers, wind sway on GPU: done (wind system).
+- Sun cycle and shadows: done. Night darkness, lit windows, torches: todo.
+- Rain, snow, fog, seasons: done in the 3D view (weather tint, fog plane, snow cover). Fog banks and storms: todo.
+- Building detail and materials: partial (authored kit pieces, procedural models, some still plain).
+
+### 2. Living civilization
+- Walk, run, work, carry animations: done. Idle variety: partial.
+- Tree cutting, mining, farming, hunting, building: done (tool animations). Cooking and baking visible: todo.
+- Families, marriage, children, aging: done (logic and child size). Villagers gathering at markets: todo.
+- Chimney smoke: done. Forge fire/heat, windmill blades, water wheel: todo or partial.
+- Torches and lights at night: todo. Staged construction: partial (scaffold and growth).
+
+### 3. Effects and audio
+- Dust, chips, sparks, completion burst, demolition debris, hit sparks: done.
+- Wakes, splashes, falling trees, research-complete effect, projectile trails: todo.
+- Sound: partial (SfxBank synthesised effects). Ambient loops: todo.
+
+### 4. Military
+- Soldiers, archers, combat animations, posts on walls/towers/gates: done.
+- Formations: todo. Siege animation: partial. Gate movement through gates: partial.
+
+### 5. Naval
+- Dock, fishing boats, trade cogs, voyages: done (basic).
+- Free movement, transports, warships, naval AI, wakes, sail animation: todo.
+
+### 6. Camera
+- Zoom, rotation, pan, edge scroll, bounds: done. Tilt, cinematic close-up: todo.
+
+### 7. Interface
+- Resource bar, build panel, minimap with territory, queues, research, health bars, selection rings, notifications: done.
+- Destination indicators and upgrade previews: partial.
+
+### 8. Gameplay
+- Fog of war, tech tree, hunting, farming, trading, family, enemies, events, map types, objectives: done.
+- Naval warfare, smarter AI: todo.
+
+### 9. Performance
+- MultiMesh, distance culling, GPU vegetation: done. LOD: partial. Quality presets: todo.
+- Benchmarks must be run before any claim.
+
+### 10. Migration
+- Preserve gameplay and saves; delete 2D renderers only after 3D coverage is checked.
