@@ -386,11 +386,22 @@ static func farm_crops() -> Dictionary:
 	for kind: String in ["green", "gold"]:
 		meshes[kind] = cached("crop_row_" + kind, func() -> ArrayMesh:
 			var st: SurfaceTool = LowPoly.begin()
-			var colour := Color("#79ad48") if kind == "green" else Color("#e2c352")
-			for j: int in range(14):
-				var x: float = -2.4 + float(j) * 0.37
-				LowPoly.cone(st, Vector3(x, 0.0, 0.0), 0.11, 0.46, 4, colour)
-				LowPoly.cone(st, Vector3(x + 0.08, 0.0, 0.06), 0.08, 0.36, 4, colour)
+			var ripe: bool = kind == "gold"
+			var stalk_colour := Color("#c9ab4a") if ripe else Color("#7fb04a")
+			var ear_colour := Color("#e8c65a") if ripe else Color("#9bbd52")
+			var awn_colour := Color("#f2dc8a") if ripe else Color("#b5cf6a")
+			for j: int in range(24):
+				for twin: int in range(3):
+					var jitter: float = sin(float(j * 7 + twin * 3)) * 0.04
+					var x: float = -2.4 + float(j) * 0.21 + float(twin) * 0.07
+					var z: float = float(twin) * 0.1 - 0.1 + jitter
+					var lean: float = 0.1 + 0.07 * sin(float(j * 5 + twin))
+					var lean_xf := Transform3D(Basis(Vector3(0, 0, 1), lean * (1.0 if twin % 2 == 0 else -1.0)), Vector3(x, 0, z))
+					# a slim stalk, a nodding ear with a spray of awns, and two leaf blades
+					LowPoly.cylinder(st, Vector3.ZERO, 0.024, 0.46, 3, stalk_colour, lean_xf, 0.012)
+					LowPoly.cylinder(st, Vector3(0, 0.34, 0), 0.05, 0.2, 4, ear_colour, lean_xf, 0.018)
+					LowPoly.cone(st, Vector3(0, 0.52, 0), 0.012, 0.1, 3, awn_colour, lean_xf)
+					LowPoly.box(st, Vector3(0.04, 0.18, 0), Vector3(0.1, 0.012, 0.03), stalk_colour.darkened(0.05), lean_xf * Transform3D(Basis(Vector3(0, 0, 1), 0.5), Vector3.ZERO))
 			return LowPoly.finish(st))
 	for i: int in range(7):
 		var row := Node3D.new()

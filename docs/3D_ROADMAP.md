@@ -122,3 +122,8 @@ running the test suite, not from visual review on a real GPU.
 ### Pass: raider archers
 - Raider archers used to walk up to the keep and silently chip it (and bash walls in melee). They now stop at bow range and shoot arrows at the nearest building (towers, walls, gates and posts first, then anything, then the keep); arrows fly and damage on landing. Unit test only (an archer in range keeps firing, holds position, wears the keep down); not watched in a live raid.
 - A headless 40-day playthrough-bot run showed no script errors but ended with a food shortage (2 farms, 10 villagers); not investigated whether that is balance or a regression.
+
+### Pass: wheat plants, farmers in the field, builders at the wall
+- Wheat rows are now real plants (slim stalks, nodding ears with awns, leaf blades; green while growing, straw-gold when ripe) instead of cones. Checked in a software-GL screenshot with the growth timer forced.
+- Farmers on shift now step into the field (the in-field job also applies while the sim says "gathering", and within 7 units of the farm); not watched live.
+- Builders turn to face the site while building and kick up chips with each hammer blow; not watched live.

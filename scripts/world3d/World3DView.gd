@@ -2144,12 +2144,13 @@ func _sync_people(delta: float) -> void:
 			var job: Dictionary = {}
 			if node.data.workplace_id >= 0 and held.is_empty() and (
 				node.data.activity == GameEnums.Activity.IDLE or node.data.activity == GameEnums.Activity.MOVING
+				or node.data.activity == GameEnums.Activity.GATHERING
 			):
 				var farm_entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
 				if not farm_entry.is_empty():
 					var farm_spot: Vector3 = farm_entry["position"] as Vector3
 					var near: Vector2 = Vector2(node.global_position.x * S - farm_spot.x, node.global_position.y * S - farm_spot.z)
-					if absf(near.x) < 3.8 and absf(near.y) < 3.8:
+					if absf(near.x) < 7.0 and absf(near.y) < 7.0:
 						job = _farm_job(node.data.workplace_id, int(id))
 			if not job.is_empty() or rig.has("off"):
 				var goal: Vector2 = node.global_position
@@ -2175,6 +2176,19 @@ func _sync_people(delta: float) -> void:
 					rig.erase("off")
 				else:
 					rig["off"] = here
+		if node.data.activity == GameEnums.Activity.BUILDING and node.data.current_task != null and node.data.current_task.type == GameEnums.TaskType.BUILD and node.velocity == Vector2.ZERO:
+			# Builders stand at the wall facing the site, hammering; chips fly with each blow.
+			var site_entry: Dictionary = _building_nodes.get(node.data.current_task.target_id, {}) as Dictionary
+			if not site_entry.is_empty():
+				var site_pos: Vector3 = site_entry["position"] as Vector3
+				var to_site := Vector3(site_pos.x - shown_position.x * S, 0.0, site_pos.z - shown_position.y * S)
+				rig["yaw"] = atan2(to_site.x, to_site.z)
+				rig["strike"] = float(rig.get("strike", randf())) - delta
+				if float(rig["strike"]) <= 0.0:
+					rig["strike"] = 0.8 + randf() * 0.4
+					if _effects != null and shown_visible:
+						var forward := Vector3(sin(float(rig["yaw"])), 0.0, cos(float(rig["yaw"])))
+						_effects.burst("debris", Vector3(shown_position.x * S, 0.9, shown_position.y * S) + forward * 0.8, 0.4)
 		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
 		if node.data != null and node.data.life_stage == GameEnums.LifeStage.CHILD:
 			(rig["root"] as Node3D).scale *= CHILD_SCALE
