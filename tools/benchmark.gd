@@ -1,7 +1,7 @@
 extends SceneTree
 ## Rendering and simulation benchmark.
 ##
-##   xvfb-run -a godot4 --path . --rendering-method gl_compatibility --script tools/benchmark.gd -- [--out=path.json] [--frames=240] [--only=3d]
+##   xvfb-run -a godot4 --path . --rendering-method gl_compatibility --script tools/benchmark.gd -- [--out=path.json] [--frames=240] [--only=3d] [--quality=0..3]
 ##
 ## It starts the real game, runs fixed camera scenarios in the 3D view
 ## view and records engine monitors (frame time, draw calls, objects, texture
@@ -23,6 +23,7 @@ var _results: Dictionary = {}
 var _started: bool = false
 var _phases: Array[Dictionary] = []
 var _only: String = ""
+var _quality: int = -1
 
 const PHASES: Array[Dictionary] = [
 	{"name": "3d_overview", "view3d": true, "zoom": 0.6},
@@ -34,6 +35,8 @@ func _initialize() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out_path = arg.substr(6)
+		elif arg.begins_with("--quality="):
+			_quality = clampi(int(arg.substr(10)), 0, 3)
 		elif arg.begins_with("--only="):
 			_only = arg.substr(7)
 		elif arg.begins_with("--frames="):
@@ -100,6 +103,8 @@ func _next_phase() -> void:
 		return
 	var cfg: Dictionary = _phases[_phase]
 	_session.activate_3d()
+	if _quality >= 0:
+		_session.view3d.apply_quality(_quality)
 	_session.camera_controller.zoom = Vector2(float(cfg["zoom"]), float(cfg["zoom"]))
 	_session.camera_controller.center_on(_session.military_system.get_keep_position())
 
@@ -116,6 +121,7 @@ func _finish_phase() -> void:
 	var entry: Dictionary = {}
 	for key: String in _samples.keys():
 		entry[key] = _summarize(_samples[key])
+	entry["census"] = _census()
 	entry["texture_mem_mb"] = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0
 	entry["buffer_mem_mb"] = Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0
 	entry["video_mem_mb"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
@@ -194,3 +200,25 @@ func _write_report() -> void:
 		var file: FileAccess = FileAccess.open(_out_path, FileAccess.WRITE)
 		if file != null:
 			file.store_string(text)
+
+
+## Visible mesh instances under each top-level child of the 3D view (where the draw calls go).
+func _census() -> Dictionary:
+	var out: Dictionary = {}
+	var view: Node = _session.view3d
+	if view == null:
+		return out
+	for child: Node in view.get_children():
+		var meshes: int = 0
+		var multi: int = 0
+		var stack: Array[Node] = [child]
+		while not stack.is_empty():
+			var node: Node = stack.pop_back()
+			if node is MultiMeshInstance3D and (node as MultiMeshInstance3D).visible:
+				multi += 1
+			elif node is MeshInstance3D and (node as MeshInstance3D).visible:
+				meshes += 1
+			stack.append_array(node.get_children())
+		if meshes + multi > 0:
+			out[child.name] = {"meshes": meshes, "multimeshes": multi}
+	return out
