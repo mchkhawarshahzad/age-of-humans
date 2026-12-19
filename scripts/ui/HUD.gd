@@ -117,6 +117,7 @@ var recruit_button: Button = null
 var train_spear_button: Button = null
 var train_archer_button: Button = null
 var rally_button: Button = null
+var rally_clear_button: Button = null
 var gate_button: Button = null
 var gate_pair_button: Button = null
 var gate_mode_box: HBoxContainer = null
@@ -1034,6 +1035,14 @@ func _build_ui() -> void:
 	rally_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rally_button.pressed.connect(func() -> void: EventBus.command_rally_mode.emit(_selected_building_id))
 	card_buttons.add_child(rally_button)
+	rally_clear_button = Button.new()
+	rally_clear_button.name = "RallyClearButton"
+	rally_clear_button.theme = theme
+	rally_clear_button.visible = false
+	rally_clear_button.text = "Remove rally"
+	rally_clear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rally_clear_button.pressed.connect(func() -> void: EventBus.command_rally_set.emit(_selected_building_id, Vector2(-1, -1)))
+	card_buttons.add_child(rally_clear_button)
 	garrison_label = Label.new()
 	garrison_label.name = "GarrisonLabel"
 	garrison_label.visible = false
@@ -2753,7 +2762,8 @@ func _update_building_card() -> void:
 		post_man_button.disabled = post_system.free_slots(instance.id) <= 0
 		post_release_button.disabled = post_room - post_system.free_slots(instance.id) <= 0
 		post_all_button.disabled = post_system.free_slots(instance.id) <= 0 and post_system.count_at(instance.id) >= post_room
-	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
+	rally_button.visible = military_system != null and military_system.can_rally(instance.id)
+	rally_clear_button.visible = rally_button.visible and military_system.has_rally(instance.id)
 	if rally_button.visible:
 		_set_command_text(
 			rally_button, "",

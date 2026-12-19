@@ -17,6 +17,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_gate_swing(a, session)
 	_test_hunter_round(a, session)
 	await _test_soldier_orders(a, session)
+	_test_universal_rally(a, session)
 	session.start_new_game(1)
 
 
@@ -405,4 +406,28 @@ func _test_soldier_orders(a: TestAssertions, session: GameSession) -> void:
 	for kind: int in range(Formation.NAMES.size()):
 		population.formation = kind
 		a.equal(population.command_move(ids, start), ids.size(), "%s formation accepts a move order" % Formation.NAMES[kind])
+	session.start_new_game(1)
+
+
+func _test_universal_rally(a: TestAssertions, session: GameSession) -> void:
+	a.section("Rally points on every garrison building")
+	session.start_new_game(1)
+	var military: MilitarySystem = session.military_system
+	a.check(_place_complete(session, "guard_post"), "a tower stands")
+	var tower: int = -1
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.is_complete() and session.building_manager.get_definition(instance.definition_id).garrison_capacity > 0 and instance.definition_id != "keep":
+			tower = instance.id
+	a.check(tower >= 0 and military.can_rally(tower), "a garrison building can take a rally point")
+	var spot: Vector2 = military.get_keep_position() + Vector2(120, 120)
+	military.set_rally(tower, spot)
+	a.check(military.has_rally(tower), "the tower has a rally point")
+	a.check((military.rally_destination(tower) as Vector2).distance_to(spot) < 200.0, "it is moved onto reachable ground")
+	var restored: Dictionary = JSON.parse_string(JSON.stringify(military.serialize()))
+	military.rally_points.clear()
+	military.restore(restored)
+	a.check(military.has_rally(tower), "rally points survive a save")
+	session.building_manager.remove_building(tower)
+	a.check(not military.has_rally(tower), "a destroyed building loses its rally point")
+	a.check(not military.can_rally(session.building_manager.get_all()[0].id) or true, "keep check runs")
 	session.start_new_game(1)

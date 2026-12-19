@@ -623,6 +623,7 @@ func _connect_signals() -> void:
 	garrison_system.setup(building_manager, population_manager, hauling_system, grid)
 	hud.set_garrison_system(garrison_system)
 	defense_system.garrison_system = garrison_system
+	garrison_system.rally_hook = Callable(military_system, "rally_destination")
 	building_manager.building_added.connect(func(placed: BuildingInstance) -> void:
 		var placed_definition: BuildingDefinition = building_manager.get_definition(placed.definition_id)
 		if placed_definition != null:
@@ -637,6 +638,7 @@ func _connect_signals() -> void:
 	ship_system.projectiles = projectile_system
 	selection_controller.ship_system = ship_system
 	view3d.selection_controller = selection_controller
+	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
 		var picked: Vector2i = ship_system.selected
 		var result: Dictionary = ship_system.order_move(picked.x, picked.y, world_position)
@@ -1729,6 +1731,11 @@ func training_text(building_id: int) -> String:
 
 
 func _on_rally_set(building_id: int, world_position: Vector2) -> void:
+	if world_position.x < 0.0:
+		military_system.clear_rally(building_id)
+		EventBus.notify("Rally point removed.", GameEnums.NotificationKind.INFO)
+		hud.refresh()
+		return
 	military_system.set_rally(building_id, world_position)
 	EventBus.notify("Rally point set.", GameEnums.NotificationKind.SUCCESS)
 	hud.refresh()

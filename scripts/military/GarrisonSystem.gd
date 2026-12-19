@@ -33,6 +33,10 @@ var _bell_timer: float = 0.0
 const BELL_RECALL_SECONDS: float = 1.5
 
 
+## Optional hook (MilitarySystem.rally_destination): where soldiers leaving a building should go.
+var rally_hook: Callable = Callable()
+
+
 func setup(
 	buildings: BuildingManager, population: PopulationManager, hauling: HaulingSystem,
 	grid_manager: GridManager
@@ -235,6 +239,11 @@ func _leave(villager_id: int, building_id: int) -> void:
 	data.activity = GameEnums.Activity.IDLE
 	node.visible = true
 	_resume(villager_id)
+	# A rally point on the building sends soldiers coming out straight there.
+	if rally_hook.is_valid() and data.profession_id == "soldier":
+		var rally: Variant = rally_hook.call(building_id)
+		if rally is Vector2:
+			population_manager.command_move([villager_id], rally)
 
 
 ## Sends a villager back to what they were doing before taking cover.

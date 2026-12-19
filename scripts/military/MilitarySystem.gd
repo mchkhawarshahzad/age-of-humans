@@ -193,6 +193,8 @@ func setup(
 	grid = world_grid
 	if not EventBus.destination_marked.is_connected(_on_destination_marked):
 		EventBus.destination_marked.connect(_on_destination_marked)
+	if not building_manager.building_removed.is_connected(clear_rally):
+		building_manager.building_removed.connect(clear_rally)
 
 
 # --- Soldiers --------------------------------------------------------------
@@ -253,8 +255,25 @@ func train(barracks_id: int, villager_id: int) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
+## Garrison buildings (towers, gates, keep...) and anything that trains soldiers can have a rally point.
+func can_rally(building_id: int) -> bool:
+	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
+	if instance == null or not instance.is_complete():
+		return false
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	return definition != null and (definition.garrison_capacity > 0 or instance.definition_id in ["barracks", "keep", "stable", "town_hall"])
+
+
+## The point is moved onto walkable ground so units can always get there.
 func set_rally(building_id: int, world_position: Vector2) -> void:
+	if navigation != null:
+		world_position = navigation.get_nearest_walkable_world(world_position)
 	rally_points[building_id] = world_position
+
+
+## Where units leaving this building should go: its rally point, or null when none is set.
+func rally_destination(building_id: int) -> Variant:
+	return rally_points.get(building_id, null)
 
 
 func clear_rally(building_id: int) -> void:

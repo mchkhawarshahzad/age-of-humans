@@ -48,6 +48,7 @@ func setup(
 
 
 var patrol_points: Array[Vector2] = []
+var military_system: MilitarySystem = null
 
 
 func set_tool(new_tool: int) -> void:
@@ -200,6 +201,9 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		elif tool == GameEnums.Tool.DEMOLISH:
 			# The demolish tool (and its cursor) stays until a right-click.
 			set_tool(GameEnums.Tool.SELECT)
+		elif selected_villagers.is_empty() and selected_building_id >= 0 and military_system != null and military_system.can_rally(selected_building_id):
+			# Right-click on the ground with a garrison/barracks building selected sets its rally point.
+			EventBus.command_rally_set.emit(selected_building_id, camera_controller.pick_world(event.position))
 		elif selected_villagers.is_empty() and ship_system != null and ship_system.has_selection():
 			EventBus.command_ship_move.emit(camera_controller.pick_world(event.position))
 		elif not selected_villagers.is_empty():

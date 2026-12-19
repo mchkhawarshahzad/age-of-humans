@@ -72,6 +72,7 @@ var _stones: Dictionary = {}
 var _buildings: Array[BuildingInstance] = []
 var _selected_building_id: int = -1
 var _rally_flag: Node3D = null
+var _rally_flag_color: int = -1
 var _deposit_label: Label3D = null
 var _deposit_cell: Vector2i = Vector2i(-1, -1)
 var world_manager: WorldManager = null
@@ -2154,13 +2155,17 @@ func _update_deposit_label() -> void:
 
 ## A red pennant marks the selected building's rally point.
 func _update_rally_flag() -> void:
+	if _rally_flag != null and _rally_flag_color != player_color:
+		_rally_flag.queue_free()
+		_rally_flag = null
 	if _rally_flag == null:
+		_rally_flag_color = player_color
 		_rally_flag = Node3D.new()
 		_rally_flag.name = "RallyFlag"
 		var st: SurfaceTool = LowPoly.begin()
 		LowPoly.cylinder(st, Vector3.ZERO, 0.06, 2.2, 5, Color("#5a4630"))
 		_rally_flag.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
-		_rally_flag.add_child(Models3D.make_flag(Vector3(0.02, 1.85, 0), 0.75, 0.5, Color("#c0392b")))
+		_rally_flag.add_child(Models3D.make_flag(Vector3(0.02, 1.85, 0), 0.75, 0.5, Color(String(Models3D.PLAYER_COLORS[clampi(player_color, 0, Models3D.PLAYER_COLORS.size() - 1)]["color"]))))
 		_rally_flag.visible = false
 		add_child(_rally_flag)
 	if military_system == null or not military_system.has_rally(_selected_building_id):
