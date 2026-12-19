@@ -63,10 +63,28 @@ func setup(
 		)
 	):
 		building_manager.building_completed.connect(_on_building_completed)
+	limits.resource_manager = resource_manager
+	limits.population_manager = population_manager
 	reset_state()
 
 
+## Player-set stock limits; producers whose output is at its limit wait ("limit").
+var limits: ResourceLimits = ResourceLimits.new()
+const LIMIT_GRACE: float = 20.0  ## seconds a workplace must sit at its limit before its workers move on
+const REBALANCE_INTERVAL: float = 5.0
+const REASSIGN_COOLDOWN: float = 60.0  ## a workplace staffed by the balancer keeps its people this long
+var _limited_for: Dictionary = {}  ## building id -> seconds spent at the limit
+var _staffed_at: Dictionary = {}  ## building id -> clock when the balancer last staffed it
+var _parked: Array[int] = []  ## workers released from limited workplaces, waiting for new work
+var _rebalance_clock: float = 0.0
+var _clock: float = 0.0
+
+
 func reset_state() -> void:
+	limits.reset()
+	_limited_for.clear()
+	_staffed_at.clear()
+	_parked.clear()
 	if population_manager != null:
 		for key: Variant in assignments.keys():
 			population_manager.clear_workplace(int(key))
@@ -107,11 +125,13 @@ func serialize() -> Dictionary:
 		"cycle_counts": _cycle_counts.duplicate(true),
 		"produced": _produced.duplicate(true),
 		"pending": _pending.duplicate(true),
+		"limits": limits.serialize(),
 	}
 
 
 func restore(state: Dictionary) -> void:
 	reset_state()
+	limits.restore(state.get("limits", {}) as Dictionary if typeof(state.get("limits", {})) == TYPE_DICTIONARY else {})
 	var saved_workplaces: Variant = state.get("workplaces", [])
 	if typeof(saved_workplaces) == TYPE_ARRAY:
 		for entry: Variant in saved_workplaces:
@@ -249,6 +269,8 @@ func get_stop_reason(building_id: int) -> Dictionary:
 		return {"kind": "no_worker", "items": []}
 	var missing: Array = _missing_inputs(definition, building_id)
 	if not missing.is_empty():
+		if missing.has("limit"):
+			return {"kind": "limit", "items": [definition.output_id]}
 		if missing.has("storage"):
 			return {"kind": "storage", "items": []}
 		return {"kind": "missing", "items": missing}
@@ -272,6 +294,9 @@ func _missing_inputs(definition: WorkplaceDefinition, building_id: int = -1) -> 
 	for resource_id: Variant in definition.inputs.keys():
 		if resource_manager.get_quantity(String(resource_id)) < int(definition.inputs[resource_id]):
 			missing.append(String(resource_id))
+	if missing.is_empty() and not limits.wants_more(definition.output_id, get_pending(building_id) if building_id >= 0 else 0):
+		missing.append("limit")
+		return missing
 	# No room for the goods (counting what is already waiting at the workplace): stop working
 	# until storage is freed or a new store is built, instead of piling up output.
 	if missing.is_empty() and definition.source_kind == "trees":
@@ -360,6 +385,68 @@ func auto_staff() -> int:
 					placed += 1
 					if pass_number == 0:
 						break
+	return placed
+
+
+## Moves workers off workplaces that sit at their stock limit and onto the ones whose resource is
+## wanted, most important first. Only people the balancer itself released are moved, a workplace
+## has to wait out LIMIT_GRACE before it loses anyone and keeps new staff for REASSIGN_COOLDOWN,
+## so workers do not flip back and forth.
+func rebalance(step: float) -> int:
+	if not limits.any_limited():
+		_limited_for.clear()
+		return 0
+	var moved: int = 0
+	for workplace: Dictionary in _workplaces:
+		var building_id: int = int(workplace.get("building_id", -1))
+		var workers: Array = workplace.get("workers", [])
+		var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+		if definition == null or workers.is_empty():
+			_limited_for.erase(building_id)
+			continue
+		if limits.wants_more(definition.output_id, get_pending(building_id)):
+			_limited_for.erase(building_id)
+			continue
+		var waited: float = float(_limited_for.get(building_id, 0.0)) + step
+		_limited_for[building_id] = waited
+		if waited < LIMIT_GRACE or _clock - float(_staffed_at.get(building_id, -REASSIGN_COOLDOWN)) < REASSIGN_COOLDOWN:
+			continue
+		# Leave one person at the workplace so it restarts the moment stock is used.
+		for index: int in range(workers.size() - 1, 0, -1):
+			var worker_id: int = int(workers[index])
+			if unassign(worker_id):
+				_parked.append(worker_id)
+				moved += 1
+	return moved + _restaff_parked()
+
+
+func _restaff_parked() -> int:
+	var placed: int = 0
+	var candidates: Array[Dictionary] = []
+	for workplace: Dictionary in _workplaces:
+		var building_id: int = int(workplace.get("building_id", -1))
+		var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
+		if definition == null or free_slots(building_id) <= 0 or not limits.wants_more(definition.output_id, get_pending(building_id)):
+			continue
+		candidates.append({"building": building_id, "priority": limits.priority_of(definition.output_id), "profession": definition.profession_id})
+	candidates.sort_custom(func(first: Dictionary, second: Dictionary) -> bool: return int(first["priority"]) > int(second["priority"]))
+	var remaining: Array[int] = []
+	for worker_id: int in _parked:
+		var data: VillagerData = population_manager.get_villager_data(worker_id)
+		if data == null or get_assignment(worker_id) >= 0:
+			continue
+		var done: bool = false
+		for candidate: Dictionary in candidates:
+			if free_slots(int(candidate["building"])) <= 0:
+				continue
+			if bool(assign(int(candidate["building"]), worker_id).get("ok", false)):
+				_staffed_at[int(candidate["building"])] = _clock
+				placed += 1
+				done = true
+				break
+		if not done:
+			remaining.append(worker_id)
+	_parked = remaining
 	return placed
 
 
@@ -477,6 +564,11 @@ func unassign(villager_id: int) -> bool:
 func on_simulation_tick(delta: float, start_day_progress: float, seconds_per_day: float) -> void:
 	if resource_manager == null or population_manager == null or definitions.is_empty():
 		return
+	_clock += delta
+	_rebalance_clock += delta
+	if _rebalance_clock >= REBALANCE_INTERVAL:
+		rebalance(_rebalance_clock)
+		_rebalance_clock = 0.0
 	for workplace: Dictionary in _workplaces:
 		var workers: Array = workplace.get("workers", [])
 		if workers.is_empty():

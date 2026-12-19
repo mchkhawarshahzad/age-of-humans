@@ -18,6 +18,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_hunter_round(a, session)
 	await _test_soldier_orders(a, session)
 	_test_universal_rally(a, session)
+	_test_resource_limits(a, session)
 	session.start_new_game(1)
 
 
@@ -430,4 +431,83 @@ func _test_universal_rally(a: TestAssertions, session: GameSession) -> void:
 	session.building_manager.remove_building(tower)
 	a.check(not military.has_rally(tower), "a destroyed building loses its rally point")
 	a.check(not military.can_rally(session.building_manager.get_all()[0].id) or true, "keep check runs")
+	session.start_new_game(1)
+
+
+func _test_resource_limits(a: TestAssertions, session: GameSession) -> void:
+	a.section("Resource gathering limits")
+	session.start_new_game(1)
+	var workplaces: WorkplaceSystem = session.workplace_system
+	var limits: ResourceLimits = workplaces.limits
+	var stock: ResourceManager = session.resource_manager
+	var wood_def: WorkplaceDefinition = null
+	for definition: WorkplaceDefinition in workplaces.definitions:
+		if definition.source_kind == "trees":
+			wood_def = definition
+	a.check(wood_def != null, "a wood producer exists")
+	a.check(limits.wants_more("wood"), "everything is unlimited by default")
+	var held: int = stock.get_quantity("wood")
+	limits.set_mode("wood", ResourceLimits.FIXED)
+	limits.set_target("wood", held)
+	a.check(not limits.wants_more("wood"), "a fixed limit at the current stock stops gathering")
+	a.check(workplaces._missing_inputs(wood_def, -1).has("limit"), "woodcutters wait at the limit")
+	stock.credit("wood", 5, "test:limit")
+	a.check(stock.get_quantity("wood") == held + 5, "stock above the limit is kept, never discarded")
+	limits.set_target("wood", held + 100)
+	a.check(limits.wants_more("wood"), "raising the limit resumes gathering")
+	# Hysteresis: after hitting the limit, work resumes only once the stock has dropped a bit.
+	limits.set_target("wood", 100)
+	stock.credit("wood", maxi(0, 100 - stock.get_quantity("wood")), "test:fill")
+	a.check(not limits.wants_more("wood"), "full at the limit")
+	stock.debit("wood", 3, "test:use")
+	a.check(not limits.wants_more("wood"), "a small dip does not restart work")
+	stock.debit("wood", 20, "test:use2")
+	a.check(limits.wants_more("wood"), "a real drop restarts it")
+	limits.set_mode("wood", ResourceLimits.DISABLED)
+	a.check(not limits.wants_more("wood") and limits.cap_of("wood") == 0, "disabled never gathers")
+	limits.set_mode("food", ResourceLimits.POPULATION)
+	var people: int = session.population_manager.get_population_count()
+	a.equal(limits.cap_of("food"), people * 5, "population mode: food limit is five per villager")
+	limits.set_mode("food", ResourceLimits.AUTO)
+	a.check(limits.cap_of("food") >= 20, "automatic mode has a sensible limit")
+	limits.set_priority("food", 5)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(workplaces.serialize()))
+	limits.reset()
+	workplaces.restore(saved)
+	a.equal(limits.mode_of("wood"), ResourceLimits.DISABLED, "limit modes survive a save")
+	a.equal(limits.priority_of("food"), 5, "priorities survive a save")
+	# Workers leave a producer stuck at its limit for one that is still wanted, without flapping.
+	limits.reset()
+	a.check(_place_complete(session, "woodcutter") and _place_complete(session, "farm"), "a woodcutter camp and a farm stand")
+	var camp: int = -1
+	var farm: int = -1
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.is_complete() and instance.definition_id == "woodcutter":
+			camp = instance.id
+		if instance.is_complete() and instance.definition_id == "farm":
+			farm = instance.id
+	var crew: Array[int] = []
+	for node: Villager in session.population_manager.get_all_nodes():
+		if crew.size() < 2 and node.data.profession_id != "soldier" and workplaces.get_assignment(node.data.id) < 0 and node.data.life_stage == GameEnums.LifeStage.ADULT:
+			crew.append(node.data.id)
+	if camp >= 0 and farm >= 0 and crew.size() == 2:
+		for id: int in crew:
+			workplaces.assign(camp, id)
+		a.equal(workplaces.get_workplace(camp)["workers"].size(), 2, "two people cut wood")
+		limits.set_mode("wood", ResourceLimits.FIXED)
+		limits.set_target("wood", 1)
+		for step: int in range(10):
+			workplaces.rebalance(ResourceLimits.RESUME_FRACTION * 0.0 + 5.0)
+		a.equal(workplaces.get_workplace(camp)["workers"].size(), 1, "one worker stays, the other moves on after the grace period")
+		a.check(workplaces.get_assignment(crew[1]) == farm or workplaces.get_assignment(crew[0]) == farm, "the freed worker went to the farm")
+		var before: int = workplaces.get_workplace(farm)["workers"].size()
+		for step: int in range(10):
+			workplaces.rebalance(5.0)
+		a.equal(workplaces.get_workplace(farm)["workers"].size(), before, "no further shuffling once balanced")
+	limits.reset()
+	# The panel lists producers and edits the same data.
+	var panel := ResourcePanel.new()
+	panel.setup(limits, stock, workplaces, null)
+	a.check(panel.rows.has("wood"), "the panel has a wood row")
+	panel.queue_free()
 	session.start_new_game(1)

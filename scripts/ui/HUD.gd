@@ -47,6 +47,7 @@ var trade_panel: PanelContainer = null
 var trade_list: VBoxContainer = null
 var trade_source: TradeSystem = null
 var research_panel: PanelContainer = null
+var resource_panel: ResourcePanel = null
 var tech_button: Button = null
 var research_source: ResearchSystem = null
 var sfx_source: SfxPlayer = null
@@ -450,7 +451,7 @@ func _build_ui() -> void:
 		bell_style.set_corner_radius_all(14)
 		bell_button.add_theme_stylebox_override(state, bell_style)
 	side_column.add_child(bell_button)
-	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["mood", "heart", "Mood of your people"]]:
+	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["resources", "cat_industry", "Resource limits"], ["mood", "heart", "Mood of your people"]]:
 		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 28)
 		side_button.name = "Side_" + String(entry[0])
 		for state: String in ["normal", "hover", "pressed"]:
@@ -465,6 +466,7 @@ func _build_ui() -> void:
 		side_column.add_child(side_button)
 	side_buttons["research"].pressed.connect(func() -> void: EventBus.command_toggle_research.emit())
 	side_buttons["trade"].pressed.connect(func() -> void: EventBus.command_toggle_trade.emit())
+	side_buttons["resources"].pressed.connect(Callable(self, "_toggle_resources"))
 	side_buttons["mood"].toggled.connect(func(on: bool) -> void:
 		popularity_button.button_pressed = on)
 
@@ -1807,6 +1809,22 @@ func _toggle_research() -> void:
 	_refresh_research()
 
 
+func _toggle_resources() -> void:
+	if workplace_system == null:
+		return
+	if resource_panel == null:
+		resource_panel = ResourcePanel.new()
+		resource_panel.setup(workplace_system.limits, resource_manager, workplace_system, localization)
+		resource_panel.close_requested.connect(Callable(self, "_toggle_resources"))
+		root.add_child(resource_panel)
+		resource_panel.visible = false
+		EventBus.resource_inventory_changed.connect(func(_snapshot: Variant) -> void:
+			if resource_panel.visible:
+				resource_panel.refresh())
+	resource_panel.visible = not resource_panel.visible
+	resource_panel.refresh()
+
+
 func _refresh_research() -> void:
 	if research_panel == null or not research_panel.visible or research_source == null:
 		return
@@ -3060,7 +3078,7 @@ func _update_workplace_panel() -> void:
 	if not waiting.is_empty():
 		var names: PackedStringArray = PackedStringArray()
 		for needed: Variant in waiting:
-			names.append(localization.translate("hud.workplace.storage_full", "storage space") if String(needed) == "storage" else (localization.translate("hud.workplace.no_game", "game nearby") if String(needed) == "game" else (localization.translate("hud.workplace.no_deposit", "ore or rock left to dig") if String(needed) == "deposit" else _localized_resource(String(needed)))))
+			names.append(localization.translate("hud.workplace.limit_reached", "room under the gathering limit") if String(needed) == "limit" else localization.translate("hud.workplace.storage_full", "storage space") if String(needed) == "storage" else (localization.translate("hud.workplace.no_game", "game nearby") if String(needed) == "game" else (localization.translate("hud.workplace.no_deposit", "ore or rock left to dig") if String(needed) == "deposit" else _localized_resource(String(needed)))))
 		workplace_info_label.text += "\n" + localization.translate("hud.workplace.waiting", "Waiting for: {items}").replace("{items}", ", ".join(names))
 	var shift_status: String = (
 		localization.translate("hud.workplace.on_shift", "On shift")
