@@ -49,6 +49,8 @@ var trade_source: TradeSystem = null
 var research_panel: PanelContainer = null
 var resource_panel: ResourcePanel = null
 var area_panel: WorkAreaPanel = null
+var banner_panel: BannerPanel = null
+var banner_system: BannerSystem = null
 var work_area_system: WorkAreaSystem = null
 var tech_button: Button = null
 var research_source: ResearchSystem = null
@@ -454,7 +456,7 @@ func _build_ui() -> void:
 		bell_style.set_corner_radius_all(14)
 		bell_button.add_theme_stylebox_override(state, bell_style)
 	side_column.add_child(bell_button)
-	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["resources", "cat_industry", "Resource limits"], ["areas", "cat_farms", "Work areas"], ["mood", "heart", "Mood of your people"]]:
+	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["resources", "cat_industry", "Resource limits"], ["areas", "cat_farms", "Work areas"], ["banners", "rally", "Banners and flags"], ["mood", "heart", "Mood of your people"]]:
 		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 28)
 		side_button.name = "Side_" + String(entry[0])
 		for state: String in ["normal", "hover", "pressed"]:
@@ -471,6 +473,7 @@ func _build_ui() -> void:
 	side_buttons["trade"].pressed.connect(func() -> void: EventBus.command_toggle_trade.emit())
 	side_buttons["resources"].pressed.connect(Callable(self, "_toggle_resources"))
 	side_buttons["areas"].pressed.connect(Callable(self, "_toggle_areas"))
+	side_buttons["banners"].pressed.connect(Callable(self, "_toggle_banners"))
 	side_buttons["mood"].toggled.connect(func(on: bool) -> void:
 		popularity_button.button_pressed = on)
 
@@ -1915,6 +1918,24 @@ func _toggle_areas() -> void:
 	area_panel.visible = not area_panel.visible
 	work_area_system.show_overlay = area_panel.visible
 	area_panel.refresh()
+
+
+func _toggle_banners() -> void:
+	if banner_system == null:
+		return
+	if banner_panel == null:
+		banner_panel = BannerPanel.new()
+		banner_panel.setup(banner_system, localization)
+		banner_panel.close_requested.connect(Callable(self, "_toggle_banners"))
+		root.add_child(banner_panel)
+		banner_panel.visible = false
+	banner_panel.visible = not banner_panel.visible
+	banner_panel.refresh()
+
+
+func refresh_banners() -> void:
+	if banner_panel != null:
+		banner_panel.refresh()
 
 
 func refresh_work_areas() -> void:

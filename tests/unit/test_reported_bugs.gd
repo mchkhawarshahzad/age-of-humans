@@ -21,6 +21,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_resource_limits(a, session)
 	await _test_work_areas(a, session)
 	_test_age_upgrades(a, session)
+	_test_banners(a, session)
 	session.start_new_game(1)
 
 
@@ -601,4 +602,52 @@ func _test_age_upgrades(a: TestAssertions, session: GameSession) -> void:
 	a.equal(bm.age_tier_of("market"), 0, "buildings with no upgrade path stay as they are")
 	a.equal(bm.apply_age_upgrades(2), 0, "nothing changes when the age does not")
 	session.age_system.index = 0
+	session.start_new_game(1)
+
+
+func _test_banners(a: TestAssertions, session: GameSession) -> void:
+	a.section("Banners and flags")
+	session.start_new_game(1)
+	var banners: BannerSystem = session.banner_system
+	a.check(_place_complete(session, "house"), "a house stands")
+	var house: BuildingInstance = null
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "house":
+			house = instance
+	var near: Vector2 = banners.centre_of_socket(house.id) + Vector2(session.grid.cell_size * 2.2, 0)
+	var design: Dictionary = BannerSystem.default_design()
+	design["shape"] = "pennant"
+	design["pattern"] = "stripes"
+	design["emblem"] = "crown"
+	design["pole"] = "gold"
+	design["size"] = "large"
+	var attached: int = banners.place(near, design, 1.0)
+	a.equal(int(banners.get_banner(attached)["socket"]), house.id, "a banner placed beside a building is fixed to it")
+	var free_id: int = banners.place(Vector2(session.grid.cell_size * 3, session.grid.cell_size * 3), BannerSystem.default_design())
+	a.equal(int(banners.get_banner(free_id)["socket"]), -1, "a banner far from buildings stands on its own pole")
+	banners.redesign(free_id, {"shape": "nonsense", "pattern": "cross", "primary": 99})
+	a.equal(String(banners.get_banner(free_id)["design"]["shape"]), "flag", "bad design values fall back to defaults")
+	a.equal(int(banners.get_banner(free_id)["design"]["primary"]), BannerSystem.PALETTE.size() - 1, "colour indices are clamped")
+	# Every shape, pattern and emblem builds a waving model.
+	for shape: String in BannerSystem.SHAPES:
+		for pattern: String in BannerSystem.PATTERNS:
+			var test_design: Dictionary = BannerSystem.default_design()
+			test_design["shape"] = shape
+			test_design["pattern"] = pattern
+			test_design["emblem"] = BannerSystem.EMBLEMS[(shape.length() + pattern.length()) % BannerSystem.EMBLEMS.size()]
+			var model: Node3D = BannerModel.build(test_design, Color("#3f6fb5"))
+			a.check(model.find_children("Flag", "MeshInstance3D", true, false).size() >= 1, "%s/%s banner has cloth" % [shape, pattern])
+			model.free()
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(banners.serialize()))
+	banners.reset()
+	banners.restore(saved)
+	a.equal(banners.banners.size(), 2, "banners survive a save")
+	a.equal(String(banners.get_banner(attached)["design"]["emblem"]), "crown", "with their designs")
+	session.building_manager.remove_building(house.id)
+	a.check(banners.get_banner(attached).is_empty() and not banners.get_banner(free_id).is_empty(), "a banner on a building is destroyed with it; free banners stay")
+	a.check(session.serialize().has("banners"), "banners are part of the game save")
+	var panel := BannerPanel.new()
+	panel.setup(banners, null)
+	a.check(panel.find_child("Pick_pattern", true, false) != null, "the designer panel builds")
+	panel.queue_free()
 	session.start_new_game(1)

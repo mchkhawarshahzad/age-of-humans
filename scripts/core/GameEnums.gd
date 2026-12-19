@@ -23,6 +23,7 @@ enum Tool {
 	PATROL = 5,
 	ATTACK_MOVE = 6,
 	AREA = 7,
+	BANNER = 8,
 }
 
 enum Activity {

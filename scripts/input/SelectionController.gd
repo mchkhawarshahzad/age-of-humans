@@ -54,7 +54,7 @@ var military_system: MilitarySystem = null
 func set_tool(new_tool: int) -> void:
 	if tool == GameEnums.Tool.PATROL and new_tool != GameEnums.Tool.PATROL:
 		patrol_points.clear()
-	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.AREA)
+	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.BANNER)
 	if tool == GameEnums.Tool.PATROL:
 		patrol_points.clear()
 		EventBus.notify("Patrol: click each waypoint, then right-click to start (Esc cancels).", GameEnums.NotificationKind.INFO)
@@ -192,7 +192,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		if placement_manager.is_active():
 			placement_manager.cancel()
 			set_tool(GameEnums.Tool.SELECT)
-		elif tool == GameEnums.Tool.AREA:
+		elif tool == GameEnums.Tool.AREA or tool == GameEnums.Tool.BANNER:
 			set_tool(GameEnums.Tool.SELECT)
 		elif tool == GameEnums.Tool.PATROL:
 			if not patrol_points.is_empty() and not selected_villagers.is_empty():
@@ -255,6 +255,9 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 		return
 	if tool == GameEnums.Tool.MOVE and not selected_villagers.is_empty():
 		population_manager.command_move(selected_villagers.duplicate(), world_position)
+		return
+	if tool == GameEnums.Tool.BANNER:
+		EventBus.command_banner_click.emit(world_position)
 		return
 	if tool == GameEnums.Tool.AREA:
 		EventBus.command_area_click.emit(world_position)

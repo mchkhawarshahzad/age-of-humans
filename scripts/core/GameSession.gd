@@ -22,6 +22,9 @@ var woodcutting_system: WoodcuttingSystem = null
 var hauling_system: HaulingSystem = null
 var workplace_system: WorkplaceSystem = null
 var work_area_system: WorkAreaSystem = null
+var banner_system: BannerSystem = null
+var banner_design: Dictionary = BannerSystem.default_design()
+var banner_rotation: float = 0.0
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var area_kind: String = ""  ## kind placed by the next area-tool click
@@ -310,6 +313,18 @@ func _build_systems() -> void:
 		area_kind = ""
 		selection_controller.set_tool(GameEnums.Tool.AREA)
 		EventBus.notify("Click the map to move the area.", GameEnums.NotificationKind.INFO))
+	banner_system = BannerSystem.new()
+	banner_system.name = "BannerSystem"
+	add_child(banner_system)
+	banner_system.setup(building_manager, grid)
+	EventBus.command_banner_click.connect(func(at: Variant) -> void:
+		banner_system.place(at as Vector2, banner_design, banner_rotation)
+		hud.refresh_banners())
+	EventBus.command_banner_place.connect(func(design: Variant) -> void:
+		banner_design = BannerSystem.sanitize(design as Dictionary)
+		view3d.banner_design_preview = banner_design
+		selection_controller.set_tool(GameEnums.Tool.BANNER)
+		EventBus.notify("Click to plant the banner; click beside a building to fix it to that building. R turns it, right-click stops.", GameEnums.NotificationKind.INFO))
 	workplace_system.hauling = hauling_system
 	hauling_system.workplace_system = workplace_system
 	construction_manager.workplace_system = workplace_system
@@ -657,6 +672,8 @@ func _connect_signals() -> void:
 	selection_controller.ship_system = ship_system
 	view3d.selection_controller = selection_controller
 	view3d.work_area_system = work_area_system
+	view3d.banner_system = banner_system
+	hud.banner_system = banner_system
 	hud.work_area_system = work_area_system
 	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
@@ -766,6 +783,7 @@ func start_new_game(seed_value: int) -> bool:
 	_report_progress(0.82, "Preparing the economy…")
 	workplace_system.reset_state()
 	work_area_system.reset()
+	banner_system.reset()
 	growth_system.reset()
 	family_system.reset()
 	ship_system.reset()
@@ -1889,6 +1907,10 @@ func _on_wall_toggled(enabled: bool) -> void:
 
 
 func _on_rotate_building() -> void:
+	if selection_controller.tool == GameEnums.Tool.BANNER:
+		banner_rotation = fposmod(banner_rotation + PI * 0.25, TAU)
+		view3d.banner_preview_rotation = banner_rotation
+		return
 	placement_manager.rotate()
 
 
@@ -1911,6 +1933,7 @@ func serialize() -> Dictionary:
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
 		"work_areas": work_area_system.serialize(),
+		"banners": banner_system.serialize(),
 		"military": military_system.serialize(),
 		"garrison": garrison_system.serialize(),
 		"posts": post_system.serialize(),
@@ -1981,6 +2004,11 @@ func restore_state(state: Dictionary) -> bool:
 		work_area_system.restore(area_state)
 	else:
 		work_area_system.reset()
+	var banner_state: Variant = state.get("banners", {})
+	if typeof(banner_state) == TYPE_DICTIONARY:
+		banner_system.restore(banner_state)
+	else:
+		banner_system.reset()
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)

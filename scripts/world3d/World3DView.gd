@@ -1289,6 +1289,7 @@ func _process(delta: float) -> void:
 	_update_markers(delta)
 	_update_route_overlay()
 	_update_area_rings()
+	_sync_banners()
 	_update_shoppers(delta)
 	_sync_people(delta)
 	_sync_enemies(delta)
@@ -1621,6 +1622,88 @@ func _update_area_rings() -> void:
 			_area_mesh.surface_set_color(colour)
 			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
 	_area_mesh.surface_end()
+
+
+## Player banners follow BannerSystem: rebuilt when the system changes or the civilisation colour
+## does; banners on a building ride on its roof (re-placed every second so upgrades keep them on top).
+var banner_system: BannerSystem = null
+var banner_design_preview: Dictionary = {}
+var banner_preview_rotation: float = 0.0
+var _banner_root: Node3D = null
+var _banner_nodes: Dictionary = {}
+var _banner_version: int = -1
+var _banner_colour: int = -1
+var _banner_clock: float = 0.0
+var _banner_ghost: Node3D = null
+var _banner_ghost_key: String = ""
+
+
+func _civ_colour() -> Color:
+	return Color(String(Models3D.PLAYER_COLORS[clampi(player_color, 0, Models3D.PLAYER_COLORS.size() - 1)]["color"]))
+
+
+func _sync_banners() -> void:
+	if banner_system == null:
+		return
+	if _banner_root == null:
+		_banner_root = Node3D.new()
+		_banner_root.name = "Banners"
+		add_child(_banner_root)
+	_banner_clock += get_process_delta_time()
+	var rebuild: bool = _banner_version != banner_system.version or _banner_colour != player_color
+	if rebuild:
+		_banner_version = banner_system.version
+		_banner_colour = player_color
+		for node: Variant in _banner_nodes.values():
+			(node as Node3D).queue_free()
+		_banner_nodes.clear()
+		for banner: Dictionary in banner_system.banners:
+			var node: Node3D = BannerModel.build(banner["design"] as Dictionary, _civ_colour())
+			_banner_root.add_child(node)
+			_banner_nodes[int(banner["id"])] = node
+	if rebuild or _banner_clock >= 1.0:
+		_banner_clock = 0.0
+		for banner: Dictionary in banner_system.banners:
+			var node: Node3D = _banner_nodes.get(int(banner["id"]), null) as Node3D
+			if node == null:
+				continue
+			var at: Vector2 = banner["pos"]
+			var lift: float = 0.0
+			var socket: int = int(banner["socket"])
+			if socket >= 0 and _building_nodes.has(socket):
+				lift = _model_top((_building_nodes[socket] as Dictionary)["model"] as Node3D) * 0.98
+			node.position = Vector3(at.x * S, ground_y(at.x * S, at.y * S) + lift, at.y * S)
+			node.rotation.y = float(banner["rot"])
+	_update_banner_ghost()
+
+
+func _update_banner_ghost() -> void:
+	var placing: bool = selection_controller != null and selection_controller.tool == GameEnums.Tool.BANNER
+	if not placing:
+		if _banner_ghost != null:
+			_banner_ghost.visible = false
+		return
+	var key: String = "%s:%d" % [str(banner_design_preview), player_color]
+	if _banner_ghost == null or key != _banner_ghost_key:
+		if _banner_ghost != null:
+			_banner_ghost.queue_free()
+		_banner_ghost = BannerModel.build(banner_design_preview if not banner_design_preview.is_empty() else BannerSystem.default_design(), _civ_colour())
+		_banner_ghost_key = key
+		add_child(_banner_ghost)
+	var viewport: Viewport = get_viewport()
+	if viewport == null or viewport.gui_get_hovered_control() != null:
+		_banner_ghost.visible = false
+		return
+	var aim: Vector2 = ground_point(viewport.get_mouse_position())
+	var socket: int = banner_system.socket_near(aim)
+	var lift: float = 0.0
+	if socket >= 0:
+		aim = banner_system.centre_of_socket(socket)
+		if _building_nodes.has(socket):
+			lift = _model_top((_building_nodes[socket] as Dictionary)["model"] as Node3D) * 0.98
+	_banner_ghost.visible = true
+	_banner_ghost.position = Vector3(aim.x * S, ground_y(aim.x * S, aim.y * S) + lift, aim.y * S)
+	_banner_ghost.rotation.y = banner_preview_rotation
 
 
 func _route_segment(from: Vector2, to: Vector2, colour: Color) -> void:
