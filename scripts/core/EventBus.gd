@@ -96,6 +96,12 @@ signal command_rotate_building
 signal command_rotate_camera(direction)
 signal command_cancel
 signal command_stop
+signal command_set_stance(stance)
+signal command_set_formation(kind)
+signal command_patrol(ids, points)
+signal command_attack_move(ids, destination)
+signal command_garrison_selected
+signal command_ungarrison_selected
 signal command_smart(world_position)
 
 

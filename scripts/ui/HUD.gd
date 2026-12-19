@@ -188,6 +188,9 @@ var settlement_rank: SettlementRank = null
 var _rate_history: Array[Dictionary] = []
 var _build_costs: Dictionary = {}
 var _selected_villagers: Array = []
+var military_panel: VBoxContainer = null
+var stance_buttons: Array[Button] = []
+var formation_selector: OptionButton = null
 var _selected_villager_ids: Dictionary = {}
 var _selection_refresh_pending: bool = false
 var _selected_building_id: int = -1
@@ -555,6 +558,7 @@ func _build_ui() -> void:
 	stop_button.pressed.connect(Callable(self, "_on_stop_command"))
 	command_buttons["stop"] = stop_button
 	info_column.add_child(stop_button)
+	_build_military_panel(theme, info_column)
 
 	# Building choice: category tabs over a wrapping strip of icon tiles.
 	var build_area := VBoxContainer.new()
@@ -2169,6 +2173,7 @@ func _update_selection_panel() -> void:
 	var stop_command: Button = command_buttons.get("stop", null) as Button
 	if stop_command != null:
 		stop_command.visible = not _selected_villagers.is_empty()
+	_refresh_military_panel()
 	# Empty rows would otherwise leave a tall gap above the command panel.
 	for key: Variant in left_labels.keys():
 		var row: Label = left_labels[key] as Label
@@ -3271,13 +3276,95 @@ func _on_menu_toggled(open: bool) -> void:
 		menu_panel.visible = open
 
 
+## Soldier commands: Movement/Attack (attack-move, patrol, stop), Stance, Formation, Garrison.
+func _build_military_panel(theme: Theme, parent: Control) -> void:
+	military_panel = VBoxContainer.new()
+	military_panel.name = "MilitaryCommands"
+	military_panel.visible = false
+	military_panel.add_theme_constant_override("separation", 2)
+	parent.add_child(military_panel)
+	var orders := HFlowContainer.new()
+	orders.add_theme_constant_override("h_separation", 3)
+	orders.add_theme_constant_override("v_separation", 3)
+	military_panel.add_child(orders)
+	var entries: Array = [
+		["attack_move", "hud.mil.attack_move", "Attack-move", "Advance to a point, fighting anything met on the way.", GameEnums.Tool.ATTACK_MOVE],
+		["patrol", "hud.mil.patrol", "Patrol", "Click waypoints, right-click to start. Soldiers walk the route forever and engage per stance.", GameEnums.Tool.PATROL],
+	]
+	for entry: Array in entries:
+		var button := _make_button("", theme, true)
+		_bind_localized(button, String(entry[1]), String(entry[2]))
+		button.name = "Military_" + String(entry[0])
+		button.tooltip_text = localization.translate(String(entry[1]) + ".tip", String(entry[3]))
+		var tool_id: int = int(entry[4])
+		button.toggled.connect(func(on: bool) -> void:
+			EventBus.command_tool_selected.emit(tool_id if on else GameEnums.Tool.SELECT))
+		command_buttons[String(entry[0])] = button
+		orders.add_child(button)
+	for entry: Array in [["garrison", "hud.mil.garrison", "Garrison", "Send the selected soldiers into the nearest tower, gate or keep with room."], ["ungarrison", "hud.mil.ungarrison", "Ungarrison", "Bring garrisoned soldiers out (to their rally point if one is set)."]]:
+		var button := _make_button("", theme, false)
+		_bind_localized(button, String(entry[1]), String(entry[2]))
+		button.name = "Military_" + String(entry[0])
+		button.tooltip_text = localization.translate(String(entry[1]) + ".tip", String(entry[3]))
+		var signal_name: String = "command_" + String(entry[0]) + "_selected"
+		button.pressed.connect(func() -> void: EventBus.get(signal_name).emit())
+		orders.add_child(button)
+	var stances := HFlowContainer.new()
+	stances.name = "Stances"
+	stances.add_theme_constant_override("h_separation", 3)
+	stances.add_theme_constant_override("v_separation", 3)
+	military_panel.add_child(stances)
+	for index: int in range(SoldierOrders.NAMES.size()):
+		var button := _make_button("", theme, true)
+		_bind_localized(button, "hud.mil.stance.%d" % index, SoldierOrders.NAMES[index])
+		button.name = "Stance_%d" % index
+		button.tooltip_text = localization.translate("hud.mil.stance.%d.tip" % index, SoldierOrders.HINTS[index])
+		var stance: int = index
+		button.pressed.connect(func() -> void: EventBus.command_set_stance.emit(stance))
+		stance_buttons.append(button)
+		stances.add_child(button)
+	formation_selector = OptionButton.new()
+	formation_selector.name = "FormationSelector"
+	formation_selector.theme = theme
+	formation_selector.focus_mode = Control.FOCUS_NONE
+	for index: int in range(Formation.NAMES.size()):
+		formation_selector.add_item(localization.translate("hud.mil.formation.%d" % index, Formation.NAMES[index]), index)
+	formation_selector.tooltip_text = localization.translate("hud.mil.formation.tip", "Marching formation for group orders (C cycles).")
+	formation_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_formation.emit(index))
+	military_panel.add_child(formation_selector)
+
+
+## Shows the soldier commands when soldiers are selected and highlights the shared stance.
+func _refresh_military_panel() -> void:
+	if military_panel == null:
+		return
+	var soldiers: Array = []
+	if military_system != null:
+		for id: Variant in _selected_villagers:
+			if military_system.is_soldier(int(id)):
+				soldiers.append(int(id))
+	military_panel.visible = not soldiers.is_empty()
+	if soldiers.is_empty():
+		return
+	var shared: int = military_system.stance_of(int(soldiers[0]))
+	for id: Variant in soldiers:
+		if military_system.stance_of(int(id)) != shared:
+			shared = -1
+			break
+	for index: int in range(stance_buttons.size()):
+		(stance_buttons[index] as Button).set_pressed_no_signal(index == shared)
+	if population_manager != null:
+		formation_selector.select(clampi(population_manager.formation, 0, formation_selector.item_count - 1))
+
+
 func _on_stop_command() -> void:
 	EventBus.command_stop.emit()
 
 
 func _on_tool_changed(tool_id: int) -> void:
 	var tool_commands: Dictionary = {
-		"move": GameEnums.Tool.MOVE, "gather": GameEnums.Tool.GATHER, "build": GameEnums.Tool.BUILD
+		"move": GameEnums.Tool.MOVE, "gather": GameEnums.Tool.GATHER, "build": GameEnums.Tool.BUILD,
+		"patrol": GameEnums.Tool.PATROL, "attack_move": GameEnums.Tool.ATTACK_MOVE
 	}
 	for command_id: Variant in tool_commands.keys():
 		var command_button: Button = command_buttons.get(command_id, null) as Button

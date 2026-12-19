@@ -9,7 +9,35 @@ const LINE: int = 1
 const COLUMN: int = 2
 const WEDGE: int = 3
 const BOX: int = 4
-const NAMES: Array[String] = ["Loose", "Line", "Column", "Wedge", "Hollow square"]
+const ROWS_2: int = 5
+const ROWS_3: int = 6
+const ROWS_4: int = 7
+const DOUBLE_COLUMN: int = 8
+const RECTANGLE: int = 9
+const DEFENSIVE: int = 10
+const SCATTERED: int = 11
+const CIRCLE: int = 12
+const NAMES: Array[String] = [
+	"Loose", "Single row", "Column", "Wedge", "Square",
+	"Double row", "Three rows", "Four rows", "Double column", "Rectangle",
+	"Defensive", "Scattered", "Circle",
+]
+## What each formation is for (shown in tooltips).
+const HINTS: Array[String] = [
+	"Loose: a relaxed block, the default.",
+	"Single row: everyone abreast; the widest front.",
+	"Column: two abreast, for narrow roads.",
+	"Wedge: a spearhead that punches into a line.",
+	"Square: a hollow square, strong on every side.",
+	"Double row: two ranks, archers behind spears.",
+	"Three rows: deep ranks with a wide front.",
+	"Four rows: very deep ranks.",
+	"Double column: four abreast, a compromise for roads.",
+	"Rectangle: a solid block facing forward.",
+	"Defensive: a tight double ring around the middle.",
+	"Scattered: spread out against arrows and siege.",
+	"Circle: all round defence.",
+]
 
 
 static func next(kind: int) -> int:
@@ -31,10 +59,40 @@ static func offsets(kind: int, count: int, facing: Vector2, spacing: float) -> A
 static func _local(kind: int, count: int, spacing: float) -> Array[Vector2]:
 	var points: Array[Vector2] = []
 	match kind:
-		LINE:
-			var per_rank: int = maxi(1, mini(count, 10))
+		LINE, ROWS_2, ROWS_3, ROWS_4:
+			var ranks: int = {LINE: 1, ROWS_2: 2, ROWS_3: 3, ROWS_4: 4}[kind]
+			var per_rank: int = maxi(1, int(ceil(float(count) / float(ranks))))
+			if kind == LINE:
+				per_rank = maxi(1, mini(count, 24))
 			for i: int in range(count):
 				points.append(Vector2((float(i % per_rank) - float(per_rank - 1) * 0.5) * spacing, float(i / per_rank) * spacing))
+		DOUBLE_COLUMN:
+			for i: int in range(count):
+				points.append(Vector2((float(i % 4) - 1.5) * spacing, float(i / 4) * spacing))
+		RECTANGLE:
+			var wide: int = maxi(1, int(ceil(sqrt(float(count) * 2.0))))
+			for i: int in range(count):
+				points.append(Vector2((float(i % wide) - float(wide - 1) * 0.5) * spacing, float(i / wide) * spacing))
+		DEFENSIVE:
+			# an outer ring and, once there are enough units, an inner one
+			var outer: int = count if count <= 8 else int(ceil(float(count) * 0.6))
+			for i: int in range(count):
+				var in_outer: bool = i < outer
+				var ring_count: int = outer if in_outer else count - outer
+				var index: int = i if in_outer else i - outer
+				var radius: float = maxf(spacing * 0.8, float(ring_count) * spacing / TAU) * (1.0 if in_outer else 0.55)
+				var angle: float = TAU * float(index) / float(maxi(1, ring_count))
+				points.append(Vector2(cos(angle), sin(angle)) * radius)
+		SCATTERED:
+			for i: int in range(count):
+				var angle: float = float(i) * 2.399963
+				var radius: float = spacing * 1.9 * sqrt(float(i) + 0.5)
+				points.append(Vector2(cos(angle), sin(angle)) * radius)
+		CIRCLE:
+			var r: float = maxf(spacing, float(count) * spacing / TAU)
+			for i: int in range(count):
+				var a: float = TAU * float(i) / float(maxi(1, count))
+				points.append(Vector2(cos(a), sin(a)) * r)
 		COLUMN:
 			var width: int = 2
 			for i: int in range(count):

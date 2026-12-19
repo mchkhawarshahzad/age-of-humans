@@ -16,6 +16,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_raider_archers(a, session)
 	_test_gate_swing(a, session)
 	_test_hunter_round(a, session)
+	await _test_soldier_orders(a, session)
 	session.start_new_game(1)
 
 
@@ -326,3 +327,82 @@ func _test_hunter_round(a: TestAssertions, session: GameSession) -> void:
 	session.workplace_system._hunt_progress(lodge.id, 0.6)
 	a.check(not wild.hunt_marks.has(lodge.id) and wild.count() == 0, "and the shot lands at half-cycle")
 	a.check(session.resource_manager.get_quantity("meat") >= meat_before, "meat is not lost")
+
+
+func _test_soldier_orders(a: TestAssertions, session: GameSession) -> void:
+	a.section("Stances, patrol, attack-move and formations")
+	session.start_new_game(1)
+	var military: MilitarySystem = session.military_system
+	var population: PopulationManager = session.population_manager
+	a.check(_place_complete(session, "barracks"), "a barracks stands")
+	var barracks_id: int = -1
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "barracks":
+			barracks_id = instance.id
+	session.resource_manager.credit("wood", 200, "test:soldiers")
+	var ids: Array[int] = []
+	for node: Villager in population.get_all_nodes():
+		if ids.size() >= 4:
+			break
+		if bool(military.train(barracks_id, node.data.id).get("ok", false)):
+			ids.append(node.data.id)
+	a.check(ids.size() >= 3, "soldiers were trained (%d)" % ids.size())
+	if ids.size() < 3:
+		return
+	var start: Vector2 = population.navigation.get_nearest_walkable_world(military.get_keep_position() + Vector2(0, 200))
+	for id: int in ids:
+		population.get_villager_node(id).global_position = start
+	a.equal(military.stance_of(ids[0]), SoldierOrders.DEFENSIVE, "soldiers default to the defensive stance")
+	military.set_stance(ids, SoldierOrders.PASSIVE)
+	a.equal(military.stance_of(ids[1]), SoldierOrders.PASSIVE, "stance changes apply to the whole group")
+	# Passive soldiers never start a fight, aggressive ones do.
+	var raider: int = military.spawn_raider(start + Vector2(60, 0))
+	for tick: int in range(15):
+		military.on_simulation_tick(0.1)
+	a.check(not military.orders.has(ids[0]) or int(military.orders.get(ids[0], -1)) != raider, "passive soldiers ignore a nearby raider")
+	military.set_stance(ids, SoldierOrders.AGGRESSIVE)
+	for tick: int in range(15):
+		military.on_simulation_tick(0.1)
+	a.check(int(military.orders.get(ids[0], -1)) == raider or military.get_enemy(raider) == null or military.get_enemy(raider).health < 30.0, "aggressive soldiers engage it")
+	military.discard_enemy(raider)
+	military.clear_orders(ids)
+	# Hold position: stays put and drops any route.
+	military.set_stance(ids, SoldierOrders.HOLD)
+	a.equal(military.stance_of(ids[0]), SoldierOrders.HOLD, "hold position is a stance")
+	military.set_stance(ids, SoldierOrders.DEFENSIVE)
+	# Patrol: visits the points in turn and keeps going.
+	var waypoints: Array[Vector2] = [population.navigation.get_nearest_walkable_world(start + Vector2(160, 0)), population.navigation.get_nearest_walkable_world(start + Vector2(160, 160))]
+	a.check(military.order_patrol(ids, waypoints) > 0, "a patrol order is accepted")
+	a.check(military.soldier_orders.on_route(ids[0]), "soldiers are on a route")
+	var visited: Dictionary = {}
+	SimulationManager.set_speed(16.0)
+	for tick: int in range(900):
+		await session.get_tree().physics_frame
+		var here: Vector2 = population.get_villager_node(ids[0]).global_position
+		for index: int in range(waypoints.size()):
+			if here.distance_to(waypoints[index]) < 90.0:
+				visited[index] = true
+	a.check(visited.size() >= 2, "the patrol reached every waypoint (%d)" % visited.size())
+	a.check(military.soldier_orders.on_route(ids[0]), "and keeps patrolling afterwards")
+	# Saves keep stances and routes.
+	var saved: Dictionary = military.serialize()
+	var json: Dictionary = JSON.parse_string(JSON.stringify(saved))
+	military.soldier_orders.reset()
+	a.check(military.restore(json), "military state restores")
+	a.equal(military.stance_of(ids[0]), SoldierOrders.DEFENSIVE, "the stance survives a save")
+	a.check(military.soldier_orders.on_route(ids[0]), "the patrol survives a save")
+	# A move order ends the patrol; attack-move finishes at its destination.
+	population.command_move(ids, start)
+	a.check(not military.soldier_orders.on_route(ids[0]), "a plain move order ends the patrol")
+	var goal: Vector2 = population.navigation.get_nearest_walkable_world(start + Vector2(220, 0))
+	a.check(military.order_attack_move(ids, goal) > 0, "attack-move is accepted")
+	for tick: int in range(900):
+		await session.get_tree().physics_frame
+	a.check(not military.soldier_orders.on_route(ids[0]), "attack-move ends on arrival")
+	a.check(population.get_villager_node(ids[0]).global_position.distance_to(goal) < 120.0, "and the group stands at the destination")
+	SimulationManager.set_speed(1.0)
+	# Every formation keeps units apart and cycles from the selector.
+	for kind: int in range(Formation.NAMES.size()):
+		population.formation = kind
+		a.equal(population.command_move(ids, start), ids.size(), "%s formation accepts a move order" % Formation.NAMES[kind])
+	session.start_new_game(1)

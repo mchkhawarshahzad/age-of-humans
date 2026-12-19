@@ -160,6 +160,18 @@ var _soldier_cooldowns: Dictionary = {}
 var _villager_cooldowns: Dictionary = {}
 var _enemy_cooldowns: Dictionary = {}
 var _chase_destinations: Dictionary = {}
+## Stances, posts, patrols and attack-moves of the player's soldiers.
+var soldier_orders := SoldierOrders.new()
+var _engaged: Dictionary = {}
+var _internal_move: bool = false
+var _route_clock: float = 0.0
+var _return_clock: float = 0.0
+## How far from its post a soldier chases, by stance.
+const LEASH_DEFENSIVE: float = 260.0
+const LEASH_AGGRESSIVE: float = 560.0
+const ROUTE_ARRIVE: float = 64.0
+const ROUTE_INTERVAL: float = 0.8
+const POST_RETURN_DISTANCE: float = 48.0
 var _camera_rotation: float = 0.0
 
 
@@ -179,6 +191,8 @@ func setup(
 	id_generator = ids
 	units_layer = layer
 	grid = world_grid
+	if not EventBus.destination_marked.is_connected(_on_destination_marked):
+		EventBus.destination_marked.connect(_on_destination_marked)
 
 
 # --- Soldiers --------------------------------------------------------------
@@ -337,6 +351,7 @@ func order_attack(villager_ids: Array, enemy_id: int) -> int:
 			continue
 		orders[villager_id] = enemy_id
 		_chase_destinations.erase(villager_id)
+		soldier_orders.leave_routes([villager_id])
 		ordered += 1
 	if ordered > 0:
 		EventBus.destination_marked.emit(get_enemy(enemy_id).position, "attack", {"ids": villager_ids.duplicate(), "enemy": enemy_id})
@@ -547,6 +562,8 @@ func clear() -> void:
 	_chase_destinations.clear()
 	_resume_orders.clear()
 	_detours.clear()
+	soldier_orders.reset()
+	_engaged.clear()
 
 
 # --- Combat ----------------------------------------------------------------
@@ -556,6 +573,7 @@ func on_simulation_tick(step: float) -> void:
 	if population_manager == null or step <= 0.0:
 		return
 	_tick_soldiers(step)
+	_tick_routes(step)
 	_tick_villager_defence(step)
 	_tick_enemies(step)
 	_check_close_alert()
@@ -682,6 +700,7 @@ func damage_villager(villager_id: int, amount: float) -> void:
 func die_naturally(villager_id: int) -> void:
 	if not population_manager.has_villager(villager_id):
 		return
+	soldier_orders.forget(villager_id)
 	orders.erase(villager_id)
 	archers.erase(villager_id)
 	_soldier_cooldowns.erase(villager_id)
@@ -694,6 +713,7 @@ func die_naturally(villager_id: int) -> void:
 func kill_villager(villager_id: int) -> void:
 	if not population_manager.has_villager(villager_id):
 		return
+	soldier_orders.forget(villager_id)
 	orders.erase(villager_id)
 	archers.erase(villager_id)
 	_soldier_cooldowns.erase(villager_id)
@@ -709,6 +729,11 @@ func kill_villager(villager_id: int) -> void:
 
 
 func _tick_soldiers(step: float) -> void:
+	_engaged.clear()
+	_return_clock += step
+	var may_return: bool = _return_clock >= 1.0
+	if may_return:
+		_return_clock = 0.0
 	for villager_id: int in get_soldier_ids():
 		var data: VillagerData = population_manager.get_villager_data(villager_id)
 		var node: Villager = population_manager.get_villager_node(villager_id)
@@ -721,20 +746,47 @@ func _tick_soldiers(step: float) -> void:
 		var engage: float = ARCHER_ENGAGE_RANGE if archer else SOLDIER_ENGAGE_RANGE
 		var cooldown: float = maxf(0.0, float(_soldier_cooldowns.get(villager_id, 0.0)) - step)
 		_soldier_cooldowns[villager_id] = cooldown
+		var stance: int = soldier_orders.stance_of(villager_id)
+		var on_route: bool = soldier_orders.on_route(villager_id)
+		if not soldier_orders.anchors.has(villager_id) and data.activity == GameEnums.Activity.IDLE:
+			soldier_orders.anchors[villager_id] = node.global_position
+		var post: Vector2 = soldier_orders.anchors.get(villager_id, node.global_position) as Vector2
 		var target_id: int = int(orders.get(villager_id, -1))
 		if target_id >= 0 and not enemies.has(target_id):
 			orders.erase(villager_id)
 			target_id = -1
+		var chosen_by_player: bool = target_id >= 0
 		if target_id < 0:
-			# Idle soldiers defend themselves against anything close by.
-			if data.activity != GameEnums.Activity.IDLE:
+			# Anything in reach is fought according to the stance; a unit on a patrol or an
+			# attack-move also reacts while it is walking.
+			var walking_route: bool = on_route and data.activity == GameEnums.Activity.MOVING
+			if data.activity != GameEnums.Activity.IDLE and not walking_route:
 				continue
-			target_id = _nearest_enemy(node.global_position, engage)
+			if stance == SoldierOrders.PASSIVE:
+				continue
+			var sight: float = engage
+			if stance == SoldierOrders.AGGRESSIVE:
+				sight = engage * 1.6
+			elif stance == SoldierOrders.STAND_GROUND or stance == SoldierOrders.HOLD:
+				sight = reach
+			target_id = _nearest_enemy(node.global_position, sight)
 			if target_id < 0:
+				if may_return and not on_route and data.activity == GameEnums.Activity.IDLE \
+						and (stance == SoldierOrders.AGGRESSIVE or stance == SoldierOrders.DEFENSIVE) \
+						and node.global_position.distance_to(post) > POST_RETURN_DISTANCE:
+					_issue_move([villager_id], post)
 				continue
+			if not on_route and (stance == SoldierOrders.DEFENSIVE or stance == SoldierOrders.AGGRESSIVE):
+				var leash: float = LEASH_AGGRESSIVE if stance == SoldierOrders.AGGRESSIVE else LEASH_DEFENSIVE
+				var first: Raider = get_enemy(target_id)
+				if first != null and first.position.distance_to(post) > leash:
+					if may_return and data.activity == GameEnums.Activity.IDLE and node.global_position.distance_to(post) > POST_RETURN_DISTANCE:
+						_issue_move([villager_id], post)
+					continue
 		var raider: Raider = get_enemy(target_id)
 		if raider == null:
 			continue
+		_engaged[villager_id] = true
 		var distance: float = node.global_position.distance_to(raider.position)
 		if raider.kind == "fort":
 			reach += FORT_REACH_BONUS  # the fortress is big: fight at its walls
@@ -749,6 +801,8 @@ func _tick_soldiers(step: float) -> void:
 				_chase_destinations.erase(villager_id)
 				continue
 		if distance > reach:
+			if not chosen_by_player and (stance == SoldierOrders.STAND_GROUND or stance == SoldierOrders.HOLD):
+				continue  # holds the line: only what comes within reach is hit
 			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
 			if (
 				data.activity != GameEnums.Activity.MOVING
@@ -756,7 +810,7 @@ func _tick_soldiers(step: float) -> void:
 				or last.distance_to(raider.position) > CHASE_REPATH_DISTANCE
 			):
 				_chase_destinations[villager_id] = raider.position
-				population_manager.command_move([villager_id], raider.position)
+				_issue_move([villager_id], raider.position)
 			continue
 		if data.activity == GameEnums.Activity.MOVING:
 			population_manager.cancel_tasks([villager_id])
@@ -772,6 +826,158 @@ func _tick_soldiers(step: float) -> void:
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
 				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id), villager_id)
+
+
+## A move the soldiers decided on themselves (chasing, returning to post, following a route):
+## it must not be mistaken for a player order that moves their post.
+func _issue_move(ids: Array, destination: Vector2) -> void:
+	_internal_move = true
+	population_manager.command_move(ids, destination)
+	_internal_move = false
+
+
+## The player moved soldiers: the destination becomes their post and their routes end.
+func _on_destination_marked(world_position: Vector2, kind: String, info: Dictionary) -> void:
+	if _internal_move or kind != "move":
+		return
+	var ids: Array = info.get("ids", []) as Array
+	var soldiers: Array = []
+	for value: Variant in ids:
+		if is_soldier(int(value)):
+			soldiers.append(int(value))
+	if soldiers.is_empty():
+		return
+	soldier_orders.leave_routes(soldiers)
+	for id: Variant in soldiers:
+		orders.erase(int(id))
+		soldier_orders.anchors[int(id)] = world_position
+
+
+# --- stances, patrols, attack-moves -------------------------------------------------
+
+
+func set_stance(ids: Array, stance: int) -> void:
+	var soldiers: Array = _soldiers_in(ids)
+	soldier_orders.set_stance(soldiers, stance)
+	if stance == SoldierOrders.HOLD:
+		# Hold position: plant the feet where they stand and give up any route.
+		soldier_orders.leave_routes(soldiers)
+		population_manager.cancel_tasks(soldiers)
+		for id: Variant in soldiers:
+			var node: Villager = population_manager.get_villager_node(int(id))
+			if node != null:
+				soldier_orders.anchors[int(id)] = node.global_position
+			orders.erase(int(id))
+
+
+## Patrol between waypoints; the first point is where the patrol starts (units walk there first).
+func order_patrol(ids: Array, points: Array[Vector2]) -> int:
+	var soldiers: Array = _soldiers_in(ids)
+	if soldiers.is_empty() or points.is_empty():
+		return 0
+	var route: Array[Vector2] = points.duplicate()
+	if route.size() == 1:
+		route.push_front(_centre_of(soldiers))
+	for id: Variant in soldiers:
+		orders.erase(int(id))
+	var group: int = soldier_orders.start_route(SoldierOrders.PATROL, soldiers, route)
+	_issue_move(soldiers, route[0])
+	EventBus.destination_marked.emit(route[0], "patrol", {"ids": soldiers})
+	return group
+
+
+## Walk to a point, fighting whatever is met on the way, and stop there.
+func order_attack_move(ids: Array, destination: Vector2) -> int:
+	var soldiers: Array = _soldiers_in(ids)
+	if soldiers.is_empty():
+		return 0
+	for id: Variant in soldiers:
+		orders.erase(int(id))
+	var group: int = soldier_orders.start_route(SoldierOrders.ATTACK_MOVE, soldiers, [destination] as Array[Vector2])
+	_issue_move(soldiers, destination)
+	EventBus.destination_marked.emit(destination, "attack_move", {"ids": soldiers})
+	return group
+
+
+func centre_of_ids(ids: Array) -> Vector2:
+	return _centre_of(ids)
+
+
+func stance_of(villager_id: int) -> int:
+	return soldier_orders.stance_of(villager_id)
+
+
+func cancel_routes(ids: Array) -> void:
+	soldier_orders.leave_routes(_soldiers_in(ids))
+
+
+func _soldiers_in(ids: Array) -> Array:
+	var soldiers: Array = []
+	for value: Variant in ids:
+		if is_soldier(int(value)):
+			soldiers.append(int(value))
+	return soldiers
+
+
+func _centre_of(ids: Array) -> Vector2:
+	var total := Vector2.ZERO
+	var count: int = 0
+	for value: Variant in ids:
+		var node: Villager = population_manager.get_villager_node(int(value))
+		if node != null:
+			total += node.global_position
+			count += 1
+	return total / float(maxi(1, count))
+
+
+## Drives patrols and attack-moves: a group advances when most of it has arrived, units that
+## finished a fight walk on, and nobody is dragged away from a fight.
+func _tick_routes(step: float) -> void:
+	_route_clock += step
+	if _route_clock < ROUTE_INTERVAL:
+		return
+	_route_clock = 0.0
+	for group: Variant in soldier_orders.routes.keys():
+		var route: Dictionary = soldier_orders.routes[group]
+		var alive: Array = []
+		for value: Variant in route["ids"] as Array:
+			if is_soldier(int(value)) and population_manager.get_villager_node(int(value)) != null:
+				alive.append(int(value))
+		if alive.is_empty():
+			soldier_orders.leave_routes(route["ids"] as Array)
+			continue
+		route["ids"] = alive
+		var points: Array = route["points"] as Array
+		var target: Vector2 = points[int(route["index"])] as Vector2
+		var arrived: int = 0
+		for id: Variant in alive:
+			if population_manager.get_villager_node(int(id)).global_position.distance_to(target) <= ROUTE_ARRIVE * maxf(1.0, sqrt(float(alive.size())) * 0.6):
+				arrived += 1
+		if arrived * 10 >= alive.size() * 6:
+			if String(route["kind"]) == SoldierOrders.ATTACK_MOVE:
+				for id: Variant in alive:
+					soldier_orders.anchors[int(id)] = target
+				soldier_orders.leave_routes(alive)
+				continue
+			route["index"] = (int(route["index"]) + 1) % points.size()
+			target = points[int(route["index"])] as Vector2
+			_issue_move(_free_of_combat(alive), target)
+		else:
+			var idle: Array = []
+			for id: Variant in alive:
+				var data: VillagerData = population_manager.get_villager_data(int(id))
+				if data != null and data.activity == GameEnums.Activity.IDLE and not _engaged.has(int(id)) and not orders.has(int(id)):
+					idle.append(int(id))
+			if not idle.is_empty():
+				_issue_move(idle, target)
+
+
+func _free_of_combat(ids: Array) -> Array:
+	var free: Array = []
+	for id: Variant in ids:
+		if not _engaged.has(int(id)):
+			free.append(int(id))
+	return free
 
 
 ## Damage multiplier from technologies (1.0 without research).
@@ -1460,7 +1666,7 @@ func serialize() -> Dictionary:
 	var kills: Dictionary = {}
 	for soldier_id: Variant in soldier_kills.keys():
 		kills[str(soldier_id)] = int(soldier_kills[soldier_id])
-	return {"enemies": saved, "archers": archer_ids, "rally": rally, "kills": kills}
+	return {"enemies": saved, "archers": archer_ids, "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation}
 
 
 func restore(state: Dictionary) -> bool:
@@ -1471,6 +1677,9 @@ func restore(state: Dictionary) -> bool:
 			var pair: Variant = (saved_rally as Dictionary)[key]
 			if typeof(pair) == TYPE_ARRAY and (pair as Array).size() == 2:
 				rally_points[int(key)] = Vector2(float(pair[0]), float(pair[1]))
+	population_manager.formation = clampi(int(state.get("formation", population_manager.formation)), 0, Formation.NAMES.size() - 1)
+	if typeof(state.get("soldier_orders", null)) == TYPE_DICTIONARY:
+		soldier_orders.restore(state["soldier_orders"] as Dictionary)
 	var saved_kills: Variant = state.get("kills", {})
 	if typeof(saved_kills) == TYPE_DICTIONARY:
 		for key: Variant in (saved_kills as Dictionary).keys():

@@ -47,8 +47,18 @@ func setup(
 	EventBus.command_cancel.connect(func() -> void: rally_building_id = -1)
 
 
+var patrol_points: Array[Vector2] = []
+
+
 func set_tool(new_tool: int) -> void:
-	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.DEMOLISH)
+	if tool == GameEnums.Tool.PATROL and new_tool != GameEnums.Tool.PATROL:
+		patrol_points.clear()
+	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.ATTACK_MOVE)
+	if tool == GameEnums.Tool.PATROL:
+		patrol_points.clear()
+		EventBus.notify("Patrol: click each waypoint, then right-click to start (Esc cancels).", GameEnums.NotificationKind.INFO)
+	elif tool == GameEnums.Tool.ATTACK_MOVE:
+		EventBus.notify("Attack-move: click where the soldiers should advance, fighting on the way.", GameEnums.NotificationKind.INFO)
 	if tool == GameEnums.Tool.DEMOLISH:
 		EventBus.notify("Demolish tool: click a building or drag over several to remove them (right-click or Esc to stop).", GameEnums.NotificationKind.INFO)
 	if tool != GameEnums.Tool.BUILD:
@@ -181,6 +191,12 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		if placement_manager.is_active():
 			placement_manager.cancel()
 			set_tool(GameEnums.Tool.SELECT)
+		elif tool == GameEnums.Tool.PATROL:
+			if not patrol_points.is_empty() and not selected_villagers.is_empty():
+				EventBus.command_patrol.emit(selected_villagers.duplicate(), patrol_points.duplicate())
+			set_tool(GameEnums.Tool.SELECT)
+		elif tool == GameEnums.Tool.ATTACK_MOVE:
+			set_tool(GameEnums.Tool.SELECT)
 		elif tool == GameEnums.Tool.DEMOLISH:
 			# The demolish tool (and its cursor) stays until a right-click.
 			set_tool(GameEnums.Tool.SELECT)
@@ -233,6 +249,14 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 		return
 	if tool == GameEnums.Tool.MOVE and not selected_villagers.is_empty():
 		population_manager.command_move(selected_villagers.duplicate(), world_position)
+		return
+	if tool == GameEnums.Tool.PATROL and not selected_villagers.is_empty():
+		patrol_points.append(world_position)
+		EventBus.destination_marked.emit(world_position, "patrol_point", {})
+		return
+	if tool == GameEnums.Tool.ATTACK_MOVE and not selected_villagers.is_empty():
+		EventBus.command_attack_move.emit(selected_villagers.duplicate(), world_position)
+		set_tool(GameEnums.Tool.SELECT)
 		return
 	if tool == GameEnums.Tool.GATHER and not selected_villagers.is_empty():
 		population_manager.command_gather(selected_villagers.duplicate(), cell)

@@ -1266,6 +1266,7 @@ func _process(delta: float) -> void:
 	_update_hover()
 	_update_people_lod(delta)
 	_update_markers(delta)
+	_update_route_overlay()
 	_update_shoppers(delta)
 	_sync_people(delta)
 	_sync_enemies(delta)
@@ -1466,6 +1467,100 @@ func _marker_wanted(entry: Dictionary) -> bool:
 
 
 ## Rings pulse over the destination until everyone sent there has arrived (at most a minute), then fade.
+## Patrol routes of the selected soldiers, the waypoints being laid, and a ghost of the formation
+## at the cursor while a move / attack-move / patrol order is being aimed.
+var selection_controller: SelectionController = null
+var _route_mesh: ImmediateMesh = null
+var _route_node: MeshInstance3D = null
+var _route_ghosts: MultiMeshInstance3D = null
+const ROUTE_GHOSTS_MAX: int = 40
+
+
+func _update_route_overlay() -> void:
+	if selection_controller == null or military_system == null or population_manager == null:
+		return
+	if _route_node == null:
+		_route_mesh = ImmediateMesh.new()
+		_route_node = MeshInstance3D.new()
+		_route_node.mesh = _route_mesh
+		_route_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.vertex_color_use_as_albedo = true
+		material.no_depth_test = true
+		_route_node.material_override = material
+		add_child(_route_node)
+		var ghost := MultiMesh.new()
+		ghost.transform_format = MultiMesh.TRANSFORM_3D
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.28
+		disc.bottom_radius = 0.28
+		disc.height = 0.05
+		ghost.mesh = disc
+		ghost.instance_count = ROUTE_GHOSTS_MAX
+		ghost.visible_instance_count = 0
+		_route_ghosts = MultiMeshInstance3D.new()
+		_route_ghosts.multimesh = ghost
+		_route_ghosts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ghost_material := StandardMaterial3D.new()
+		ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ghost_material.albedo_color = Color(0.5, 0.9, 0.45, 0.55)
+		ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_route_ghosts.material_override = ghost_material
+		add_child(_route_ghosts)
+	_route_mesh.clear_surfaces()
+	var drawn: Dictionary = {}
+	var selected: Array[int] = selection_controller.get_selected_villager_ids()
+	var surface_open: bool = false
+	for id: int in selected:
+		var group: int = int(military_system.soldier_orders.route_of.get(id, 0))
+		if group == 0 or drawn.has(group):
+			continue
+		drawn[group] = true
+		var route: Dictionary = military_system.soldier_orders.routes.get(group, {})
+		var points: Array = route.get("points", [])
+		if points.size() < 1:
+			continue
+		if not surface_open:
+			_route_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+			surface_open = true
+		var colour: Color = Color("#6fd0ff") if String(route.get("kind", "")) == SoldierOrders.PATROL else Color("#ff9a3c")
+		var loop: bool = String(route.get("kind", "")) == SoldierOrders.PATROL and points.size() > 2
+		for index: int in range(points.size() - (0 if loop else 1)):
+			_route_segment(points[index] as Vector2, points[(index + 1) % points.size()] as Vector2, colour)
+	var pending: Array[Vector2] = selection_controller.patrol_points
+	if not pending.is_empty():
+		if not surface_open:
+			_route_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+			surface_open = true
+		for index: int in range(pending.size() - 1):
+			_route_segment(pending[index], pending[index + 1], Color("#9be36f"))
+	if surface_open:
+		_route_mesh.surface_end()
+	var multi: MultiMesh = _route_ghosts.multimesh
+	multi.visible_instance_count = 0
+	var tool: int = selection_controller.tool
+	if tool != GameEnums.Tool.MOVE and tool != GameEnums.Tool.ATTACK_MOVE and tool != GameEnums.Tool.PATROL:
+		return
+	var viewport: Viewport = get_viewport()
+	if selected.is_empty() or viewport == null or viewport.gui_get_hovered_control() != null:
+		return
+	var aim: Vector2 = ground_point(viewport.get_mouse_position())
+	var centre: Vector2 = military_system.centre_of_ids(selected)
+	var places: Array[Vector2] = Formation.offsets(population_manager.formation, mini(selected.size(), ROUTE_GHOSTS_MAX), aim - centre, population_manager.world_manager.grid.cell_size * 0.8)
+	multi.visible_instance_count = places.size()
+	for index: int in range(places.size()):
+		var spot: Vector2 = aim + places[index]
+		multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(spot.x * S, ground_y(spot.x * S, spot.y * S) + 0.12, spot.y * S)))
+
+
+func _route_segment(from: Vector2, to: Vector2, colour: Color) -> void:
+	_route_mesh.surface_set_color(colour)
+	_route_mesh.surface_add_vertex(Vector3(from.x * S, ground_y(from.x * S, from.y * S) + 0.2, from.y * S))
+	_route_mesh.surface_set_color(colour)
+	_route_mesh.surface_add_vertex(Vector3(to.x * S, ground_y(to.x * S, to.y * S) + 0.2, to.y * S))
+
+
 func _update_markers(delta: float) -> void:
 	for entry: Dictionary in _markers.duplicate():
 		entry["t"] = float(entry["t"]) + delta

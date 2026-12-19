@@ -496,6 +496,18 @@ func _connect_signals() -> void:
 	EventBus.command_rotate_camera.connect(_on_rotate_camera)
 	EventBus.command_cancel.connect(_on_cancel)
 	EventBus.command_stop.connect(_on_stop)
+	EventBus.command_set_stance.connect(_on_set_stance)
+	EventBus.command_set_formation.connect(_on_set_formation)
+	EventBus.command_patrol.connect(func(ids: Array, points: Array) -> void:
+		var route: Array[Vector2] = []
+		for point: Variant in points:
+			route.append(point as Vector2)
+		if military_system.order_patrol(ids, route) > 0:
+			EventBus.notify("Patrol started (%d waypoints). Soldiers engage per their stance." % route.size(), GameEnums.NotificationKind.INFO))
+	EventBus.command_attack_move.connect(func(ids: Array, destination: Vector2) -> void:
+		military_system.order_attack_move(ids, destination))
+	EventBus.command_garrison_selected.connect(_on_garrison_selected)
+	EventBus.command_ungarrison_selected.connect(_on_ungarrison_selected)
 	EventBus.command_smart.connect(_on_smart_command)
 	EventBus.command_spawn_raiders.connect(_on_spawn_raiders)
 	military_system.enemies_spotted.connect(_on_enemies_spotted)
@@ -624,6 +636,7 @@ func _connect_signals() -> void:
 	population_manager.ferry_hook = Callable(ship_system, "try_ferry")
 	ship_system.projectiles = projectile_system
 	selection_controller.ship_system = ship_system
+	view3d.selection_controller = selection_controller
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
 		var picked: Vector2i = ship_system.selected
 		var result: Dictionary = ship_system.order_move(picked.x, picked.y, world_position)
@@ -856,6 +869,43 @@ func _on_cancel() -> void:
 	hud.set_active_building("")
 	selection_controller.set_tool(GameEnums.Tool.SELECT)
 	population_manager.cancel_tasks(selection_controller.get_selected_villager_ids())
+
+
+func _on_set_stance(stance: int) -> void:
+	military_system.set_stance(selection_controller.get_selected_villager_ids(), stance)
+	EventBus.notify("Stance: %s." % SoldierOrders.NAMES[clampi(stance, 0, SoldierOrders.NAMES.size() - 1)], GameEnums.NotificationKind.INFO)
+	hud.refresh()
+
+
+func _on_set_formation(kind: int) -> void:
+	population_manager.formation = clampi(kind, 0, Formation.NAMES.size() - 1)
+	EventBus.notify("Formation: %s." % Formation.NAMES[population_manager.formation], GameEnums.NotificationKind.INFO)
+	hud.refresh()
+
+
+func _on_garrison_selected() -> void:
+	var ids: Array[int] = selection_controller.get_selected_villager_ids()
+	if ids.is_empty():
+		return
+	var centre: Vector2 = military_system.centre_of_ids(ids)
+	var building_id: int = garrison_system.nearest_shelter(centre)
+	if building_id < 0 or garrison_system.send_to(ids, building_id) <= 0:
+		EventBus.notify("No building with room to garrison in.", GameEnums.NotificationKind.WARNING)
+
+
+func _on_ungarrison_selected() -> void:
+	var released: int = 0
+	var building_id: int = selection_controller.get_selected_building_id()
+	if building_id >= 0:
+		released = garrison_system.release(building_id)
+	else:
+		for id: int in selection_controller.get_selected_villager_ids():
+			var inside: int = garrison_system.building_of(id)
+			if inside >= 0:
+				released += garrison_system.release(inside)
+				break
+	if released == 0:
+		EventBus.notify("Nobody to ungarrison.", GameEnums.NotificationKind.INFO)
 
 
 func _on_stop() -> void:

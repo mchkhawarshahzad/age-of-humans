@@ -20,6 +20,8 @@ enum Tool {
 	GATHER = 2,
 	BUILD = 3,
 	DEMOLISH = 4,
+	PATROL = 5,
+	ATTACK_MOVE = 6,
 }
 
 enum Activity {
