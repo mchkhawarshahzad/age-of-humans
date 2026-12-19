@@ -30,6 +30,7 @@ func setup(buildings: BuildingManager, population: PopulationManager, research_s
 	resource_manager = resources
 	building_manager.age_lookup = Callable(self, "current")
 	research.age_check = Callable(self, "current")
+	building_manager.tech_lookup = Callable(research, "is_done")
 
 
 func reset() -> void:

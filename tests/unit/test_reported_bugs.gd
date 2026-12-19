@@ -122,7 +122,7 @@ func _test_tiles_and_panels(a: TestAssertions, session: GameSession) -> void:
 			missing.append(String(id))
 		var name_label: Label = null
 		for child: Node in button.get_children():
-			if child is Label:
+			if child is Label and child.name != "NewBadge":
 				name_label = child as Label
 		a.check(name_label == null or not name_label.visible, "%s tile shows no name" % id)
 		a.check(not (button.get_node("Costs") as Control).visible, "%s tile shows no cost row" % id)
@@ -189,7 +189,7 @@ func _test_decorations(a: TestAssertions, session: GameSession) -> void:
 	var definitions: Array[String] = ["maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", "burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon"]
 	for id: String in definitions:
 		a.check(session.building_manager.get_definition(id) != null, "%s is defined" % id)
-		a.check(BuildCategories.tab_for(session.building_manager.get_definition(id).category) == BuildCategories.OTHER, "%s sits in the Other tab" % id)
+		a.check(BuildCategories.tab_of(session.building_manager.get_definition(id)) in [BuildCategories.DECORATIVE, BuildCategories.CULTURE], "%s sits in a decorative or cultural tab" % id)
 		a.check(session.hud.build_buttons.has(id), "%s has a build tile" % id)
 	session.start_new_game(1)
 

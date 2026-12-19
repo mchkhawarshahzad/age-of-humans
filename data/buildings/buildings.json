@@ -8,6 +8,7 @@
     "attack_cooldown": 1.5,
     "display_name": "Small Keep",
     "category": "civic",
+    "panel_category": "infrastructure",
     "footprint": [
       3,
       3
@@ -37,6 +38,7 @@
     "id": "house",
     "display_name": "Small House",
     "category": "housing",
+    "panel_category": "residential",
     "footprint": [
       2,
       2
@@ -59,6 +61,7 @@
     "id": "woodcutter",
     "display_name": "Woodcutter Camp",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -81,6 +84,7 @@
     "id": "storage",
     "display_name": "Storehouse",
     "category": "storage",
+    "panel_category": "storage",
     "footprint": [
       2,
       2
@@ -107,6 +111,7 @@
     "id": "farm",
     "display_name": "Wheat Farm",
     "category": "agriculture",
+    "panel_category": "food",
     "footprint": [
       3,
       3
@@ -129,6 +134,7 @@
     "id": "quarry",
     "display_name": "Stone Quarry",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -153,6 +159,7 @@
     "id": "iron_mine",
     "display_name": "Iron Mine",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -177,6 +184,7 @@
     "id": "bakery",
     "display_name": "Bakery",
     "category": "production",
+    "panel_category": "food",
     "footprint": [
       2,
       2
@@ -199,6 +207,7 @@
     "id": "smithy",
     "display_name": "Blacksmith",
     "category": "production",
+    "panel_category": "infrastructure",
     "footprint": [
       2,
       2
@@ -221,6 +230,7 @@
     "id": "market",
     "display_name": "Market Stall",
     "category": "commerce",
+    "panel_category": "infrastructure",
     "footprint": [
       3,
       2
@@ -243,6 +253,7 @@
     "id": "wall",
     "display_name": "Wall Segment",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       1,
       1
@@ -266,6 +277,7 @@
     "id": "mill",
     "display_name": "Flour Mill",
     "category": "production",
+    "panel_category": "food",
     "footprint": [
       2,
       2
@@ -288,6 +300,7 @@
     "id": "granary",
     "display_name": "Granary",
     "category": "storage",
+    "panel_category": "storage",
     "footprint": [
       2,
       2
@@ -315,6 +328,7 @@
     "max_health": 250.0,
     "display_name": "Barracks",
     "category": "defense",
+    "panel_category": "military",
     "footprint": [
       3,
       3
@@ -337,6 +351,7 @@
     "id": "sheep_pen",
     "display_name": "Sheep Pen",
     "category": "agriculture",
+    "panel_category": "food",
     "footprint": [
       3,
       3
@@ -359,6 +374,7 @@
     "id": "orchard",
     "display_name": "Orchard",
     "category": "agriculture",
+    "panel_category": "food",
     "footprint": [
       3,
       3
@@ -381,6 +397,7 @@
     "id": "gold_mine",
     "display_name": "Gold Mine",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -406,6 +423,7 @@
     "garrison_capacity": 5,
     "display_name": "Watch Tower",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       2,
       2
@@ -432,6 +450,7 @@
     "id": "gate",
     "display_name": "Gate",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       4,
       1
@@ -456,6 +475,7 @@
     "id": "fishing_hut",
     "display_name": "Fishing Hut",
     "category": "agriculture",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -479,6 +499,7 @@
     "id": "dock",
     "display_name": "Dock",
     "category": "commerce",
+    "panel_category": "infrastructure",
     "footprint": [
       2,
       3
@@ -502,6 +523,7 @@
     "id": "shipyard",
     "display_name": "Shipyard",
     "category": "commerce",
+    "panel_category": "infrastructure",
     "footprint": [
       3,
       3
@@ -525,6 +547,7 @@
     "id": "pasture",
     "display_name": "Cattle Pasture",
     "category": "agriculture",
+    "panel_category": "food",
     "footprint": [
       3,
       3
@@ -547,6 +570,7 @@
     "id": "hunting_lodge",
     "display_name": "Hunting Lodge",
     "category": "agriculture",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -569,6 +593,7 @@
     "id": "tavern",
     "display_name": "Tavern",
     "category": "civic",
+    "panel_category": "culture",
     "footprint": [
       2,
       2
@@ -591,6 +616,7 @@
     "id": "chapel",
     "display_name": "Chapel",
     "category": "civic",
+    "panel_category": "culture",
     "footprint": [
       2,
       2
@@ -613,6 +639,7 @@
     "id": "tech_center",
     "display_name": "Technology Center",
     "category": "civic",
+    "panel_category": "technology",
     "footprint": [
       2,
       3
@@ -642,6 +669,7 @@
     "id": "warehouse",
     "display_name": "Warehouse",
     "category": "storage",
+    "panel_category": "storage",
     "footprint": [
       3,
       2
@@ -671,6 +699,7 @@
     "id": "trading_post",
     "display_name": "Trading Post",
     "category": "commerce",
+    "panel_category": "infrastructure",
     "footprint": [
       2,
       2
@@ -694,6 +723,7 @@
     "id": "merchant_house",
     "display_name": "Merchant House",
     "category": "commerce",
+    "panel_category": "infrastructure",
     "footprint": [
       3,
       2
@@ -718,6 +748,7 @@
     "id": "archery_range",
     "display_name": "Archery Range",
     "category": "defense",
+    "panel_category": "military",
     "footprint": [
       3,
       2
@@ -742,6 +773,7 @@
     "id": "stable",
     "display_name": "Stable",
     "category": "defense",
+    "panel_category": "military",
     "footprint": [
       3,
       2
@@ -766,6 +798,7 @@
     "id": "armory",
     "display_name": "Armory",
     "category": "defense",
+    "panel_category": "military",
     "footprint": [
       2,
       2
@@ -791,6 +824,7 @@
     "id": "siege_workshop",
     "display_name": "Siege Workshop",
     "category": "defense",
+    "panel_category": "military",
     "footprint": [
       3,
       3
@@ -816,6 +850,7 @@
     "id": "guard_post",
     "display_name": "Guard Post",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       2,
       2
@@ -843,6 +878,7 @@
     "id": "platform",
     "display_name": "Defensive Platform",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       2,
       2
@@ -871,6 +907,7 @@
     "id": "moat",
     "display_name": "Moat",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       1,
       1
@@ -889,6 +926,7 @@
     "id": "maypole",
     "display_name": "Maypole",
     "category": "decoration",
+    "panel_category": "culture",
     "footprint": [
       2,
       2
@@ -911,6 +949,7 @@
     "id": "flower_bed",
     "display_name": "Flower Bed",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       1,
       1
@@ -933,6 +972,7 @@
     "id": "rose_garden",
     "display_name": "Rose Garden",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       3,
       3
@@ -955,6 +995,7 @@
     "id": "wayside_shrine",
     "display_name": "Wayside Shrine",
     "category": "decoration",
+    "panel_category": "culture",
     "footprint": [
       1,
       1
@@ -977,6 +1018,7 @@
     "id": "wooden_cross",
     "display_name": "Wooden Cross",
     "category": "decoration",
+    "panel_category": "culture",
     "footprint": [
       1,
       1
@@ -999,6 +1041,7 @@
     "id": "lily_pond",
     "display_name": "Lily Pond",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       2,
       2
@@ -1021,6 +1064,7 @@
     "id": "heraldic_banners",
     "display_name": "Heraldic Banners",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       1,
       1
@@ -1043,6 +1087,7 @@
     "id": "burning_stake",
     "display_name": "Burning Stake",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       1,
       1
@@ -1065,6 +1110,7 @@
     "id": "pillory",
     "display_name": "Pillory",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       1,
       1
@@ -1087,6 +1133,7 @@
     "id": "stocks",
     "display_name": "Stocks",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       1,
       1
@@ -1109,6 +1156,7 @@
     "id": "gallows",
     "display_name": "Gallows",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       2,
       2
@@ -1131,6 +1179,7 @@
     "id": "whipping_post",
     "display_name": "Whipping Post",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       1,
       1
@@ -1153,6 +1202,7 @@
     "id": "iron_cages",
     "display_name": "Iron Cages",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       2,
       2
@@ -1175,6 +1225,7 @@
     "id": "dungeon",
     "display_name": "Dungeon",
     "category": "decoration",
+    "panel_category": "decorative",
     "footprint": [
       3,
       3

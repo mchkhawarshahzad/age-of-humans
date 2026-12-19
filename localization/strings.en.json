@@ -323,12 +323,7 @@
     "objective.build_houses": "Build {target} Houses",
     "objective.stockpile_wood": "Stockpile {target} Wood",
     "hud.build.tab.empty": "Nothing to build here yet.",
-    "hud.build.tab.houses": "Houses",
-    "hud.build.tab.farms": "Farms",
-    "hud.build.tab.industry": "Industry",
     "hud.build.tab.military": "Military",
-    "hud.build.tab.market": "Market",
-    "hud.build.tab.other": "Other",
     "hud.summary.title": "— SETTLEMENT —",
     "hud.build.title": "Construction",
     "hud.top.rank": "Settlement",
@@ -773,6 +768,17 @@
     "hud.areas.kind.gold": "Gold",
     "hud.areas.kind.hunting": "Hunting",
     "hud.areas.kind.fishing": "Fishing",
-    "hud.areas.kind.berries": "Berries"
+    "hud.areas.kind.berries": "Berries",
+    "hud.build.tab.residential": "Residential",
+    "hud.build.tab.gathering": "Resource gathering",
+    "hud.build.tab.food": "Food production",
+    "hud.build.tab.storage": "Storage",
+    "hud.build.tab.defense": "Defense",
+    "hud.build.tab.infrastructure": "Infrastructure",
+    "hud.build.tab.technology": "Technology",
+    "hud.build.tab.decorative": "Decorative",
+    "hud.build.tab.culture": "Religious and cultural",
+    "hud.build.new": "NEW",
+    "hud.build.tech_locked": "Requires the technology: %s."
   }
 }

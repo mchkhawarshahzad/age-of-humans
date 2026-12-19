@@ -185,6 +185,7 @@ var _bp_health_row: Control = null
 var _bp_button: Button = null
 var _preview_id: String = ""
 var _hover_id: String = ""
+var _new_buildings: Dictionary = {}
 var side_buttons: Dictionary = {}
 var top_title: Control = null
 var top_rank_cell: Control = null
@@ -635,22 +636,27 @@ func _build_ui() -> void:
 	build_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	build_body.add_theme_constant_override("separation", 4)
 	build_area.add_child(build_body)
-	var tab_row := HBoxContainer.new()
+	var tab_row := GridContainer.new()
 	tab_row.name = "BuildTabs"
+	tab_row.columns = 5
 	tab_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tab_row.add_theme_constant_override("separation", 6)
+	tab_row.add_theme_constant_override("h_separation", 4)
+	tab_row.add_theme_constant_override("v_separation", 4)
 	build_body.add_child(tab_row)
 	_build_tab_row = tab_row
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(56, 90)
+		tab_button.custom_minimum_size = Vector2(56, 44)
+		tab_button.tooltip_text = localization.translate(String(tab[1]), String(tab[2]))
 		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		ThemeFactory.style_tile_button(tab_button)
-		tab_button.add_theme_font_size_override("font_size", 14)
+		tab_button.add_theme_font_size_override("font_size", 10)
 		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
-		tab_button.add_theme_constant_override("icon_max_width", 52)
+		tab_button.clip_text = true
+		tab_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tab_button.add_theme_constant_override("icon_max_width", 26)
 		tab_button.add_theme_constant_override("h_separation", 0)
 		tab_button.add_theme_constant_override("outline_size", 0)
 		tab_button.icon = CommandIcons.make(String(tab[3]))
@@ -1445,8 +1451,27 @@ func _populate_build_menu() -> void:
 		button.add_child(costs)
 		_build_costs[definition.id] = entries
 		button.pressed.connect(Callable(self, "_on_build_button").bind(definition.id))
+		var badge := Label.new()
+		badge.name = "NewBadge"
+		badge.text = localization.translate("hud.build.new", "NEW")
+		badge.visible = false
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_theme_font_size_override("font_size", 9)
+		badge.add_theme_color_override("font_color", Color("#1d140b"))
+		var badge_style := StyleBoxFlat.new()
+		badge_style.bg_color = Color("#e6c240")
+		badge_style.set_corner_radius_all(3)
+		badge.add_theme_stylebox_override("normal", badge_style)
+		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left = -26.0
+		badge.offset_top = 1.0
+		badge.offset_right = -1.0
+		button.add_child(badge)
 		button.mouse_entered.connect(func() -> void:
 			_hover_id = definition.id
+			if _new_buildings.erase(definition.id):
+				badge.visible = false
+				_refresh_build_tabs()
 			_refresh_build_preview())
 		button.mouse_exited.connect(func() -> void:
 			if _hover_id == definition.id:
@@ -1595,7 +1620,7 @@ func _refresh_build_preview() -> void:
 func _default_preview_id() -> String:
 	for id: Variant in build_buttons.keys():
 		var definition: BuildingDefinition = building_manager.get_definition(String(id))
-		if definition != null and BuildCategories.matches(active_build_tab, definition.category):
+		if definition != null and _listed_in_panel(definition) and BuildCategories.matches(active_build_tab, definition):
 			return String(id)
 	return ""
 
@@ -1619,13 +1644,20 @@ func _refresh_build_affordability() -> void:
 			var enough: bool = resource_manager.get_quantity(String(entry[0])) >= int(entry[1])
 			(entry[2] as Label).add_theme_color_override("font_color", ThemeFactory.INK if enough else Color("#e0705c"))
 		var locked: bool = age_source != null and definition.min_age > age_source.current()
-		button.modulate = Color(0.55, 0.52, 0.5) if locked else (Color.WHITE if affordable else Color(0.72, 0.68, 0.64))
+		var missing_tech: String = ""
+		if not definition.requires_tech.is_empty() and research_source != null and not research_source.is_done(definition.requires_tech):
+			missing_tech = String(research_source.get_tech(definition.requires_tech).get("name", definition.requires_tech))
+		button.modulate = Color(0.55, 0.52, 0.5) if (locked or not missing_tech.is_empty()) else (Color.WHITE if affordable else Color(0.72, 0.68, 0.64))
 		var tip: String = _building_tooltip(definition)
 		if locked:
 			tip += "\n" + localization.translate("hud.build.age_locked", "Needs the %s.") % age_source.name_of(definition.min_age)
+		elif not missing_tech.is_empty():
+			tip += "\n" + localization.translate("hud.build.tech_locked", "Requires the technology: %s.") % missing_tech
 		elif not affordable:
 			tip += "\n" + resource_manager.shortfall_text(definition.costs)
 		button.tooltip_text = tip
+		# A tile that cannot be paid for (or is locked) is greyed out and not pressable; the tooltip says why.
+		button.disabled = (locked or not missing_tech.is_empty() or not affordable) and String(id) != active_building_id
 
 
 ## Back to the six big category tiles.
@@ -1647,8 +1679,48 @@ func _sync_build_view() -> void:
 	_build_title_label.text = base
 
 
+## Only buildings of the current age (or earlier) are offered; later ones appear when the age advances.
+func _listed_in_panel(definition: BuildingDefinition) -> bool:
+	return age_source == null or definition.min_age <= age_source.current()
+
+
+## Buildings unlocked by the latest age, flagged NEW until the player looks at them.
+func _mark_new_buildings(age_index: int) -> void:
+	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
+		if definition.min_age == age_index and definition.min_age > 0:
+			_new_buildings[definition.id] = true
+
+
+func _refresh_build_tabs() -> void:
+	var first_visible: String = ""
+	for tab: Array in BuildCategories.TABS:
+		var tab_id: String = String(tab[0])
+		var available: int = 0
+		var fresh: int = 0
+		for id: Variant in build_buttons.keys():
+			var definition: BuildingDefinition = building_manager.get_definition(String(id))
+			if definition != null and _listed_in_panel(definition) and BuildCategories.matches(tab_id, definition):
+				available += 1
+				if _new_buildings.has(definition.id):
+					fresh += 1
+		var tab_button: Button = build_tab_buttons[tab_id] as Button
+		tab_button.visible = available > 0
+		tab_button.text = localization.translate(String(tab[1]), String(tab[2])) + (" *" if fresh > 0 else "")
+		if tab_button.visible and first_visible.is_empty():
+			first_visible = tab_id
+	for id: Variant in build_buttons.keys():
+		var badge: Control = (build_buttons[id] as Button).get_node_or_null("NewBadge") as Control
+		if badge != null:
+			badge.visible = _new_buildings.has(String(id))
+	if not first_visible.is_empty() and not (build_tab_buttons[active_build_tab] as Button).visible:
+		active_build_tab = first_visible
+
+
 func set_build_tab(tab_id: String, open_list: bool = true) -> void:
 	if not build_tab_buttons.has(tab_id):
+		return
+	_refresh_build_tabs()
+	if not (build_tab_buttons[tab_id] as Button).visible:
 		return
 	_hover_id = ""
 	active_build_tab = tab_id
@@ -1661,7 +1733,7 @@ func set_build_tab(tab_id: String, open_list: bool = true) -> void:
 		var button: Button = build_buttons[id] as Button
 		if definition == null or button == null:
 			continue
-		button.visible = BuildCategories.matches(tab_id, definition.category)
+		button.visible = _listed_in_panel(definition) and BuildCategories.matches(tab_id, definition)
 		if button.visible:
 			visible_count += 1
 	for key: Variant in build_tab_buttons.keys():
@@ -1781,7 +1853,10 @@ var age_source: AgeSystem = null
 
 func set_age_system(system: AgeSystem) -> void:
 	age_source = system
-	system.age_advanced.connect(func(_index: Variant) -> void:
+	system.age_advanced.connect(func(index: Variant) -> void:
+		_mark_new_buildings(int(index))
+		_refresh_build_tabs()
+		set_build_tab(active_build_tab, build_view_open)
 		_refresh_build_affordability()
 		_refresh_research())
 	EventBus.resource_inventory_changed.connect(func(_snapshot: Variant) -> void: _refresh_research())

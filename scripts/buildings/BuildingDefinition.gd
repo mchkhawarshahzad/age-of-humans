@@ -6,6 +6,8 @@ extends Resource
 @export var id: String = ""
 @export var display_name: String = ""
 @export var category: String = "civic"
+## Construction-panel category (see BuildCategories); empty falls back to a mapping of `category`.
+@export var panel_category: String = ""
 @export var footprint: Vector2i = Vector2i.ONE
 @export var costs: Dictionary = {}
 @export var construction_time: float = 0.0
@@ -31,6 +33,8 @@ extends Resource
 @export var passable: bool = false
 ## Civilization age (see AgeSystem) needed before this can be built; 0 = from the start.
 @export var min_age: int = 0
+## Technology that must be researched before this can be built (empty: none).
+@export var requires_tech: String = ""
 
 
 static func from_dictionary(data: Dictionary) -> BuildingDefinition:
@@ -38,6 +42,7 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.id = String(data.get("id", ""))
 	definition.display_name = String(data.get("display_name", definition.id))
 	definition.category = String(data.get("category", "civic"))
+	definition.panel_category = String(data.get("panel_category", ""))
 	definition.footprint = _vector2i(data.get("footprint", [1, 1]))
 	definition.construction_time = maxf(0.0, float(data.get("construction_time", 0.0)))
 	definition.required_workers = maxi(0, int(data.get("required_workers", 0)))
@@ -52,6 +57,7 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.attack_cooldown = maxf(0.1, float(data.get("attack_cooldown", 1.2)))
 	definition.passable = bool(data.get("passable", false))
 	definition.min_age = maxi(0, int(data.get("min_age", 0)))
+	definition.requires_tech = String(data.get("requires_tech", ""))
 	definition.requires_shore = bool(data.get("requires_shore", false))
 	definition.requires_deposit = String(data.get("requires_deposit", ""))
 	var raw_storage: Variant = data.get("storage", {})

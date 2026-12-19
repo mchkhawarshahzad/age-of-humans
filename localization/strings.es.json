@@ -323,12 +323,7 @@
     "objective.build_houses": "Construir {target} casas",
     "objective.stockpile_wood": "Acumular {target} de madera",
     "hud.build.tab.empty": "Aún no hay nada que construir aquí.",
-    "hud.build.tab.houses": "Casas",
-    "hud.build.tab.farms": "Granjas",
-    "hud.build.tab.industry": "Industria",
     "hud.build.tab.military": "Militar",
-    "hud.build.tab.market": "Mercado",
-    "hud.build.tab.other": "Otros",
     "hud.summary.title": "— ASENTAMIENTO —",
     "hud.build.title": "Construcción",
     "hud.top.rank": "Asentamiento",
@@ -773,6 +768,17 @@
     "hud.areas.kind.gold": "Oro",
     "hud.areas.kind.hunting": "Caza",
     "hud.areas.kind.fishing": "Pesca",
-    "hud.areas.kind.berries": "Bayas"
+    "hud.areas.kind.berries": "Bayas",
+    "hud.build.tab.residential": "Residencial",
+    "hud.build.tab.gathering": "Recolección de recursos",
+    "hud.build.tab.food": "Producción de comida",
+    "hud.build.tab.storage": "Almacenamiento",
+    "hud.build.tab.defense": "Defensa",
+    "hud.build.tab.infrastructure": "Infraestructura",
+    "hud.build.tab.technology": "Tecnología",
+    "hud.build.tab.decorative": "Decorativo",
+    "hud.build.tab.culture": "Religioso y cultural",
+    "hud.build.new": "NUEVO",
+    "hud.build.tech_locked": "Requiere la tecnología: %s."
   }
 }

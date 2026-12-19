@@ -47,29 +47,43 @@ func run(a: TestAssertions, session: GameSession) -> void:
 func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
 	a.section("Build category tabs")
 	var hud: HUD = session.hud
-	a.equal(hud.active_build_tab, BuildCategories.HOUSES, "construction list starts on Houses")
-	a.equal(BuildCategories.TABS.size(), 6, "six construction categories")
+	a.equal(hud.active_build_tab, BuildCategories.RESIDENTIAL, "construction list starts on Residential")
+	a.equal(BuildCategories.TABS.size(), 10, "ten construction categories")
 	var covered: int = 0
+	var age: int = session.age_system.current()
 	for tab: Array in BuildCategories.TABS:
+		var tab_button: Button = hud.build_tab_buttons[String(tab[0])] as Button
+		var offered: int = 0
+		for definition: BuildingDefinition in session.building_manager.get_buildable_definitions():
+			if definition.min_age <= age and BuildCategories.matches(String(tab[0]), definition):
+				offered += 1
+		a.equal(tab_button.visible, offered > 0, "%s tab is shown only when the age offers something" % String(tab[0]))
+		if offered == 0:
+			continue
 		hud.set_build_tab(String(tab[0]))
 		var shown: int = 0
 		for id: Variant in hud.build_buttons.keys():
 			var definition: BuildingDefinition = session.building_manager.get_definition(String(id))
 			var button: Button = hud.build_buttons[id] as Button
-			var belongs: bool = BuildCategories.tab_for(definition.category) == String(tab[0])
+			var belongs: bool = BuildCategories.matches(String(tab[0]), definition) and definition.min_age <= age
 			if button.visible != belongs:
 				a.check(false, "%s tab shows only its own buildings (%s)" % [String(tab[0]), String(id)])
 			if button.visible:
 				shown += 1
 		covered += shown
-		a.check(hud.build_tab_buttons[String(tab[0])].button_pressed, "%s tab is highlighted" % String(tab[0]))
-	a.equal(covered, hud.build_buttons.size(), "every building sits under exactly one category")
-	hud.set_build_tab(BuildCategories.OTHER)
-	a.check((hud.build_buttons["tavern"] as Button).visible and (hud.build_buttons["chapel"] as Button).visible, "tavern and chapel sit under Other")
-	hud.set_build_tab(BuildCategories.HOUSES)
-	a.check((hud.build_buttons["house"] as Button).visible, "houses tab lists the house")
-	a.equal(BuildCategories.tab_for("defense"), "military", "defense maps to Military")
-	a.equal(BuildCategories.tab_for("commerce"), "market", "commerce maps to Market")
+		a.check(tab_button.button_pressed, "%s tab is highlighted" % String(tab[0]))
+	var available: int = 0
+	for definition: BuildingDefinition in session.building_manager.get_buildable_definitions():
+		if definition.min_age <= age:
+			available += 1
+	a.equal(covered, available, "every available building sits under exactly one category")
+	a.check(not (hud.build_buttons["armory"] as Button).visible, "buildings of later ages are not listed")
+	hud.set_build_tab(BuildCategories.CULTURE)
+	a.check((hud.build_buttons["tavern"] as Button).visible and (hud.build_buttons["chapel"] as Button).visible, "tavern and chapel sit under Religious and cultural")
+	hud.set_build_tab(BuildCategories.RESIDENTIAL)
+	a.check((hud.build_buttons["house"] as Button).visible, "residential tab lists the house")
+	a.equal(BuildCategories.tab_for("defense"), "defense", "defense maps to Defense")
+	a.equal(BuildCategories.tab_for("commerce"), "infrastructure", "commerce maps to Infrastructure")
 	# Affordability: an empty stockpile dims the tile and the tooltip says what is missing.
 	var house_button: Button = hud.build_buttons["house"] as Button
 	var saved: Dictionary = session.resource_manager.get_snapshot()
@@ -83,6 +97,21 @@ func run_build_tabs(a: TestAssertions, session: GameSession) -> void:
 			session.resource_manager.credit(String(key), int(saved[key]), "hud_test_restore_" + String(key))
 	hud._refresh_build_affordability()
 	a.check(house_button.modulate.r >= 1.0, "affordable building is shown at full brightness")
+	# Advancing the age lists the newly allowed buildings at once, flagged NEW, with nothing to restart.
+	var before_age: int = session.age_system.index
+	session.age_system.index = 2
+	session.age_system.age_advanced.emit(2)
+	a.check((hud.build_buttons["armory"] as Button).get_parent() != null, "the armory tile exists")
+	hud.set_build_tab(BuildCategories.MILITARY)
+	a.check((hud.build_buttons["armory"] as Button).visible, "the armory appears the moment its age is reached")
+	a.check(hud._new_buildings.has("armory") and (hud.build_buttons["armory"] as Button).get_node("NewBadge").visible, "new buildings carry a NEW badge")
+	hud._new_buildings.erase("armory")
+	hud._refresh_build_tabs()
+	a.check(not (hud.build_buttons["armory"] as Button).get_node("NewBadge").visible, "the badge goes once seen")
+	hud._new_buildings.clear()
+	session.age_system.index = before_age
+	hud._refresh_build_tabs()
+	hud.set_build_tab(BuildCategories.RESIDENTIAL)
 
 
 func run_health_bar(a: TestAssertions, session: GameSession) -> void:
@@ -192,16 +221,16 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 		"notifications appear as toasts at the top centre"
 	)
 	a.check(
-		hud.bottom_bar.is_ancestor_of(hud.build_tab_buttons["houses"]),
+		hud.bottom_bar.is_ancestor_of(hud.build_tab_buttons["residential"]),
 		"build tabs live in the bottom bar"
 	)
 	for tab: Array in BuildCategories.TABS:
 		var button: Button = hud.build_tab_buttons[String(tab[0])] as Button
-		a.check(not button.clip_text, "tab %s is not clipped" % String(tab[0]))
+		a.check(not button.tooltip_text.is_empty(), "tab %s names itself in its tooltip" % String(tab[0]))
 	var full_names: PackedStringArray = PackedStringArray()
 	for tab: Array in BuildCategories.TABS:
 		full_names.append((hud.build_tab_buttons[String(tab[0])] as Button).text)
-	a.check(full_names.has("Industry"), "Industry tab shows its full name")
+	a.check(full_names.has("Residential"), "Residential tab shows its name")
 
 
 func run_minimap_corner(a: TestAssertions, session: GameSession) -> void:

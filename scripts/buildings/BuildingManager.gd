@@ -23,6 +23,8 @@ var _count_cache: Dictionary = {}
 const NON_BLOCKING: Array[String] = ["moat", "archery_range", "stable", "armory", "siege_workshop"]
 ## Returns the settlement's current age index (see AgeSystem); unset means no age limits.
 var age_lookup: Callable = Callable()
+## Optional: tech id -> bool, whether it has been researched.
+var tech_lookup: Callable = Callable()
 
 
 func setup(
@@ -73,6 +75,10 @@ func validate_placement(
 	if age_lookup.is_valid() and definition.min_age > int(age_lookup.call()):
 		return {
 			"ok": false, "reason": "Your settlement has not reached the age for this building.", "reason_code": "age_locked"
+		}
+	if not definition.requires_tech.is_empty() and tech_lookup.is_valid() and not bool(tech_lookup.call(definition.requires_tech)):
+		return {
+			"ok": false, "reason": "This building needs a technology you have not researched.", "reason_code": "tech_locked"
 		}
 	var footprint: Vector2i = definition.get_rotated_footprint(rotation)
 	if not grid.is_inside(origin) or not grid.is_inside(origin + footprint - Vector2i.ONE):
