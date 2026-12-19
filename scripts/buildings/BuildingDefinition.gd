@@ -29,6 +29,8 @@ extends Resource
 @export var attack_damage: float = 0.0
 @export var attack_cooldown: float = 1.2
 @export var passable: bool = false
+## Civilization age (see AgeSystem) needed before this can be built; 0 = from the start.
+@export var min_age: int = 0
 
 
 static func from_dictionary(data: Dictionary) -> BuildingDefinition:
@@ -49,6 +51,7 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.attack_damage = maxf(0.0, float(data.get("attack_damage", 0.0)))
 	definition.attack_cooldown = maxf(0.1, float(data.get("attack_cooldown", 1.2)))
 	definition.passable = bool(data.get("passable", false))
+	definition.min_age = maxi(0, int(data.get("min_age", 0)))
 	definition.requires_shore = bool(data.get("requires_shore", false))
 	definition.requires_deposit = String(data.get("requires_deposit", ""))
 	var raw_storage: Variant = data.get("storage", {})

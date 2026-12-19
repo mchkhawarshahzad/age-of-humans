@@ -15,6 +15,8 @@ var days_done: int = 0
 ## Optional `() -> bool`: true while a finished Technology Center stands. Unset means no building is needed.
 var center_check: Callable = Callable()
 var categories: Array[String] = []
+## Optional `() -> int`: the settlement's current age index (see AgeSystem). Unset means no age limits.
+var age_check: Callable = Callable()
 
 
 func setup(resources: ResourceManager) -> void:
@@ -64,6 +66,8 @@ func can_start(id: String) -> Dictionary:
 		return {"ok": false, "reason": "Unknown technology."}
 	if is_done(id):
 		return {"ok": false, "reason": "Already researched."}
+	if age_check.is_valid() and int(tech.get("min_age", 0)) > int(age_check.call()):
+		return {"ok": false, "reason": "Your settlement has not reached the age for this technology."}
 	if center_check.is_valid() and not bool(center_check.call()):
 		return {"ok": false, "reason": "Build a Technology Center to research."}
 	if current_id != "":

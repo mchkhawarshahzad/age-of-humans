@@ -56,6 +56,7 @@ const RAIDER_DAMAGE: float = 6.0
 const RAIDER_RANGE: float = 24.0
 const RAIDER_COOLDOWN: float = 1.5
 const RAIDER_SPEED: float = 55.0
+const MOAT_SLOW: float = 0.4
 const RAIDER_AGGRO_RANGE: float = 160.0
 const WOLF_HEALTH: float = 35.0
 const WOLF_DAMAGE: float = 5.0
@@ -590,11 +591,23 @@ func damage_multiplier_of(soldier_id: int) -> float:
 
 ## Finished smithies forge better weapons: +10% damage each, up to two.
 func weapon_bonus() -> float:
-	var smithies: int = 0
-	for instance: BuildingInstance in building_manager.get_all():
-		if instance.definition_id == "smithy" and instance.is_complete():
-			smithies += 1
-	return 1.0 + 0.1 * float(mini(smithies, 2))
+	return 1.0 + 0.1 * float(mini(building_manager.complete_count("smithy"), 2)) + 0.1 * float(mini(building_manager.complete_count("armory"), 2))
+
+
+## Raiders wading through a finished moat move at 40% speed.
+func moat_factor_at(world_position: Vector2) -> float:
+	if building_manager == null or building_manager.complete_count("moat") == 0:
+		return 1.0
+	var cell: Vector2i = grid.world_to_cell(world_position)
+	if not grid.is_inside(cell):
+		return 1.0
+	var occupant: BuildingInstance = building_manager.get_at_cell(cell)
+	return MOAT_SLOW if occupant != null and occupant.definition_id == "moat" and occupant.is_complete() else 1.0
+
+
+## Archery ranges train better shots: +12% arrow damage each, up to two.
+func archery_bonus() -> float:
+	return 1.0 + 0.12 * float(mini(building_manager.complete_count("archery_range"), 2))
 
 
 func _credit_kill(soldier_id: int) -> void:
@@ -742,9 +755,9 @@ func _tick_soldiers(step: float) -> void:
 			if archer:
 				_soldier_cooldowns[villager_id] = ARCHER_COOLDOWN
 				if projectiles != null:
-					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id), villager_id)
+					projectiles.fire(node.global_position, "enemy", target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id) * archery_bonus(), villager_id)
 				else:
-					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id), villager_id)
+					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id) * archery_bonus(), villager_id)
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
 				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id), villager_id)
@@ -818,7 +831,7 @@ func _tick_enemies(step: float) -> void:
 		var attack_range: float = WOLF_RANGE if wolf else (RAIDER_ARCHER_RANGE if shooter else RAIDER_RANGE)
 		var attack_cooldown: float = WOLF_COOLDOWN if wolf else (RAIDER_ARCHER_COOLDOWN if shooter else RAIDER_COOLDOWN)
 		var attack_damage: float = WOLF_DAMAGE if wolf else (RAIDER_ARCHER_DAMAGE if shooter else RAIDER_DAMAGE)
-		var speed: float = WOLF_SPEED if wolf else RAIDER_SPEED
+		var speed: float = (WOLF_SPEED if wolf else RAIDER_SPEED) * moat_factor_at(raider.position)
 		var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
 		_enemy_cooldowns[enemy_id] = cooldown
 		var victim_id: int = _nearest_villager(raider.position, WOLF_AGGRO_RANGE if wolf else RAIDER_AGGRO_RANGE)

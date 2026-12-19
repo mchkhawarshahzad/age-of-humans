@@ -26,6 +26,7 @@ var tax_level: int = 0
 var breakdown: Dictionary = {}
 var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
+var research: ResearchSystem = null
 var resource_manager: ResourceManager = null
 var subsistence_system: SubsistenceSystem = null
 var weather_system: WeatherSystem = null
@@ -127,7 +128,7 @@ func _amenity_bonus() -> float:
 			total += 3.0
 		elif instance.definition_id == "chapel":
 			total += 4.0
-	return minf(total, 12.0)
+	return minf(total, 12.0) + (research.bonus("popularity") if research != null else 0.0)
 
 
 ## Set by the session from the settlement rank (+10% per rank above Hamlet).
@@ -135,9 +136,17 @@ var tax_multiplier: float = 1.0
 
 
 func get_tax_gold_per_day() -> float:
-	return tax_multiplier * TAX_GOLD[tax_level] * float(
+	var learning: float = 1.0 + (research.bonus("tax") if research != null else 0.0)
+	return tax_multiplier * learning * TAX_GOLD[tax_level] * float(
 		population_manager.get_population_count() if population_manager != null else 0
 	)
+
+
+## Merchant houses pay dues: 4 gold a day each, up to three.
+func dues_gold_per_day() -> float:
+	if building_manager == null:
+		return 0.0
+	return 4.0 * float(mini(building_manager.complete_count("merchant_house"), 3))
 
 
 func get_mood_text() -> String:
@@ -202,7 +211,7 @@ func _apply_ration_factor() -> void:
 func _collect_taxes(day: int) -> void:
 	if resource_manager == null or population_manager == null:
 		return
-	_tax_carry += get_tax_gold_per_day()
+	_tax_carry += get_tax_gold_per_day() + dues_gold_per_day()
 	var whole: int = int(floor(_tax_carry))
 	if whole <= 0:
 		return

@@ -8,11 +8,11 @@ signal close_requested
 
 const CATEGORY_ICONS: Dictionary = {
 	"agriculture": "cat_farms", "woodworking": "cat_industry", "mining": "tech_mining",
-	"military": "cat_military", "construction": "cat_houses", "economy": "coins", "naval": "tech_anchor",
+	"military": "cat_military", "construction": "cat_houses", "economy": "coins", "naval": "tech_anchor", "society": "book",
 }
 const CATEGORY_NAMES: Dictionary = {
 	"agriculture": "Agriculture", "woodworking": "Woodworking", "mining": "Mining", "military": "Military",
-	"construction": "Construction", "economy": "Economy", "naval": "Naval",
+	"construction": "Construction", "economy": "Economy", "naval": "Naval", "society": "Society",
 }
 const TIER_NAMES: Array[String] = ["I", "II", "III"]
 
@@ -27,6 +27,9 @@ var status_label: Label = null
 var progress_bar: ProgressBar = null
 var progress_label: Label = null
 var _columns: HBoxContainer = null
+var ages: AgeSystem = null
+var age_label: Label = null
+var age_button: Button = null
 
 
 func setup(research_system: ResearchSystem, texts: LocalizationRepository, stock: ResourceManager) -> void:
@@ -90,6 +93,24 @@ func setup(research_system: ResearchSystem, texts: LocalizationRepository, stock
 	progress_bar.add_theme_stylebox_override("fill", fill)
 	progress_bar.add_theme_stylebox_override("background", ThemeFactory.inset_style())
 	progress_row.add_child(progress_bar)
+	# age of the settlement and its next step
+	var age_row := HBoxContainer.new()
+	age_row.name = "AgeRow"
+	age_row.add_theme_constant_override("separation", 10)
+	column.add_child(age_row)
+	age_label = Label.new()
+	age_label.name = "AgeLabel"
+	age_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	age_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	age_label.add_theme_font_size_override("font_size", 13)
+	age_row.add_child(age_label)
+	age_button = Button.new()
+	age_button.name = "AdvanceAgeButton"
+	age_button.focus_mode = Control.FOCUS_NONE
+	age_button.custom_minimum_size = Vector2(150, 34)
+	ThemeFactory.style_tile_button(age_button)
+	age_button.pressed.connect(func() -> void: EventBus.command_advance_age.emit())
+	age_row.add_child(age_button)
 	# category tabs
 	var tabs := HBoxContainer.new()
 	tabs.name = "TechTabs"
@@ -127,6 +148,27 @@ func setup(research_system: ResearchSystem, texts: LocalizationRepository, stock
 		current_category = research.categories[0]
 
 
+func set_age_system(system: AgeSystem) -> void:
+	ages = system
+
+
+func _refresh_age() -> void:
+	if ages == null or age_label == null:
+		return
+	var text: String = "%s: %s" % [_t("hud.age.title", "Age"), ages.current_name()]
+	if ages.is_last():
+		age_button.visible = false
+		age_label.text = text
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	for row: Dictionary in ages.requirements():
+		parts.append(("[x] " if bool(row["met"]) else "[ ] ") + String(row["text"]))
+	age_label.text = "%s   >  %s: %s" % [text, ages.name_of(ages.current() + 1), "   ".join(parts)]
+	age_button.visible = true
+	age_button.text = _t("hud.age.advance", "Advance")
+	age_button.disabled = not ages.can_advance()
+
+
 func _t(key: String, fallback: String) -> String:
 	return localization.translate(key, fallback) if localization != null else fallback
 
@@ -150,6 +192,7 @@ func tech_description(tech: Dictionary) -> String:
 func refresh() -> void:
 	if research == null or _columns == null:
 		return
+	_refresh_age()
 	var has_center: bool = not research.center_check.is_valid() or bool(research.center_check.call())
 	status_label.text = "" if has_center else _t("hud.research.need_center", "Build a Technology Center to research.")
 	status_label.add_theme_color_override("font_color", Color("#e0705c"))

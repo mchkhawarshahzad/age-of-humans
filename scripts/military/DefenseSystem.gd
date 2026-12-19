@@ -56,11 +56,16 @@ func level_of(definition_id: String) -> int:
 
 func damage_of(definition: BuildingDefinition) -> float:
 	var bonus: float = research.bonus("ranged_damage") if research != null else 0.0
-	return definition.attack_damage * (1.0 + damage_per_level * float(level_of(definition.id) - 1)) * (1.0 + bonus)
+	return definition.attack_damage * (1.0 + damage_per_level * float(level_of(definition.id) - 1)) * (1.0 + bonus) * _workshop_factor(0.2)
 
 
 func range_of(definition: BuildingDefinition) -> float:
-	return definition.attack_range * (1.0 + range_per_level * float(level_of(definition.id) - 1))
+	return definition.attack_range * (1.0 + range_per_level * float(level_of(definition.id) - 1)) * _workshop_factor(0.1)
+
+
+## Siege workshops mount bolt throwers on towers: a share more damage or reach each, up to two.
+func _workshop_factor(share: float) -> float:
+	return 1.0 + share * float(mini(building_manager.complete_count("siege_workshop"), 2))
 
 
 ## Highest level of a defence type (gates have four, walls and towers three).

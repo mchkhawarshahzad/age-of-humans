@@ -1585,9 +1585,12 @@ func _refresh_build_affordability() -> void:
 		for entry: Array in _build_costs.get(id, []):
 			var enough: bool = resource_manager.get_quantity(String(entry[0])) >= int(entry[1])
 			(entry[2] as Label).add_theme_color_override("font_color", ThemeFactory.INK if enough else Color("#e0705c"))
-		button.modulate = Color.WHITE if affordable else Color(0.72, 0.68, 0.64)
+		var locked: bool = age_source != null and definition.min_age > age_source.current()
+		button.modulate = Color(0.55, 0.52, 0.5) if locked else (Color.WHITE if affordable else Color(0.72, 0.68, 0.64))
 		var tip: String = _building_tooltip(definition)
-		if not affordable:
+		if locked:
+			tip += "\n" + localization.translate("hud.build.age_locked", "Needs the %s.") % age_source.name_of(definition.min_age)
+		elif not affordable:
 			tip += "\n" + resource_manager.shortfall_text(definition.costs)
 		button.tooltip_text = tip
 
@@ -1737,6 +1740,21 @@ func _refresh_trade() -> void:
 		trade_list.add_child(row)
 
 
+var age_source: AgeSystem = null
+
+
+func set_age_system(system: AgeSystem) -> void:
+	age_source = system
+	system.age_advanced.connect(func(_index: Variant) -> void:
+		_refresh_build_affordability()
+		_refresh_research())
+	EventBus.resource_inventory_changed.connect(func(_snapshot: Variant) -> void: _refresh_research())
+
+
+func refresh_build_buttons() -> void:
+	_refresh_build_affordability()
+
+
 func set_research_system(system: ResearchSystem) -> void:
 	research_source = system
 	EventBus.research_completed.connect(func(_id: Variant) -> void: _refresh_research())
@@ -1748,6 +1766,7 @@ func _toggle_research() -> void:
 	if research_panel == null:
 		var panel := TechPanel.new()
 		panel.setup(research_source, localization, resource_manager)
+		panel.set_age_system(age_source)
 		panel.start_requested.connect(func(tech_id: String) -> void: EventBus.command_research.emit(tech_id))
 		panel.close_requested.connect(Callable(self, "_toggle_research"))
 		root.add_child(panel)

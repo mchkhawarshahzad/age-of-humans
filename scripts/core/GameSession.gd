@@ -40,6 +40,7 @@ var campaign := CampaignSystem.new()
 var healing_system: HealingSystem = null
 var stats_history := StatsHistory.new()
 var settlement_rank := SettlementRank.new()
+var age_system: AgeSystem = null
 ## Three camera bookmarks (Shift+F6/F7/F8 saves, F6/F7/F8 jumps); Vector2.INF = empty.
 var camera_bookmarks: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
 ## Lifetime tallies for reports and milestones.
@@ -351,7 +352,12 @@ func _build_systems() -> void:
 	woodcutting_system.research = research_system
 	construction_manager.research = research_system
 	trade_system.research = research_system
+	popularity_system.research = research_system
+	healing_system.research = research_system
 	research_system.center_check = Callable(self, "has_technology_center")
+	age_system = AgeSystem.new()
+	age_system.setup(building_manager, population_manager, research_system, resource_manager)
+	age_system.age_advanced.connect(_on_age_advanced)
 	military_system.research = research_system
 	defense_system.research = research_system
 	ending_system = EndingSystem.new()
@@ -442,6 +448,8 @@ func _build_systems() -> void:
 	sfx.workshop_probe = Callable(view3d, "workshops_nearby")
 	EventBus.research_completed.connect(view3d.on_research_completed)
 	hud.set_research_system(research_system)
+	age_system.localization = hud.localization
+	hud.set_age_system(age_system)
 	hud.set_trade_system(trade_system)
 
 	input_router = InputRouter.new()
@@ -588,6 +596,7 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(ending_system.on_day_passed)
 	EventBus.day_passed.connect(research_system.on_day_passed)
 	EventBus.command_research.connect(_on_research_command)
+	EventBus.command_advance_age.connect(_on_advance_age_command)
 	EventBus.command_trade.connect(_on_trade_command)
 	EventBus.research_completed.connect(_on_research_completed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)
@@ -727,6 +736,8 @@ func start_new_game(seed_value: int) -> bool:
 	training_queue.reset()
 	campaign.active = -1
 	research_system.reset()
+	age_system.reset()
+	_age_hint_shown = -1
 	building_manager.health_bonus = 0.0
 	ending_system.reset()
 	ending_system.rival_mode = false
@@ -798,7 +809,8 @@ func _fog_sources() -> Array:
 
 
 func _movement_factor(world_position: Vector2) -> float:
-	return world_manager.get_move_factor_at(world_position) * weather_system.get_move_factor()
+	var pack_horses: float = 1.0 + 0.1 * float(mini(building_manager.complete_count("stable"), 2))
+	return world_manager.get_move_factor_at(world_position) * weather_system.get_move_factor() * pack_horses
 
 
 func _refresh_world_tint() -> void:
@@ -1223,6 +1235,7 @@ func daily_report_text() -> String:
 
 
 func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void:
+	_hint_next_age()
 	_record_and_warn()
 	popularity_system.tax_multiplier = 1.0 + 0.1 * float(settlement_rank.best_rank)
 	var promoted: Dictionary = settlement_rank.update(population_manager.get_population_count())
@@ -1283,6 +1296,29 @@ func _on_research_command(tech_id: String) -> void:
 		EventBus.notify("Research started.", GameEnums.NotificationKind.INFO)
 	else:
 		EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
+
+
+var _age_hint_shown: int = -1
+
+
+func _on_advance_age_command() -> void:
+	var result: Dictionary = age_system.advance()
+	if not bool(result["ok"]):
+		EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
+
+
+func _on_age_advanced(index: int) -> void:
+	EventBus.notify("Your settlement enters the %s! New buildings and technologies are unlocked." % age_system.name_of(index), GameEnums.NotificationKind.SUCCESS)
+	_age_hint_shown = -1
+	hud.refresh_build_buttons()
+
+
+## Once the next age is within reach, say so (one hint per age).
+func _hint_next_age() -> void:
+	if age_system.is_last() or _age_hint_shown == age_system.current() or not age_system.can_advance():
+		return
+	_age_hint_shown = age_system.current()
+	EventBus.notify("Your settlement is ready to advance to the %s. Open the Technology window (T) to advance." % age_system.name_of(age_system.current() + 1), GameEnums.NotificationKind.INFO)
 
 
 ## True while a finished Technology Center stands (research needs one).
@@ -1771,6 +1807,7 @@ func serialize() -> Dictionary:
 		"raids": raid_system.serialize(),
 		"defense": defense_system.serialize(),
 		"research": research_system.serialize(),
+		"ages": age_system.serialize(),
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"fog": fog.serialize(),
@@ -1849,6 +1886,12 @@ func restore_state(state: Dictionary) -> bool:
 		research_system.restore(research_state)
 	else:
 		research_system.reset()
+	var age_state: Variant = state.get("ages", {})
+	if typeof(age_state) == TYPE_DICTIONARY:
+		age_system.restore(age_state)
+	else:
+		age_system.reset()
+	_age_hint_shown = -1
 	building_manager.health_bonus = research_system.bonus("defense_health")
 	_apply_research_extras()
 	var defense_state: Variant = state.get("defense", {})

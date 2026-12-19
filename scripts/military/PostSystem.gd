@@ -7,10 +7,10 @@ extends Node
 
 signal posts_changed(building_id)
 
-const CAPACITY: Dictionary = {"tower": 2, "gate": 2, "wall": 1}
+const CAPACITY: Dictionary = {"tower": 2, "gate": 2, "wall": 1, "platform": 3}
 ## Height of the wall walk in 3D units (matches where rival defenders stand).
-const HEIGHT: Dictionary = {"tower": 6.6, "gate": 3.3, "wall": 3.3}
-const ARCHER_POSTS: Array[String] = ["tower", "wall"]
+const HEIGHT: Dictionary = {"tower": 6.6, "gate": 3.3, "wall": 3.3, "platform": 3.6}
+const ARCHER_POSTS: Array[String] = ["tower", "wall", "platform"]
 const ARRIVE_TIMEOUT: float = 30.0
 const ENTER_DISTANCE: float = 30.0
 ## Height gives archers on a tower extra reach.
@@ -267,7 +267,7 @@ func _fire(step: float) -> void:
 				continue
 			var archer: bool = military_system.is_archer(id)
 			var reach: float = MilitarySystem.ARCHER_RANGE if archer else GATE_GUARD_REACH
-			if instance.definition_id == "tower":
+			if instance.definition_id == "tower" or instance.definition_id == "platform":
 				reach *= TOWER_REACH_BONUS
 			var target_id: int = military_system._nearest_enemy(node.global_position, reach)
 			if target_id < 0:
@@ -277,6 +277,8 @@ func _fire(step: float) -> void:
 				continue
 			_cooldowns[id] = MilitarySystem.ARCHER_COOLDOWN if archer else MilitarySystem.SOLDIER_COOLDOWN
 			var damage: float = MilitarySystem.ARCHER_DAMAGE if archer else MilitarySystem.SOLDIER_DAMAGE
+			if archer:
+				damage *= military_system.archery_bonus()
 			damage *= 1.0 + (research.bonus("ranged_damage") if archer and research != null else (research.bonus("melee_damage") if research != null else 0.0))
 			if archer and projectiles != null:
 				projectiles.fire(node.global_position, "enemy", target_id, damage, id)

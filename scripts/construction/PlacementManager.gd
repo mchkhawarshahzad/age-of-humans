@@ -161,7 +161,7 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 		active_definition_id, hover_cell, rotation, preferred_worker_ids
 	)
 	if bool(result.get("ok", false)):
-		if repeat_mode and active_definition_id == "wall":
+		if repeat_mode and (active_definition_id == "wall" or active_definition_id == "moat"):
 			_validate()
 			_update_preview()
 			status_changed.emit()
@@ -171,7 +171,7 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 
 
 func supports_line() -> bool:
-	return active_definition_id == "wall"
+	return active_definition_id == "wall" or active_definition_id == "moat"
 
 
 func begin_line(world_position: Vector2) -> void:
@@ -236,12 +236,12 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 			placed += 1
 			workers = []
 	if placed == 0:
-		var message: String = "Not enough resources for walls." if stopped_for_cost else "Cannot build a wall here."
+		var message: String = "Not enough resources for %s." % _line_noun(true) if stopped_for_cost else "Cannot build a %s here." % _line_noun(false)
 		EventBus.notify(message, GameEnums.NotificationKind.WARNING)
 	elif stopped_for_cost:
-		EventBus.notify("Placed %d wall segments; out of materials." % placed, GameEnums.NotificationKind.WARNING)
+		EventBus.notify("Placed %d %s segments; out of materials." % [placed, _line_noun(false)], GameEnums.NotificationKind.WARNING)
 	elif placed > 1:
-		EventBus.notify("Placed %d wall segments." % placed, GameEnums.NotificationKind.INFO)
+		EventBus.notify("Placed %d %s segments." % [placed, _line_noun(false)], GameEnums.NotificationKind.INFO)
 	if repeat_mode:
 		_validate()
 		_update_preview()
@@ -249,6 +249,11 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 	else:
 		cancel()
 	return {"ok": placed > 0, "placed": placed}
+
+
+func _line_noun(plural: bool) -> String:
+	var noun: String = "moat" if active_definition_id == "moat" else "wall"
+	return noun + ("s" if plural else "")
 
 
 func get_status() -> Dictionary:

@@ -1904,6 +1904,26 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_dock(st, width, depth)
 		"shipyard":
 			_shipyard(st, width, depth)
+		"warehouse":
+			_warehouse(st, width, depth)
+		"trading_post":
+			_trading_post(st, width, depth)
+		"merchant_house":
+			_merchant_house(st, width, depth)
+		"archery_range":
+			_archery_range(st, width, depth)
+		"stable":
+			_stable(st, width, depth)
+		"armory":
+			_armory(st, width, depth)
+		"siege_workshop":
+			_siege_workshop(st, width, depth)
+		"guard_post":
+			_guard_post(st, width, depth)
+		"platform":
+			_platform(st, width, depth)
+		"moat":
+			_moat(st, width, depth)
 		"pasture":
 			_pasture(st, width, depth)
 		"hunting_lodge":
@@ -2381,6 +2401,132 @@ static func _shipyard(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.gable(st, Vector3(-w * 0.32, 1.9, -d * 0.2), Vector3(w * 0.36, 0.7, d * 0.5), Color("#7b5a3c"))
 	for k: int in range(4):
 		LowPoly.box(st, Vector3(-w * 0.3, 0.3 + float(k) * 0.12, d * 0.3), Vector3(0.9, 0.1, 0.25), Color("#c8a46c"))
+
+
+static func _warehouse(st: SurfaceTool, w: float, d: float) -> void:
+	# A long timber hall with a big gable roof, wide cargo doors and stacked crates outside.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#8a8478"))
+	LowPoly.box(st, Vector3(0, 1.1, -d * 0.05), Vector3(w * 0.84, 2.2, d * 0.7), Color("#a88a62"))
+	LowPoly.gable(st, Vector3(0, 2.1, -d * 0.05), Vector3(w * 0.94, 1.5, d * 0.82), Color("#6b4a38"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.2, 0.85, d * 0.31), Vector3(w * 0.3, 1.7, 0.08), Color("#5a3d22"))
+	for i: int in range(5):
+		LowPoly.box(st, Vector3(-w * 0.36 + float(i % 3) * 0.5, 0.25 + float(i / 3) * 0.5, d * 0.44), Vector3(0.45, 0.45, 0.45), Color("#b08a52"))
+	LowPoly.cylinder(st, Vector3(w * 0.38, 0.0, d * 0.42), 0.26, 0.7, 7, Color("#7a5232"))
+
+
+static func _trading_post(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank counter under a striped awning, a scale, and a signpost with a coin.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.92, 0.12, d * 0.92), Color("#8a6b44"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.38, 1.1, -d * 0.3), Vector3(0.14, 2.2, 0.14), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0, 0.55, -d * 0.1), Vector3(w * 0.7, 1.0, 0.5), Color("#9c7a52"))
+	for i: int in range(6):
+		var x: float = -w * 0.4 + (float(i) + 0.5) * (w * 0.8) / 6.0
+		LowPoly.box(st, Vector3(x, 2.25, -d * 0.2), Vector3(w * 0.8 / 6.0, 0.1, d * 0.6), Color("#2f6a8a") if i % 2 == 0 else Color("#efe7d2"))
+	LowPoly.box(st, Vector3(w * 0.1, 1.15, -d * 0.1), Vector3(0.5, 0.05, 0.05), Color("#3a3a3e"))
+	LowPoly.box(st, Vector3(w * 0.1, 1.05, -d * 0.1), Vector3(0.04, 0.2, 0.04), Color("#3a3a3e"))
+	LowPoly.cylinder(st, Vector3(w * 0.42, 0.0, d * 0.35), 0.06, 1.7, 5, Color("#5a3d22"))
+	LowPoly.cylinder(st, Vector3(w * 0.42, 1.5, d * 0.35 + 0.05), 0.22, 0.05, 8, Color("#d4b25a"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+
+
+static func _merchant_house(st: SurfaceTool, w: float, d: float) -> void:
+	# A tall two-storey town house with an overhanging upper floor and a gilded sign.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.9, 0.16, d * 0.9), Color("#8a8478"))
+	LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(w * 0.7, 2.0, d * 0.7), Color("#d8c9a2"))
+	LowPoly.box(st, Vector3(0, 2.5, 0), Vector3(w * 0.78, 1.0, d * 0.78), Color("#b07a4a"))
+	LowPoly.gable(st, Vector3(0, 2.95, 0), Vector3(w * 0.9, 1.4, d * 0.9), Color("#7a2f2a"))
+	LowPoly.box(st, Vector3(0, 0.6, d * 0.36), Vector3(0.6, 1.2, 0.08), Color("#4a3220"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.24, 1.25, d * 0.36), Vector3(0.4, 0.4, 0.07), Color("#6f8ca8"))
+		LowPoly.box(st, Vector3(sx * w * 0.24, 2.5, d * 0.4), Vector3(0.4, 0.42, 0.07), Color("#6f8ca8"))
+	LowPoly.box(st, Vector3(w * 0.42, 1.9, d * 0.2), Vector3(0.05, 0.5, 0.5), Color("#d4b25a"))
+	LowPoly.box(st, Vector3(-w * 0.2, 3.7, 0), Vector3(0.4, 0.8, 0.4), Color("#8d8478"))
+
+
+static func _archery_range(st: SurfaceTool, w: float, d: float) -> void:
+	# A fenced lane with straw targets, an open rack of bows and a small shed.
+	LowPoly.box(st, Vector3(0, 0.04, 0), Vector3(w * 0.96, 0.08, d * 0.96), Color("#9c8f5a"))
+	for i: int in range(3):
+		var x: float = -w * 0.3 + float(i) * w * 0.3
+		LowPoly.cylinder(st, Vector3(x, 0.0, -d * 0.36), 0.05, 1.2, 5, Color("#5a3d22"))
+		LowPoly.cylinder(st, Vector3(x, 0.55, -d * 0.36 + 0.1), 0.42, 0.18, 10, Color("#e0cf9f"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+		LowPoly.cylinder(st, Vector3(x, 0.55, -d * 0.36 + 0.2), 0.16, 0.06, 8, Color("#b0382c"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	LowPoly.box(st, Vector3(0, 0.45, d * 0.44), Vector3(w * 0.8, 0.9, 0.1), Color("#7a5a3a"))
+	LowPoly.box(st, Vector3(-w * 0.36, 0.7, d * 0.1), Vector3(w * 0.22, 1.4, d * 0.3), Color("#a38660"))
+	LowPoly.gable(st, Vector3(-w * 0.36, 1.35, d * 0.1), Vector3(w * 0.28, 0.6, d * 0.36), Color("#6b4a2e"))
+
+
+static func _stable(st: SurfaceTool, w: float, d: float) -> void:
+	# An open-fronted barn with a hay loft, stalls, a trough and a hay bale.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.96, 0.12, d * 0.96), Color("#7a6a4a"))
+	LowPoly.box(st, Vector3(0, 0.95, -d * 0.28), Vector3(w * 0.84, 1.9, 0.14), Color("#8a6a42"))
+	for sx: float in [-1.0, 0.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.42, 0.95, 0), Vector3(0.14, 1.9, d * 0.62), Color("#6b4a2e"))
+	LowPoly.gable(st, Vector3(0, 1.85, -d * 0.02), Vector3(w * 0.96, 1.1, d * 0.74), Color("#7b5a3c"))
+	LowPoly.box(st, Vector3(0, 0.5, d * 0.34), Vector3(w * 0.7, 0.14, 0.1), Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.1, 0.25, d * 0.3), Vector3(w * 0.4, 0.3, 0.3), Color("#6b4a2e"))
+	for i: int in range(3):
+		LowPoly.box(st, Vector3(-w * 0.3 + float(i) * 0.4, 0.22, d * 0.08), Vector3(0.36, 0.34, 0.5), Color("#d8bf62"))
+
+
+static func _armory(st: SurfaceTool, w: float, d: float) -> void:
+	# A squat stone hall with a heavy door, a weapon rack and a stack of shields.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#6e695e"))
+	LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(w * 0.76, 2.2, d * 0.7), Color("#8c877c"))
+	LowPoly.box(st, Vector3(0, 2.3, 0), Vector3(w * 0.82, 0.2, d * 0.76), Color("#5a574f"))
+	LowPoly.gable(st, Vector3(0, 2.35, 0), Vector3(w * 0.86, 0.9, d * 0.8), Color("#4d4943"))
+	LowPoly.box(st, Vector3(0, 0.6, d * 0.36), Vector3(0.6, 1.2, 0.08), Color("#3a2a20"))
+	for i: int in range(3):
+		LowPoly.cylinder(st, Vector3(w * 0.42, 0.55 + float(i) * 0.12, d * 0.3), 0.3, 0.06, 9, [Color("#a02a24"), Color("#2f4a7a"), Color("#d4b25a")][i], Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	for i: int in range(3):
+		LowPoly.box(st, Vector3(-w * 0.42 + float(i) * 0.14, 0.8, d * 0.34), Vector3(0.05, 1.5, 0.05), Color("#b8b8c0"))
+
+
+static func _siege_workshop(st: SurfaceTool, w: float, d: float) -> void:
+	# An open timber shed with a bolt thrower on the apron and stacked beams.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#7a6a4a"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(-w * 0.2 + sx * w * 0.26, 1.2, -d * 0.2 + sz * d * 0.2), Vector3(0.18, 2.4, 0.18), Color("#6b4a2e"))
+	LowPoly.gable(st, Vector3(-w * 0.2, 2.35, -d * 0.2), Vector3(w * 0.66, 0.9, d * 0.56), Color("#6b4a38"))
+	# Bolt thrower: frame, bow arms and a bolt.
+	LowPoly.box(st, Vector3(w * 0.26, 0.5, d * 0.28), Vector3(0.9, 0.18, 0.2), Color("#7a5632"))
+	LowPoly.box(st, Vector3(w * 0.26, 0.9, d * 0.28), Vector3(0.1, 0.7, 0.8), Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.26, 0.72, d * 0.28), Vector3(1.0, 0.07, 0.07), Color("#c8b890"))
+	for i: int in range(4):
+		LowPoly.cylinder(st, Vector3(-w * 0.34, 0.1 + float(i) * 0.2, d * 0.38), 0.1, 1.2, 6, Color("#8a6a42"), Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO))
+
+
+static func _guard_post(st: SurfaceTool, w: float, d: float) -> void:
+	# A small stone lookout with a timber hoarding and a pointed roof.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.8, 0.12, d * 0.8), Color("#6e695e"))
+	LowPoly.box(st, Vector3(0, 1.4, 0), Vector3(w * 0.5, 2.8, d * 0.5), Color("#9a958a"))
+	LowPoly.box(st, Vector3(0, 2.95, 0), Vector3(w * 0.66, 0.4, d * 0.66), Color("#7a5632"))
+	LowPoly.cone(st, Vector3(0, 3.15, 0), w * 0.46, 1.1, 4, Color("#7b3b2e"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(0, 0.5, d * 0.26), Vector3(0.4, 1.0, 0.06), Color("#3a2a20"))
+
+
+static func _platform(st: SurfaceTool, w: float, d: float) -> void:
+	# A raised timber deck on posts with a parapet, a ladder and a crenellated front.
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.4, 1.7, sz * d * 0.4), Vector3(0.24, 3.4, 0.24), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0, 3.4, 0), Vector3(w * 0.96, 0.24, d * 0.96), Color("#8a6a42"))
+	for sx: float in [-1.0, 0.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.4, 3.9, d * 0.46), Vector3(0.36, 0.7, 0.14), Color("#7a5a3a"))
+		LowPoly.box(st, Vector3(sx * w * 0.4, 3.9, -d * 0.46), Vector3(0.36, 0.7, 0.14), Color("#7a5a3a"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.46, 3.9, 0), Vector3(0.14, 0.7, d * 0.7), Color("#7a5a3a"))
+	LowPoly.box(st, Vector3(0, 1.7, d * 0.42), Vector3(w * 0.2, 3.4, 0.08), Color("#a38660"))
+	for i: int in range(6):
+		LowPoly.box(st, Vector3(0, 0.3 + float(i) * 0.55, d * 0.46), Vector3(w * 0.2, 0.06, 0.1), Color("#5a3d22"))
+
+
+static func _moat(st: SurfaceTool, w: float, d: float) -> void:
+	# A stone-lipped ditch filled with dark water.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), Color("#8c877c"))
+	LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w * 0.78, 0.06, d * 0.78), Color("#2f5f86"))
 
 
 static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:

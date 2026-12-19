@@ -33,7 +33,8 @@ func buy_price(resource_id: String) -> int:
 
 
 func sell_price(resource_id: String) -> int:
-	var ratio: float = clampf(sell_ratio + (research.bonus("trade_sell") if research != null else 0.0), 0.1, 0.95)
+	var posts: int = mini(building_manager.complete_count("trading_post"), 3)
+	var ratio: float = clampf(sell_ratio + 0.05 * float(posts) + (research.bonus("trade_sell") if research != null else 0.0), 0.1, 0.95)
 	return maxi(1, int(floor(float(buy_price(resource_id)) * ratio)))
 
 

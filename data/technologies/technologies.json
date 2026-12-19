@@ -7,7 +7,8 @@
     "military",
     "construction",
     "economy",
-    "naval"
+    "naval",
+    "society"
   ],
   "technologies": [
     {
@@ -630,6 +631,103 @@
         ],
         "value": 0.3
       }
+    },
+    {
+      "id": "education",
+      "category": "society",
+      "tier": 1,
+      "name": "Schooling",
+      "description": "A village school: popularity +3. Needs the Early Settlement Age.",
+      "cost": {
+        "wood": 40,
+        "gold": 60
+      },
+      "days": 5,
+      "requires": [],
+      "effect": {
+        "type": "popularity",
+        "value": 3.0
+      },
+      "min_age": 1
+    },
+    {
+      "id": "public_administration",
+      "category": "society",
+      "tier": 1,
+      "name": "Public Administration",
+      "description": "Clerks keep the books: taxes bring in 15% more. Needs the Early Settlement Age.",
+      "cost": {
+        "stone": 20,
+        "gold": 70
+      },
+      "days": 5,
+      "requires": [],
+      "effect": {
+        "type": "tax",
+        "value": 0.15
+      },
+      "min_age": 1
+    },
+    {
+      "id": "healthcare",
+      "category": "society",
+      "tier": 2,
+      "name": "Healthcare",
+      "description": "Herbalists and midwives: every wounded villager heals 3 more health a day. Needs the Medieval Age.",
+      "cost": {
+        "wood": 60,
+        "gold": 50
+      },
+      "days": 6,
+      "requires": [
+        "education"
+      ],
+      "effect": {
+        "type": "heal",
+        "value": 3.0
+      },
+      "min_age": 2
+    },
+    {
+      "id": "population_development",
+      "category": "society",
+      "tier": 2,
+      "name": "Population Development",
+      "description": "Guilds teach trades faster: villagers and soldiers train 30% quicker. Needs the Medieval Age.",
+      "cost": {
+        "wood": 50,
+        "gold": 60
+      },
+      "days": 6,
+      "requires": [
+        "education"
+      ],
+      "effect": {
+        "type": "train_speed",
+        "value": 0.3
+      },
+      "min_age": 2
+    },
+    {
+      "id": "royal_administration",
+      "category": "society",
+      "tier": 3,
+      "name": "Royal Administration",
+      "description": "A chancery for the whole realm: taxes bring in another 20%. Needs the High Medieval Age.",
+      "cost": {
+        "stone": 60,
+        "gold": 120
+      },
+      "days": 8,
+      "requires": [
+        "public_administration",
+        "education"
+      ],
+      "effect": {
+        "type": "tax",
+        "value": 0.2
+      },
+      "min_age": 3
     }
   ]
 }

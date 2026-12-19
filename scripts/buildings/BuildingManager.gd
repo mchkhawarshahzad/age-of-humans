@@ -18,6 +18,9 @@ var world_manager: WorldManager = null
 var world_view: WorldView = null
 var id_generator: IdGenerator = null
 var _obstacles: Dictionary = {}
+var _count_cache: Dictionary = {}
+## Returns the settlement's current age index (see AgeSystem); unset means no age limits.
+var age_lookup: Callable = Callable()
 
 
 func setup(
@@ -64,6 +67,10 @@ func validate_placement(
 			"ok": false,
 			"reason": "This building is not available for construction.",
 			"reason_code": "unbuildable"
+		}
+	if age_lookup.is_valid() and definition.min_age > int(age_lookup.call()):
+		return {
+			"ok": false, "reason": "Your settlement has not reached the age for this building.", "reason_code": "age_locked"
 		}
 	var footprint: Vector2i = definition.get_rotated_footprint(rotation)
 	if not grid.is_inside(origin) or not grid.is_inside(origin + footprint - Vector2i.ONE):
@@ -400,7 +407,21 @@ func clear() -> void:
 	_refresh_view()
 
 
+## Finished buildings of a kind (cached until the building set changes).
+func complete_count(definition_id: String) -> int:
+	if _count_cache.has(definition_id):
+		return int(_count_cache[definition_id])
+	var total: int = 0
+	for key: Variant in instances.keys():
+		var instance: BuildingInstance = instances[key] as BuildingInstance
+		if instance != null and instance.definition_id == definition_id and instance.is_complete():
+			total += 1
+	_count_cache[definition_id] = total
+	return total
+
+
 func _refresh_view() -> void:
+	_count_cache.clear()
 	if world_view != null:
 		world_view.render_buildings(get_all())
 

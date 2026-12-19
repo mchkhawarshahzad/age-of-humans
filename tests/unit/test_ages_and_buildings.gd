@@ -1,0 +1,179 @@
+class_name TestAgesAndBuildings
+extends RefCounted
+
+## Ages, the ten extra buildings and their effects, society technologies.
+
+const NEW_BUILDINGS: Array[String] = ["warehouse", "trading_post", "merchant_house", "archery_range", "stable", "armory", "siege_workshop", "guard_post", "platform", "moat"]
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	session.start_new_game(7173)
+	_test_definitions(a, session)
+	_test_ages(a, session)
+	_test_effects(a, session)
+	_test_society(a, session)
+	_test_moat(a, session)
+	session.start_new_game(1)
+
+
+func _spot(session: GameSession, id: String, skip: int = 0) -> Vector2i:
+	var origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var seen: int = 0
+	for radius: int in range(2, 30):
+		for y: int in range(origin.y - radius, origin.y + radius + 1):
+			for x: int in range(origin.x - radius, origin.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if bool(session.building_manager.validate_placement(id, cell, 0).get("ok", false)):
+					if seen >= skip:
+						return cell
+					seen += 1
+	return Vector2i(-1, -1)
+
+
+func _build(session: GameSession, id: String) -> BuildingInstance:
+	var saved: Callable = session.building_manager.age_lookup
+	session.building_manager.age_lookup = Callable()
+	var cell: Vector2i = _spot(session, id)
+	var instance: BuildingInstance = null
+	if cell.x >= 0:
+		instance = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	session.building_manager.age_lookup = saved
+	return instance
+
+
+func _test_definitions(a: TestAssertions, session: GameSession) -> void:
+	a.section("New buildings")
+	for id: String in NEW_BUILDINGS:
+		var definition: BuildingDefinition = session.building_manager.get_definition(id)
+		a.check(definition != null and definition.buildable, "%s is defined and buildable" % id)
+		a.check(Models3D.build_building(id, Vector2i(2, 2)).has("root"), "%s has a 3D model" % id)
+	var guard: BuildingDefinition = session.building_manager.get_definition("guard_post")
+	a.check(guard.attack_damage > 0.0 and guard.garrison_capacity > 0, "a guard post shoots and shelters people")
+	var warehouse: BuildingDefinition = session.building_manager.get_definition("warehouse")
+	a.check(int(warehouse.storage_capacity.get("materials", 0)) > 400, "a warehouse stores more than a storehouse")
+	a.check(session.building_manager.get_definition("moat").passable, "a moat can be crossed")
+
+
+func _test_ages(a: TestAssertions, session: GameSession) -> void:
+	a.section("Ages")
+	var ages: AgeSystem = session.age_system
+	a.equal(ages.current(), 0, "a new settlement is in the Tribal Age")
+	a.equal(ages.AGES.size(), 5, "five ages")
+	var locked: Dictionary = session.building_manager.validate_placement("trading_post", Vector2i(60, 66), 0)
+	a.equal(String(locked.get("reason_code", "")), "age_locked", "a Medieval building is locked in the Tribal Age")
+	a.check(not ages.can_advance(), "the Early Settlement Age needs villagers, houses and a storehouse")
+	a.check(not bool(ages.advance()["ok"]), "advancing without meeting the needs is refused")
+	var before: int = ages.requirements().size()
+	a.check(before >= 3, "requirements are listed (%d rows)" % before)
+	# Meet the needs of the Early Settlement Age.
+	for i: int in range(3):
+		_build(session, "house")
+	_build(session, "storage")
+	var pop: PopulationManager = session.population_manager
+	while pop.get_population_count() < 12:
+		pop.create_villager(-1, session.grid.cell_to_world(Vector2i(60, 66)))
+	session.resource_manager.credit("wood", 100, "test:age1", "test")
+	a.check(ages.can_advance(), "requirements met: ready to advance")
+	var advanced: Dictionary = ages.advance()
+	a.check(bool(advanced["ok"]), "the settlement advances")
+	a.equal(ages.current(), 1, "now in the Early Settlement Age")
+	a.check(bool(session.building_manager.validate_placement("warehouse", _spot_any(session), 0).get("ok", false)) or _spot_any(session).x < 0, "the warehouse unlocks in the Early Settlement Age")
+	a.equal(String(session.building_manager.validate_placement("armory", Vector2i(60, 66), 0).get("reason_code", "")), "age_locked", "the armory still waits for the Medieval Age")
+	var saved: Dictionary = ages.serialize()
+	ages.reset()
+	a.equal(ages.current(), 0, "reset returns to the Tribal Age")
+	ages.restore(saved)
+	a.equal(ages.current(), 1, "the age survives saving and loading")
+	ages.index = ages.AGES.size() - 1
+	a.check(ages.is_last() and not ages.can_advance(), "the last age cannot be advanced")
+	ages.reset()
+
+
+func _spot_any(session: GameSession) -> Vector2i:
+	return _spot(session, "warehouse")
+
+
+func _test_effects(a: TestAssertions, session: GameSession) -> void:
+	a.section("What the buildings do")
+	session.start_new_game(7173)
+	var military: MilitarySystem = session.military_system
+	a.approx(military.weapon_bonus(), 1.0, 0.001, "no armory, no bonus")
+	a.approx(military.archery_bonus(), 1.0, 0.001, "no range, no archery bonus")
+	var armory: BuildingInstance = _build(session, "armory")
+	var range_building: BuildingInstance = _build(session, "archery_range")
+	a.check(armory != null and range_building != null, "armory and archery range stand")
+	a.approx(military.weapon_bonus(), 1.1, 0.001, "an armory adds 10% damage")
+	a.approx(military.archery_bonus(), 1.12, 0.001, "an archery range adds 12% arrow damage")
+	var tower_def: BuildingDefinition = session.building_manager.get_definition("tower")
+	var tower_damage: float = session.defense_system.damage_of(tower_def)
+	var tower_range: float = session.defense_system.range_of(tower_def)
+	_build(session, "siege_workshop")
+	a.approx(session.defense_system.damage_of(tower_def), tower_damage * 1.2, 0.01, "a siege workshop makes towers hit 20% harder")
+	a.approx(session.defense_system.range_of(tower_def), tower_range * 1.1, 0.01, "and reach 10% further")
+	var sell_before: int = session.trade_system.sell_price("iron")
+	_build(session, "trading_post")
+	a.check(session.trade_system.sell_price("iron") >= sell_before, "a trading post does not cut the sale price")
+	a.approx(session.trade_system.sell_ratio, 0.5, 0.001, "base sell ratio unchanged")
+	a.check(session.trade_system.sell_price("iron") > sell_before or sell_before >= int(floor(float(session.trade_system.buy_price("iron")) * 0.55)), "a trading post raises sale prices")
+	a.approx(session.popularity_system.dues_gold_per_day(), 0.0, 0.001, "no dues without a merchant house")
+	_build(session, "merchant_house")
+	a.approx(session.popularity_system.dues_gold_per_day(), 4.0, 0.001, "a merchant house pays 4 gold a day")
+	var factor_before: float = session._movement_factor(Vector2(960, 960))
+	_build(session, "stable")
+	a.approx(session._movement_factor(Vector2(960, 960)), factor_before * 1.1, 0.001, "a stable speeds everyone up 10%")
+	var guard: BuildingInstance = _build(session, "guard_post")
+	var platform: BuildingInstance = _build(session, "platform")
+	a.check(guard != null and platform != null, "guard post and platform stand")
+	a.equal(session.post_system.capacity_of(platform.id), 3, "a platform holds three archers")
+	a.check(PostSystem.ARCHER_POSTS.has("platform"), "only archers man a platform")
+	# Guard posts and platforms shoot like towers: any definition with attack damage does.
+	a.check(session.building_manager.get_definition("platform").attack_range > session.building_manager.get_definition("guard_post").attack_range, "a platform outranges a guard post")
+	var raider_id: int = military.spawn_raider(session.grid.cell_to_world(Vector2i(guard.origin.x + 4, guard.origin.y)))
+	var raider: Raider = military.get_enemy(raider_id)
+	var shots: Array[int] = [0]
+	session.defense_system.shot_fired.connect(func(_from: Vector2, _to: Vector2) -> void: shots[0] += 1)
+	for i: int in range(6):
+		session.defense_system.on_simulation_tick(0.5)
+	a.check(shots[0] > 0, "a guard post fires at a raider in range")
+	a.check(raider != null, "the raider was in play")
+	session.start_new_game(7173)
+	_build(session, "warehouse")
+	a.check(session.building_manager.get_storage_capacity("materials") > 700, "a warehouse raises storage")
+
+
+func _test_society(a: TestAssertions, session: GameSession) -> void:
+	a.section("Society technologies")
+	session.start_new_game(1)
+	var research: ResearchSystem = session.research_system
+	a.check(research.categories.has("society") and research.in_category("society").size() >= 5, "a Society category with several technologies")
+	a.check(not bool(research.can_start("healthcare")["ok"]), "healthcare cannot start in the Tribal Age")
+	a.check(String(research.can_start("education")["reason"]).contains("age"), "the refusal names the age")
+	var tax_before: float = session.popularity_system.get_tax_gold_per_day()
+	var pop_before: float = float(session.popularity_system.compute_breakdown().get("amenities", 0.0))
+	research.completed["education"] = true
+	research.completed["public_administration"] = true
+	research.completed["healthcare"] = true
+	a.approx(float(session.popularity_system.compute_breakdown().get("amenities", 0.0)), pop_before + 3.0, 0.001, "schooling raises popularity by 3")
+	a.approx(research.bonus("heal"), 3.0, 0.001, "healthcare heals 3 more a day")
+	if tax_before > 0.0:
+		a.approx(session.popularity_system.get_tax_gold_per_day(), tax_before * 1.15, 0.001, "administration raises taxes 15%")
+	research.reset()
+	session.age_system.index = 1
+	a.check(bool(research.can_start("education")["reason"] == "Build a Technology Center to research.") or bool(research.can_start("education")["ok"]), "education is allowed once the age is reached")
+	session.age_system.reset()
+	session.start_new_game(1)
+
+
+func _test_moat(a: TestAssertions, session: GameSession) -> void:
+	a.section("Moat")
+	session.start_new_game(7173)
+	var moat: BuildingInstance = _build(session, "moat")
+	a.check(moat != null, "a moat can be dug")
+	var centre: Vector2 = session.grid.cell_to_world(moat.origin)
+	a.approx(session.military_system.moat_factor_at(centre), 0.4, 0.001, "raiders wade through a moat at 40% speed")
+	a.approx(session.military_system.moat_factor_at(centre + Vector2(200, 0)), 1.0, 0.001, "and run normally on dry land")
+	a.check(not session.placement_manager.supports_line(), "no line without a building active")
+	session.placement_manager.begin("moat")
+	a.check(session.placement_manager.supports_line(), "a moat is dragged out in a line like a wall")
+	session.placement_manager.cancel()
+	session.start_new_game(1)

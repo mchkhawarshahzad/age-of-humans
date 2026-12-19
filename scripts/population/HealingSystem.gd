@@ -9,6 +9,7 @@ const MAX_STACK: int = 3
 
 var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
+var research: ResearchSystem = null
 
 
 func setup(population: PopulationManager, buildings: BuildingManager) -> void:
@@ -26,7 +27,7 @@ func count_complete(definition_id: String) -> int:
 
 ## Returns how many villagers recovered some health.
 func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> int:
-	var chapel: float = CHAPEL_HEAL * float(count_complete("chapel"))
+	var chapel: float = CHAPEL_HEAL * float(count_complete("chapel")) + (research.bonus("heal") if research != null else 0.0)
 	var barracks: float = BARRACKS_HEAL * float(count_complete("barracks"))
 	if chapel <= 0.0 and barracks <= 0.0:
 		return 0

@@ -38,6 +38,7 @@ signal command_upgrade_defense(definition_id)
 signal command_convert_gate(wall_id, include_neighbour)
 signal command_toggle_help
 signal command_research(tech_id)
+signal command_advance_age()
 signal command_toggle_research
 signal command_toggle_trade
 signal command_trade(resource_id, selling)

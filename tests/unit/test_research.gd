@@ -60,7 +60,7 @@ func _place(session: GameSession, id: String) -> BuildingInstance:
 
 func _test_tree_shape(a: TestAssertions, research: ResearchSystem) -> void:
 	a.section("Technology tree data")
-	a.equal(research.categories.size(), 7, "seven technology categories")
+	a.equal(research.categories.size(), 8, "eight technology categories")
 	for category: String in research.categories:
 		a.check(research.in_category(category).size() >= 2, "%s has several technologies" % category)
 	var ids: Dictionary = {}
@@ -137,7 +137,7 @@ func _test_panel(a: TestAssertions, session: GameSession) -> void:
 	var panel := TechPanel.new()
 	panel.setup(research, session.hud.localization, session.resource_manager)
 	panel.refresh()
-	a.equal(panel.tab_buttons.size(), 7, "one tab per category")
+	a.equal(panel.tab_buttons.size(), 8, "one tab per category")
 	a.equal(panel.cards.size(), research.in_category(panel.current_category).size(), "a card per technology of the open category")
 	panel.set_category("military")
 	a.equal(panel.current_category, "military", "tabs switch the category")
