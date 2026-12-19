@@ -1,0 +1,114 @@
+{
+ "columns": 5,
+ "rows": 4,
+ "surfaces": [
+  {
+   "key": "planks",
+   "tile": 1.0,
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  {
+   "key": "timber",
+   "tile": 0.8,
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  {
+   "key": "stone",
+   "tile": 1.5,
+   "roughness": 0.95,
+   "metallic": 0.0
+  },
+  {
+   "key": "cobble",
+   "tile": 1.5,
+   "roughness": 0.95,
+   "metallic": 0.0
+  },
+  {
+   "key": "plaster",
+   "tile": 1.2,
+   "roughness": 0.95,
+   "metallic": 0.0
+  },
+  {
+   "key": "shingle",
+   "tile": 1.0,
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  {
+   "key": "tile",
+   "tile": 1.2,
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  {
+   "key": "thatch",
+   "tile": 0.8,
+   "roughness": 1.0,
+   "metallic": 0.0
+  },
+  {
+   "key": "cloth",
+   "tile": 0.12,
+   "roughness": 0.95,
+   "metallic": 0.0
+  },
+  {
+   "key": "leather",
+   "tile": 0.12,
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  {
+   "key": "metal",
+   "tile": 0.5,
+   "roughness": 0.45,
+   "metallic": 0.35
+  },
+  {
+   "key": "chain",
+   "tile": 0.22,
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  {
+   "key": "skin",
+   "tile": 0.4,
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  {
+   "key": "hair",
+   "tile": 0.3,
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  {
+   "key": "soil",
+   "tile": 1.0,
+   "roughness": 1.0,
+   "metallic": 0.0
+  },
+  {
+   "key": "plain",
+   "tile": 1.0,
+   "roughness": 0.75,
+   "metallic": 0.0
+  },
+  {
+   "key": "gold",
+   "tile": 1.0,
+   "roughness": 0.35,
+   "metallic": 0.45
+  },
+  {
+   "key": "glass",
+   "tile": 1.0,
+   "roughness": 0.08,
+   "metallic": 0.0
+  }
+ ]
+}

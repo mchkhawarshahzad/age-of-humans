@@ -22,9 +22,11 @@
     "height": 128,
     "cell_size": 32,
     "forest_density": 0.1,
-    "stone_density": 0.012,
+    "stone_density": 0.004,
     "water_density": 0.0,
     "forest_cluster_passes": 2,
+    "rivers": 1,
+    "mountain_ranges": 3,
     "keep_origin": [
       62,
       62
@@ -35,7 +37,9 @@
     ],
     "tree_wood": 30,
     "tree_yield": 5,
-    "gather_interval_seconds": 2.5
+    "gather_interval_seconds": 2.5,
+    "lakes": 3,
+    "islands": 2
   },
   "calendar": {
     "days_per_season": 30,
@@ -51,7 +55,7 @@
     "edge_scroll_speed": 420.0,
     "edge_scroll_enabled": true,
     "zoom_min": 0.5,
-    "zoom_max": 2.5,
+    "zoom_max": 4.0,
     "zoom_step": 0.12,
     "initial_zoom": 1.0,
     "limit_margin": 96.0
@@ -60,15 +64,90 @@
     "starting_inventory": {
       "wood": 100,
       "stone": 50,
-      "food": 100,
+      "food": 160,
       "iron": 8,
       "gold": 0,
       "flour": 12,
-      "bread": 0,
+      "bread": 12,
       "tools": 0
     },
-    "food_per_villager_per_day": 1,
+    "food_per_villager_per_day": 0.5,
     "food_shortage_health_loss": 2.0
+  },
+  "defense": {
+    "max_level": 3,
+    "max_levels": {
+      "gate": 4
+    },
+    "health_per_level": 0.6,
+    "damage_per_level": 0.35,
+    "range_per_level": 0.1,
+    "upgrades": {
+      "wall": [
+        {
+          "stone": 40,
+          "wood": 20
+        },
+        {
+          "stone": 90,
+          "iron": 20
+        }
+      ],
+      "gate": [
+        {
+          "wood": 30,
+          "iron": 8
+        },
+        {
+          "wood": 50,
+          "iron": 24
+        },
+        {
+          "stone": 120,
+          "iron": 40
+        }
+      ],
+      "tower": [
+        {
+          "stone": 60,
+          "wood": 30
+        },
+        {
+          "stone": 120,
+          "iron": 30
+        }
+      ]
+    }
+  },
+  "raids": {
+    "enabled": true,
+    "first_raid_day": 75,
+    "interval_days": 28,
+    "base_size": 2,
+    "growth_per_wave": 1,
+    "villagers_per_extra_raider": 8,
+    "max_size": 16,
+    "warning_days": 5,
+    "bounty_per_wave": 20
+  },
+  "family": {
+    "enabled": true,
+    "child_years_per_year": 8,
+    "marriage_interval_days": 6,
+    "max_marriage_age_gap": 20,
+    "max_marriage_age": 50,
+    "birth_interval_days": 24,
+    "max_children_per_couple": 4,
+    "max_birth_age": 45,
+    "elder_death_chance_per_year": 0.12,
+    "elder_death_chance_step": 0.06
+  },
+  "growth": {
+    "train_food_cost": 50,
+    "immigration_interval_days": 2,
+    "immigration_rations_per_villager": 4,
+    "min_popularity": 40.0,
+    "auto_immigration": false
   },
   "construction": {
     "labour_multiplier": 1.0,
@@ -92,10 +171,34 @@
   "save": {
     "path": "user://saves/prototype_01.json",
     "backup_suffix": ".bak",
-    "temporary_suffix": ".tmp"
+    "temporary_suffix": ".tmp",
+    "autosave_days": 3
   },
   "localization": {
     "locale": "en",
     "fallback_locale": "en"
+  },
+  "ending": {
+    "victory_population": 40,
+    "victory_waves": 3
+  },
+  "wolves": {
+    "enabled": true,
+    "min_day": 20,
+    "winter_chance": 0.12,
+    "min_size": 2,
+    "max_size": 4
+  },
+  "trade": {
+    "lot_size": 10,
+    "sell_ratio": 0.5,
+    "prices": {
+      "wood": 20,
+      "stone": 30,
+      "iron": 60,
+      "food": 15,
+      "bread": 30,
+      "meat": 30
+    }
   }
 }

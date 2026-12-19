@@ -96,5 +96,12 @@
     "category": "processed",
     "stack_limit": 99999,
     "prototype_enabled": true
+  },
+  {
+    "id": "fish",
+    "display_name": "Fish",
+    "category": "consumable",
+    "stack_limit": 99999,
+    "prototype_enabled": false
   }
 ]

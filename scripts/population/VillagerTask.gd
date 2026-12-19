@@ -31,6 +31,16 @@ static func move(villager: int, new_destination: Vector2) -> VillagerTask:
 	return task
 
 
+static func deliver(villager: int, storage_id: int, drop_position: Vector2) -> VillagerTask:
+	var task := VillagerTask.new()
+	task.villager_id = villager
+	task.type = GameEnums.TaskType.DELIVER
+	task.label = "Carrying goods to storage"
+	task.target_id = storage_id
+	task.destination = drop_position
+	return task
+
+
 static func gather(villager: int, cell: Vector2i, work_position: Vector2) -> VillagerTask:
 	var task := VillagerTask.new()
 	task.villager_id = villager
@@ -71,7 +81,7 @@ func serialize() -> Dictionary:
 static func from_dictionary(data: Dictionary) -> VillagerTask:
 	var task := VillagerTask.new()
 	task.villager_id = int(data.get("villager_id", -1))
-	task.type = clampi(int(data.get("type", GameEnums.TaskType.NONE)), 0, 3)
+	task.type = clampi(int(data.get("type", GameEnums.TaskType.NONE)), 0, 4)
 	task.label = String(data.get("label", "Idle"))
 	var raw_cell: Variant = data.get("target_cell", [-1, -1])
 	if typeof(raw_cell) == TYPE_ARRAY:

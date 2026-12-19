@@ -72,11 +72,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 	session.hud._update_top_bar()
 	a.check(
-		session.hud.top_labels["population"].text.begins_with("Population"),
+		session.hud.top_labels["population"].tooltip_text.begins_with("Population"),
 		"HUD uses localized population label"
 	)
 	a.check(
-		session.hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
+		session.hud.command_buttons["stop"].text.begins_with("Stop"),
 		"HUD uses localized tool label"
 	)
 
@@ -92,7 +92,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.hud._update_top_bar()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
 		a.check(
-			session.hud.top_labels[key].text.begins_with("Localized " + key),
+			session.hud.top_labels[key].tooltip_text.begins_with("Localized " + key),
 			"%s counter uses active catalog on refresh" % key
 		)
 	SimulationManager.set_paused(true)
@@ -132,6 +132,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		return
 	a.equal(hud.locale_selector.item_count, 2, "English and Spanish are available")
 	var state_before: Dictionary = SaveSerializer.pack(session.serialize())
+	state_before.erase("saved_at")
 	var connection_count: int = EventBus.selection_changed.get_connections().size()
 	var member_ids: Array = session.population_manager.villagers.keys()
 	hud._on_selection_changed([member_ids[0], member_ids[1]], -1)
@@ -163,7 +164,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(fresh_hud.localization.get_locale(), "es", "fresh HUD restores saved language")
 	a.equal(fresh_hud.locale_selector.selected, 1, "fresh HUD selector reflects saved language")
 	a.check(
-		fresh_hud.build_buttons["house"].text.contains("Casa pequeña"),
+		fresh_hud.build_buttons["house"].tooltip_text.contains("Casa pequeña"),
 		"fresh HUD starts translated"
 	)
 	fresh_hud.free()
@@ -184,16 +185,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"inactive placement instructions are localized"
 	)
 	a.check(
-		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Seleccionar"),
+		hud.command_buttons["stop"].text.begins_with("Detener"),
 		"tool button updates without rebuilding"
 	)
-	a.check(hud.top_labels["wood"].text.begins_with("Madera"), "live resource counter updates")
+	a.check(hud.top_labels["wood"].tooltip_text.begins_with("Madera"), "live resource counter updates")
 	a.check(
-		hud.build_buttons["house"].text.contains("Casa pequeña"),
+		hud.build_buttons["house"].tooltip_text.contains("Casa pequeña"),
 		"build menu localizes building name"
 	)
 	a.check(
-		hud.build_buttons["house"].text.contains("Madera"), "build menu localizes resource costs"
+		hud.build_buttons["house"].tooltip_text.contains("Madera"), "build menu localizes resource costs"
 	)
 	a.check(hud.top_labels["calendar"].text.contains("Año"), "calendar date updates")
 	a.check(
@@ -206,11 +207,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"open notification toggle is localized"
 	)
 	a.check(hud.workplace_info_label.text.begins_with("Sin lugar"), "empty workplace panel updates")
-	var selected_node: Button = hud.tool_buttons[GameEnums.Tool.SELECT] as Button
+	var selected_node: Button = hud.command_buttons["stop"] as Button
 	a.check(not hud.set_locale("unsupported"), "unsupported locale is rejected")
 	a.equal(hud.localization.get_locale(), "es", "rejected switch leaves active locale intact")
 	a.check(
-		hud.tool_buttons[GameEnums.Tool.SELECT] == selected_node,
+		hud.command_buttons["stop"] == selected_node,
 		"switching retains the same controls"
 	)
 	a.equal(
@@ -218,8 +219,10 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		connection_count,
 		"switching does not duplicate event connections"
 	)
+	var state_after: Dictionary = SaveSerializer.pack(session.serialize())
+	state_after.erase("saved_at")
 	a.equal(
-		SaveSerializer.pack(session.serialize()),
+		state_after,
 		state_before,
 		"language changes do not alter saved simulation state"
 	)
@@ -230,7 +233,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			break
 	hud._on_selection_changed([], keep_id)
 	a.check(
-		hud.building_info_label.text.contains("Torre del homenaje"),
+		hud.building_card_title.text.contains("Torre del homenaje"),
 		"building panel localizes building name"
 	)
 	a.check(hud.building_info_label.text.contains("Completado"), "building panel localizes state")
@@ -250,7 +253,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	reloaded_preferences.setup(GameSettings.preferences.path)
 	a.equal(reloaded_preferences.get_locale("es"), "en", "switching back persists English")
 	a.check(
-		hud.tool_buttons[GameEnums.Tool.SELECT].text.begins_with("Select"),
+		hud.command_buttons["stop"].text.begins_with("Stop"),
 		"static tool text switches back"
 	)
 	a.check(

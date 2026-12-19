@@ -13,6 +13,9 @@ extends Resource
 @export var assigned_workers: Array[int] = []
 @export var costs_deducted: bool = false
 @export var completion_emitted: bool = false
+## Gates: 0 auto (opens for friends), 1 held open, 2 held closed. Enemies always force a gate shut.
+@export var gate_mode: int = 0
+var gate_open: bool = false
 
 
 func is_complete() -> bool:
@@ -40,6 +43,7 @@ func serialize() -> Dictionary:
 		"assigned_workers": workers,
 		"costs_deducted": costs_deducted,
 		"completion_emitted": completion_emitted,
+		"gate_mode": gate_mode,
 	}
 
 
@@ -58,6 +62,7 @@ static func from_dictionary(data: Dictionary) -> BuildingInstance:
 	instance.state = clampi(int(data.get("state", GameEnums.BuildingState.PLANNED)), 0, 2)
 	instance.costs_deducted = bool(data.get("costs_deducted", false))
 	instance.completion_emitted = bool(data.get("completion_emitted", false))
+	instance.gate_mode = clampi(int(data.get("gate_mode", 0)), 0, 2)
 	var workers: Variant = data.get("assigned_workers", [])
 	if typeof(workers) == TYPE_ARRAY:
 		for worker: Variant in workers:

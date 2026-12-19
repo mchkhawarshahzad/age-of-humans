@@ -11,10 +11,26 @@ extends Resource
 @export var construction_time: float = 0.0
 @export var required_workers: int = 0
 @export var allowed_terrain: Array[String] = []
+@export var requires_shore: bool = false
+## "stone", "iron" or "gold": the building must stand beside that deposit.
+@export var requires_deposit: String = ""
 @export var visual_scene: String = ""
 @export var housing_capacity: int = 0
 @export var buildable: bool = false
+# Extra storage this building adds when complete, by storage group
+# ("materials", "food", "goods"); see ResourceManager.STORAGE_GROUPS.
+@export var storage_capacity: Dictionary = {}
 @export var description: String = ""
+## Combat: structure points, tower fire, and whether friendly villagers can walk through.
+@export var max_health: float = 100.0
+## Villagers that can take shelter inside (keep, towers, barracks).
+@export var garrison_capacity: int = 0
+@export var attack_range: float = 0.0
+@export var attack_damage: float = 0.0
+@export var attack_cooldown: float = 1.2
+@export var passable: bool = false
+## Civilization age (see AgeSystem) needed before this can be built; 0 = from the start.
+@export var min_age: int = 0
 
 
 static func from_dictionary(data: Dictionary) -> BuildingDefinition:
@@ -29,6 +45,22 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.housing_capacity = maxi(0, int(data.get("housing_capacity", 0)))
 	definition.buildable = bool(data.get("buildable", false))
 	definition.description = String(data.get("description", ""))
+	definition.max_health = maxf(1.0, float(data.get("max_health", 100.0)))
+	definition.garrison_capacity = maxi(0, int(data.get("garrison_capacity", 0)))
+	definition.attack_range = maxf(0.0, float(data.get("attack_range", 0.0)))
+	definition.attack_damage = maxf(0.0, float(data.get("attack_damage", 0.0)))
+	definition.attack_cooldown = maxf(0.1, float(data.get("attack_cooldown", 1.2)))
+	definition.passable = bool(data.get("passable", false))
+	definition.min_age = maxi(0, int(data.get("min_age", 0)))
+	definition.requires_shore = bool(data.get("requires_shore", false))
+	definition.requires_deposit = String(data.get("requires_deposit", ""))
+	var raw_storage: Variant = data.get("storage", {})
+	if typeof(raw_storage) == TYPE_DICTIONARY:
+		var storage_data: Dictionary = raw_storage
+		for group: Variant in storage_data.keys():
+			var capacity: int = maxi(0, int(storage_data[group]))
+			if capacity > 0:
+				definition.storage_capacity[String(group)] = capacity
 	var raw_costs: Variant = data.get("costs", {})
 	if typeof(raw_costs) == TYPE_DICTIONARY:
 		var costs_dictionary: Dictionary = raw_costs

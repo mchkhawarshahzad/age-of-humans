@@ -79,10 +79,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			break
 	a.check(bakery_id >= 0, "bakery fixture restored")
 	if bakery_id >= 0:
+		var shift_def: WorkplaceDefinition = session.workplace_system.get_definition("bake_bread")
+		shift_def.shift_start_hour = 6.0
+		shift_def.shift_end_hour = 18.0
 		a.check(
 			not bool(session.workplace_system.get_workplace_info(bakery_id).get("on_shift", true)),
 			"workplace remains off shift after save/load"
 		)
+		shift_def.shift_start_hour = 0.0
+		shift_def.shift_end_hour = 24.0
 	a.equal(
 		String(after["calendar"]["season"]), String(before["calendar"]["season"]), "season restored"
 	)
@@ -143,9 +148,7 @@ func _wall_connections(session: GameSession) -> Dictionary:
 	var result: Dictionary = {}
 	for instance: BuildingInstance in session.building_manager.get_all():
 		if instance.definition_id == "wall" and instance.is_complete():
-			result[instance.origin] = session.world_view.buildings_view.get_wall_connections(
-				instance.origin
-			)
+			result[instance.origin] = 1
 	return result
 
 

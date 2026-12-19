@@ -1,0 +1,2896 @@
+class_name World3DView
+extends Node3D
+
+## 3D presentation of the same simulation. Logical positions stay 2D
+## (x, y) and map to (x, 0, z) here at 1/16 scale, so a 32 px cell becomes a
+## 2 unit square. Nothing in this node changes game state.
+
+const S: float = 1.0 / 16.0
+## Height of the fog sheet above the ground, in 3D units (just over the tree tops).
+const FOG_HEIGHT: float = 4.5
+const PITCH_DEGREES: float = 52.0
+const BASE_DISTANCE: float = 38.0
+## Beyond this camera distance (zoomed out) the shadow pass is skipped.
+const SHADOWS_OFF_DISTANCE: float = 60.0
+const PERSON_SCALE: float = 1.45
+## Children are drawn smaller than adults.
+const CHILD_SCALE: float = 0.68
+const BUILDING_HEIGHTS: Dictionary = {
+	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
+	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
+	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
+	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "dock": 1.6, "shipyard": 2.4, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
+	"warehouse": 3.6, "trading_post": 2.4, "merchant_house": 5.0, "archery_range": 2.0, "stable": 3.0, "armory": 3.4, "siege_workshop": 3.2, "guard_post": 4.2, "platform": 5.0, "moat": 0.2,
+}
+
+var camera: Camera3D = null
+var fog: FogOfWar = null
+var _fog_plane: MeshInstance3D = null
+var _fog_revision: int = -1
+var sun: DirectionalLight3D = null
+var moon: DirectionalLight3D = null
+var night_lights: NightLights = null
+var _night: float = 0.0
+var _tint_colour: Color = Color(1, 1, 1)
+var player_color: int = 0
+var _season_id: String = "spring"
+var _weather_id: String = "clear"
+var _deposit_marks: Node3D = null
+var _range_ring: MeshInstance3D = null
+const RALLY_DASH_COUNT: int = 130
+var _rally_dashes: Node3D = null
+var _bird_flock: Birds = null
+var _bird_timer: float = 0.0
+var _snow: float = 0.0
+var _snow_target: float = 0.0
+var _marks_ore: String = ""
+var _marks_dirty: bool = false
+var _mark_material: StandardMaterial3D = null
+var world_environment: WorldEnvironment = null
+var grid: GridManager = null
+var definitions: Dictionary = {}
+var terrain_definitions: Array[TerrainDefinition] = []
+var population_manager: PopulationManager = null
+var military_system: MilitarySystem = null
+var placement_manager: PlacementManager = null
+var hauling_system: HaulingSystem = null
+var workplace_system: WorkplaceSystem = null
+var building_manager: BuildingManager = null
+var territory: TerritorySystem = null
+var tech_tier: int = 0
+var _territory_mesh: MeshInstance3D = null
+var _territory_version: int = -1
+var _territory_color: int = -1
+
+var _terrain: PackedByteArray = PackedByteArray()
+var _terrain_seed: int = 0
+var _trees: Dictionary = {}
+var _stones: Dictionary = {}
+var _buildings: Array[BuildingInstance] = []
+var _selected_building_id: int = -1
+var _rally_flag: Node3D = null
+var _deposit_label: Label3D = null
+var _deposit_cell: Vector2i = Vector2i(-1, -1)
+var world_manager: WorldManager = null
+var post_system: PostSystem = null
+var ship_system: ShipSystem = null
+var _ships: Dictionary = {}  # "dock:index" -> {"node": Node3D, "kind": String, "pos": Vector2, "yaw": float}
+var _dirty_terrain: bool = false
+var _dirty_resources: bool = false
+var _dirty_buildings: bool = false
+var _resource_cooldown: float = 0.0
+var _renderer: TerrainRenderer = null
+var _biomes: PackedByteArray = PackedByteArray()
+var _dirty_masks: bool = false
+var _decor_root: Node3D = null
+var _ambient: AmbientLife = null
+var _resource_root: Node3D = null
+var _building_root: Node3D = null
+var _people_root: Node3D = null
+var _building_nodes: Dictionary = {}
+var _dirt_cells: Dictionary = {}
+var _dirt_signature: int = 0
+var _people: Dictionary = {}
+var _enemy_people: Dictionary = {}
+var _ghost: MeshInstance3D = null
+var _ghost_material: StandardMaterial3D = null
+var _ghost_model: Node3D = null
+var _ghost_key: String = ""
+var _ghost_overlay: StandardMaterial3D = null
+var _ghost_valid: bool = true
+var _highlight: MeshInstance3D = null
+var _time: float = 0.0
+var _view_center: Vector2 = Vector2.ZERO
+
+
+func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains: Array[TerrainDefinition]) -> void:
+	grid = grid_manager
+	definitions = building_definitions
+	terrain_definitions = terrains
+	name = "World3D"
+	_build_environment()
+	camera = Camera3D.new()
+	camera.name = "Camera3D"
+	camera.fov = 50.0
+	camera.near = 0.5
+	camera.far = 700.0
+	add_child(camera)
+	_build_fog_plane()
+	_decor_root = Node3D.new()
+	_decor_root.name = "Decor"
+	add_child(_decor_root)
+	_ambient = AmbientLife.new()
+	_ambient.name = "AmbientLife"
+	add_child(_ambient)
+	_resource_root = Node3D.new()
+	_resource_root.name = "Resources"
+	add_child(_resource_root)
+	_building_root = Node3D.new()
+	_building_root.name = "Buildings"
+	add_child(_building_root)
+	_people_root = Node3D.new()
+	_people_root.name = "People"
+	add_child(_people_root)
+	_effects = Effects3D.new()
+	_effects.name = "Effects"
+	add_child(_effects)
+	_build_overlays()
+	visible = false
+
+
+var projectile_system: ProjectileSystem = null
+var _effects: Effects3D = null
+## Optional sound player (set by the session) for felled trees and ships.
+var sfx: SfxPlayer = null
+var _felled_seen: Dictionary = {}
+var _falling: Array = []
+var _wake_timer: float = 0.0
+var _ship_ring: MeshInstance3D = null
+var _trail_timer: float = 0.0
+## False until the first sync of people / buildings: whatever exists at load time is not "created".
+var _people_synced: bool = false
+var _buildings_synced: bool = false
+var _attacks: Dictionary = {}
+var _dying: Dictionary = {}
+var _corpses: Array[Dictionary] = []
+var _arrow_nodes: Dictionary = {}
+var _hover_key: String = ""
+
+
+func bind(
+	buildings: BuildingManager,
+	population: PopulationManager,
+	military: MilitarySystem,
+	placement: PlacementManager,
+	hauling: HaulingSystem,
+	workplaces: WorkplaceSystem
+) -> void:
+	building_manager = buildings
+	population_manager = population
+	military_system = military
+	placement_manager = placement
+	hauling_system = hauling
+	workplace_system = workplaces
+	if not military_system.attack_performed.is_connected(_on_attack):
+		military_system.attack_performed.connect(_on_attack)
+		military_system.enemy_killed.connect(func(enemy_id: int) -> void: _dying["e:%d" % enemy_id] = true)
+		military_system.villager_killed.connect(func(villager_id: int) -> void: _dying["p:%d" % villager_id] = true)
+
+
+func activate(on: bool) -> void:
+	visible = on
+	if camera != null:
+		camera.current = on
+	if on:
+		_dirty_terrain = not _terrain.is_empty()
+		_dirty_resources = true
+		_dirty_buildings = true
+		_resource_cooldown = 0.0
+
+
+func is_active() -> bool:
+	return visible
+
+
+# --- data feeds (called by WorldView even while hidden) ----------------------
+
+func set_terrain(terrain: PackedByteArray, seed_value: int, biomes: PackedByteArray = PackedByteArray()) -> void:
+	if terrain == _terrain and seed_value == _terrain_seed and biomes == _biomes:
+		return
+	_biomes = biomes
+	_terrain = terrain
+	_terrain_seed = seed_value
+	_dirty_terrain = true
+
+
+func set_resources(trees: Dictionary, stones: Dictionary) -> void:
+	_trees = trees
+	_felled_seen.clear()
+	_felled_ready = false
+	_dirty_masks = true
+	_stones = stones
+	_dirty_resources = true
+	_dirty_masks = true
+
+
+func set_buildings(instances: Array[BuildingInstance]) -> void:
+	_buildings = instances
+	_dirty_buildings = true
+
+
+func set_selected_building(building_id: int) -> void:
+	_selected_building_id = building_id
+
+
+func set_snow_target(amount: float) -> void:
+	_snow_target = clampf(amount, 0.0, 1.0)
+
+
+## Season and weather steer how often and how strongly house chimneys smoke.
+func set_climate(season_id: String, weather_id: String) -> void:
+	_season_id = season_id
+	_weather_id = weather_id
+
+
+## Smoke for one chimney: {"on": bool, "strength": 0..1, "lean": Vector2 (wind)}.
+## Cold and snow keep fires lit and the smoke thick; storms lay it over in the wind;
+## hot weather lights fires only now and then, and some houses stay cold.
+func chimney_state(building_id: int) -> Dictionary:
+	var slot: int = int(_time / 18.0)
+	var roll: float = float(abs(hash("%d:%d" % [building_id, slot])) % 1000) / 1000.0
+	var chance: float = 0.5
+	var strength: float = 0.8
+	var wind: float = 0.0
+	if _season_id == "winter" or _weather_id == "snow":
+		chance = 1.0
+		strength = 1.2
+	elif _weather_id == "drought" or _season_id == "summer":
+		chance = 0.2
+		strength = 0.5
+	elif _season_id == "autumn":
+		chance = 0.65
+	if _weather_id == "storm":
+		chance = maxf(chance, 0.85)
+		wind = 1.0
+	elif _weather_id == "rain":
+		wind = 0.3
+		chance = maxf(chance, 0.6)
+	var direction: float = 0.6 + sin(_time * 0.05) * 0.3
+	return {
+		"on": roll < chance, "strength": strength,
+		"lean": Vector2(cos(direction), sin(direction)) * wind,
+	}
+
+
+func set_tint(tint: Color) -> void:
+	LowPoly.shared_material().albedo_color = tint.lerp(Color.WHITE, 0.7)
+	_tint_colour = tint
+
+
+# --- camera -----------------------------------------------------------------
+
+## The strategy camera. The controller feeds a target (centre, zoom, yaw); the view eases
+## the shown zoom, yaw and tilt towards it so zooming, turning and tilting glide. The
+## centre follows exactly because panning is already velocity-based. Smoothing is off
+## until `smooth_camera` is set (headless tests move the camera instantly).
+const PITCH_MIN: float = 26.0
+const PITCH_MAX: float = 80.0
+var pitch_degrees: float = PITCH_DEGREES
+var smooth_camera: bool = false
+var _target_zoom: float = 1.0
+var _target_yaw: float = 0.0
+var _target_pitch: float = PITCH_DEGREES
+var _shown_zoom: float = 1.0
+var _shown_yaw: float = 0.0
+var _shown_pitch: float = PITCH_DEGREES
+var _camera_ready: bool = false
+
+
+func set_view(center: Vector2, zoom_value: float, rotation_radians: float) -> void:
+	if camera == null or not camera.is_inside_tree():
+		return
+	_view_center = center
+	_target_zoom = zoom_value
+	_target_yaw = rotation_radians
+	_target_pitch = clampf(pitch_degrees, PITCH_MIN, PITCH_MAX)
+	if not smooth_camera or not _camera_ready:
+		_shown_zoom = _target_zoom
+		_shown_yaw = _target_yaw
+		_shown_pitch = _target_pitch
+		_camera_ready = true
+	_place_camera(_view_center, _shown_zoom, _shown_yaw, _shown_pitch)
+
+
+func _place_camera(center: Vector2, zoom_value: float, yaw: float, pitch_deg: float) -> void:
+	var target := Vector3(center.x * S, 0.0, center.y * S)
+	var distance: float = BASE_DISTANCE / maxf(0.1, zoom_value)
+	var pitch: float = deg_to_rad(pitch_deg)
+	var forward := Vector3(sin(yaw), 0.0, -cos(yaw))
+	var position_3d: Vector3 = target - forward * distance * cos(pitch) + Vector3.UP * distance * sin(pitch)
+	camera.look_at_from_position(position_3d, target, Vector3.UP)
+	_fit_shadows(distance)
+
+
+## Ease the shown camera towards its target (called every frame).
+func _ease_camera(delta: float) -> void:
+	if not smooth_camera or camera == null or not camera.is_inside_tree():
+		return
+	var blend: float = 1.0 - exp(-delta * 11.0)
+	_shown_zoom = lerpf(_shown_zoom, _target_zoom, blend)
+	_shown_yaw = lerp_angle(_shown_yaw, _target_yaw, blend)
+	_shown_pitch = lerpf(_shown_pitch, _target_pitch, blend)
+	_place_camera(_view_center, _shown_zoom, _shown_yaw, _shown_pitch)
+
+
+## Where a screen point would land on the ground if the camera already sat at the given
+## target. Used to keep the point under the cursor fixed while zooming.
+func ground_point_at(screen_position: Vector2, center: Vector2, zoom_value: float, yaw: float) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return screen_position
+	var saved: Transform3D = camera.global_transform
+	var saved_center: Vector2 = _view_center
+	_view_center = center
+	_place_camera(center, zoom_value, yaw, _shown_pitch)
+	var result: Vector2 = ground_point(screen_position)
+	camera.global_transform = saved
+	_view_center = saved_center
+	return result
+
+
+## Shadows are the most expensive part of this view: every tree and building
+## is drawn a second time per shadow split. The shadow range follows the camera
+## distance, and zoomed far out, where shadows are only a few pixels wide, the
+## pass is skipped entirely. Measured in tools/benchmark.gd (see
+## documentation/PERFORMANCE.md).
+func _fit_shadows(camera_distance: float) -> void:
+	if sun == null:
+		return
+	var wanted: bool = _quality_shadows and camera_distance < maxf(SHADOWS_OFF_DISTANCE, _quality_shadow_range)
+	if sun.shadow_enabled != wanted:
+		sun.shadow_enabled = wanted
+	sun.directional_shadow_max_distance = clampf(camera_distance * 1.8, 40.0, maxf(50.0, _quality_shadow_range * 1.5))
+
+
+## Where a screen point lands on flat ground, in 2D world coordinates.
+## 0..1 share of water within ~14 cells of the camera centre (for ambience).
+## Working forges and mills within earshot of the camera (for the ambient sound).
+func workshops_nearby() -> Dictionary:
+	var result: Dictionary = {"forge": 0, "mill": 0}
+	if workplace_system == null or building_manager == null:
+		return result
+	for instance: BuildingInstance in building_manager.get_all():
+		var kind: String = "forge" if instance.definition_id == "smithy" else ("mill" if instance.definition_id == "mill" else "")
+		if kind.is_empty() or not instance.is_complete() or not workplace_system.is_working(instance.id):
+			continue
+		if grid.cell_to_world(instance.origin).distance_to(_view_center) < 360.0 / maxf(0.4, _shown_zoom):
+			result[kind] = int(result[kind]) + 1
+	return result
+
+
+func water_nearby() -> float:
+	if grid == null or _terrain.is_empty():
+		return 0.0
+	var centre: Vector2i = grid.world_to_cell(_view_center)
+	var count: int = 0
+	for dy: int in range(-14, 15, 2):
+		for dx: int in range(-14, 15, 2):
+			var cell := centre + Vector2i(dx, dy)
+			if grid.is_inside(cell) and int(_terrain[grid.index(cell)]) == GameEnums.Terrain.WATER:
+				count += 1
+	return clampf(float(count) / 30.0, 0.0, 1.0)
+
+
+func ground_point(screen_position: Vector2) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return screen_position
+	var origin: Vector3 = camera.project_ray_origin(screen_position)
+	var direction: Vector3 = camera.project_ray_normal(screen_position)
+	if direction.y > -0.0001:
+		return _view_center
+	var t: float = -origin.y / direction.y
+	var hit: Vector3 = origin + direction * t
+	# Raised ground: re-aim at the plane through the terrain under the first guess.
+	for _i: int in range(3):
+		var level: float = ground_y(hit.x, hit.z)
+		if level < 0.01:
+			break
+		hit = origin + direction * ((level - origin.y) / direction.y)
+	return Vector2(hit.x, hit.z) / S
+
+
+func to_screen(world_position: Vector2) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return world_position
+	return camera.unproject_position(Vector3(world_position.x * S, ground_y(world_position.x * S, world_position.y * S), world_position.y * S))
+
+
+## Like ground_point, but a click on a roof or a standing person resolves to
+## that building or person instead of the ground behind it.
+func pick_point(screen_position: Vector2) -> Vector2:
+	if camera == null or not camera.is_inside_tree():
+		return screen_position
+	var origin: Vector3 = camera.project_ray_origin(screen_position)
+	var direction: Vector3 = camera.project_ray_normal(screen_position)
+	var best_t: float = INF
+	var best := Vector2.ZERO
+	var found: bool = false
+	# People: distance from the ray to points along the body.
+	for rig: Dictionary in _people.values():
+		var root: Node3D = rig["root"] as Node3D
+		if root == null or not root.visible:
+			continue
+		for height: float in [0.5, 1.4, 2.2]:
+			var point: Vector3 = root.position + Vector3(0, height, 0)
+			var along: float = (point - origin).dot(direction)
+			if along < 0.0:
+				continue
+			if (origin + direction * along).distance_to(point) < 0.6 and along < best_t:
+				best_t = along
+				best = Vector2(root.position.x, root.position.z) / S
+				found = true
+	for rig: Dictionary in _enemy_people.values():
+		var root: Node3D = rig["root"] as Node3D
+		if root == null:
+			continue
+		for height: float in [0.5, 1.4, 2.2]:
+			var point: Vector3 = root.position + Vector3(0, height, 0)
+			var along: float = (point - origin).dot(direction)
+			if along < 0.0:
+				continue
+			if (origin + direction * along).distance_to(point) < 0.6 and along < best_t:
+				best_t = along
+				best = Vector2(root.position.x, root.position.z) / S
+				found = true
+	# Buildings: march along the ray until it is inside a footprint under its roof.
+	if direction.y < -0.0001 and building_manager != null:
+		var ground_t: float = -origin.y / direction.y
+		var step: float = 0.4
+		var t: float = 0.0
+		while t < minf(ground_t, best_t):
+			var point: Vector3 = origin + direction * t
+			var cell: Vector2i = grid.world_to_cell(Vector2(point.x, point.z) / S)
+			var instance: BuildingInstance = building_manager.get_at_cell(cell)
+			if instance != null:
+				var height: float = float(BUILDING_HEIGHTS.get(instance.definition_id, 2.5))
+				if point.y <= height:
+					return Vector2(point.x, point.z) / S
+			t += step
+	if found:
+		return best
+	return ground_point(screen_position)
+
+
+# --- construction of the static world ---------------------------------------
+
+func _build_environment() -> void:
+	world_environment = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#a9c3d6")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#d6cdb2")
+	env.ambient_light_energy = 0.7
+	# Filmic grading: soft highlights, slightly muted colours, gentle bloom.
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 5.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.0
+	env.adjustment_contrast = 1.08
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_hdr_threshold = 1.1
+	# Screen-space ambient occlusion (Forward+ / Mobile renderers; ignored on Compatibility).
+	env.ssao_enabled = true
+	env.ssao_radius = 1.6
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssil_enabled = false
+	env.fog_enabled = true
+	env.fog_light_color = Color("#d4d2bc")
+	env.fog_density = 0.0016
+	world_environment.environment = env
+	add_child(world_environment)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	sun.light_energy = 1.1
+	sun.light_color = Color(1.0, 0.92, 0.78)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.rotation_degrees = Vector3(-48.0, 140.0, 0.0)
+	moon.light_color = Color(0.55, 0.65, 0.95)
+	moon.light_energy = 0.0
+	moon.shadow_enabled = false
+	add_child(moon)
+	night_lights = NightLights.new()
+	night_lights.name = "NightLights"
+	add_child(night_lights)
+
+
+## A dark sheet above the ground whose alpha comes from the fog-of-war texture.
+func _build_fog_plane() -> void:
+	if fog == null or fog.texture == null:
+		return
+	var world: Vector2 = grid.world_bounds().size
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(world.x * S, world.y * S)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture = fog.texture
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Default priority (0): the territory border (20) and health bars (10/11) draw over the fog.
+	# (The old value of 200 exceeded the engine's maximum of 127 and logged an error at start-up.)
+	_fog_plane = MeshInstance3D.new()
+	_fog_plane.name = "FogOfWar"
+	_fog_plane.mesh = mesh
+	_fog_plane.material_override = material
+	_fog_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fog_plane.position = Vector3(world.x * S * 0.5, FOG_HEIGHT, world.y * S * 0.5)
+	add_child(_fog_plane)
+
+
+func _build_overlays() -> void:
+	_mark_material = StandardMaterial3D.new()
+	_mark_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mark_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mark_material.albedo_color = Color(1.0, 0.85, 0.2, 0.5)
+	_mark_material.no_depth_test = true
+	_ghost = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	_ghost.mesh = box
+	_ghost_material = StandardMaterial3D.new()
+	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_material.albedo_color = Color(0.3, 0.9, 0.35, 0.45)
+	_ghost.material_override = _ghost_material
+	_ghost.visible = false
+	add_child(_ghost)
+	_highlight = MeshInstance3D.new()
+	_highlight.mesh = box
+	var line_material := StandardMaterial3D.new()
+	line_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line_material.albedo_color = Color(1.0, 0.9, 0.5, 0.28)
+	_highlight.material_override = line_material
+	_highlight.visible = false
+	add_child(_highlight)
+
+
+func _ground_color_for(value: int) -> Color:
+	var index: int = clampi(value, 0, terrain_definitions.size() - 1)
+	var definition: TerrainDefinition = terrain_definitions[index]
+	if definition.id == "forest" or definition.id == "stone":
+		for other: TerrainDefinition in terrain_definitions:
+			if other.id == "grass":
+				return _naturalise(other.color)
+	return _naturalise(definition.color)
+
+
+## Real ground is duller and darker than the palette swatches.
+func _naturalise(color: Color) -> Color:
+	var grey: float = color.get_luminance()
+	return Color(
+		lerpf(grey, color.r, 0.72) * 0.9, lerpf(grey, color.g, 0.72) * 0.9, lerpf(grey, color.b, 0.72) * 0.88, 1.0
+	)
+
+
+func _rebuild_terrain() -> void:
+	_dirty_terrain = false
+	if grid == null or _terrain.is_empty() or terrain_definitions.is_empty():
+		return
+	if _renderer == null:
+		_renderer = TerrainRenderer.new()
+		_renderer.name = "TerrainRenderer"
+		add_child(_renderer)
+	var cs: float = grid.cell_size * S
+	# One colour per grid corner: the average of the four cells around it, with
+	# soft large-scale noise. The renderer interpolates these over a fine mesh.
+	var width: int = grid.size.x
+	var height: int = grid.size.y
+	var corner_colors: Array[Color] = []
+	corner_colors.resize((width + 1) * (height + 1))
+	for vy: int in range(height + 1):
+		for vx: int in range(width + 1):
+			var sum := Color(0, 0, 0, 1)
+			var count: int = 0
+			for oy: int in range(-1, 1):
+				for ox: int in range(-1, 1):
+					var cx: int = vx + ox
+					var cy: int = vy + oy
+					if cx < 0 or cy < 0 or cx >= width or cy >= height:
+						continue
+					var base: Color = _ground_color_for(int(_terrain[grid.index(Vector2i(cx, cy))]))
+					var climate: Color = BiomeMap.tint(_biome_at(cx, cy))
+					sum.r += base.r * climate.r
+					sum.g += base.g * climate.g
+					sum.b += base.b * climate.b
+					count += 1
+			var n: float = float(maxi(1, count))
+			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)
+			var shade: float = 0.9 + 0.14 * broad + 0.04 * _hash01(vx, vy, 3)
+			# Meadow patches: broad dry-straw and lush-green drifts break up the plain lawn.
+			var patch: float = sin(float(vx) * 0.09 + 1.3) * sin(float(vy) * 0.11 + sin(float(vx) * 0.05) * 2.0)
+			var patch_tint := Color(1.0, 1.0, 1.0)
+			if patch > 0.35:
+				patch_tint = Color(1.12, 1.04, 0.78).lerp(Color.WHITE, 1.0 - (patch - 0.35) * 1.4)
+			elif patch < -0.4:
+				patch_tint = Color(0.86, 1.0, 0.86).lerp(Color.WHITE, 1.0 - (-patch - 0.4) * 1.5)
+			corner_colors[vy * (width + 1) + vx] = Color(
+				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
+			)
+	_renderer.build(grid.size, cs, corner_colors)
+	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN)
+	_renderer.set_snow(_snow)
+	_rebuild_masks()
+	_rebuild_decor()
+
+
+## Water, trodden yards and deposit rubble feed the terrain shaders as a texture.
+func _rebuild_masks() -> void:
+	_dirty_masks = false
+	if _renderer == null or grid == null or _terrain.is_empty():
+		return
+	var rubble: Dictionary = {}
+	for key: Variant in _stones.keys():
+		var node: ResourceNode = _stones[key] as ResourceNode
+		if node != null and not node.is_depleted():
+			rubble[node.cell] = true
+	var woods: Dictionary = {}
+	for key: Variant in _trees.keys():
+		var tree: ResourceNode = _trees[key] as ResourceNode
+		if tree != null and not tree.is_depleted():
+			woods[tree.cell] = true
+	_renderer.update_masks(_terrain, GameEnums.Terrain.WATER, _dirt_cells, rubble, woods)
+
+
+## Ground cover for a roll in 0..1: each climate has its own mix of plants.
+func _scenery_for(pick: float, biome: int) -> String:
+	match biome:
+		BiomeMap.STEPPE:
+			return "bush" if pick < 0.45 else ("pebbles" if pick < 0.8 else ("flowers2" if pick < 0.9 else "fern"))
+		BiomeMap.BOREAL:
+			return "fern" if pick < 0.45 else ("mushroom" if pick < 0.65 else ("pebbles" if pick < 0.85 else "bush"))
+		BiomeMap.LUSH:
+			return "flowers" if pick < 0.35 else ("flowers2" if pick < 0.6 else ("bush_flowers" if pick < 0.75 else ("fern" if pick < 0.92 else "bush")))
+	return "flowers" if pick < 0.3 else ("flowers2" if pick < 0.45 else ("bush" if pick < 0.6 else ("bush_flowers" if pick < 0.64 else ("fern" if pick < 0.88 else ("mushroom" if pick < 0.94 else "pebbles")))))
+
+
+func _biome_at(x: int, y: int) -> int:
+	if grid == null or _biomes.size() <= y * grid.size.x + x or x < 0 or y < 0 or x >= grid.size.x:
+		return BiomeMap.TEMPERATE
+	return int(_biomes[y * grid.size.x + x])
+
+
+## Height of the drawn ground (3D units) under a 3D x/z position.
+func ground_y(x: float, z: float) -> float:
+	return _renderer.height_at(x, z) if _renderer != null else 0.0
+
+
+## True when an orthogonal neighbour is on the other side of the shore
+## (water next to land, or land next to water).
+func _touches_other(x: int, y: int, is_water: bool) -> bool:
+	for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var cell := Vector2i(x + step.x, y + step.y)
+		if not grid.is_inside(cell):
+			continue
+		var other_water: bool = int(_terrain[grid.index(cell)]) == GameEnums.Terrain.WATER
+		if other_water != is_water:
+			return true
+	return false
+
+
+func _rebuild_decor() -> void:
+	if _ambient != null:
+		if world_manager != null:
+			_ambient.wildlife = world_manager.wildlife
+		_ambient.populate(_terrain, grid, _terrain_seed)
+	for child: Node in _decor_root.get_children():
+		child.queue_free()
+	var tufts: Array[Transform3D] = []
+	var tuft_colors: Array[Color] = []
+	var rocks: Array[Transform3D] = []
+	var peaks: Array[Transform3D] = []
+	var peak_variants: Array[int] = []
+	var scenery: Dictionary = {}
+	var cs: float = grid.cell_size * S
+	for y: int in range(grid.size.y):
+		for x: int in range(grid.size.x):
+			var kind: int = int(_terrain[grid.index(Vector2i(x, y))])
+			var roll: float = _hash01(x, y, 11)
+			var center := Vector3((float(x) + 0.5) * cs, 0.0, (float(y) + 0.5) * cs)
+			var jitter := Vector3((_hash01(x, y, 5) - 0.5) * cs * 0.8, 0.0, (_hash01(x, y, 7) - 0.5) * cs * 0.8)
+			var yaw := Basis(Vector3.UP, _hash01(x, y, 13) * TAU)
+			var shore_neighbour: bool = _touches_other(x, y, kind == GameEnums.Terrain.WATER)
+			if kind == GameEnums.Terrain.WATER and shore_neighbour and roll < 0.45:
+				if not scenery.has("lily"):
+					scenery["lily"] = [] as Array[Transform3D]
+				(scenery["lily"] as Array[Transform3D]).append(Transform3D(yaw, center + jitter + Vector3(0, -0.1, 0)))
+			elif kind != GameEnums.Terrain.WATER and shore_neighbour and roll < 0.55 and kind != GameEnums.Terrain.MOUNTAIN:
+				if not scenery.has("reeds"):
+					scenery["reeds"] = [] as Array[Transform3D]
+				(scenery["reeds"] as Array[Transform3D]).append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 0.7)), center + jitter))
+			match kind:
+				GameEnums.Terrain.GRASS, GameEnums.Terrain.FERTILE:
+					# Boulder outcrops: a few big rocks with smaller ones around them,
+					# placed by a hash so they are the same on every load.
+					if _hash01(x, y, 131) > 0.993 and kind == GameEnums.Terrain.GRASS:
+						if not scenery.has("rock"):
+							scenery["rock"] = [] as Array[Transform3D]
+						for r: int in range(3 + int(_hash01(x, y, 133) * 4.0)):
+							var around: float = _hash01(x, y, 140 + r) * TAU
+							var reach: float = 0.0 if r == 0 else (0.5 + 1.6 * _hash01(x, y, 150 + r)) * cs
+							var rock_scale: float = 0.6 * (1.0 if r == 0 else 0.3 + 0.45 * _hash01(x, y, 160 + r)) * (0.8 + 0.5 * _hash01(x, y, 170))
+							var rock_basis := Basis.from_euler(Vector3((_hash01(x, y, 180 + r) - 0.5) * 0.5, _hash01(x, y, 190 + r) * TAU, (_hash01(x, y, 200 + r) - 0.5) * 0.5))
+							(scenery["rock"] as Array[Transform3D]).append(Transform3D(rock_basis.scaled(Vector3(rock_scale, rock_scale * 0.8, rock_scale)), center + Vector3(cos(around) * reach, -0.08, sin(around) * reach)))
+					if roll < 0.22:
+						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (0.8 + roll * 2.0)), center + jitter))
+						tuft_colors.append(Color(1.1, 1.1, 0.9) if kind == GameEnums.Terrain.FERTILE else BiomeMap.tint(_biome_at(x, y)).lerp(Color.WHITE, 0.15))
+					elif roll < 0.35:
+						var pick: float = _hash01(x, y, 53)
+						var scenery_kind: String = _scenery_for(pick, _biome_at(x, y))
+						if not scenery.has(scenery_kind):
+							scenery[scenery_kind] = [] as Array[Transform3D]
+						var size_factor: float = 0.8 + _hash01(x, y, 59) * 0.5
+						(scenery[scenery_kind] as Array[Transform3D]).append(Transform3D(yaw.scaled(Vector3.ONE * size_factor), center + jitter))
+				GameEnums.Terrain.MARSH:
+					if roll < 0.5:
+						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * (1.2 + roll)), center + jitter))
+						tuft_colors.append(Color(0.75, 0.85, 1.0))
+				GameEnums.Terrain.MOUNTAIN:
+					# Craggy rock massif: overlapping boulders of three shapes, stretched
+					# tall, tilted and sunk into the ground (cones read as toy tents).
+					var variant: int = 1 + int(_hash01(x, y, 61) * 2.999)
+					var width_scale: float = 1.6 + roll * 1.3
+					var tall: float = 1.3 + _hash01(x, y, 17) * 1.5
+					var tilt := Basis.from_euler(Vector3((_hash01(x, y, 67) - 0.5) * 0.5, 0.0, (_hash01(x, y, 71) - 0.5) * 0.5))
+					var massif := Basis(Vector3.UP, _hash01(x, y, 13) * TAU) * tilt
+					peaks.append(Transform3D(massif.scaled(Vector3(width_scale, width_scale * tall, width_scale)), center + jitter * 0.6 + Vector3(0, -0.35, 0)))
+					peak_variants.append(variant)
+					# Scree/talus skirt at the foot where the massif meets open ground.
+					var open_dir := Vector2.ZERO
+					for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var nb := Vector2i(x, y) + off
+						if grid.is_inside(nb) and int(_terrain[grid.index(nb)]) != GameEnums.Terrain.MOUNTAIN:
+							open_dir += Vector2(off)
+					if open_dir != Vector2.ZERO:
+						open_dir = open_dir.normalized()
+						for k: int in range(4):
+							var side: float = (_hash01(x, y, 90 + k) - 0.5) * 1.6
+							var out: float = 0.8 + _hash01(x, y, 95 + k) * 0.9
+							var spot := center + Vector3(open_dir.x * out - open_dir.y * side, -0.1, open_dir.y * out + open_dir.x * side) * 1.0
+							var scale_k: float = 0.7 + _hash01(x, y, 99 + k) * 0.9
+							rocks.append(Transform3D(Basis(Vector3.UP, _hash01(x, y, 103 + k) * TAU).scaled(Vector3(scale_k, scale_k * 0.8, scale_k)), spot))
+				GameEnums.Terrain.HILLS:
+					if roll < 0.3:
+						tufts.append(Transform3D(yaw.scaled(Vector3.ONE * 0.6), center + jitter))
+						tuft_colors.append(Color(0.9, 0.85, 0.6))
+					if roll > 0.82:
+						rocks.append(Transform3D(yaw.scaled(Vector3.ONE * (0.35 + roll * 0.3)), center + jitter))
+				_:
+					pass
+	_add_multimesh(_decor_root, Models3D.grass_tuft_mesh(), tufts, tuft_colors, 70.0, false)
+	for scenery_kind: String in scenery.keys():
+		var scenery_mesh: Mesh = Models3D.scenery_mesh(scenery_kind)
+		if scenery_mesh != null:
+			var placed: Array[Transform3D] = scenery[scenery_kind]
+			var white: Array[Color] = []
+			white.resize(placed.size())
+			# Meadow boulders are mossy and small so they are not mistaken for a stone deposit.
+			white.fill(Color(0.7, 0.8, 0.6) if scenery_kind == "rock" else Color.WHITE)
+			_add_multimesh(_decor_root, scenery_mesh, placed, white, 80.0, false)
+	for variant: int in range(1, 4):
+		var group: Array[Transform3D] = []
+		for k: int in range(peaks.size()):
+			if peak_variants[k] == variant:
+				group.append(peaks[k])
+		var variant_colors: Array[Color] = []
+		variant_colors.resize(group.size())
+		variant_colors.fill(Color.WHITE)
+		var rock: Mesh = Models3D.nature_mesh("Rock_Medium_%d" % variant, 1.7, true)
+		_add_multimesh(_decor_root, rock if rock != null else Models3D.peak_mesh(), group, variant_colors)
+	var rock_colors: Array[Color] = []
+	for _i: int in range(rocks.size()):
+		rock_colors.append(Color.WHITE)
+	_add_multimesh(_decor_root, Models3D.rock_mesh(), rocks, rock_colors, 140.0, false)
+
+
+const CHUNK_CELLS: float = 12.0
+
+
+## Instances are grouped into map chunks so off-screen and far-away chunks are
+## skipped. `range_end` hides chunks beyond that distance (0 = always drawn);
+## small scenery casts no shadows.
+func _add_multimesh(
+	parent: Node3D, mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color],
+	range_end: float = 0.0, shadows: bool = true
+) -> void:
+	if transforms.is_empty():
+		return
+	if parent == _decor_root and _density < 0.999:
+		# Thin out decoration on lower settings (deterministic, so the world does not shimmer).
+		var kept: Array[Transform3D] = []
+		var kept_colors: Array[Color] = []
+		for i: int in range(transforms.size()):
+			if _hash01(i, int(transforms[i].origin.x * 7.0), 211) < _density:
+				kept.append(transforms[i])
+				kept_colors.append(colors[i] if i < colors.size() else Color.WHITE)
+		transforms = kept
+		colors = kept_colors
+		if transforms.is_empty():
+			return
+	if range_end > 0.0:
+		range_end *= _range_scale
+	var chunk_size: float = CHUNK_CELLS * grid.cell_size * S
+	var buckets: Dictionary = {}
+	for i: int in range(transforms.size()):
+		var origin: Vector3 = transforms[i].origin
+		var key := Vector2i(int(floor(origin.x / chunk_size)), int(floor(origin.z / chunk_size)))
+		if not buckets.has(key):
+			buckets[key] = [] as Array[int]
+		(buckets[key] as Array[int]).append(i)
+	for key: Vector2i in buckets.keys():
+		var indices: Array[int] = buckets[key]
+		var centre := Vector3((float(key.x) + 0.5) * chunk_size, 0.0, (float(key.y) + 0.5) * chunk_size)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = mesh
+		multimesh.instance_count = indices.size()
+		for n: int in range(indices.size()):
+			var source: int = indices[n]
+			var local: Transform3D = transforms[source]
+			local.origin.y += ground_y(local.origin.x, local.origin.z)
+			local.origin -= centre
+			multimesh.set_instance_transform(n, local)
+			multimesh.set_instance_color(n, colors[source] if source < colors.size() else Color.WHITE)
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = multimesh
+		instance.position = centre
+		if range_end > 0.0:
+			instance.visibility_range_end = range_end
+			instance.visibility_range_end_margin = 6.0
+			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if not shadows and not _quality_small_shadows:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(instance)
+
+
+func _rebuild_resources() -> void:
+	set_deferred("_felled_ready", true)  # felling animations start after the first pass
+	_dirty_resources = false
+	_marks_dirty = true
+	for child: Node in _resource_root.get_children():
+		child.queue_free()
+	if grid == null:
+		return
+	var cs: float = grid.cell_size * S
+	var per_kind: Dictionary = {}
+	var colors: Dictionary = {}
+	var under: Dictionary = {}
+	for kind: String in Models3D.TREE_KINDS:
+		per_kind[kind] = [] as Array[Transform3D]
+		colors[kind] = [] as Array[Color]
+	for key: Variant in _trees.keys():
+		var node: ResourceNode = _trees[key] as ResourceNode
+		if node == null:
+			continue
+		if node.is_depleted():
+			if grid != null and grid.is_occupied(node.cell):
+				continue  # a building now stands on this stump
+			# A felled tree leaves a stump (and, the first time, falls over).
+			var fell_key: Variant = key
+			if not _felled_seen.has(fell_key):
+				_felled_seen[fell_key] = true
+				_start_fall(node.cell)
+			if not under.has("stump"):
+				under["stump"] = [] as Array[Transform3D]
+			var sbasis := Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 19) * TAU).scaled(Vector3.ONE * (0.9 + 0.3 * _hash01(node.cell.x, node.cell.y, 17)))
+			(under["stump"] as Array[Transform3D]).append(Transform3D(sbasis, Vector3((float(node.cell.x) + 0.5) * cs, 0.0, (float(node.cell.y) + 0.5) * cs)))
+			continue
+		var kind: String = _tree_kind(node.cell)
+		var ratio: float = clampf(float(node.amount) / maxf(1.0, float(node.initial_amount)), 0.0, 1.0)
+		# Forest depth: trees with many neighbours are tall old growth, lone and
+		# edge trees are smaller and younger, so a grove has a ragged outline.
+		var neighbours: int = 0
+		for ny: int in range(-1, 2):
+			for nx: int in range(-1, 2):
+				if (nx != 0 or ny != 0) and _trees.has("%d,%d" % [node.cell.x + nx, node.cell.y + ny]):
+					neighbours += 1
+		var depth: float = clampf(float(neighbours) / 6.0, 0.0, 1.0)
+		var age: float = 0.72 + 0.4 * depth
+		var scale_value: float = (0.8 + 0.4 * _hash01(node.cell.x, node.cell.y, 17)) * (0.6 + 0.4 * ratio) * age
+		var stretch: float = 0.88 + 0.28 * _hash01(node.cell.x, node.cell.y, 37)
+		var lean := Basis.from_euler(Vector3(
+			(_hash01(node.cell.x, node.cell.y, 41) - 0.5) * 0.14, _hash01(node.cell.x, node.cell.y, 19) * TAU,
+			(_hash01(node.cell.x, node.cell.y, 47) - 0.5) * 0.14))
+		var basis: Basis = lean.scaled(Vector3(scale_value, scale_value * stretch, scale_value))
+		var origin := Vector3(
+			(float(node.cell.x) + 0.5 + (_hash01(node.cell.x, node.cell.y, 23) - 0.5) * 0.95) * cs,
+			0.0,
+			(float(node.cell.y) + 0.5 + (_hash01(node.cell.x, node.cell.y, 29) - 0.5) * 0.95) * cs
+		)
+		(per_kind[kind] as Array[Transform3D]).append(Transform3D(basis, origin))
+		var tone: float = 0.88 + 0.24 * _hash01(node.cell.x, node.cell.y, 31)
+		var hue: float = _hash01(node.cell.x, node.cell.y, 67) - 0.5
+		(colors[kind] as Array[Color]).append(Color(tone * (1.0 + 0.1 * hue), tone, tone * (1.0 - 0.12 * hue)))
+		# Saplings at the ragged edge of the wood.
+		if neighbours < 5 and _hash01(node.cell.x, node.cell.y, 71) < 0.55:
+			var sapling_at: Vector3 = origin + Vector3((_hash01(node.cell.x, node.cell.y, 73) - 0.5) * 2.2, 0.0, (_hash01(node.cell.x, node.cell.y, 79) - 0.5) * 2.2)
+			var sapling_scale: float = 0.3 + 0.25 * _hash01(node.cell.x, node.cell.y, 83)
+			(per_kind[kind] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 89) * TAU).scaled(Vector3.ONE * sapling_scale), sapling_at))
+			(colors[kind] as Array[Color]).append(Color(tone * 1.05, tone * 1.1, tone))
+		# Undergrowth at the foot of some trees: ferns, bushes, mushrooms.
+		var under_roll: float = _hash01(node.cell.x, node.cell.y, 111)
+		if under_roll < (0.8 if neighbours < 5 else 0.5):
+			var under_kind: String = "fern" if under_roll < 0.25 else ("bush" if under_roll < 0.55 else "mushroom")
+			var offset := Vector3((_hash01(node.cell.x, node.cell.y, 113) - 0.5) * 1.4, 0.0, (_hash01(node.cell.x, node.cell.y, 117) - 0.5) * 1.4)
+			if not under.has(under_kind):
+				under[under_kind] = [] as Array[Transform3D]
+			var us: float = 0.7 + 0.5 * _hash01(node.cell.x, node.cell.y, 119)
+			(under[under_kind] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, _hash01(node.cell.x, node.cell.y, 121) * TAU).scaled(Vector3.ONE * us), origin + offset))
+	for under_kind: String in under.keys():
+		var under_mesh: Mesh = Models3D.scenery_mesh(under_kind)
+		if under_mesh == null:
+			continue
+		var under_list: Array[Transform3D] = under[under_kind]
+		var under_colors: Array[Color] = []
+		under_colors.resize(under_list.size())
+		under_colors.fill(Color.WHITE)
+		_add_multimesh(_resource_root, under_mesh, under_list, under_colors, 80.0, false)
+	for kind: String in Models3D.TREE_KINDS:
+		_add_multimesh(_resource_root, Models3D.tree_mesh(kind), per_kind[kind], colors[kind], 170.0)
+	_build_deposit_formations(cs)
+
+
+## Each deposit cell becomes a heap of overlapping boulders that merges with its
+## neighbours into one connected formation. Stone is pale grey; iron and gold sit
+## in dark host rock studded with rust-red or glittering ore. Heaps shrink as the
+## deposit is mined out.
+func _build_deposit_formations(cs: float) -> void:
+	var batches: Dictionary = {}
+	for key: Variant in _stones.keys():
+		var node: ResourceNode = _stones[key] as ResourceNode
+		if node == null or node.is_depleted():
+			continue
+		var ore: String = node.resource_id
+		var ratio: float = clampf(float(node.amount) / maxf(1.0, float(node.initial_amount)), 0.0, 1.0)
+		var shrink: float = 0.55 + 0.45 * ratio
+		var host: String = "stone" if ore == "stone" else "dark"
+		var cx: int = node.cell.x
+		var cy: int = node.cell.y
+		var centre := Vector3((float(cx) + 0.5) * cs, 0.0, (float(cy) + 0.5) * cs)
+		# Host boulders: big, different sizes and heights.
+		for b: int in range(3):
+			var seed_b: int = 200 + b * 11
+			var width: float = (0.95 + 0.7 * _hash01(cx, cy, seed_b)) * shrink * (1.25 if b == 0 else 1.0)
+			var tall: float = 0.75 + 0.85 * _hash01(cx, cy, seed_b + 1)
+			var yaw: float = _hash01(cx, cy, seed_b + 2) * TAU
+			var lean := Basis.from_euler(Vector3((_hash01(cx, cy, seed_b + 3) - 0.5) * 0.4, yaw, (_hash01(cx, cy, seed_b + 4) - 0.5) * 0.4))
+			var spread: float = 0.0 if b == 0 else 0.7
+			var at: Vector3 = centre + Vector3((_hash01(cx, cy, seed_b + 5) - 0.5) * 2.0 * spread, -0.12, (_hash01(cx, cy, seed_b + 6) - 0.5) * 2.0 * spread)
+			_deposit_piece(batches, 1 + (cx * 7 + cy * 3 + b) % 3, host, Transform3D(lean.scaled(Vector3(width, width * tall, width)), at))
+		# Bridging boulders where the neighbouring cell also holds a deposit.
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			var other: ResourceNode = _stones.get("%d,%d" % [cx + step.x, cy + step.y], null) as ResourceNode
+			if other == null or other.is_depleted():
+				continue
+			var mid: Vector3 = centre + Vector3(float(step.x), -0.1, float(step.y)) * cs * 0.5
+			var bw: float = (0.9 + 0.5 * _hash01(cx, cy, 240 + step.x * 3 + step.y)) * shrink
+			var bridge_yaw := Basis(Vector3.UP, _hash01(cx, cy, 250 + step.x) * TAU)
+			_deposit_piece(batches, 1 + (cx + cy + step.x) % 3, host, Transform3D(bridge_yaw.scaled(Vector3(bw, bw * 0.9, bw)), mid))
+		# Ore: rusty or golden chunks heaped on and around the host rock.
+		var chunk_kind: String = "granite" if ore == "stone" else ore
+		var chunks: int = maxi(1, int(ceil(ratio * (4.0 if ore == "stone" else 9.0))))
+		for c: int in range(chunks):
+			var seed_c: int = 300 + c * 13
+			var size_c: float = (0.3 + 0.28 * _hash01(cx, cy, seed_c)) * (1.0 if ore == "stone" else 1.55)
+			var ring: float = 0.35 + 0.65 * _hash01(cx, cy, seed_c + 1)
+			var angle: float = _hash01(cx, cy, seed_c + 2) * TAU
+			var lift: float = 0.0 if ore == "stone" else 0.25 + 0.8 * _hash01(cx, cy, seed_c + 3) * (1.0 - ring * 0.5)
+			var chunk_basis := Basis(Vector3.UP, _hash01(cx, cy, seed_c + 4) * TAU).scaled(Vector3(size_c, size_c * (0.7 + 0.5 * _hash01(cx, cy, seed_c + 5)), size_c))
+			_deposit_piece(batches, 1 + c % 3, chunk_kind, Transform3D(chunk_basis, centre + Vector3(cos(angle) * ring * 0.95, lift, sin(angle) * ring * 0.95)))
+		# Loose rubble scattered around the foot of the formation.
+		for r: int in range(6):
+			var seed_r: int = 400 + r * 7
+			var size_r: float = 0.16 + 0.2 * _hash01(cx, cy, seed_r)
+			var dist_r: float = 1.1 + 0.9 * _hash01(cx, cy, seed_r + 1)
+			var ang_r: float = _hash01(cx, cy, seed_r + 2) * TAU
+			var basis_r := Basis(Vector3.UP, _hash01(cx, cy, seed_r + 3) * TAU).scaled(Vector3(size_r, size_r * 0.7, size_r))
+			_deposit_piece(batches, 1 + r % 3, host, Transform3D(basis_r, centre + Vector3(cos(ang_r) * dist_r, -0.08, sin(ang_r) * dist_r)))
+	for batch_key: String in batches.keys():
+		var parts: PackedStringArray = batch_key.split(":")
+		var group: Array[Transform3D] = batches[batch_key]
+		var mesh: Mesh = Models3D.tinted_rock(int(parts[0]), parts[1])
+		if mesh == null:
+			continue
+		var group_colors: Array[Color] = []
+		group_colors.resize(group.size())
+		group_colors.fill(Color.WHITE)
+		_add_multimesh(_resource_root, mesh, group, group_colors)
+
+
+func _deposit_piece(batches: Dictionary, variant: int, kind: String, xf: Transform3D) -> void:
+	var key: String = "%d:%s" % [variant, kind]
+	if not batches.has(key):
+		batches[key] = [] as Array[Transform3D]
+	(batches[key] as Array[Transform3D]).append(xf)
+
+
+func _tree_kind(cell: Vector2i) -> String:
+	var roll: float = _hash01(cell.x, cell.y, 43)
+	# Regional groves: pine woods, oak woods and mixed stands, as in Stronghold.
+	var region: float = sin(float(cell.x) * 0.07 + 0.8) * cos(float(cell.y) * 0.06 + sin(float(cell.x) * 0.03) * 2.0)
+	var biome: int = _biome_at(cell.x, cell.y)
+	if roll > 0.96:
+		return "dead"
+	if roll > 0.92:
+		return "twisted"
+	if biome == BiomeMap.BOREAL:
+		return "pine" if roll < 0.55 else ("pine2" if roll < 0.9 else "birch")
+	if biome == BiomeMap.STEPPE:
+		return "twisted" if roll < 0.35 else ("oak" if roll < 0.7 else "dead")
+	if biome == BiomeMap.LUSH:
+		return "oak2" if roll < 0.4 else ("oak" if roll < 0.75 else "birch")
+	if region > 0.2:
+		if roll < 0.4:
+			return "pine"
+		if roll < 0.75:
+			return "pine2"
+		return "birch" if roll < 0.85 else "oak"
+	if region < -0.2:
+		if roll < 0.4:
+			return "oak"
+		if roll < 0.75:
+			return "oak2"
+		return "birch" if roll < 0.88 else "pine"
+	if roll < 0.2:
+		return "oak"
+	if roll < 0.4:
+		return "oak2"
+	if roll < 0.55:
+		return "birch"
+	if roll < 0.75:
+		return "pine"
+	return "pine2"
+
+
+## Worn earth around every building footprint, like Stronghold's trodden
+## yards: recomputed only when the set of buildings changes.
+func _refresh_dirt() -> void:
+	if building_manager == null:
+		return
+	var sig: int = 17
+	var cells: Dictionary = {}
+	for instance: BuildingInstance in building_manager.get_all():
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+		if definition == null:
+			continue
+		var fp: Vector2i = instance.get_footprint(definition)
+		sig = sig * 31 + instance.id * 7 + instance.origin.x * 13 + instance.origin.y
+		for dy: int in range(-1, fp.y + 1):
+			for dx: int in range(-1, fp.x + 1):
+				cells[instance.origin + Vector2i(dx, dy)] = true
+	if sig == _dirt_signature:
+		return
+	_dirt_signature = sig
+	_dirt_cells = cells
+	_dirty_masks = true
+
+
+func _rebuild_buildings() -> void:
+	_refresh_dirt()
+	_dirty_buildings = false
+	if grid == null:
+		return
+	var alive: Dictionary = {}
+	var shared: int = 0
+	for instance: BuildingInstance in _buildings:
+		if instance != null and _building_nodes.has(instance.id):
+			shared += 1
+	# A wholesale change (new game, load) shares no ids and starts no effects.
+	var effects_on: bool = _buildings_synced and (shared > 0 or _building_nodes.is_empty())
+	for instance: BuildingInstance in _buildings:
+		if instance == null:
+			continue
+		alive[instance.id] = true
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+		if definition == null:
+			continue
+		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), 0]
+		var entry: Dictionary = _building_nodes.get(instance.id, {})
+		if not entry.is_empty():
+			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
+		if not entry.is_empty() and String(entry["signature"]) == signature:
+			continue
+		var was_complete: bool = bool(entry.get("complete", false))
+		if not entry.is_empty():
+			(entry["root"] as Node3D).queue_free()
+		var fresh: Dictionary = _make_building_entry(instance, definition, signature)
+		_building_nodes[instance.id] = fresh
+		if night_lights != null:
+			night_lights.register(instance.id, fresh["model"] as Node3D, instance.definition_id, fresh["base_cells"] as Vector2i, bool(fresh["complete"]))
+		if effects_on and _effects != null:
+			var spot: Vector3 = fresh["position"] as Vector3
+			var reach: float = float(fresh["half_size"])
+			if entry.is_empty():
+				_effects.burst_area("dust", spot, reach, 4, 0.9)
+			elif bool(fresh["complete"]) and not was_complete:
+				_effects.burst_area("build", spot + Vector3(0, 0.5, 0), reach, 6, 1.2)
+				_effects.burst_area("dust", spot, reach, 4, 1.0)
+			elif not bool(fresh["complete"]):
+				_effects.burst("dust", spot + Vector3(reach * 0.6, 0.0, reach * 0.6), 0.5)
+	_buildings_synced = true
+	for id: Variant in _building_nodes.keys():
+		if not alive.has(id):
+			var gone: Dictionary = _building_nodes[id]
+			if effects_on and _effects != null:
+				var at: Vector3 = gone["position"] as Vector3
+				var span: float = float(gone["half_size"])
+				_effects.burst_area("debris", at + Vector3(0, 0.4, 0), span, 6, 1.0 + span * 0.2)
+				_effects.burst_area("dust", at, span, 6, 1.6)
+			(gone["root"] as Node3D).queue_free()
+			if night_lights != null:
+				night_lights.unregister(int(id))
+			_building_nodes.erase(id)
+
+
+## Which side of the building water is on, as a unit step (x, z), or ZERO when there is none.
+func _water_side(instance: BuildingInstance, cells: Vector2i) -> Vector2i:
+	if grid == null or _terrain.is_empty():
+		return Vector2i.ZERO
+	var mid := Vector2i(instance.origin.x + cells.x / 2, instance.origin.y + cells.y / 2)
+	for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var edge := Vector2i(mid.x + step.x * (cells.x / 2 + 1), mid.y + step.y * (cells.y / 2 + 1))
+		if grid.is_inside(edge) and int(_terrain[grid.index(edge)]) == GameEnums.Terrain.WATER:
+			return step
+	return Vector2i.ZERO
+
+
+func defense_level(definition_id: String) -> int:
+	if building_manager != null:
+		return building_manager.level_of(definition_id)
+	return 1
+
+
+func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
+	var cells: Vector2i = instance.get_footprint(definition)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open)
+	var model: Node3D = built["root"] as Node3D
+	Models3D.orient(model, instance.definition_id, instance.rotation)
+	var holder := Node3D.new()
+	holder.name = "B%d" % instance.id
+	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
+	holder.position = Vector3(center.x * S, ground_y(center.x * S, center.y * S), center.y * S)
+	holder.add_child(model)
+	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)
+	if instance.state != GameEnums.BuildingState.COMPLETE:
+		var progress: float = clampf(instance.progress, 0.05, 1.0)
+		model.scale = Vector3(1.0, progress, 1.0)
+		holder.add_child(Models3D.scaffold(cells))
+		holder.add_child(Models3D.site_materials(cells, progress))
+	var wheel: Node3D = null
+	if instance.definition_id == "mill" and instance.state == GameEnums.BuildingState.COMPLETE:
+		var shore: Vector2i = _water_side(instance, cells)
+		if shore != Vector2i.ZERO:
+			# A mill beside water is a watermill: the sails come off and a wheel dips into the stream.
+			var sails_node: Node3D = built.get("sails", null) as Node3D
+			if sails_node != null:
+				sails_node.visible = false
+			wheel = Models3D.water_wheel()
+			var half_w: float = float(cells.x) * Models3D.CELL * 0.5
+			var half_d: float = float(cells.y) * Models3D.CELL * 0.5
+			wheel.position = Vector3(float(shore.x) * (half_w + 0.35), 1.2, float(shore.y) * (half_d + 0.35))
+			if shore.x != 0:
+				wheel.rotation.y = PI * 0.5
+			holder.add_child(wheel)
+	var interior: Node3D = null
+	if instance.definition_id == "bakery" and instance.state == GameEnums.BuildingState.COMPLETE:
+		interior = Models3D.bakery_interior()
+		interior.visible = false
+		holder.add_child(interior)
+	var crops: Dictionary = {}
+	if instance.definition_id == "farm" and instance.state == GameEnums.BuildingState.COMPLETE:
+		crops = Models3D.farm_crops()
+		holder.add_child(crops["root"] as Node3D)
+	_building_root.add_child(holder)
+	return {
+		"crops": crops,
+		"farm_t": randf() * FARM_PERIOD,
+		"interior": interior,
+		"roof": 0.0,
+		"baker_seen": -10.0,
+		"baker_state": {},
+		"root": holder,
+		"model": model,
+		"base_cells": Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation),
+		"signature": signature,
+		"sails": built.get("sails", null),
+		"wheel": wheel,
+		"leaves": built.get("leaves", null),
+		"gate_t": 1.0 if instance.gate_open else 0.0,
+		"gate_target": 1.0 if instance.gate_open else 0.0,
+		"smoke": built.get("smoke", null),
+		"definition_id": instance.definition_id,
+		"complete": instance.state == GameEnums.BuildingState.COMPLETE,
+		"position": holder.position,
+		"half_size": maxf(float(cells.x), float(cells.y)) * grid.cell_size * S * 0.5,
+	}
+
+
+# --- per-frame ----------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_time += delta
+	_ease_camera(delta)
+	_update_territory_border()
+	_update_wind(delta)
+	if _fog_plane != null and fog != null:
+		_fog_plane.visible = fog.enabled
+	_update_sun()
+	_update_birds(delta)
+	if not is_equal_approx(_snow, _snow_target):
+		_snow = move_toward(_snow, _snow_target, delta * 0.25)
+		if _renderer != null:
+			_renderer.set_snow(_snow)
+	if _dirty_masks and not _dirty_terrain and _resource_cooldown <= 0.0:
+		_rebuild_masks()
+	if _dirty_terrain:
+		_rebuild_terrain()
+	_resource_cooldown -= delta
+	if _dirty_resources and _resource_cooldown <= 0.0:
+		_resource_cooldown = 2.5
+		_rebuild_resources()
+	if _dirty_buildings:
+		_rebuild_buildings()
+	_animate_buildings()
+	_update_hover()
+	_update_people_lod(delta)
+	_update_markers(delta)
+	_update_shoppers(delta)
+	_sync_people(delta)
+	_sync_enemies(delta)
+	_sync_ships(delta)
+	_sync_arrows(delta)
+	_update_falling(delta)
+	_update_corpses(delta)
+	_update_ghost()
+
+
+## Far-out views: people stop casting shadows (they are a few pixels tall and each one is
+## around eleven extra draw calls in the shadow pass).
+var _people_shadows: bool = true
+var _lod_clock: float = 0.0
+
+
+func _update_people_lod(delta: float) -> void:
+	_lod_clock += delta
+	if _lod_clock < 0.4:
+		return
+	_lod_clock = 0.0
+	var want: bool = _shown_zoom >= PEOPLE_SHADOW_ZOOM
+	if want == _people_shadows:
+		return
+	_people_shadows = want
+	_set_shadows(_people_root, want)
+
+
+const PEOPLE_SHADOW_ZOOM: float = 0.8
+
+
+func _set_shadows(node: Node, on: bool) -> void:
+	for child: Node in node.get_children():
+		var mesh: MeshInstance3D = child as MeshInstance3D
+		if mesh != null:
+			if on:
+				if mesh.has_meta("shadow_was"):
+					mesh.cast_shadow = int(mesh.get_meta("shadow_was")) as GeometryInstance3D.ShadowCastingSetting
+					mesh.remove_meta("shadow_was")
+			elif not mesh.has_meta("shadow_was"):
+				mesh.set_meta("shadow_was", int(mesh.cast_shadow))
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_set_shadows(child, on)
+
+
+## Felling animation: the crown tips over, then dust and leaves puff up.
+func _start_fall(cell: Vector2i) -> void:
+	if _effects == null or not visible or _falling.size() >= 8 or not _felled_ready:
+		return
+	var cs: float = grid.cell_size * S
+	var foot := Vector3((float(cell.x) + 0.5) * cs, 0.0, (float(cell.y) + 0.5) * cs)
+	if Vector2(foot.x, foot.z).distance_to(_view_center * S) > 70.0:
+		return
+	var node := Models3D.mesh_instance(Models3D.falling_tree_mesh())
+	node.position = foot
+	add_child(node)
+	_falling.append({"node": node, "t": 0.0, "yaw": _hash01(cell.x, cell.y, 5) * TAU})
+
+
+var _felled_ready: bool = false
+
+
+func _update_falling(delta: float) -> void:
+	for entry: Dictionary in _falling.duplicate():
+		var node: Node3D = entry["node"]
+		entry["t"] = float(entry["t"]) + delta
+		var t: float = clampf(float(entry["t"]) / 1.0, 0.0, 1.0)
+		var tilt: float = t * t * (PI * 0.5)
+		node.rotation = Vector3(0.0, 0.0, 0.0)
+		node.basis = Basis(Vector3.UP, float(entry["yaw"])) * Basis(Vector3.RIGHT, tilt)
+		if t >= 1.0:
+			var at: Vector3 = node.position + node.basis * Vector3(0, 0.3, 2.4)
+			_effects.burst("dust", at, 1.0)
+			_effects.burst("leaves", at + Vector3(0, 0.8, 0), 1.2)
+			if sfx != null:
+				sfx.play("treefall", sfx.distance_db(Vector2(node.position.x, node.position.z) / S))
+			node.queue_free()
+			_falling.erase(entry)
+
+
+## Townsfolk who browse around a working market by day. Purely decorative: they are not
+## villagers of the simulation and are only drawn near the camera.
+const SHOPPERS_PER_MARKET: int = 3
+var _shoppers: Dictionary = {}  # market building id -> Array of {"rig", "pos", "goal", "wait"}
+var _shopper_clock: float = 0.0
+
+
+func _update_shoppers(delta: float) -> void:
+	if building_manager == null or grid == null:
+		return
+	var day: bool = _night < 0.55
+	var live: Dictionary = {}
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "market" or not instance.is_complete():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		var size: Vector2i = instance.get_footprint(definition)
+		var centre: Vector2 = grid.cell_to_world(instance.origin) + Vector2(size) * grid.cell_size * 0.5 - Vector2(grid.cell_size, grid.cell_size) * 0.5
+		var near: bool = centre.distance_to(_view_center) < 700.0 / maxf(0.4, _shown_zoom)
+		var crowd: Array = _shoppers.get(instance.id, [])
+		if crowd.is_empty() and day and near:
+			for k: int in range(SHOPPERS_PER_MARKET):
+				var rig: Dictionary = Models3D.build_person(["orchardist", "shepherd", "fisherman"][k % 3], instance.id * 7 + k)
+				Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, instance.id + k))
+				rig["profession"] = "shopper"
+				rig["yaw"] = 0.0
+				rig["phase"] = 0.0
+				add_child(rig["root"] as Node3D)
+				crowd.append({"rig": rig, "pos": centre + Vector2.from_angle(float(k) * 2.1) * (float(maxi(size.x, size.y)) * grid.cell_size * 0.5 + 30.0), "goal": centre, "wait": float(k)})
+			_shoppers[instance.id] = crowd
+		live[instance.id] = true
+		var radius: float = float(maxi(size.x, size.y)) * grid.cell_size * 0.5 + 34.0
+		for shopper: Dictionary in crowd:
+			var rig2: Dictionary = shopper["rig"]
+			var visible_now: bool = day and near
+			var velocity := Vector2.ZERO
+			if visible_now:
+				var here: Vector2 = shopper["pos"]
+				var goal: Vector2 = shopper["goal"]
+				if float(shopper["wait"]) > 0.0:
+					shopper["wait"] = float(shopper["wait"]) - delta
+				elif here.distance_to(goal) < 4.0 or goal == centre:
+					shopper["goal"] = centre + Vector2.from_angle(randf() * TAU) * radius * randf_range(0.8, 1.2)
+					shopper["wait"] = randf_range(1.5, 5.0)
+				else:
+					velocity = (goal - here).normalized() * 30.0
+					shopper["pos"] = here + velocity * delta
+					rig2["yaw"] = atan2(velocity.x, velocity.y)
+			_pose_person(rig2, shopper["pos"], velocity, visible_now, false, "", GameEnums.Activity.IDLE, delta)
+	for id: Variant in _shoppers.keys().duplicate():
+		if not live.has(id):
+			for shopper: Dictionary in _shoppers[id]:
+				((shopper["rig"] as Dictionary)["root"] as Node3D).queue_free()
+			_shoppers.erase(id)
+
+
+## Order markers: a ring that contracts and fades where units were sent (green move, red attack, blue sail).
+var _markers: Array[Dictionary] = []
+const MARKER_SECONDS: float = 1.4
+
+
+func show_destination(world_position: Variant, kind: Variant) -> void:
+	if not visible or not world_position is Vector2:
+		return
+	var at: Vector2 = world_position
+	while _markers.size() >= 6:
+		((_markers.pop_front() as Dictionary)["node"] as Node3D).queue_free()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.7
+	torus.outer_radius = 0.85
+	torus.rings = 16
+	torus.ring_segments = 6
+	var ring := MeshInstance3D.new()
+	ring.mesh = torus
+	var colour: Color = {"attack": Color("#e0453a"), "sail": Color("#58b4ff")}.get(String(kind), Color("#7be06a"))
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = colour
+	material.no_depth_test = true
+	ring.material_override = material
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3(at.x * S, ground_y(at.x * S, at.y * S) + 0.15, at.y * S)
+	add_child(ring)
+	_markers.append({"node": ring, "t": 0.0, "colour": colour, "material": material})
+
+
+func _update_markers(delta: float) -> void:
+	for entry: Dictionary in _markers.duplicate():
+		entry["t"] = float(entry["t"]) + delta
+		var t: float = float(entry["t"]) / MARKER_SECONDS
+		var node: Node3D = entry["node"]
+		if t >= 1.0:
+			node.queue_free()
+			_markers.erase(entry)
+			continue
+		node.scale = Vector3.ONE * lerpf(2.2, 0.8, 1.0 - pow(1.0 - t, 2.0))
+		var faded: Color = entry["colour"]
+		faded.a = 1.0 - t
+		(entry["material"] as StandardMaterial3D).albedo_color = faded
+
+
+## Research finished: a shower of light over the Technology Center (or the town centre).
+func on_research_completed(_tech_id: Variant) -> void:
+	if _effects == null:
+		return
+	var spot := Vector3(_view_center.x * S, 2.0, _view_center.y * S)
+	if building_manager != null:
+		for instance: BuildingInstance in building_manager.get_all():
+			if instance.definition_id == "tech_center" and _building_nodes.has(instance.id):
+				spot = ((_building_nodes[instance.id] as Dictionary)["root"] as Node3D).global_position + Vector3(0, 3.0, 0)
+				break
+	_effects.burst("sparkle", spot, 1.6)
+	_effects.burst("sparkle", spot + Vector3(0, 1.0, 0), 1.0)
+
+
+## How far a ship leans under the wind: sailing ships heel more, and more with the side wind.
+func ship_heel(yaw: float, kind: String) -> float:
+	var sail_factor: float = 0.4 if kind == ShipSystem.FISHING_BOAT else 1.0
+	var across: float = cos(_wind_angle) * cos(yaw) - sin(_wind_angle) * sin(yaw)
+	return clampf(across * _wind_smooth * 0.12 * sail_factor, -0.25, 0.25)
+
+
+## Ships moored at docks. Fishing boats put out to sea while their dock has a crew;
+## trade cogs vanish over the horizon on a voyage.
+func _sync_ships(delta: float) -> void:
+	if ship_system == null:
+		return
+	var seen: Dictionary = {}
+	if _ship_ring == null:
+		_ship_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 2.0
+		torus.outer_radius = 2.2
+		_ship_ring.mesh = torus
+		var ring_material := StandardMaterial3D.new()
+		ring_material.albedo_color = Color("#ffe27a")
+		ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ship_ring.material_override = ring_material
+		_ship_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ship_ring)
+	_ship_ring.visible = false
+	for dock_key: Variant in ship_system.ships.keys():
+		var dock_id: int = int(dock_key)
+		var route: Dictionary = ship_system.route_for(dock_id)
+		if route.is_empty() or (route["berth"] as Array).is_empty():
+			continue
+		var working: bool = workplace_system != null and workplace_system.is_working(dock_id)
+		var list: Array = ship_system.ships_at(dock_id)
+		for index: int in range(list.size()):
+			var ship: Dictionary = list[index]
+			var key: String = "%d:%d" % [dock_id, index]
+			seen[key] = true
+			var berths: Array = route["berth"]
+			var berth: Vector2 = berths[mini(index, berths.size() - 1)]
+			var kind: String = String(ship["kind"])
+			var away: bool = kind == ShipSystem.TRADE_COG and int(ship["away"]) > 0
+			var goal: Vector2 = berth
+			if kind == ShipSystem.FISHING_BOAT and working:
+				goal = (route["sea"] as Vector2) + Vector2(route["dir"]).orthogonal() * float(index - 1) * 20.0
+			elif away:
+				goal = berth + Vector2(route["dir"]) * 900.0
+			var entry: Dictionary = _ships.get(key, {})
+			if entry.is_empty() or String(entry["kind"]) != kind:
+				if not entry.is_empty():
+					(entry["node"] as Node3D).queue_free()
+				var spec: Dictionary = ShipSystem.TYPES[kind]
+				var model: Node3D = Models3D.prop_fit(String(spec["model"]), float(spec["length"]))
+				if model == null:
+					model = Node3D.new()
+				var holder := Node3D.new()
+				holder.add_child(model)
+				add_child(holder)
+				entry = {"node": holder, "kind": kind, "pos": berth, "yaw": atan2(float(route["dir"].y), float(route["dir"].x))}
+				_ships[key] = entry
+			var commanded: bool = bool(ship.get("ordered", false))
+			if commanded:
+				goal = ship["goal"] if ship.has("goal") else ship["pos"]
+				var legs: Array = ship.get("route", [])
+				if not legs.is_empty():
+					goal = legs[0]
+				entry["pos"] = ship["pos"]
+			var position: Vector2 = entry["pos"]
+			var to_goal: Vector2 = goal - position
+			var node: Node3D = entry["node"]
+			if to_goal.length() > 4.0:
+				if not commanded:
+					position += to_goal.normalized() * minf(to_goal.length(), 70.0 * delta)
+					entry["pos"] = position
+				entry["yaw"] = lerp_angle(float(entry["yaw"]), atan2(to_goal.x, to_goal.y), clampf(delta * 3.0, 0.0, 1.0))
+			if to_goal.length() > 4.0 and node.visible and _effects != null:
+				_wake_timer -= delta
+				if _wake_timer <= 0.0:
+					_wake_timer = 0.35
+					var behind: Vector3 = -Vector3(sin(float(entry["yaw"])), 0.0, cos(float(entry["yaw"])))
+					_effects.burst("foam", node.position + behind * 1.6 + Vector3(0, 0.1, 0), 0.8)
+					if sfx != null and randf() < 0.08:
+						sfx.play("creak", sfx.distance_db(position) - 8.0)
+			ship_system.seen_positions[key] = position
+			node.visible = not (away and to_goal.length() < 6.0) and position.distance_to(berth) < 800.0
+			if ship_system.selected == Vector2i(dock_id, index):
+				_ship_ring.visible = true
+				_ship_ring.position = Vector3(position.x * S, 0.15, position.y * S)
+			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
+			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03 * (0.5 + _wind_smooth), float(entry["yaw"]), ship_heel(float(entry["yaw"]), kind))
+	for pirate: Dictionary in ship_system.pirates:
+		var pkey: String = "pirate:%d" % int(pirate["id"])
+		seen[pkey] = true
+		var pentry: Dictionary = _ships.get(pkey, {})
+		if pentry.is_empty():
+			var pmodel: Node3D = Models3D.prop_fit("Viking_boat", 4.0)
+			if pmodel == null:
+				pmodel = Node3D.new()
+			var pholder := Node3D.new()
+			pholder.add_child(pmodel)
+			# A tall black pennant with a red band marks it as a raider.
+			var flag_st: SurfaceTool = LowPoly.begin()
+			LowPoly.box(flag_st, Vector3(0, 3.0, 0), Vector3(0.08, 3.4, 0.08), Color("#2a1c12"))
+			LowPoly.box(flag_st, Vector3(0.0, 4.4, 0.45), Vector3(0.05, 0.7, 0.9), Color("#151515"))
+			LowPoly.box(flag_st, Vector3(0.0, 4.4, 0.45), Vector3(0.06, 0.18, 0.92), Color("#b02a22"))
+			pholder.add_child(Models3D.mesh_instance(LowPoly.finish(flag_st)))
+			add_child(pholder)
+			pentry = {"node": pholder, "kind": "pirate", "pos": pirate["pos"], "yaw": 0.0, "last": pirate["pos"]}
+			_ships[pkey] = pentry
+		var pnode: Node3D = pentry["node"]
+		var pstep: Vector2 = Vector2(pirate["pos"]) - Vector2(pentry["last"])
+		if pstep.length() > 0.01:
+			pentry["yaw"] = lerp_angle(float(pentry["yaw"]), atan2(pstep.x, pstep.y), clampf(delta * 3.0, 0.0, 1.0))
+		pentry["last"] = pirate["pos"]
+		pnode.position = Vector3(Vector2(pirate["pos"]).x * S, -0.1 + sin(_time * 1.6 + float(pirate["id"])) * 0.05, Vector2(pirate["pos"]).y * S)
+		pnode.rotation = Vector3(0.0, float(pentry["yaw"]), ship_heel(float(pentry["yaw"]), "pirate"))
+	for key: Variant in _ships.keys().duplicate():
+		if not seen.has(key):
+			((_ships[key] as Dictionary)["node"] as Node3D).queue_free()
+			_ships.erase(key)
+
+
+## --- graphics quality ------------------------------------------------------
+var quality: int = GraphicsQuality.HIGH
+var _density: float = 1.0
+var _range_scale: float = 1.0
+var _quality_shadows: bool = true
+var _quality_shadow_range: float = 60.0
+var _quality_small_shadows: bool = false
+
+
+## Applies a preset (Low / Medium / High / Ultra). Shadows, SSAO, glow, anti-aliasing and
+## render scale change at once; decoration density and view range rebuild the scenery.
+func apply_quality(level: int) -> void:
+	quality = clampi(level, GraphicsQuality.LOW, GraphicsQuality.ULTRA)
+	var preset: Dictionary = GraphicsQuality.preset(quality)
+	var rebuild: bool = not is_equal_approx(_density, float(preset["density"])) or not is_equal_approx(_range_scale, float(preset["range"])) or _quality_small_shadows != bool(preset["small_shadows"])
+	_density = float(preset["density"])
+	_range_scale = float(preset["range"])
+	_quality_shadows = bool(preset["shadows"])
+	_quality_shadow_range = float(preset["shadow_range"])
+	_quality_small_shadows = bool(preset["small_shadows"])
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.ssao_enabled = bool(preset["ssao"])
+		world_environment.environment.glow_enabled = bool(preset["glow"])
+	if sun != null:
+		sun.shadow_enabled = _quality_shadows
+		match int(preset["splits"]):
+			1:
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			2:
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			_:
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = float(preset["shadow_distance"])
+	var viewport: Viewport = get_viewport()
+	if viewport != null:
+		viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(int(preset["msaa"]), 0, 2)]
+		viewport.scaling_3d_scale = float(preset["scale"])
+	if _bird_flock != null:
+		_bird_flock.visible = bool(preset["birds"])
+	if night_lights != null:
+		night_lights.max_lights = int(preset["lights"])
+	_birds_enabled = bool(preset["birds"])
+	if rebuild:
+		_dirty_terrain = true
+		_dirty_resources = true
+		_dirty_masks = true
+
+
+var _birds_enabled: bool = true
+
+
+## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the
+## sky, low sun gives long warm shadows, high sun is bright and neutral.
+const DAY_CYCLE: float = 300.0
+
+
+## Time of day on the visual clock: dawn at 0.25, noon at 0.5, dusk at 0.75.
+func day_phase() -> float:
+	return fposmod(_time / DAY_CYCLE + 0.4, 1.0)
+
+
+## 0 (full day) .. 1 (deep night).
+func night_amount() -> float:
+	return _night
+
+
+## Low mist: thickest just after dawn, and heavier in rain, snow and storms (0 clear .. ~1.3).
+func mist_amount(phase: float) -> float:
+	var dawn: float = 1.0 - clampf(absf(phase - 0.29) / 0.09, 0.0, 1.0)
+	var weather: float = {"rain": 0.5, "snow": 0.6, "storm": 1.0}.get(_weather_id, 0.0)
+	return clampf(dawn * 0.9 + weather, 0.0, 1.3)
+
+
+func _update_sun() -> void:
+	if sun == null:
+		return
+	var phase: float = day_phase()
+	var elevation: float = sin((phase - 0.25) * TAU)  # -1 midnight .. 1 noon
+	var daylight: float = smoothstep(-0.1, 0.3, elevation)
+	_night = 1.0 - daylight
+	var height: float = clampf(elevation, 0.0, 1.0)
+	var pitch: float = lerpf(-8.0, -62.0, height)
+	sun.rotation_degrees = Vector3(pitch, -38.0 + cos(phase * TAU) * 55.0, 0.0)
+	sun.light_energy = daylight * lerpf(0.85, 1.15, height)
+	var warm := Color(1.0, 0.7, 0.5)
+	var noon := Color(1.0, 0.95, 0.84)
+	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
+	if moon != null:
+		moon.light_energy = _night * 0.32
+	if world_environment != null and world_environment.environment != null:
+		var env: Environment = world_environment.environment
+		env.background_color = Color("#0c1322").lerp(Color("#a9c3d6").lerp(Color("#e0a878"), (1.0 - smoothstep(0.0, 0.35, elevation)) * daylight * 0.55), daylight)
+		env.ambient_light_color = Color("#2a3558").lerp(Color("#d6cdb2"), daylight)
+		env.ambient_light_energy = lerpf(0.26, 0.7, daylight)
+		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
+		env.fog_density = 0.0016 * (1.0 + 3.0 * mist_amount(phase))
+	if night_lights != null:
+		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())
+
+
+func _update_birds(delta: float) -> void:
+	if not _birds_enabled:
+		if _bird_flock != null:
+			_bird_flock.visible = false
+		return
+	if _bird_flock != null:
+		_bird_flock.visible = true
+	if _bird_flock == null:
+		_bird_flock = Birds.new()
+		_bird_flock.name = "Birds"
+		add_child(_bird_flock)
+		if grid != null:
+			var bounds: Rect2 = grid.world_bounds()
+			_bird_flock.set_bounds(Rect2(bounds.position * S, bounds.size * S), _view_center * S)
+	_bird_timer -= delta
+	if _bird_timer <= 0.0:
+		_bird_timer = 2.0
+		_bird_flock.set_water(water_nearby())
+	_bird_flock.update(delta, Vector3(_view_center.x * S, 0.0, _view_center.y * S))
+
+
+const GATE_SWING_SECONDS: float = 0.9
+
+
+func _animate_buildings() -> void:
+	for id: Variant in _building_nodes.keys():
+		var entry: Dictionary = _building_nodes[id]
+		if not bool(entry["complete"]):
+			continue
+		var working: bool = workplace_system != null and workplace_system.is_working(int(id))
+		var sails: Node3D = entry["sails"] as Node3D
+		if sails != null and working:
+			sails.rotation.z += get_process_delta_time() * 1.4
+		var wheel_node: Node3D = entry.get("wheel", null) as Node3D
+		if wheel_node != null and working:
+			wheel_node.rotation.x -= get_process_delta_time() * 1.1
+		var leaves: Node3D = entry.get("leaves", null) as Node3D
+		if leaves != null:
+			var gate_now: float = float(entry["gate_t"])
+			var gate_goal: float = float(entry["gate_target"])
+			if not is_equal_approx(gate_now, gate_goal):
+				gate_now = move_toward(gate_now, gate_goal, get_process_delta_time() / GATE_SWING_SECONDS)
+				entry["gate_t"] = gate_now
+				# Ease in/out so the leaves start and stop gently.
+				Models3D.swing_gate_leaves(leaves, smoothstep(0.0, 1.0, gate_now))
+		var smoke: Node3D = entry["smoke"] as Node3D
+		if smoke != null:
+			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
+			var climate: Dictionary = chimney_state(int(id)) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
+			var smoking: bool = bool(climate["on"]) if home else working
+			smoke.visible = smoking
+			if smoking:
+				var dusty: bool = ["quarry", "iron_mine", "gold_mine", "market"].has(String(entry["definition_id"]))
+				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
+		if not (entry["crops"] as Dictionary).is_empty():
+			_animate_farm(int(id), entry)
+		var interior: Node3D = entry.get("interior", null) as Node3D
+		if interior != null:
+			_animate_bakery(int(id), entry, interior)
+	_update_rally_flag()
+	_update_deposit_label()
+	# Highlight the selected building.
+	var selected: Dictionary = _building_nodes.get(_selected_building_id, {})
+	if selected.is_empty():
+		_highlight.visible = false
+		return
+	var holder: Node3D = selected["root"] as Node3D
+	var instance: BuildingInstance = building_manager.get_instance(_selected_building_id) if building_manager != null else null
+	if instance == null:
+		_highlight.visible = false
+		return
+	var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+	var cells: Vector2i = instance.get_footprint(definition)
+	_highlight.visible = true
+	_highlight.position = holder.position + Vector3(0, 0.06, 0)
+	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
+	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
+	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+const FARM_PERIOD: float = 84.0
+const ROW_STAGGER: float = 4.0
+
+
+## Where a row of wheat is in its yearly round (u in 0..1): ploughed, sown, growing, ripe,
+## harvested. `job` names what a farmer does to it right now and `progress` how far along.
+static func _row_stage(u: float) -> Dictionary:
+	if u < 0.08:
+		return {"growth": 0.0, "gold": false, "job": "plough", "progress": u / 0.08}
+	if u < 0.16:
+		return {"growth": 0.1, "gold": false, "job": "sow", "progress": (u - 0.08) / 0.08}
+	if u < 0.7:
+		return {"growth": lerpf(0.1, 1.0, (u - 0.16) / 0.54), "gold": false, "job": "", "progress": 0.0}
+	if u < 0.78:
+		return {"growth": 1.0, "gold": true, "job": "", "progress": 0.0}
+	if u < 0.9:
+		var p: float = (u - 0.78) / 0.12
+		return {"growth": lerpf(1.0, 0.12, p), "gold": true, "job": "harvest", "progress": p}
+	return {"growth": 0.12, "gold": true, "job": "", "progress": 0.0}
+
+
+## Wheat grows, ripens and is cut row by row while the farm is staffed and in season.
+func _animate_farm(id: int, entry: Dictionary) -> void:
+	if workplace_system != null and workplace_system.is_working(id):
+		entry["farm_t"] = float(entry["farm_t"]) + get_process_delta_time()
+	var rows: Array = (entry["crops"] as Dictionary)["rows"] as Array
+	for i: int in range(rows.size()):
+		var stage: Dictionary = _row_stage(fposmod(float(entry["farm_t"]) - float(i) * ROW_STAGGER, FARM_PERIOD) / FARM_PERIOD)
+		var parts: Dictionary = rows[i] as Dictionary
+		var growth: float = float(stage["growth"])
+		(parts["row"] as Node3D).visible = growth > 0.02
+		(parts["row"] as Node3D).scale = Vector3(1.0, growth, 1.0)
+		(parts["green"] as Node3D).visible = not bool(stage["gold"])
+		(parts["gold"] as Node3D).visible = bool(stage["gold"])
+
+
+## The row a farmer is working on, with the spot to stand at and the tool to hold; empty
+## when there is nothing to plough, sow or reap right now.
+func _farm_job(building_id: int, villager_id: int) -> Dictionary:
+	var entry: Dictionary = _building_nodes.get(building_id, {}) as Dictionary
+	if entry.is_empty() or (entry["crops"] as Dictionary).is_empty():
+		return {}
+	if workplace_system == null or not workplace_system.is_working(building_id):
+		return {}
+	var active: Array = []
+	for i: int in range(7):
+		var stage: Dictionary = _row_stage(fposmod(float(entry["farm_t"]) - float(i) * ROW_STAGGER, FARM_PERIOD) / FARM_PERIOD)
+		if String(stage["job"]) != "":
+			active.append({"row": i, "stage": stage})
+	if active.is_empty():
+		return {}
+	var workers: Array = workplace_system.get_workplace(building_id).get("workers", []) as Array
+	var pick: Dictionary = active[maxi(0, workers.find(villager_id)) % active.size()] as Dictionary
+	var stage_pick: Dictionary = pick["stage"] as Dictionary
+	var forward: bool = int(pick["row"]) % 2 == 0
+	var along: float = float(stage_pick["progress"])
+	var x: float = lerpf(-2.2, 2.2, along if forward else 1.0 - along)
+	var local := Vector3(x, 0.0, 2.1 - 0.7 * float(pick["row"]) + 0.38)
+	return {
+		"pos": (entry["position"] as Vector3) + local,
+		"tool": {"plough": "hoe", "sow": "", "harvest": "scythe"}[String(stage_pick["job"])],
+		"job": String(stage_pick["job"]),
+	}
+
+
+## Roof cutaway: the roof dissolves while the baker works (or the bakery is selected) and
+## the oven glows; it closes again when nobody is inside.
+func _animate_bakery(id: int, entry: Dictionary, interior: Node3D) -> void:
+	var seen_recently: bool = _time - float(entry["baker_seen"]) < 0.6
+	var target: float = 1.0 if (seen_recently or id == _selected_building_id) else 0.0
+	var before: float = float(entry["roof"])
+	var amount: float = move_toward(before, target, get_process_delta_time() * 1.6)
+	if not is_equal_approx(amount, before):
+		entry["roof"] = amount
+		Models3D.set_roof_open(entry["root"] as Node3D, amount)
+	interior.visible = amount > 0.05
+	if not interior.visible:
+		return
+	var state: Dictionary = entry["baker_state"] as Dictionary
+	var baking: bool = bool(state.get("oven_loaves", false))
+	var flicker: float = 0.85 + 0.15 * sin(_time * 13.0) * sin(_time * 7.3)
+	(interior.get_node("Flame") as OmniLight3D).light_energy = (2.2 if baking else 1.0) * flicker * amount
+	(interior.get_node("Glow") as MeshInstance3D).scale = Vector3.ONE * (1.0 if baking else 0.8)
+	(interior.get_node("OvenLoaves") as Node3D).visible = baking
+	(interior.get_node("TableLoaves") as Node3D).visible = bool(state.get("table_loaves", false))
+
+
+## Indoor trades that step to the doorstep while working, and the tool they use.
+const INDOOR_WORK_TOOLS: Dictionary = {"blacksmith": "hammer", "miller": "", "merchant": ""}
+
+
+## One 12 s round of the baker's cutaway routine, in building-local metres: knead at the
+## table, carry the tray to the oven, bake, then bring the loaves back and set them down.
+func _baker_round(t: float) -> Dictionary:
+	var table := Vector3(-0.55, 0.0, 0.4)
+	var oven := Vector3(0.8, 0.0, -0.05)
+	var phase: float = fposmod(t, 12.0)
+	var result: Dictionary = {"pos": table, "moving": false, "dir": Vector2.ZERO, "held": "", "oven_loaves": false, "table_loaves": false}
+	if phase < 3.5:
+		result["table_loaves"] = phase < 0.8
+	elif phase < 4.5:
+		result["pos"] = table.lerp(oven, phase - 3.5)
+		result["moving"] = true
+		result["held"] = "bread"
+	elif phase < 8.0:
+		result["pos"] = oven
+		result["oven_loaves"] = phase > 5.2
+	elif phase < 9.0:
+		result["pos"] = oven.lerp(table, phase - 8.0)
+		result["moving"] = true
+		result["held"] = "bread"
+	else:
+		result["pos"] = table
+		result["table_loaves"] = true
+	if bool(result["moving"]):
+		var direction: Vector3 = (oven - table) * (1.0 if phase < 6.0 else -1.0)
+		result["dir"] = Vector2(direction.x, direction.z).normalized()
+	return result
+
+
+func inspect_deposit(cell: Vector2i) -> void:
+	_deposit_cell = cell
+
+
+func _update_deposit_label() -> void:
+	if _deposit_label == null:
+		_deposit_label = Label3D.new()
+		_deposit_label.name = "DepositLabel"
+		_deposit_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_deposit_label.no_depth_test = true
+		_deposit_label.font_size = 40
+		_deposit_label.pixel_size = 0.012
+		_deposit_label.outline_size = 10
+		_deposit_label.modulate = Color("#ffe9a8")
+		_deposit_label.visible = false
+		add_child(_deposit_label)
+	var node: ResourceNode = null
+	if world_manager != null and _deposit_cell.x >= 0:
+		node = world_manager.get_stone_node(_deposit_cell)
+	if node == null or node.is_depleted():
+		_deposit_label.visible = false
+		return
+	var names: Dictionary = {"stone": "Stone", "iron": "Iron ore", "gold": "Gold"}
+	_deposit_label.text = "%s deposit\n%d / %d" % [names.get(node.resource_id, "Deposit"), node.amount, node.initial_amount]
+	var cs: float = grid.cell_size * S
+	_deposit_label.position = Vector3((float(node.cell.x) + 0.5) * cs, 2.6, (float(node.cell.y) + 0.5) * cs)
+	_deposit_label.visible = true
+
+
+## A red pennant marks the selected building's rally point.
+func _update_rally_flag() -> void:
+	if _rally_flag == null:
+		_rally_flag = Node3D.new()
+		_rally_flag.name = "RallyFlag"
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.cylinder(st, Vector3.ZERO, 0.06, 2.2, 5, Color("#5a4630"))
+		LowPoly.box(st, Vector3(0.38, 1.85, 0), Vector3(0.75, 0.5, 0.04), Color("#c0392b"))
+		_rally_flag.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
+		_rally_flag.visible = false
+		add_child(_rally_flag)
+	if military_system == null or not military_system.has_rally(_selected_building_id):
+		_rally_flag.visible = false
+		_update_rally_line(false, Vector3.ZERO, Vector3.ZERO)
+		return
+	var point: Vector2 = military_system.rally_points[_selected_building_id]
+	var source: BuildingInstance = building_manager.get_instance(_selected_building_id) if building_manager != null else null
+	if source != null:
+		var source_def: BuildingDefinition = definitions.get(source.definition_id, null) as BuildingDefinition
+		var span: Vector2 = Vector2(source_def.footprint) if source_def != null else Vector2.ONE
+		var from_world: Vector2 = grid.cell_to_world_top_left(source.origin) + span * grid.cell_size * 0.5
+		_update_rally_line(true, Vector3(from_world.x * S, 0.0, from_world.y * S), Vector3(point.x * S, 0.0, point.y * S))
+	_rally_flag.visible = true
+	_rally_flag.position = Vector3(point.x * S, ground_y(point.x * S, point.y * S), point.y * S)
+	_rally_flag.rotation.y = sin(_time * 2.0) * 0.12
+
+
+## Marching dashes from the selected building to its rally flag.
+func _update_rally_line(active: bool, from_point: Vector3, to_point: Vector3) -> void:
+	if _rally_dashes == null:
+		_rally_dashes = Node3D.new()
+		_rally_dashes.name = "RallyDashes"
+		add_child(_rally_dashes)
+		var box := BoxMesh.new()
+		box.size = Vector3(0.24, 0.05, 0.75)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.95, 0.35, 0.25)
+		for i: int in range(RALLY_DASH_COUNT):
+			var dash := MeshInstance3D.new()
+			dash.mesh = box
+			dash.material_override = material
+			dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dash.visible = false
+			_rally_dashes.add_child(dash)
+	var length: float = from_point.distance_to(to_point)
+	var direction: Vector3 = (to_point - from_point) / maxf(0.001, length)
+	var yaw: float = atan2(direction.x, direction.z)
+	var shift: float = fposmod(_time * 1.5, 1.0)
+	for i: int in range(RALLY_DASH_COUNT):
+		var dash: MeshInstance3D = _rally_dashes.get_child(i) as MeshInstance3D
+		var along: float = (float(i) + shift) * 1.3
+		dash.visible = active and along < length
+		if dash.visible:
+			dash.position = from_point + direction * along + Vector3(0.0, 0.16, 0.0)
+			dash.rotation.y = yaw
+
+
+func _sync_people(delta: float) -> void:
+	if population_manager == null:
+		return
+	var seen: Dictionary = {}
+	for node: Villager in population_manager.get_all_nodes():
+		if node.data == null:
+			continue
+		var id: int = node.data.id
+		seen[id] = true
+		var profession: String = node.data.profession_id
+		if military_system != null and military_system.is_archer(id):
+			profession = "archer"
+		var rig: Dictionary = _people.get(id, {})
+		if rig.is_empty() or String(rig["profession"]) != profession:
+			if not rig.is_empty():
+				(rig["root"] as Node3D).queue_free()
+			rig = Models3D.build_person(profession, id)
+			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
+			rig["profession"] = profession
+			rig["dyed"] = player_color
+			rig["phase"] = 0.0
+			rig["yaw"] = 0.0
+			_people[id] = rig
+			_people_root.add_child(rig["root"] as Node3D)
+			if not _people_shadows:
+				_set_shadows(rig["root"] as Node3D, false)
+			if _people_synced:
+				_effects.burst("poof", Vector3(node.global_position.x * S, 0.2, node.global_position.y * S), 1.3)
+		if int(rig.get("dyed", player_color)) != player_color:
+			rig["dyed"] = player_color
+			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
+		var held: String = ""
+		if hauling_system != null and hauling_system.get_load_amount(id) > 0:
+			held = hauling_system.get_load_resource(id)
+			if held.is_empty():
+				held = "sack"
+		var shown_activity: int = node.data.activity
+		if shown_activity == GameEnums.Activity.IDLE and node.data.workplace_id >= 0 and Villager.OPEN_AIR_PROFESSIONS.has(node.data.profession_id):
+			shown_activity = GameEnums.Activity.GATHERING  # tending the field
+			if node.data.profession_id == "stone_miner" and node.visible:
+				# Pickaxe strike: chips fly off the rock every couple of seconds.
+				rig["strike"] = float(rig.get("strike", randf() * 1.6)) - delta
+				if float(rig["strike"]) <= 0.0:
+					rig["strike"] = 1.1 + randf() * 0.5
+					var spot := Vector3(node.global_position.x * S, 0.6, node.global_position.y * S) + Vector3(sin(float(rig["yaw"])), 0.0, cos(float(rig["yaw"]))) * 0.7
+					_effects.burst("debris", spot, 0.7)
+					_effects.burst("dust", spot, 0.6)
+		var shown_position: Vector2 = node.global_position
+		var shown_velocity: Vector2 = node.velocity
+		var shown_visible: bool = node.visible
+		if not node.visible and node.data.profession_id == "baker" and node.data.workplace_id >= 0:
+			var entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+			if (
+				not entry.is_empty() and entry.get("interior", null) != null
+				and workplace_system != null and workplace_system.is_working(node.data.workplace_id)
+			):
+				# Inside the cut-away bakery: the baker is drawn at the table and oven.
+				var step_state: Dictionary = _baker_round(_time + float(id) * 1.7)
+				var spot: Vector3 = (entry["position"] as Vector3) + (step_state["pos"] as Vector3)
+				shown_position = Vector2(spot.x, spot.z) / S
+				shown_velocity = (step_state["dir"] as Vector2) * 60.0 if bool(step_state["moving"]) else Vector2.ZERO
+				if not bool(step_state["moving"]):
+					rig["yaw"] = PI
+				shown_visible = float(entry["roof"]) > 0.3
+				shown_activity = GameEnums.Activity.GATHERING
+				held = String(step_state["held"])
+				entry["baker_seen"] = _time
+				entry["baker_state"] = step_state
+		rig["tool_override"] = ""
+		if not node.visible and INDOOR_WORK_TOOLS.has(node.data.profession_id) and node.data.workplace_id >= 0 and workplace_system != null and workplace_system.is_working(node.data.workplace_id):
+			# Indoor trades are shown at the doorstep while the workshop is running.
+			var shop: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+			if not shop.is_empty() and bool(shop["complete"]):
+				var half: float = float(shop["half_size"])
+				var door: Vector3 = (shop["position"] as Vector3) + Vector3(half * 0.45, 0.0, half + 0.8)
+				shown_position = Vector2(door.x, door.z) / S
+				shown_velocity = Vector2.ZERO
+				shown_visible = true
+				shown_activity = GameEnums.Activity.GATHERING
+				rig["yaw"] = PI
+				rig["tool_override"] = String(INDOOR_WORK_TOOLS[node.data.profession_id])
+		if node.data.profession_id == "farmer" and node.visible:
+			var job: Dictionary = {}
+			if node.data.workplace_id >= 0 and held.is_empty() and (
+				node.data.activity == GameEnums.Activity.IDLE or node.data.activity == GameEnums.Activity.MOVING
+			):
+				var farm_entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+				if not farm_entry.is_empty():
+					var farm_spot: Vector3 = farm_entry["position"] as Vector3
+					var near: Vector2 = Vector2(node.global_position.x * S - farm_spot.x, node.global_position.y * S - farm_spot.z)
+					if absf(near.x) < 3.8 and absf(near.y) < 3.8:
+						job = _farm_job(node.data.workplace_id, int(id))
+			if not job.is_empty() or rig.has("off"):
+				var goal: Vector2 = node.global_position
+				if not job.is_empty():
+					var spot3: Vector3 = job["pos"] as Vector3
+					goal = Vector2(spot3.x, spot3.z) / S
+				var here: Vector2 = rig.get("off", node.global_position) as Vector2
+				var offset: Vector2 = goal - here
+				if offset.length() > 3.0:
+					here += offset.normalized() * minf(offset.length(), 75.0 * delta)
+					shown_velocity = offset.normalized() * 75.0
+				else:
+					here = goal
+					shown_velocity = Vector2.ZERO
+					if not job.is_empty():
+						rig["yaw"] = PI
+						rig["tool_override"] = String(job["tool"])
+						shown_activity = GameEnums.Activity.GATHERING
+						if randf() < delta * 0.7:
+							_effects.burst("dust", Vector3(here.x * S, 0.15, here.y * S), 0.35)
+				shown_position = here
+				if job.is_empty() and shown_velocity == Vector2.ZERO:
+					rig.erase("off")
+				else:
+					rig["off"] = here
+		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
+		if node.data != null and node.data.life_stage == GameEnums.LifeStage.CHILD:
+			(rig["root"] as Node3D).scale *= CHILD_SCALE
+		if post_system != null and post_system.where.has(int(id)):
+			(rig["root"] as Node3D).position.y += post_system.height_of(int(id))
+		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
+		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
+	_people_synced = true
+	for id: Variant in _people.keys():
+		if not seen.has(id):
+			_retire_rig(_people[id], _dying.has("p:%d" % int(id)))
+			_dying.erase("p:%d" % int(id))
+			_people.erase(id)
+
+
+func _sync_enemies(delta: float) -> void:
+	if military_system == null:
+		return
+	var seen: Dictionary = {}
+	for id: Variant in military_system.enemies.keys():
+		var raider: Raider = military_system.enemies[id] as Raider
+		if raider == null:
+			continue
+		seen[id] = true
+		var rig: Dictionary = _enemy_people.get(id, {})
+		if raider.kind == "fort":
+			if rig.is_empty():
+				rig = Models3D.build_fort()
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			_update_bar(rig, true, raider.health / maxf(1.0, raider.max_health))
+			continue
+		if raider.is_siege():
+			if rig.is_empty():
+				rig = Models3D.build_siege(raider.kind)
+				rig["last"] = raider.global_position
+				rig["yaw"] = 0.0
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+			var siege_root: Node3D = rig["root"] as Node3D
+			var siege_last: Vector2 = rig.get("last", raider.global_position)
+			var siege_move: Vector2 = raider.global_position - siege_last
+			if siege_move.length() > 0.05:
+				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(siege_move.x, siege_move.y), clampf(delta * 4.0, 0.0, 1.0))
+			rig["last"] = raider.global_position
+			siege_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			siege_root.rotation.y = float(rig["yaw"])
+			_animate_siege(rig, raider.kind, "%s:%d" % [raider.kind, int(id)], siege_move.length() > 0.05, delta)
+			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
+		if raider.kind.begins_with("r_"):
+			if rig.is_empty():
+				rig = Models3D.build_rival_structure(raider.structure_type())
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+				if _people_synced:
+					_effects.burst("build", Vector3(raider.global_position.x * S, 0.5, raider.global_position.y * S), 1.0)
+			var structure_root: Node3D = rig["root"] as Node3D
+			structure_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			structure_root.scale = Vector3(1.0, lerpf(0.3, 1.0, clampf(raider.build_progress, 0.0, 1.0)), 1.0)
+			_update_bar(rig, raider.build_progress < 1.0 or raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
+		if rig.is_empty() and raider.kind == "wolf":
+			rig = Models3D.build_wolf()
+			if not rig.is_empty():
+				rig["last"] = raider.global_position
+				rig["yaw"] = 0.0
+				rig["moving"] = false
+				_enemy_people[id] = rig
+				_people_root.add_child(rig["root"] as Node3D)
+		if rig.is_empty():
+			# Fighters wear and carry what their role says: archers a bow, raiders a spear,
+			# defenders spear and shield; all tinted red so they read as the enemy.
+			var fighter: String = "raider"
+			if raider.kind == "raider_archer" or raider.kind == "wall_archer":
+				fighter = "archer"
+			elif raider.kind == "defender":
+				fighter = "soldier"
+			rig = Models3D.build_person("builder" if raider.kind == "peasant" else ("merchant" if raider.kind == "caravan" else fighter), int(id))
+			if raider.kind != "peasant" and raider.kind != "caravan":
+				Models3D.tint_team(rig["root"] as Node3D, Color(1.0, 0.62, 0.55))
+			rig["profession"] = fighter
+			rig["phase"] = 0.0
+			rig["yaw"] = 0.0
+			_enemy_people[id] = rig
+			_people_root.add_child(rig["root"] as Node3D)
+			if _people_synced:
+				_effects.burst("dust", Vector3(raider.global_position.x * S, 0.2, raider.global_position.y * S), 0.8)
+		var last: Vector2 = rig.get("last", raider.global_position)
+		var velocity: Vector2 = (raider.global_position - last) / maxf(0.0001, delta)
+		rig["last"] = raider.global_position
+		if bool(rig.get("wolf", false)):
+			var wolf_root: Node3D = rig["root"] as Node3D
+			wolf_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			var running: bool = velocity.length() > 6.0
+			if running:
+				rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 8.0, 0.0, 1.0))
+			wolf_root.rotation.y = float(rig["yaw"])
+			if running != bool(rig["moving"]):
+				rig["moving"] = running
+				Models3D.play_any(rig["model"] as Node, ["gallop", "walk"] if running else ["idle"])
+			_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
+		if raider.kind == "caravan":
+			rig["profession"] = "merchant"
+			_pose_person(rig, raider.global_position, velocity, true, false, raider.job, GameEnums.Activity.MOVING, delta)
+			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
+		if raider.kind == "peasant":
+			var peasant_job: String = {"build": "builder", "repair": "builder", "rebuild": "builder", "wood": "woodcutter", "stone": "stone_miner", "food": "farmer"}.get(raider.job, "farmer")
+			rig["profession"] = peasant_job
+			var peasant_activity: int = GameEnums.Activity.MOVING
+			if raider.working:
+				peasant_activity = GameEnums.Activity.BUILDING if raider.job == "build" or raider.job == "repair" or raider.job == "rebuild" else GameEnums.Activity.GATHERING
+			_pose_person(rig, raider.global_position, velocity, true, false, raider.job if raider.carrying else "", peasant_activity, delta)
+			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+			continue
+		_pose_person(rig, raider.global_position, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
+		if raider.on_wall:
+			(rig["root"] as Node3D).position.y = raider.perch + ground_y(raider.global_position.x * S, raider.global_position.y * S)
+		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
+		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
+	# Fog of war: hide what the player has not seen.
+	for id: Variant in _enemy_people.keys():
+		var fogged: Raider = military_system.enemies.get(id) as Raider
+		if fogged != null:
+			((_enemy_people[id] as Dictionary)["root"] as Node3D).visible = fogged.visible
+	for id: Variant in _enemy_people.keys():
+		if not seen.has(id):
+			if bool((_enemy_people[id] as Dictionary).get("structure", false)):
+				var gone: Node3D = (_enemy_people[id] as Dictionary)["root"] as Node3D
+				_effects.burst("debris", gone.position + Vector3(0, 1.0, 0), 1.6)
+				_effects.burst("dust", gone.position + Vector3(0, 0.4, 0), 1.6)
+				gone.queue_free()
+				_dying.erase("e:%d" % int(id))
+				_enemy_people.erase(id)
+				continue
+			_retire_rig(_enemy_people[id], _dying.has("e:%d" % int(id)))
+			_dying.erase("e:%d" % int(id))
+			_enemy_people.erase(id)
+
+
+func _pose_person(
+	rig: Dictionary, world_position: Vector2, velocity: Vector2, shown: bool,
+	selected: bool, carried: String, activity: int, delta: float
+) -> void:
+	var root: Node3D = rig["root"] as Node3D
+	var target := Vector3(world_position.x * S, ground_y(world_position.x * S, world_position.y * S), world_position.y * S)
+	root.position = target
+	root.scale = Vector3.ONE * PERSON_SCALE
+	root.visible = shown
+	(rig["ring"] as Node3D).visible = selected
+	var profession: String = String(rig.get("profession", ""))
+	_show_carried(rig, carried)
+	var moving: bool = velocity.length() > 4.0
+	if rig.has("skinned"):
+		_pose_skinned(rig, root, velocity, moving, carried, activity, delta)
+		return
+	var swing: float = 0.0
+	if moving:
+		rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 10.0, 0.0, 1.0))
+		rig["phase"] = float(rig["phase"]) + delta * 9.0 * clampf(velocity.length() / 96.0, 0.4, 2.5)
+		swing = sin(float(rig["phase"])) * 0.75
+	root.rotation.y = float(rig["yaw"])
+	var body: Node3D = rig["body"] as Node3D
+	body.position.y = absf(sin(float(rig["phase"]))) * 0.05 if moving else 0.0
+	body.position.z = 0.0
+	(rig["leg_l"] as Node3D).rotation.x = swing
+	(rig["leg_r"] as Node3D).rotation.x = -swing
+	var arm_l: Node3D = rig["arm_l"] as Node3D
+	var arm_r: Node3D = rig["arm_r"] as Node3D
+	var working: bool = not moving and carried.is_empty() and (
+		activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING
+	)
+	var tool_name: String = _tool_for(profession, activity)
+	if not String(rig.get("tool_override", "")).is_empty():
+		tool_name = String(rig["tool_override"])
+	_show_tool(rig, tool_name if carried.is_empty() else "")
+	var lean: float = 0.0
+	if not carried.is_empty():
+		# Hold the goods out in front with both hands.
+		arm_l.rotation.x = -0.95 + swing * 0.1
+		arm_r.rotation.x = -0.95 - swing * 0.1
+		lean = -0.05
+	elif working and tool_name == "hammer":
+		# One hand holds the work, the other drives the hammer.
+		var beat: float = 0.5 + 0.5 * sin(_time * 7.0 + float(rig["yaw"]))
+		arm_r.rotation.x = -0.6 - 1.5 * beat
+		arm_l.rotation.x = -0.75
+		lean = 0.12 + 0.05 * beat
+	elif working and (tool_name == "axe" or tool_name == "pick"):
+		# Two-handed overhead swing with the whole body behind it.
+		var swing_t: float = 0.5 + 0.5 * sin(_time * 4.5 + float(rig["yaw"]))
+		var chop: float = swing_t * swing_t
+		arm_r.rotation.x = -0.45 - 2.1 * (1.0 - chop)
+		arm_l.rotation.x = arm_r.rotation.x + 0.1
+		lean = 0.32 * chop - 0.1
+	elif working:
+		var sway: float = sin(_time * 3.0 + float(rig["yaw"]))
+		arm_r.rotation.x = -0.5 - 0.35 * sway
+		arm_l.rotation.x = -0.3 + 0.2 * sway
+		lean = 0.1
+	else:
+		arm_l.rotation.x = -swing * 0.8
+		arm_r.rotation.x = swing * 0.8
+	(rig["body"] as Node3D).rotation.x = lean
+	if rig.has("anim"):
+		_play_person_animation(rig["anim"] as AnimationPlayer, moving, activity)
+
+
+## Animated characters: face the walking direction, pick a clip, keep the hand
+## tool in the palm.
+func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: bool, carried: String, activity: int, delta: float) -> void:
+	if moving:
+		rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(velocity.x, velocity.y), clampf(delta * 10.0, 0.0, 1.0))
+	root.rotation.y = float(rig["yaw"])
+	var profession: String = String(rig.get("profession", ""))
+	var tool_name: String = _tool_for(profession, activity)
+	var working: bool = not moving and carried.is_empty() and (
+		activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING
+	)
+	_show_tool(rig, tool_name if carried.is_empty() else "")
+	var wanted: String = "idle"
+	var pilot: bool = rig.has("pilot")
+	if int(rig.get("attack_frame", -10)) >= Engine.get_process_frames() - 3:
+		wanted = ("shoot" if String(rig.get("profession", "")) == "archer" else "attack") if pilot else ("punch" if String(rig.get("profession", "")) == "archer" else "slash")
+	elif moving:
+		wanted = "run" if velocity.length() > 135.0 else "walk"
+	elif working:
+		if pilot:
+			# The authored villager has a clip per job.
+			wanted = {"axe": "chop", "pick": "mine", "hammer": "build"}.get(tool_name, "gather")
+		else:
+			wanted = "slash" if (tool_name == "axe" or tool_name == "pick") else "punch"
+	_play_clip(rig, wanted)
+	var clip_player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+	if working and clip_player != null:
+		_work_effects(rig, root, tool_name, clip_player)
+	if clip_player != null:
+		# Feet keep pace with the ground: faster travel, faster stride.
+		clip_player.speed_scale = clampf(velocity.length() / (150.0 if velocity.length() > 135.0 else 75.0), 0.6, 2.2) if moving else 1.0
+	var attach: BoneAttachment3D = rig.get("attach") as BoneAttachment3D
+	var grip: Node3D = rig.get("grip") as Node3D
+	if attach != null and grip != null and attach.is_inside_tree():
+		var hand: Basis = attach.global_transform.basis.orthonormalized()
+		grip.global_transform = Transform3D(hand * Basis(Vector3.RIGHT, GRIP_TILT) * Basis.IDENTITY.scaled(Vector3.ONE * PERSON_SCALE), attach.global_transform.origin)
+
+
+const GRIP_TILT: float = 0.0
+
+
+## Chips, sparks or dust at the moment a swing lands: once per animation loop,
+## in front of the worker.
+func _work_effects(rig: Dictionary, root: Node3D, tool_name: String, player: AnimationPlayer) -> void:
+	if _effects == null or not visible:
+		return
+	var length: float = maxf(0.2, player.current_animation_length)
+	var position_in_clip: float = player.current_animation_position / length
+	var previous: float = float(rig.get("fx_phase", 0.0))
+	rig["fx_phase"] = position_in_clip
+	var impact: float = 0.5
+	if not ((previous < impact and position_in_clip >= impact) or position_in_clip < previous - 0.5 and impact <= position_in_clip):
+		return
+	var yaw: float = float(rig["yaw"])
+	var spot: Vector3 = root.position + Vector3(sin(yaw), 0.0, cos(yaw)) * 1.0 + Vector3(0.0, 0.7, 0.0)
+	match tool_name:
+		"axe":
+			if sfx != null:
+				sfx.play("chop", sfx.distance_db(Vector2(spot.x, spot.z) / S) - 8.0)
+			_effects.burst("chips", spot, 1.0)
+		"pick":
+			if sfx != null:
+				sfx.play("clink", sfx.distance_db(Vector2(spot.x, spot.z) / S) - 8.0)
+			_effects.burst("stone", spot, 1.0)
+			_effects.burst("spark", spot, 0.7)
+		"hammer":
+			if sfx != null:
+				sfx.play("hammer", sfx.distance_db(Vector2(spot.x, spot.z) / S) - 6.0)
+			_effects.burst("spark", spot, 0.6)
+			_effects.burst("dust", spot - Vector3(0, 0.5, 0), 0.4)
+
+const CLIP_WORDS: Dictionary = {
+	"idle": ["idle"], "walk": ["walk"], "run": ["run"], "slash": ["slash", "punch"], "punch": ["punch"],
+	"death": ["death"], "attack": ["attack", "slash"], "shoot": ["shoot", "punch"], "chop": ["chop", "slash"], "mine": ["mine", "slash"],
+	"build": ["build", "punch"], "gather": ["gather", "punch"],
+}
+
+
+func _play_clip(rig: Dictionary, wanted: String) -> void:
+	if String(rig.get("clip", "")) == wanted:
+		return
+	var player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+	if player == null:
+		return
+	rig["clip"] = wanted
+	var words: Array = CLIP_WORDS.get(wanted, [wanted])
+	Models3D.play_any(player.get_parent(), words)
+
+
+func _tool_for(profession: String, activity: int) -> String:
+	match profession:
+		"builder":
+			return "hammer"
+		"woodcutter":
+			return "axe"
+		"stone_miner", "iron_miner", "gold_miner":
+			return "pick"
+		_:
+			# Anyone building a site carries a hammer.
+			return "hammer" if activity == GameEnums.Activity.BUILDING else ""
+
+
+func _show_tool(rig: Dictionary, wanted: String) -> void:
+	var tools: Dictionary = rig.get("tools", {})
+	for key: Variant in tools.keys():
+		(tools[key] as Node3D).visible = String(key) == wanted
+
+
+func _show_carried(rig: Dictionary, resource: String) -> void:
+	var carry: Node3D = rig["sack"] as Node3D
+	carry.visible = not resource.is_empty()
+	var loads: Dictionary = rig.get("loads", {})
+	var kind: String = "logs" if resource == "wood" else resource
+	if not loads.has(kind):
+		kind = "sack"
+	for key: Variant in loads.keys():
+		(loads[key] as Node3D).visible = String(key) == kind and not resource.is_empty()
+
+
+## Plays "walk", "work" or "idle" clips from an authored model when present.
+func _play_person_animation(player: AnimationPlayer, moving: bool, activity: int) -> void:
+	var wanted: String = "walk" if moving else "idle"
+	if not moving and (activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING) \
+			and player.has_animation("work"):
+		wanted = "work"
+	if player.has_animation(wanted) and player.current_animation != wanted:
+		player.play(wanted)
+
+
+## Short-lived streak for an arrow fired by a tower.
+func add_tracer(from_position: Vector2, to_position: Vector2) -> void:
+	if not is_active():
+		return
+	var start := Vector3(from_position.x * S, 5.5, from_position.y * S)
+	var end := Vector3(to_position.x * S, 1.2, to_position.y * S)
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.06, 0.06, start.distance_to(end))
+	mesh_instance.mesh = box
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.92, 0.6)
+	mesh_instance.material_override = material
+	add_child(mesh_instance)
+	mesh_instance.look_at_from_position((start + end) * 0.5, end, Vector3.UP)
+	get_tree().create_timer(0.18).timeout.connect(mesh_instance.queue_free)
+
+
+func _on_attack(kind: String, attacker_id: int, target_position: Vector2) -> void:
+	_attacks["%s:%d" % [kind, attacker_id]] = {"target": target_position, "left": ATTACK_SECONDS}
+	if _effects != null and visible:
+		_effects.burst("hit", Vector3(target_position.x * S, 0.9, target_position.y * S), 1.0)
+
+
+## Ram beam thrusts forward on each blow; catapult arm snaps up and falls back; wheels rumble when rolling.
+func _animate_siege(rig: Dictionary, kind: String, key: String, moving_now: bool, delta: float) -> void:
+	var part: Node3D = rig.get("moving", null) as Node3D
+	if part == null:
+		return
+	var attack: Dictionary = _attacks.get(key, {})
+	var swing: float = 0.0
+	if not attack.is_empty():
+		swing = sin(clampf(1.0 - float(attack["left"]) / ATTACK_SECONDS, 0.0, 1.0) * PI)
+		if swing > 0.9 and not bool(rig.get("struck", false)) and _effects != null:
+			rig["struck"] = true
+			var root: Node3D = rig["root"] as Node3D
+			var ahead: Vector3 = root.position + Vector3(sin(root.rotation.y), 0.0, cos(root.rotation.y)) * 2.2
+			_effects.burst("debris" if kind == "ram" else "dust", ahead + Vector3(0, 0.6, 0), 0.8)
+			if sfx != null:
+				sfx.play("thud", sfx.distance_db(Vector2(ahead.x, ahead.z) / S))
+		elif swing < 0.2:
+			rig["struck"] = false
+	if kind == "ram":
+		part.position.z = swing * 0.9
+	else:
+		part.rotation.x = -swing * 1.1
+	var root_node: Node3D = rig["root"] as Node3D
+	root_node.position.y += sin(_time * 14.0) * 0.03 if moving_now else 0.0
+
+
+const ATTACK_SECONDS: float = 0.5
+const CORPSE_LINGER: float = 14.0
+const CORPSE_FADE: float = 3.0
+
+
+## Swings, lunges and bow draws while a unit is fighting.
+func _apply_combat_pose(rig: Dictionary, key: String, delta: float) -> void:
+	var attack: Dictionary = _attacks.get(key, {})
+	if attack.is_empty():
+		return
+	if rig.has("skinned"):
+		rig["attack_frame"] = Engine.get_process_frames()
+		var to_foe: Vector2 = Vector2(attack["target"]) - Vector2((rig["root"] as Node3D).position.x, (rig["root"] as Node3D).position.z) / S
+		if to_foe.length() > 1.0:
+			rig["yaw"] = atan2(to_foe.x, to_foe.y)
+		attack["left"] = float(attack["left"]) - delta
+		if float(attack["left"]) <= 0.0:
+			_attacks.erase(key)
+		return
+	attack["left"] = float(attack["left"]) - delta
+	if float(attack["left"]) <= 0.0:
+		_attacks.erase(key)
+		return
+	var t: float = 1.0 - float(attack["left"]) / ATTACK_SECONDS
+	var root: Node3D = rig["root"] as Node3D
+	var to_target: Vector2 = Vector2(attack["target"]) - Vector2(root.position.x, root.position.z) / S
+	if to_target.length() > 1.0:
+		rig["yaw"] = atan2(to_target.x, to_target.y)
+		root.rotation.y = float(rig["yaw"])
+	var arm_l: Node3D = rig["arm_l"] as Node3D
+	var arm_r: Node3D = rig["arm_r"] as Node3D
+	var body: Node3D = rig["body"] as Node3D
+	if String(rig.get("profession", "")) == "archer":
+		arm_l.rotation.x = -1.55
+		arm_r.rotation.x = -1.45 + 0.5 * sin(t * PI)
+		body.rotation.x = -0.04
+	else:
+		var strike: float = smoothstep(0.25, 0.7, t)
+		arm_r.rotation.x = -2.5 + 2.9 * strike
+		arm_l.rotation.x = -0.7
+		body.rotation.x = 0.32 * sin(t * PI)
+		body.position.z = 0.28 * sin(t * PI)
+
+
+func _update_bar(rig: Dictionary, shown: bool, ratio: float) -> void:
+	var bar: Node3D = rig["bar"] as Node3D
+	bar.visible = shown
+	if not shown:
+		return
+	var clamped: float = clampf(ratio, 0.0, 1.0)
+	var holder: Node3D = rig["bar_fill"] as Node3D
+	holder.scale.x = maxf(0.02, clamped)
+	holder.position.x = -(1.0 - clamped) * Models3D.BAR_WIDTH * 0.5
+	var color: Color = Color("#6fd06a") if clamped > 0.6 else (Color("#e6c452") if clamped > 0.3 else Color("#e0564a"))
+	(rig["bar_fill_material"] as StandardMaterial3D).albedo_color = color
+
+
+## Mouse hover: the person nearest the cursor, if close enough.
+func _update_hover() -> void:
+	_hover_key = ""
+	var viewport: Viewport = get_viewport()
+	if viewport == null or viewport.gui_get_hovered_control() != null:
+		return
+	var ground: Vector2 = ground_point(viewport.get_mouse_position())
+	var best: float = 22.0
+	for id: Variant in _people.keys():
+		var root: Node3D = (_people[id] as Dictionary)["root"] as Node3D
+		var distance: float = (Vector2(root.position.x, root.position.z) / S).distance_to(ground)
+		if root.visible and distance < best:
+			best = distance
+			_hover_key = "p:%d" % int(id)
+	for id: Variant in _enemy_people.keys():
+		var root: Node3D = (_enemy_people[id] as Dictionary)["root"] as Node3D
+		var distance: float = (Vector2(root.position.x, root.position.z) / S).distance_to(ground)
+		if distance < best:
+			best = distance
+			_hover_key = "e:%d" % int(id)
+
+
+## A removed unit either lies down as a corpse (killed) or just disappears.
+func _retire_rig(rig: Dictionary, killed: bool) -> void:
+	var root: Node3D = rig["root"] as Node3D
+	if not killed:
+		root.queue_free()
+		return
+	(rig["bar"] as Node3D).visible = false
+	(rig["ring"] as Node3D).visible = false
+	(rig["sack"] as Node3D).visible = false
+	var skinned: bool = rig.has("skinned")
+	if skinned:
+		_show_tool(rig, "")
+		rig["clip"] = ""
+		_play_clip(rig, "death")
+		var player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+		if player != null and player.current_animation != "":
+			player.get_animation(player.current_animation).loop_mode = Animation.LOOP_NONE
+	_corpses.append({"root": root, "age": 0.0, "yaw": root.rotation.y, "skinned": skinned})
+
+
+func _update_corpses(delta: float) -> void:
+	var keep: Array[Dictionary] = []
+	for corpse: Dictionary in _corpses:
+		corpse["age"] = float(corpse["age"]) + delta
+		var age: float = float(corpse["age"])
+		var root: Node3D = corpse["root"] as Node3D
+		if not is_instance_valid(root):
+			continue
+		var fall: float = smoothstep(0.0, 0.55, age)
+		if not bool(corpse.get("skinned", false)):
+			root.rotation.x = -fall * PI * 0.5
+			root.position.y = 0.12 * fall
+		if age > CORPSE_LINGER:
+			var fade: float = clampf((age - CORPSE_LINGER) / CORPSE_FADE, 0.0, 1.0)
+			root.position.y = 0.12 - fade * 0.7
+		if age > CORPSE_LINGER + CORPSE_FADE:
+			root.queue_free()
+			continue
+		keep.append(corpse)
+	_corpses = keep
+
+
+## Flying arrows from towers and archers, with a gentle arc.
+func _sync_arrows(delta: float) -> void:
+	if projectile_system == null:
+		return
+	var alive: Dictionary = {}
+	for arrow: Dictionary in projectile_system.arrows:
+		var id: int = int(arrow["id"])
+		alive[id] = true
+		var progress: float = clampf(1.0 - Vector2(arrow["pos"]).distance_to(arrow["target"]) / float(arrow["total"]), 0.0, 1.0)
+		var arc: float = sin(progress * PI) * minf(2.6, float(arrow["total"]) * S * 0.18)
+		var height: float = lerpf(2.4, 1.2, progress) + arc
+		var goal := Vector3(Vector2(arrow["pos"]).x * S, height, Vector2(arrow["pos"]).y * S)
+		var entry: Dictionary = _arrow_nodes.get(id, {})
+		if entry.is_empty():
+			var mesh_instance := Models3D.mesh_instance(Models3D.arrow_mesh())
+			add_child(mesh_instance)
+			mesh_instance.position = Vector3(Vector2(arrow["from"]).x * S, height, Vector2(arrow["from"]).y * S)
+			entry = {"node": mesh_instance}
+			_arrow_nodes[id] = entry
+		var node: Node3D = entry["node"] as Node3D
+		var before: Vector3 = node.position
+		node.position = before.move_toward(goal, 26.0 * delta + before.distance_to(goal) * 0.35)
+		_trail_timer -= delta
+		if _trail_timer <= 0.0 and _effects != null:
+			_trail_timer = 0.05
+			_effects.burst("trail", node.position, 0.6)
+		var heading: Vector3 = goal - before
+		if heading.length() > 0.01:
+			node.look_at(node.position + heading, Vector3.UP)
+	for id: Variant in _arrow_nodes.keys():
+		if not alive.has(id):
+			((_arrow_nodes[id] as Dictionary)["node"] as Node3D).queue_free()
+			_arrow_nodes.erase(id)
+
+
+## While placing a quarry or mine, a pulsing ring marks every matching deposit.
+func _update_deposit_marks(active_id: String) -> void:
+	var wanted: String = ""
+	if not active_id.is_empty():
+		var def: BuildingDefinition = definitions.get(active_id, null) as BuildingDefinition
+		if def != null:
+			wanted = def.requires_deposit
+	if _marks_ore != wanted or (not wanted.is_empty() and _marks_dirty):
+		_marks_ore = wanted
+		_marks_dirty = false
+		if _deposit_marks != null:
+			_deposit_marks.queue_free()
+			_deposit_marks = null
+		if not wanted.is_empty() and world_manager != null:
+			_deposit_marks = Node3D.new()
+			add_child(_deposit_marks)
+			for node: ResourceNode in world_manager.get_all_stones():
+				if node.resource_id != wanted or node.is_depleted():
+					continue
+				var ring := MeshInstance3D.new()
+				var disc := CylinderMesh.new()
+				disc.top_radius = 2.6
+				disc.bottom_radius = 2.6
+				disc.height = 0.04
+				ring.mesh = disc
+				ring.material_override = _mark_material
+				ring.position = Vector3((float(node.cell.x) + 0.5) * grid.cell_size * S, 0.14, (float(node.cell.y) + 0.5) * grid.cell_size * S)
+				_deposit_marks.add_child(ring)
+	if _deposit_marks != null:
+		_mark_material.albedo_color.a = 0.5 + 0.25 * sin(_time * 4.0)
+
+
+## A thin ring showing the reach of a selected (or about to be placed) tower.
+func _update_range_ring() -> void:
+	var reach: float = 0.0
+	var centre := Vector2.ZERO
+	if placement_manager != null and not placement_manager.active_definition_id.is_empty():
+		var placing: BuildingDefinition = definitions.get(placement_manager.active_definition_id, null) as BuildingDefinition
+		if placing != null and placing.attack_range > 0.0:
+			reach = placing.attack_range
+			var cells: Vector2i = placement_manager.footprint
+			centre = grid.cell_to_world_top_left(placement_manager.hover_cell) + Vector2(cells) * grid.cell_size * 0.5
+	elif building_manager != null and _selected_building_id >= 0:
+		var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
+		var chosen: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition if instance != null else null
+		if chosen != null and chosen.attack_range > 0.0:
+			reach = chosen.attack_range
+			centre = grid.cell_to_world_top_left(instance.origin) + Vector2(chosen.footprint) * grid.cell_size * 0.5
+	if reach <= 0.0:
+		if _range_ring != null:
+			_range_ring.visible = false
+		return
+	if _range_ring == null:
+		_range_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.98
+		torus.outer_radius = 1.0
+		torus.rings = 64
+		torus.ring_segments = 4
+		_range_ring.mesh = torus
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1.0, 0.95, 0.6, 0.8)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_range_ring.material_override = material
+		_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_range_ring)
+	_range_ring.visible = true
+	var radius: float = reach * S
+	_range_ring.scale = Vector3(radius, 1.0, radius)
+	_range_ring.position = Vector3(centre.x * S, 0.2, centre.y * S)
+
+
+func _update_ghost() -> void:
+	_update_range_ring()
+	_update_deposit_marks("" if placement_manager == null else placement_manager.active_definition_id)
+	if placement_manager == null or placement_manager.active_definition_id.is_empty():
+		_ghost.visible = false
+		_clear_ghost_model()
+		return
+	var definition: BuildingDefinition = definitions.get(placement_manager.active_definition_id, null) as BuildingDefinition
+	if definition == null:
+		_ghost.visible = false
+		_clear_ghost_model()
+		return
+	var cells: Vector2i = placement_manager.footprint
+	var top_left: Vector2 = grid.cell_to_world_top_left(placement_manager.hover_cell)
+	var center: Vector2 = top_left + Vector2(cells) * grid.cell_size * 0.5
+	var tint: Color = Color(0.3, 0.9, 0.35, 0.42) if placement_manager.valid else Color(0.95, 0.25, 0.22, 0.45)
+	var ground: float = ground_y(center.x * S, center.y * S)
+	_ghost.visible = true
+	# The footprint stays a thin coloured plate (green fits, red does not); the building itself
+	# is previewed as the real model, so you see what you are about to place.
+	_ghost.scale = Vector3(float(cells.x) * Models3D.CELL, 0.08, float(cells.y) * Models3D.CELL)
+	_ghost.position = Vector3(center.x * S, 0.04 + ground, center.y * S)
+	_ghost_material.albedo_color = tint
+	_update_ghost_model(definition.id, cells, Vector3(center.x * S, ground, center.y * S), placement_manager.valid)
+
+
+func _clear_ghost_model() -> void:
+	if _ghost_model != null:
+		_ghost_model.queue_free()
+		_ghost_model = null
+		_ghost_key = ""
+
+
+func _update_ghost_model(definition_id: String, cells: Vector2i, at: Vector3, valid: bool) -> void:
+	var level: int = building_manager.level_of(definition_id) if building_manager != null else 1
+	var key: String = "%s:%d:%d:%d:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation, level]
+	var recolour: bool = false
+	if key != _ghost_key or _ghost_model == null:
+		recolour = true
+		_clear_ghost_model()
+		var built: Dictionary = Models3D.build_building(definition_id, Models3D.unrotated_cells(definition_id, cells, placement_manager.rotation), level, placement_manager.rotation, false)
+		var model: Node3D = built.get("root", null) as Node3D
+		if model == null:
+			return
+		Models3D.orient(model, definition_id, placement_manager.rotation)
+		_ghost_model = Node3D.new()
+		_ghost_model.name = "GhostModel"
+		_ghost_model.add_child(model)
+		_ghost_key = key
+		for mesh: Node in model.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ghost_model)
+	_ghost_model.position = at
+	if _ghost_valid != valid or _ghost_overlay == null:
+		recolour = true
+		_ghost_valid = valid
+		if _ghost_overlay == null:
+			_ghost_overlay = StandardMaterial3D.new()
+			_ghost_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_ghost_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghost_overlay.albedo_color = Color(0.35, 0.95, 0.4, 0.22) if valid else Color(1.0, 0.25, 0.2, 0.32)
+	if recolour:
+		for mesh: Node in _ghost_model.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).material_overlay = _ghost_overlay
+
+
+func _hash01(x: int, y: int, salt: int) -> float:
+	var value: int = (x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)
+	value = (value ^ (value >> 13)) * 1274126177
+	value = value ^ (value >> 16)
+	return float(value & 0xFFFF) / 65535.0
+
+
+## Territory border: a soft ribbon in the player's colour laid along the contour of the claimed
+## ground. It is rebuilt only when the territory or the colour changes.
+func _update_territory_border() -> void:
+	if territory == null or grid == null:
+		return
+	territory.update()
+	if territory.version == _territory_version and player_color == _territory_color and _territory_mesh != null:
+		return
+	_territory_version = territory.version
+	_territory_color = player_color
+	if _territory_mesh == null:
+		_territory_mesh = MeshInstance3D.new()
+		_territory_mesh.name = "TerritoryBorder"
+		_territory_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shader := Shader.new()
+		shader.code = TERRITORY_SHADER
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		material.render_priority = 20
+		_territory_mesh.material_override = material
+		add_child(_territory_mesh)
+	_territory_mesh.mesh = _territory_ribbon()
+
+
+## The border is a dashed line whose dashes march along it (UV.x is the distance along the contour).
+const TERRITORY_SHADER: String = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, blend_mix;
+uniform float dash_length = 4.5;
+uniform float speed = 0.45;
+void fragment() {
+	float phase = fract(UV.x / dash_length - TIME * speed);
+	float dash = smoothstep(0.0, 0.07, phase) * (1.0 - smoothstep(0.5, 0.57, phase));
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * dash;
+}
+"""
+
+
+func _territory_ribbon() -> ArrayMesh:
+	var colour := Color(String(Models3D.PLAYER_COLORS[clampi(player_color, 0, Models3D.PLAYER_COLORS.size() - 1)]["color"])).lightened(0.25)
+	var cell_world: float = grid.cell_size * S
+	var vertices := PackedVector3Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	var half: float = 0.7 * cell_world  # ribbon half-width
+	var y: float = 0.3
+	var uvs := PackedVector2Array()
+	var travelled: float = 0.0
+	for segment: Array in territory.segments:
+		var a: Vector2 = (segment[0] as Vector2) * cell_world
+		var b: Vector2 = (segment[1] as Vector2) * cell_world
+		var along: Vector2 = (b - a)
+		if along.length() < 0.0001:
+			continue
+		var normal: Vector2 = Vector2(-along.y, along.x).normalized() * half
+		var base: int = vertices.size()
+		var starts: float = travelled
+		travelled += along.length()
+		# outer edge fades out, the centre line is solid, the inner edge fades out again
+		for point: Vector2 in [a, b]:
+			var u: float = starts if point == a else travelled
+			uvs.append(Vector2(u, 0.0))
+			uvs.append(Vector2(u, 0.5))
+			uvs.append(Vector2(u, 1.0))
+			vertices.append(Vector3(point.x + normal.x, y, point.y + normal.y))
+			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
+			vertices.append(Vector3(point.x, y, point.y))
+			colours.append(Color(colour.r, colour.g, colour.b, 0.95))
+			vertices.append(Vector3(point.x - normal.x, y, point.y - normal.y))
+			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
+		# vertices: 0 a+n, 1 a, 2 a-n, 3 b+n, 4 b, 5 b-n
+		for quad: Array in [[0, 1, 4, 3], [1, 2, 5, 4]]:
+			indices.append_array(PackedInt32Array([base + quad[0], base + quad[1], base + quad[2], base + quad[0], base + quad[2], base + quad[3]]))
+	var mesh := ArrayMesh.new()
+	if vertices.is_empty():
+		return mesh
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+var _wind_clock: float = 0.0
+var _wind_angle: float = 0.35
+var _wind_smooth: float = 0.6
+
+
+## Wind for the vegetation shaders: a slowly turning direction, gusts that come and go, and
+## stronger wind in rain and storms. Parameters are pushed a few times a second.
+func _update_wind(delta: float) -> void:
+	_wind_clock += delta
+	if _wind_clock < 0.25:
+		return
+	var step: float = _wind_clock
+	_wind_clock = 0.0
+	_wind_angle += step * 0.02
+	var base: float = 0.55 + 0.2 * sin(_time * 0.07) + 0.12 * sin(_time * 0.31 + 1.3)
+	match _weather_id:
+		"storm":
+			base += 0.9
+		"rain", "snow":
+			base += 0.3
+		"drought":
+			base -= 0.15
+	_wind_smooth = lerpf(_wind_smooth, maxf(0.05, base), clampf(step * 0.8, 0.0, 1.0))
+	Models3D.set_wind(Vector2(cos(_wind_angle), sin(_wind_angle)), _wind_smooth)
+
+
+## Finished construction techs (masonry, lime mortar) make the walls of every building cleaner.
+func set_tech_tier(tier: int) -> void:
+	if tier == tech_tier:
+		return
+	tech_tier = tier
+	if building_manager == null:
+		return
+	for id: Variant in _building_nodes.keys():
+		var instance: BuildingInstance = building_manager.get_instance(int(id))
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id) if instance != null else null
+		var entry: Dictionary = _building_nodes[id]
+		if definition != null and entry.has("root"):
+			Models3D.set_wall_style(entry["root"] as Node3D, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)

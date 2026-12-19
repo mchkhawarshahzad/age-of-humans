@@ -22,3 +22,6 @@ __pycache__/
 # Editor-generated import and script UID metadata
 *.gd.uid
 *.import
+
+# Atlas texture import settings (VRAM compression, mipmaps) are part of the asset
+!assets/models/aoh_tex/aoh_atlas_*.png.import

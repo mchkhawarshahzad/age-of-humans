@@ -1,25 +1,26 @@
-# Age of Humans — Prototype 0.2: Workplaces, Walls and a Self-Contained Build
+# Age of Humans
 
-An original, single-player, 2D HD medieval RTS prototype for Linux, written in statically typed GDScript for Godot 4.8. Prototype 0.1 delivered the playable first settlement; Prototype 0.2 adds building-linked production, housing morale, an interactive minimap, notification history, wall-segment placement, localization scaffolding, a 500-villager benchmark, and an embedded-PCK Linux export configuration.
+An original, single-player medieval colony and defence RTS for Linux, written in statically typed GDScript for Godot 4.8. It is rendered entirely in 3D (the old flat 2D view was removed) and has a data-driven economy, population, defence and combat model.
 
-> Most artwork is procedurally drawn at runtime. The keep, house, woodcutter camp, storehouse, bakery, smithy, quarry, iron mine, market and oak use AI-generated sprites created for this project, with procedural fallbacks. No proprietary sprites, UI, maps, sounds, or names from commercial RTS titles are used. See `LICENSE` (MIT) and `assets/README.md`.
+> No proprietary sprites, UI, maps, sounds or names from commercial games are used. Procedural art is generated in code; optional third-party models (Quaternius, CC0/free licence, quaternius.com) live in `assets/models/props/`. See `LICENSE` (MIT), `assets/README.md` and `assets/ART_GUIDE.md`.
 
-## Status
+## What is in the game
 
-**Implemented:** deterministic 128×128 world; four-orientation camera with fixed HUD; five unique villagers; selection/movement; centralized atomic economy; woodcutting; house construction with builders; Spring→Summer→Autumn→Winter calendar; pause/1×/2×/4×; versioned save/load with malformed-file rejection; classic-RTS HUD; automated tests; PCK build; and an embedded-PCK Linux export preset tested headlessly.
+- **Settlement:** 128×128 deterministic map with grass, forest, fertile meadow, hills, marsh, rivers, lakes with islands, and mountain ranges; four seasons, weather, day/night shifts.
+- **Economy:** woodcutting, quarry, iron and gold mines; wheat farm → mill → bakery; sheep pens, cattle pastures, orchards, fishing huts (on a shore) and hunting lodges; smithy and market. Villagers haul goods (wood to the nearest woodcutter camp, then a storehouse, then the keep; stone and iron to a storehouse, else the keep; food to granaries). Storage groups are capped.
+- **People:** housing and growth, popularity, taxes and per-food rations (granary and keep cards), professions with visible tools.
+- **Defence and combat:** scheduled raid waves, winter wolf packs, barracks (spearmen or archers), walls (drag a row), gates, watch towers with three upgrade levels, flying arrows, combat poses, corpses, hover and selection health bars; villagers fight back with their trade tools.
+- **Kingdom:** research tree (`T`), market trading for gold (`B`), taverns and chapels that raise popularity, raider archers from wave 3.
+- **Game flow:** objectives panel, victory (40 villagers and 3 raid waves faced, no raiders left) and defeat (no villagers), three save slots plus autosave, in-game help (`H`).
+- **Sound:** synthesised effects, a music loop and birdsong; volume sliders in the Menu, `M` to mute.
+- **3D art:** textured trees, bushes, flowers and rocks from the nature pack, animated villagers and raiders (walk, run, work, fight, die), fish and dolphins in lakes, textured ground, animated water, authored-model slots (`.glb/.gltf/.fbx/.obj/.blend`), animals, boats and mega-kit houses with automatic scale fitting.
 
-**Prototype 0.2 additions:** quarry/iron/bakery/blacksmith/market production chains with building-linked workers; housing capacity and morale; click/drag minimap camera control; bounded notification history; wall-segment repeat placement; English localization catalog with fallback; 500-villager benchmark.
-
-**Prototype 0.3 in progress:** completed wall segments join visually to completed cardinal neighbors, and the five building-linked workplaces follow configurable daily shifts. The HUD reserves separate space for the minimap, and sprites cover the keep, house, woodcutter camp, storehouse, bakery, smithy, quarry, iron mine, market and oak, with procedural fallbacks. Group selection shows idle/active counts and average health and morale, with localizable group strings and basic one/other count forms. Workplace lookup uses a runtime index, path retries rotate fairly as request slots become available, and partial paths retain their reachable endpoint. Group-selection updates coalesce during bursts; a 600-villager synthetic benchmark exercises assignment, a burst of path requests and simulated retry windows. Villager movement now pauses and scales with the simulation speed. The construction panel offers an English/Spanish selector that persists separately from settlement saves. Building, workplace, resource and villager values have broader HUD coverage; some gameplay messages remain English. Placement status now updates on hover, rotation and inventory changes even while paused, with localized reasons and correctly sized invalid previews. Duplicate invalid-placement notifications have been removed. The latest layout and artwork still need a graphical playtest.
-
-**Partially implemented:** production is abstract and cycle-based; workplace shifts do not include personal routines or travel; graphical export and appearance have not been verified. The custom validation template has no OpenGL renderer and cannot launch a graphical game. Selection feedback remains minimal.
-
-**Deferred:** military combat, enemies, multiplayer, advanced castle construction, full lifecycle, complete food chains, technology tree, campaign, and final sprite/audio art. See `documentation/ROADMAP.md`.
+**Not yet:** multiplayer, campaign, final audio and hand-painted art, sieges by raiders on the keep itself. Balance numbers (raids, defence, upgrades, victory goals) are first guesses awaiting play-testing. See `documentation/ROADMAP.md`.
 
 ## Requirements
 
 - Linux x86_64 (Ubuntu 24.04+ target)
-- Godot **4.8** with the **GL Compatibility** renderer
+- Godot **4.8** with the **Forward+** renderer (needs Vulkan; falls back to OpenGL/Compatibility without it, losing ambient occlusion)
 - Godot 4.8 export templates installed for self-contained executable export
 - No third-party runtime dependencies for the exported binary
 
@@ -38,6 +39,8 @@ Then launch normally (the import step is not needed on every launch):
 ```bash
 godot4 --path .
 ```
+
+After pulling new models or scripts run `godot4 --headless --import --path .` once.
 
 If a launch reports an undeclared project class after an update, close the game and rerun the import command. A runtime-only export template cannot perform the editor import.
 
@@ -71,17 +74,18 @@ The generated `build/age-of-humans.x86_64` embeds its PCK and is Git-ignored. It
 | Select villagers | Left-click or left-drag; `Shift` adds to selection |
 | Move selected villagers | Right-click, or `2` then left-click |
 | Gather wood | `3` then left-click a tree |
-| Build | `4`, choose a building, left-click a valid tile; scroll the construction list for more buildings |
+| Build | `4` or the Build command, pick a tile in the bottom build bar (tabs: Economy, Military, Infrastructure), left-click a valid tile; scroll the bar for more buildings |
 | Rotate building preview | `R` |
-| Assign builders | Select villagers, then **Assign Builders** |
-| Assign workplace workers | Select villagers, Shift-click a completed workplace, then **Assign Workers** |
-| Place wall segments | Toggle **Wall Segment (repeat)**, then left-click adjacent valid tiles |
-| Toggle notification history | **Notification Log** button |
+| Assign builders / workers | Select villagers, then right-click a construction site or workplace |
+| Building options | Left-click a building: a card beside it shows details, hints, **Unassign** and **Demolish** (half the cost is refunded; the keep is protected) |
+| Place a wall row | Pick the wall, then press, drag in a straight line and release; select a wall to turn it into a gate or upgrade all walls |
+| Notification history and language | **Menu** (top right) |
 | Cancel / deselect | `Esc` |
-| Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F3` 4×, or HUD buttons |
-| Save / load / new | `Ctrl+S` / `Ctrl+L` / `Ctrl+N`, or HUD buttons |
+| Speed | `0`/`P` pause, `F1` 1×, `F2` 2×, `F4` 4×, or the top-left speed buttons |
+| Save / load / new | `Ctrl+S` / `Ctrl+L` / `Ctrl+N`; pick the slot with the Slot button in the Menu (autosave every 3 days) |
+| Help | `H` |
 
-The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement. Scroll the right-hand panel to reach building details, worker controls, and the notification log; the building list has its own scrollbar.
+The HUD is a fixed `CanvasLayer`; world rotation never changes logical coordinates, villager positions, or HUD placement. Building details appear in a card beside the selected building; language and the notification log live in the top-right Menu. Hover a build tile to see its name and cost; the bottom build bar has its own scrollbar.
 
 ## Tests and benchmark
 
@@ -90,7 +94,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy \
   --fixed-fps 60 --path . res://tests/Tests.tscn
 ```
 
-The lightweight custom test framework passes **758 checks**, covering world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
+The lightweight custom test framework covers world determinism, all four camera orientations, selection, movement, economy transactions, woodcutting, construction, seasons, pause/speed, save/load, invalid saves, minimap pan, notification history, housing, localization, production chains, workplace shifts, HUD layout and scrolling, optional sprite loading and fallbacks, wall segments and their connectivity, and a scripted real-time playthrough.
 
 ```bash
 godot4 --headless --rendering-method dummy --audio-driver Dummy \
@@ -124,6 +128,7 @@ godot4 --headless --rendering-method dummy --audio-driver Dummy --fixed-fps 60 \
 - `documentation/IMPLEMENTATION.md` — current implementation status, engine environment, exact commands
 - `documentation/PROTOTYPE_01.md` — Prototype 0.1 milestone report
 - `documentation/PROTOTYPE_02.md` — Prototype 0.2 milestone report
+- `assets/ART_GUIDE.md` — model and texture slots, props and licences
 - `documentation/ECONOMY.md`, `POPULATION.md`, `SEASONS.md`, `BUILDING_SYSTEM.md`, `CAMERA_SYSTEM.md`
 - `documentation/ROADMAP.md` — phase status and next milestone
 

@@ -6,6 +6,9 @@ extends Node
 
 signal building_added(instance)
 signal building_completed(instance)
+signal building_removed(building_id)
+
+const DEPOSIT_REACH: int = 2
 
 var definitions: Dictionary = {}
 var instances: Dictionary = {}
@@ -15,6 +18,11 @@ var world_manager: WorldManager = null
 var world_view: WorldView = null
 var id_generator: IdGenerator = null
 var _obstacles: Dictionary = {}
+var _count_cache: Dictionary = {}
+## Military buildings that raiders walk past instead of having to break through.
+const NON_BLOCKING: Array[String] = ["moat", "archery_range", "stable", "armory", "siege_workshop"]
+## Returns the settlement's current age index (see AgeSystem); unset means no age limits.
+var age_lookup: Callable = Callable()
 
 
 func setup(
@@ -33,8 +41,6 @@ func setup(
 	world_manager = world
 	world_view = view
 	id_generator = ids
-	if world_view != null:
-		world_view.buildings_view.setup(grid, definitions)
 
 
 func get_definition(definition_id: String) -> BuildingDefinition:
@@ -64,20 +70,24 @@ func validate_placement(
 			"reason": "This building is not available for construction.",
 			"reason_code": "unbuildable"
 		}
+	if age_lookup.is_valid() and definition.min_age > int(age_lookup.call()):
+		return {
+			"ok": false, "reason": "Your settlement has not reached the age for this building.", "reason_code": "age_locked"
+		}
 	var footprint: Vector2i = definition.get_rotated_footprint(rotation)
 	if not grid.is_inside(origin) or not grid.is_inside(origin + footprint - Vector2i.ONE):
 		return {"ok": false, "reason": "Outside map boundaries.", "reason_code": "outside_map"}
 	for y: int in range(footprint.y):
 		for x: int in range(footprint.x):
 			var cell := Vector2i(origin.x + x, origin.y + y)
-			if grid.is_occupied(cell):
+			if grid.is_occupied(cell) and not (definition_id == "gate" and is_replaceable_wall(cell)):
 				return {
 					"ok": false,
 					"reason": "A building already occupies this cell.",
 					"reason_code": "occupied"
 				}
 			var terrain_id: String = world_manager.get_terrain_id(cell)
-			if not definition.terrain_allows(terrain_id):
+			if not definition.terrain_allows(world_manager.get_build_terrain_id(cell)):
 				return {
 					"ok": false,
 					"reason": "Terrain is not suitable: " + terrain_id + ".",
@@ -90,7 +100,81 @@ func validate_placement(
 					"reason": "Clear trees or stone before building here.",
 					"reason_code": "resource_node"
 				}
+	if definition.requires_shore and not _touches_water(origin, footprint):
+		return {
+			"ok": false,
+			"reason": "A fishing hut must stand on the shore, touching water.",
+			"reason_code": "shore"
+		}
+	if not definition.requires_deposit.is_empty() and not world_manager.deposit_near(origin, footprint, definition.requires_deposit, DEPOSIT_REACH):
+		var deposit_name: String = {"stone": "stone", "iron": "iron ore", "gold": "gold"}.get(definition.requires_deposit, definition.requires_deposit)
+		return {
+			"ok": false,
+			"reason": "%s must be built beside a %s deposit." % [definition.display_name, deposit_name],
+			"reason_code": "deposit",
+			"reason_params": {"deposit": definition.requires_deposit}
+		}
 	return {"ok": true, "reason": "", "footprint": footprint}
+
+
+const REFUND_MIN: float = 0.5
+const REFUND_MAX: float = 0.8
+
+
+## Share of the build cost that comes back when a building is demolished: 80% for one in perfect
+## repair, falling to 50% for a wreck. An unfinished site returns more the less was built.
+func refund_fraction(instance: BuildingInstance) -> float:
+	if instance == null:
+		return REFUND_MIN
+	var condition: float
+	if instance.is_complete():
+		condition = clampf(instance.health / maxf(1.0, max_health_of(instance.definition_id)), 0.0, 1.0)
+	else:
+		condition = 1.0 - clampf(instance.progress, 0.0, 1.0)
+	return lerpf(REFUND_MIN, REFUND_MAX, condition)
+
+
+## What demolishing returns: {resource_id: amount}.
+func refund_for(instance: BuildingInstance) -> Dictionary:
+	var result: Dictionary = {}
+	var definition: BuildingDefinition = get_definition(instance.definition_id) if instance != null else null
+	if definition == null or not (instance.is_complete() or instance.costs_deducted):
+		return result
+	var fraction: float = refund_fraction(instance)
+	for resource_id: Variant in definition.costs.keys():
+		var amount: int = int(floor(float(definition.costs[resource_id]) * fraction))
+		if amount > 0:
+			result[String(resource_id)] = amount
+	return result
+
+
+## A finished wall piece a gate may be built over (the wall is taken down to make room).
+func is_replaceable_wall(cell: Vector2i) -> bool:
+	var occupant: BuildingInstance = get_at_cell(cell)
+	return occupant != null and occupant.definition_id == "wall" and occupant.is_complete()
+
+
+## Finished walls under a footprint, each once.
+func walls_under(origin: Vector2i, footprint: Vector2i) -> Array[BuildingInstance]:
+	var found: Array[BuildingInstance] = []
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var cell := Vector2i(origin.x + x, origin.y + y)
+			if is_replaceable_wall(cell):
+				var wall: BuildingInstance = get_at_cell(cell)
+				if not found.has(wall):
+					found.append(wall)
+	return found
+
+
+## True when any cell next to the footprint (diagonals included) is water.
+func _touches_water(origin: Vector2i, footprint: Vector2i) -> bool:
+	for y: int in range(origin.y - 1, origin.y + footprint.y + 1):
+		for x: int in range(origin.x - 1, origin.x + footprint.x + 1):
+			var cell := Vector2i(x, y)
+			if grid.is_inside(cell) and world_manager.get_terrain_id(cell) == "water":
+				return true
+	return false
 
 
 func add_building(
@@ -120,9 +204,12 @@ func add_building(
 	instance.costs_deducted = costs_deducted
 	instance.progress = clampf(progress, 0.0, 1.0)
 	instance.completion_emitted = state == GameEnums.BuildingState.COMPLETE
+	instance.health = max_health_of(definition_id)
 	if not grid.occupy_footprint(origin, footprint, instance.id):
 		return null
-	navigation.mark_footprint(origin, footprint, true)
+	world_manager.clear_saplings(origin, footprint)
+	if not definition.passable:
+		navigation.mark_footprint(origin, footprint, true)
 	_create_obstacle(instance, footprint)
 	instances[instance.id] = instance
 	_refresh_view()
@@ -147,6 +234,18 @@ func _create_obstacle(instance: BuildingInstance, footprint: Vector2i) -> void:
 	body.position = grid.cell_to_world_top_left(instance.origin)
 	world_view.obstacles_layer.add_child(body)
 	_obstacles[instance.id] = body
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	if definition != null and definition.passable:
+		# Gates let friends through; DefenseSystem turns the body on when sealed.
+		set_obstacle_enabled(instance.id, false)
+
+
+## Switches a building's physical collision on or off (gates when they open).
+func set_obstacle_enabled(building_id: int, enabled: bool) -> void:
+	var body: StaticBody2D = _obstacles.get(building_id, null) as StaticBody2D
+	if body == null:
+		return
+	body.collision_layer = 2 if enabled else 0
 
 
 func complete_building(building_id: int) -> bool:
@@ -166,6 +265,26 @@ func complete_building(building_id: int) -> bool:
 	return true
 
 
+## Demolishes a building: frees its tiles, navigation block and collision body.
+func remove_building(building_id: int) -> bool:
+	var instance: BuildingInstance = get_instance(building_id)
+	if instance == null:
+		return false
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	if definition != null:
+		var footprint: Vector2i = instance.get_footprint(definition)
+		grid.clear_footprint(instance.origin, footprint, instance.id)
+		navigation.mark_footprint(instance.origin, footprint, false)
+	var body: StaticBody2D = _obstacles.get(building_id, null) as StaticBody2D
+	if body != null and is_instance_valid(body):
+		body.queue_free()
+	_obstacles.erase(building_id)
+	instances.erase(building_id)
+	_refresh_view()
+	building_removed.emit(building_id)
+	return true
+
+
 func assign_workers(building_id: int, worker_ids: Array[int]) -> bool:
 	var instance: BuildingInstance = get_instance(building_id)
 	if instance == null:
@@ -173,6 +292,39 @@ func assign_workers(building_id: int, worker_ids: Array[int]) -> bool:
 	instance.assigned_workers = worker_ids.duplicate()
 	_refresh_view()
 	return true
+
+
+## True for finished defensive structures that raiders cannot walk through.
+func is_blocking_at(cell: Vector2i) -> BuildingInstance:
+	var instance: BuildingInstance = get_at_cell(cell)
+	if instance == null or not instance.is_complete():
+		return null
+	var definition: BuildingDefinition = get_definition(instance.definition_id)
+	if definition == null or definition.category != "defense" or NON_BLOCKING.has(instance.definition_id):
+		return null
+	return instance
+
+
+## Upgrade levels live in DefenseSystem; this callable maps definition id -> level.
+var level_lookup: Callable = Callable()
+var health_per_level: float = 0.6
+## Extra health fraction from technologies (set by the session).
+var health_bonus: float = 0.0
+## Research: extra storage capacity share (Better Storehouses).
+var storage_bonus: float = 0.0
+
+
+func level_of(definition_id: String) -> int:
+	if level_lookup.is_valid():
+		return maxi(1, int(level_lookup.call(definition_id)))
+	return 1
+
+
+func max_health_of(definition_id: String) -> float:
+	var definition: BuildingDefinition = get_definition(definition_id)
+	if definition == null:
+		return 100.0
+	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1)) * (1.0 + health_bonus)
 
 
 func get_instance(building_id: int) -> BuildingInstance:
@@ -206,6 +358,18 @@ func get_total_housing_capacity() -> int:
 		if definition != null:
 			total += definition.housing_capacity
 	return total
+
+
+## Total capacity of one storage group across completed buildings.
+func get_storage_capacity(group: String) -> int:
+	var total: int = 0
+	for instance: BuildingInstance in get_all():
+		if instance.state != GameEnums.BuildingState.COMPLETE:
+			continue
+		var definition: BuildingDefinition = get_definition(instance.definition_id)
+		if definition != null:
+			total += int(definition.storage_capacity.get(group, 0))
+	return int(round(float(total) * (1.0 + storage_bonus)))
 
 
 func get_building_info(building_id: int) -> Dictionary:
@@ -245,7 +409,21 @@ func clear() -> void:
 	_refresh_view()
 
 
+## Finished buildings of a kind (cached until the building set changes).
+func complete_count(definition_id: String) -> int:
+	if _count_cache.has(definition_id):
+		return int(_count_cache[definition_id])
+	var total: int = 0
+	for key: Variant in instances.keys():
+		var instance: BuildingInstance = instances[key] as BuildingInstance
+		if instance != null and instance.definition_id == definition_id and instance.is_complete():
+			total += 1
+	_count_cache[definition_id] = total
+	return total
+
+
 func _refresh_view() -> void:
+	_count_cache.clear()
 	if world_view != null:
 		world_view.render_buildings(get_all())
 

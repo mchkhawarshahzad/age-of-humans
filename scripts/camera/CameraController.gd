@@ -15,6 +15,8 @@ var zoom_min: float = 0.5
 var zoom_max: float = 2.5
 var zoom_step: float = 0.12
 var limit_margin: float = 96.0
+## While set, picking and projection use this 3D view instead of the 2D camera.
+var view3d: World3DView = null
 
 
 func setup(grid_manager: GridManager, game_config: ConfigRepository) -> void:
@@ -53,6 +55,8 @@ func _apply_limits() -> void:
 func _process(delta: float) -> void:
 	if grid == null:
 		return
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
 	var screen_direction := Vector2.ZERO
 	var using_edge_scroll: bool = false
 	if Input.is_key_pressed(KEY_W):
@@ -70,7 +74,7 @@ func _process(delta: float) -> void:
 		return
 	var world_direction: Vector2 = CameraCoordinates.screen_direction_to_world_direction(
 		screen_direction.normalized(), orientation
-	)
+	).rotated(rotation - CameraCoordinates.orientation_to_radians(orientation))
 	var speed: float = edge_scroll_speed if using_edge_scroll else pan_speed
 	position = _clamp_position(position + world_direction * speed * delta / maxf(0.1, zoom.x))
 
@@ -111,8 +115,26 @@ func set_orientation(new_orientation: int, emit_event: bool = true) -> void:
 		EventBus.camera_orientation_changed.emit(orientation, rotation)
 
 
+## Q/E: snap to the next quarter turn from wherever the free rotation is now.
 func rotate_camera(direction: int) -> void:
-	set_orientation(orientation + signi(direction))
+	var quarter: float = PI * 0.5
+	var current: int = roundi(rotation / quarter)
+	var d: int = signi(direction)
+	if absf(rotation - float(current) * quarter) > 0.01:
+		# Between quarters: go to the next one in that direction.
+		current = (floori(rotation / quarter) + 1) if d > 0 else ceili(rotation / quarter) - 1
+		set_orientation(current)
+	else:
+		set_orientation(current + d)
+
+
+## Free rotation (middle-mouse drag): any angle, the quarter orientation follows the nearest.
+func turn_camera(radians: float) -> void:
+	rotation = fposmod(rotation + radians, TAU)
+	orientation = CameraCoordinates.normalize_orientation(roundi(rotation / (PI * 0.5)))
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
+	EventBus.camera_orientation_changed.emit(orientation, rotation)
 
 
 func apply_zoom(direction: int, screen_position: Vector2) -> void:
@@ -123,19 +145,46 @@ func apply_zoom(direction: int, screen_position: Vector2) -> void:
 	if is_equal_approx(new_zoom, zoom.x):
 		return
 	zoom = Vector2(new_zoom, new_zoom)
-	var after: Vector2 = screen_to_world(screen_position)
+	var after: Vector2
+	if view3d != null:
+		after = view3d.ground_point_at(screen_position, position, new_zoom, rotation)
+	else:
+		after = screen_to_world(screen_position)
 	position = _clamp_position(position + before - after)
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
+
+
+## Raises or lowers the viewing angle (degrees; positive looks more from above).
+func tilt_camera(degrees: float) -> void:
+	if view3d == null:
+		return
+	view3d.pitch_degrees = clampf(view3d.pitch_degrees + degrees, World3DView.PITCH_MIN, World3DView.PITCH_MAX)
+	view3d.set_view(position, zoom.x, rotation)
 
 
 func center_on(world_position: Vector2) -> void:
 	position = _clamp_position(world_position)
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
 
 
 func screen_to_world(screen_position: Vector2) -> Vector2:
+	if view3d != null:
+		return view3d.ground_point(screen_position)
 	return CameraCoordinates.screen_to_world(screen_position, self)
 
 
+## Click target: roofs and standing people count in 3D, ground otherwise.
+func pick_world(screen_position: Vector2) -> Vector2:
+	if view3d != null:
+		return view3d.pick_point(screen_position)
+	return screen_to_world(screen_position)
+
+
 func world_to_screen(world_position: Vector2) -> Vector2:
+	if view3d != null:
+		return view3d.to_screen(world_position)
 	return CameraCoordinates.world_to_screen(world_position, self)
 
 
@@ -152,6 +201,7 @@ func serialize() -> Dictionary:
 	return {
 		"position": [position.x, position.y],
 		"orientation": orientation,
+		"rotation": rotation,
 		"zoom": zoom.x,
 	}
 
@@ -169,4 +219,6 @@ func restore(state: Dictionary) -> bool:
 	zoom = Vector2(new_zoom, new_zoom)
 	position = _clamp_position(Vector2(float(items[0]), float(items[1])))
 	set_orientation(int(state.get("orientation", 0)), true)
+	if state.has("rotation"):
+		rotation = fposmod(float(state["rotation"]), TAU)
 	return true

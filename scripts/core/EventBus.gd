@@ -7,6 +7,7 @@ extends Node
 signal resource_inventory_changed(snapshot)
 signal resource_transaction_rejected(reason, source_id)
 signal resource_gained(resource_id, amount, reason)
+signal storage_full(group)
 signal season_changed(season_id, year)
 signal day_passed(day, season_id, year)
 signal simulation_speed_changed(speed, paused)
@@ -21,17 +22,71 @@ signal tool_changed(tool_id)
 signal notification(text, kind)
 signal game_saved(path)
 signal game_loaded(path)
+## The settlement was won or lost: game_ended(victory, progress dictionary).
+signal game_ended(victory, progress)
 
 # --- UI commands ---
 signal command_tool_selected(tool_id)
 signal command_build_selected(definition_id)
 signal command_build_cancelled
 signal command_assign_builders
+signal command_spawn_raiders
+signal command_demolish(building_id)
+signal command_demolish_many(building_ids)
+signal command_repair(building_id)
+signal command_upgrade_defense(definition_id)
+signal command_convert_gate(wall_id, include_neighbour)
+signal command_toggle_help
+signal command_research(tech_id)
+signal command_advance_age()
+signal command_show_tutorial()
+signal command_toggle_research
+signal command_toggle_trade
+signal command_trade(resource_id, selling)
+signal research_completed(tech_id)
+signal command_train_villager
+signal command_train_villagers(count)
+signal command_train_soldier(building_id, archer)
+signal command_cancel_training(building_id, index)
+signal command_rally_mode(building_id)
+signal deposit_selected(cell)
+signal command_gate_mode(building_id, mode)
+signal command_rally_set(building_id, world_position)
+signal command_select_idle
+signal command_auto_staff
+signal destination_marked(world_position, kind)
+signal command_ship_move(world_position)
+signal command_ship_recall
+signal command_cycle_formation
+signal command_toggle_auto_bell
+signal command_soldier_target(delta)
+signal command_open_main_menu
+signal command_recall_soldiers
+signal command_assault_rival
+signal command_show_status
+signal command_camera_bookmark(slot, save)
+signal command_cycle_difficulty
+signal command_toggle_auto_repair
+signal command_hold_festival
+signal command_repair_all
+signal command_toggle_alert_pause
 signal command_speed_selected(speed)
 signal command_new_game
 signal command_save_game
+signal command_open_save_dialog
+signal command_open_load_dialog
+signal command_set_player_color(index)
 signal command_load_game
 signal command_center_selection
+signal command_center_keep
+signal command_ring_bell
+signal command_garrison_release(building_id, count)
+signal command_post_man(building_id)
+signal command_post_release(building_id)
+signal command_set_graphics(level)
+signal command_post_man_all(definition_id)
+signal command_build_ship(building_id, kind)
+signal command_select_soldiers
 signal command_center_world(world_position)
 signal command_assign_workers(building_id)
 signal command_unassign_workers(building_id)
@@ -39,6 +94,8 @@ signal command_wall_toggled(enabled)
 signal command_rotate_building
 signal command_rotate_camera(direction)
 signal command_cancel
+signal command_stop
+signal command_smart(world_position)
 
 
 func notify(text: String, kind: int = GameEnums.NotificationKind.INFO) -> void:
