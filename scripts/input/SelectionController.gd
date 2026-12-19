@@ -21,6 +21,7 @@ var _drag_current: Vector2 = Vector2.ZERO
 var _dragging: bool = false
 ## While >= 0 the next ground click sets that building's rally point.
 var rally_building_id: int = -1
+var ship_system: ShipSystem = null
 
 
 func setup(
@@ -183,6 +184,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		elif tool == GameEnums.Tool.DEMOLISH:
 			# The demolish tool (and its cursor) stays until a right-click.
 			set_tool(GameEnums.Tool.SELECT)
+		elif selected_villagers.is_empty() and ship_system != null and ship_system.has_selection():
+			EventBus.command_ship_move.emit(camera_controller.pick_world(event.position))
 		elif not selected_villagers.is_empty():
 			# GameSession resolves the target: build, work, gather or move.
 			EventBus.command_smart.emit(camera_controller.pick_world(event.position))
@@ -218,6 +221,17 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 	var villager_id: int = population_manager.get_villager_at_world(
 		world_position, 16.0 / maxf(0.5, camera_controller.zoom.x)
 	)
+	if villager_id < 0 and ship_system != null:
+		var ship: Vector2i = ship_system.ship_near(world_position, 30.0 / maxf(0.5, camera_controller.zoom.x))
+		if ship.x >= 0:
+			ship_system.select(ship.x, ship.y)
+			selected_villagers = _empty_ids()
+			selected_building_id = ship.x
+			EventBus.deposit_selected.emit(Vector2i(-1, -1))
+			_publish_selection()
+			return
+	if ship_system != null:
+		ship_system.selected = Vector2i(-1, -1)
 	if villager_id >= 0:
 		if additive:
 			if not selected_villagers.has(villager_id):

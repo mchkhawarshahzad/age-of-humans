@@ -144,6 +144,7 @@ var sfx: SfxPlayer = null
 var _felled_seen: Dictionary = {}
 var _falling: Array = []
 var _wake_timer: float = 0.0
+var _ship_ring: MeshInstance3D = null
 var _trail_timer: float = 0.0
 ## False until the first sync of people / buildings: whatever exists at load time is not "created".
 var _people_synced: bool = false
@@ -1299,6 +1300,19 @@ func _sync_ships(delta: float) -> void:
 	if ship_system == null:
 		return
 	var seen: Dictionary = {}
+	if _ship_ring == null:
+		_ship_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 2.0
+		torus.outer_radius = 2.2
+		_ship_ring.mesh = torus
+		var ring_material := StandardMaterial3D.new()
+		ring_material.albedo_color = Color("#ffe27a")
+		ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ship_ring.material_override = ring_material
+		_ship_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ship_ring)
+	_ship_ring.visible = false
 	for dock_key: Variant in ship_system.ships.keys():
 		var dock_id: int = int(dock_key)
 		var route: Dictionary = ship_system.route_for(dock_id)
@@ -1332,12 +1346,17 @@ func _sync_ships(delta: float) -> void:
 				add_child(holder)
 				entry = {"node": holder, "kind": kind, "pos": berth, "yaw": atan2(float(route["dir"].y), float(route["dir"].x))}
 				_ships[key] = entry
+			var commanded: bool = bool(ship.get("ordered", false))
+			if commanded:
+				goal = ship["goal"] if ship.has("goal") else ship["pos"]
+				entry["pos"] = ship["pos"]
 			var position: Vector2 = entry["pos"]
 			var to_goal: Vector2 = goal - position
 			var node: Node3D = entry["node"]
 			if to_goal.length() > 4.0:
-				position += to_goal.normalized() * minf(to_goal.length(), 70.0 * delta)
-				entry["pos"] = position
+				if not commanded:
+					position += to_goal.normalized() * minf(to_goal.length(), 70.0 * delta)
+					entry["pos"] = position
 				entry["yaw"] = lerp_angle(float(entry["yaw"]), atan2(to_goal.x, to_goal.y), clampf(delta * 3.0, 0.0, 1.0))
 			if to_goal.length() > 4.0 and node.visible and _effects != null:
 				_wake_timer -= delta
@@ -1347,7 +1366,11 @@ func _sync_ships(delta: float) -> void:
 					_effects.burst("foam", node.position + behind * 1.6 + Vector3(0, 0.1, 0), 0.8)
 					if sfx != null and randf() < 0.08:
 						sfx.play("creak", sfx.distance_db(position) - 8.0)
+			ship_system.seen_positions[key] = position
 			node.visible = not (away and to_goal.length() < 6.0) and position.distance_to(berth) < 800.0
+			if ship_system.selected == Vector2i(dock_id, index):
+				_ship_ring.visible = true
+				_ship_ring.position = Vector3(position.x * S, 0.15, position.y * S)
 			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
 			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03, float(entry["yaw"]), 0.0)
 	for key: Variant in _ships.keys().duplicate():

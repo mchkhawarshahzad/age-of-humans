@@ -17,7 +17,14 @@ const TYPES: Dictionary = {
 		"info": "Adds 35% to the dock's catch."},
 	TRADE_COG: {"name": "Trade cog", "costs": {"wood": 90, "gold": 30}, "seconds": 40.0, "model": "BoatWSail", "length": 3.4,
 		"info": "Sails to far ports and returns with gold. Needs a Market."},
+	WAR_GALLEY: {"name": "War galley", "costs": {"wood": 120, "iron": 25}, "seconds": 50.0, "model": "Viking_boat", "length": 4.2,
+		"info": "Fires on raiders near the shore. Click it, then right-click open water to sail."},
 }
+const WAR_GALLEY: String = "war_galley"
+const SPEED: float = 70.0  # world pixels per second
+const GALLEY_RANGE: float = 300.0
+const GALLEY_DAMAGE: float = 9.0
+const GALLEY_COOLDOWN: float = 2.5
 const FISHING_BONUS: float = 0.35
 const VOYAGE_DAYS: int = 4
 const VOYAGE_GOLD: int = 45
@@ -27,6 +34,13 @@ var building_manager: BuildingManager = null
 var resource_manager: ResourceManager = null
 var world_manager: WorldManager = null
 var research: ResearchSystem = null
+var military: MilitarySystem = null
+var projectiles: ProjectileSystem = null
+## Selected ship: x = dock id, y = index (-1 when none).
+var selected: Vector2i = Vector2i(-1, -1)
+## "dock:index" -> last position drawn by the view (so orders start from where a ship is).
+var seen_positions: Dictionary = {}
+var _cooldowns: Dictionary = {}
 
 ## dock id -> Array of {"kind": String, "away": int}  (away = days left at sea)
 var ships: Dictionary = {}
@@ -43,6 +57,9 @@ func setup(buildings: BuildingManager, resources: ResourceManager, world: WorldM
 
 
 func reset() -> void:
+	selected = Vector2i(-1, -1)
+	seen_positions.clear()
+	_cooldowns.clear()
 	ships.clear()
 	building.clear()
 	_routes.clear()
@@ -71,7 +88,11 @@ func count_of(dock_id: int, kind: String) -> int:
 
 ## Extra catch fraction for a workplace building (only docks have any).
 func yield_bonus(building_id: int) -> float:
-	return FISHING_BONUS * float(count_of(building_id, FISHING_BOAT))
+	var boats: int = 0
+	for ship: Dictionary in ships_at(building_id):
+		if String(ship["kind"]) == FISHING_BOAT and not bool(ship.get("ordered", false)):
+			boats += 1
+	return FISHING_BONUS * float(boats)
 
 
 func has_market() -> bool:
@@ -110,6 +131,7 @@ func progress(dock_id: int) -> float:
 
 
 func on_simulation_tick(step: float) -> void:
+	_move_and_fire(step)
 	for dock_id: Variant in building.keys():
 		if not is_dock(int(dock_id)):
 			continue
@@ -132,7 +154,7 @@ func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 			_routes.erase(dock_id)
 			continue
 		for ship: Dictionary in ships[dock_id]:
-			if String(ship["kind"]) != TRADE_COG:
+			if String(ship["kind"]) != TRADE_COG or bool(ship.get("ordered", false)):
 				continue
 			if int(ship["away"]) > 0:
 				ship["away"] = int(ship["away"]) - 1
@@ -206,7 +228,18 @@ func _is_water(cell: Vector2i) -> bool:
 func serialize() -> Dictionary:
 	var out_ships: Dictionary = {}
 	for dock_id: Variant in ships.keys():
-		out_ships[str(dock_id)] = (ships[dock_id] as Array).duplicate(true)
+		var saved: Array = []
+		for ship: Dictionary in ships[dock_id]:
+			var copy: Dictionary = {"kind": ship["kind"], "away": ship["away"]}
+			if bool(ship.get("ordered", false)):
+				copy["ordered"] = true
+				var pos: Vector2 = ship["pos"]
+				copy["pos"] = [pos.x, pos.y]
+				if ship.has("goal"):
+					var goal: Vector2 = ship["goal"]
+					copy["goal"] = [goal.x, goal.y]
+			saved.append(copy)
+		out_ships[str(dock_id)] = saved
 	var out_building: Dictionary = {}
 	for dock_id: Variant in building.keys():
 		out_building[str(dock_id)] = (building[dock_id] as Dictionary).duplicate()
@@ -221,7 +254,13 @@ func restore(state: Dictionary) -> void:
 			var list: Array = []
 			for entry: Variant in (raw_ships as Dictionary)[key]:
 				if typeof(entry) == TYPE_DICTIONARY and TYPES.has(String((entry as Dictionary).get("kind", ""))):
-					list.append({"kind": String(entry["kind"]), "away": maxi(0, int(entry.get("away", 0)))})
+					var restored: Dictionary = {"kind": String(entry["kind"]), "away": maxi(0, int(entry.get("away", 0)))}
+					if bool(entry.get("ordered", false)) and typeof(entry.get("pos")) == TYPE_ARRAY and (entry["pos"] as Array).size() >= 2:
+						restored["ordered"] = true
+						restored["pos"] = Vector2(float(entry["pos"][0]), float(entry["pos"][1]))
+						if typeof(entry.get("goal")) == TYPE_ARRAY and (entry["goal"] as Array).size() >= 2:
+							restored["goal"] = Vector2(float(entry["goal"][0]), float(entry["goal"][1]))
+					list.append(restored)
 			if not list.is_empty():
 				ships[int(key)] = list
 	var raw_building: Variant = state.get("building", {})
@@ -230,3 +269,116 @@ func restore(state: Dictionary) -> void:
 			var entry: Variant = (raw_building as Dictionary)[key]
 			if typeof(entry) == TYPE_DICTIONARY and TYPES.has(String((entry as Dictionary).get("kind", ""))):
 				building[int(key)] = {"kind": String(entry["kind"]), "left": float(entry.get("left", 1.0))}
+
+
+# --- commands -------------------------------------------------------------------
+
+func ship_at_index(dock_id: int, index: int) -> Dictionary:
+	var list: Array = ships_at(dock_id)
+	if index < 0 or index >= list.size():
+		return {}
+	return list[index]
+
+
+## Where a ship is in world pixels: ordered ships by the simulation, others where the view drew them
+## (falling back to their berth).
+func position_of(dock_id: int, index: int) -> Vector2:
+	var ship: Dictionary = ship_at_index(dock_id, index)
+	if ship.is_empty():
+		return Vector2.INF
+	if ship.has("pos"):
+		return ship["pos"]
+	var key: String = "%d:%d" % [dock_id, index]
+	if seen_positions.has(key):
+		return seen_positions[key]
+	var berths: Array = route_for(dock_id).get("berth", [])
+	return berths[mini(index, berths.size() - 1)] if not berths.is_empty() else Vector2.INF
+
+
+## The ship (dock x, index y) whose hull is within `radius` of a world point, or (-1, -1).
+func ship_near(world_position: Vector2, radius: float) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_distance: float = radius
+	for dock_key: Variant in ships.keys():
+		var list: Array = ships[dock_key]
+		for index: int in range(list.size()):
+			if int((list[index] as Dictionary)["away"]) > 0:
+				continue
+			var d: float = position_of(int(dock_key), index).distance_to(world_position)
+			if d <= best_distance:
+				best_distance = d
+				best = Vector2i(int(dock_key), index)
+	return best
+
+
+func select(dock_id: int, index: int) -> void:
+	selected = Vector2i(dock_id, index) if not ship_at_index(dock_id, index).is_empty() else Vector2i(-1, -1)
+
+
+func has_selection() -> bool:
+	return not ship_at_index(selected.x, selected.y).is_empty()
+
+
+## Sends a ship to open water. Returns {"ok", "reason"}.
+func order_move(dock_id: int, index: int, target: Vector2) -> Dictionary:
+	var ship: Dictionary = ship_at_index(dock_id, index)
+	if ship.is_empty():
+		return {"ok": false, "reason": "No such ship."}
+	if int(ship["away"]) > 0:
+		return {"ok": false, "reason": "That ship is on a voyage."}
+	var grid: GridManager = world_manager.grid
+	var cell: Vector2i = grid.world_to_cell(target)
+	if not grid.is_inside(cell) or not _is_water(cell):
+		return {"ok": false, "reason": "Ships can only sail on open water."}
+	if not ship.has("pos"):
+		ship["pos"] = position_of(dock_id, index)
+	ship["goal"] = grid.cell_to_world(cell)
+	ship["ordered"] = true
+	return {"ok": true, "reason": ""}
+
+
+## Sends an ordered ship back to its berth and its normal duty.
+func recall(dock_id: int, index: int) -> bool:
+	var ship: Dictionary = ship_at_index(dock_id, index)
+	if ship.is_empty() or not bool(ship.get("ordered", false)):
+		return false
+	ship.erase("ordered")
+	ship.erase("goal")
+	ship.erase("pos")
+	return true
+
+
+func _move_and_fire(step: float) -> void:
+	for dock_key: Variant in ships.keys():
+		var dock_id: int = int(dock_key)
+		var list: Array = ships[dock_key]
+		for index: int in range(list.size()):
+			var ship: Dictionary = list[index]
+			if bool(ship.get("ordered", false)) and ship.has("goal"):
+				var here: Vector2 = ship["pos"]
+				var goal: Vector2 = ship["goal"]
+				var to_goal: Vector2 = goal - here
+				if to_goal.length() <= SPEED * step:
+					ship["pos"] = goal
+					ship.erase("goal")
+				else:
+					ship["pos"] = here + to_goal.normalized() * SPEED * step
+			if String(ship["kind"]) != WAR_GALLEY or military == null or int(ship["away"]) > 0:
+				continue
+			var key: String = "%d:%d" % [dock_id, index]
+			var cooldown: float = maxf(0.0, float(_cooldowns.get(key, 0.0)) - step)
+			_cooldowns[key] = cooldown
+			if cooldown > 0.0:
+				continue
+			var at: Vector2 = position_of(dock_id, index)
+			if at.x == INF:
+				continue
+			var target_id: int = military.get_enemy_at(at, GALLEY_RANGE)
+			if target_id < 0:
+				continue
+			_cooldowns[key] = GALLEY_COOLDOWN
+			var damage: float = GALLEY_DAMAGE * (1.0 + (research.bonus("ranged_damage") if research != null else 0.0))
+			if projectiles != null:
+				projectiles.fire(at, "enemy", target_id, damage)
+			else:
+				military.damage_enemy(target_id, damage)

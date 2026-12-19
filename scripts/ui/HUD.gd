@@ -79,6 +79,7 @@ var ship_system: ShipSystem = null
 var ship_label: Label = null
 var ship_box: HBoxContainer = null
 var ship_buttons: Dictionary = {}
+var ship_recall_button: Button = null
 var post_label: Label = null
 var post_box: HBoxContainer = null
 var post_man_button: Button = null
@@ -1057,7 +1058,7 @@ func _build_ui() -> void:
 	ship_box.add_theme_constant_override("separation", 4)
 	ship_box.visible = false
 	card_column.add_child(ship_box)
-	for kind: String in [ShipSystem.FISHING_BOAT, ShipSystem.TRADE_COG]:
+	for kind: String in [ShipSystem.FISHING_BOAT, ShipSystem.TRADE_COG, ShipSystem.WAR_GALLEY]:
 		var ship_button := Button.new()
 		ship_button.name = "Ship_" + kind
 		ship_button.theme = theme
@@ -1065,6 +1066,13 @@ func _build_ui() -> void:
 		ship_button.pressed.connect(func() -> void: EventBus.command_build_ship.emit(_selected_building_id, kind))
 		ship_box.add_child(ship_button)
 		ship_buttons[kind] = ship_button
+	ship_recall_button = Button.new()
+	ship_recall_button.name = "ShipRecall"
+	ship_recall_button.theme = theme
+	ship_recall_button.text = "Recall ship"
+	ship_recall_button.tooltip_text = "Send the selected ship back to its berth."
+	ship_recall_button.pressed.connect(func() -> void: EventBus.command_ship_recall.emit())
+	card_column.add_child(ship_recall_button)
 	post_box = HBoxContainer.new()
 	post_box.name = "PostBox"
 	post_box.add_theme_constant_override("separation", 4)
@@ -2649,6 +2657,8 @@ func _update_building_card() -> void:
 		garrison_label.text = localization.translate("hud.garrison.count", "Sheltering: {n} / {cap}").replace("{n}", str(inside_count)).replace("{cap}", str(shelter_room))
 	var is_dock: bool = ship_system != null and instance.definition_id == ShipSystem.DOCK and instance.is_complete()
 	ship_label.visible = is_dock
+	if ship_recall_button != null and not is_dock:
+		ship_recall_button.visible = false
 	ship_box.visible = is_dock
 	if is_dock:
 		var fleet: PackedStringArray = PackedStringArray()
@@ -2660,6 +2670,11 @@ func _update_building_card() -> void:
 			line += " — " + ", ".join(fleet)
 		if ship_system.building.has(instance.id):
 			line += "\n" + localization.translate("hud.ship.building", "Shipwrights: {pct}%").replace("{pct}", str(int(ship_system.progress(instance.id) * 100.0)))
+		var picked: Vector2i = ship_system.selected
+		var chosen: Dictionary = ship_system.ship_at_index(picked.x, picked.y) if picked.x == instance.id else {}
+		if not chosen.is_empty():
+			line += "\nSelected: %s. Right-click open water to sail." % String(ShipSystem.TYPES[String(chosen["kind"])]["name"])
+		ship_recall_button.visible = not chosen.is_empty() and bool(chosen.get("ordered", false))
 		ship_label.text = line
 		for kind: Variant in ship_buttons.keys():
 			var spec: Dictionary = ShipSystem.TYPES[String(kind)]

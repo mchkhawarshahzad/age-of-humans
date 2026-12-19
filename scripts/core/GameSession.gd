@@ -603,6 +603,19 @@ func _connect_signals() -> void:
 	ship_system = ShipSystem.new()
 	ship_system.setup(building_manager, resource_manager, world_manager)
 	ship_system.research = research_system
+	ship_system.military = military_system
+	ship_system.projectiles = projectile_system
+	selection_controller.ship_system = ship_system
+	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
+		var picked: Vector2i = ship_system.selected
+		var result: Dictionary = ship_system.order_move(picked.x, picked.y, world_position)
+		if not bool(result["ok"]):
+			EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
+		hud.refresh())
+	EventBus.command_ship_recall.connect(func() -> void:
+		if ship_system.recall(ship_system.selected.x, ship_system.selected.y):
+			EventBus.notify("The ship sails back to its berth.", GameEnums.NotificationKind.INFO)
+		hud.refresh())
 	workplace_system.ships = ship_system
 	view3d.ship_system = ship_system
 	hud.set_ship_system(ship_system)
