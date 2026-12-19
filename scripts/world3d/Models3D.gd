@@ -220,8 +220,8 @@ static func play_any(model: Node, wanted: Array) -> void:
 						hit = short.begins_with(keyword) or short.contains("_" + keyword)
 					_:
 						hit = short.contains(keyword)
-				if not hit:
-					continue
+				if not hit or (short.contains("death") and keyword != "death"):
+					continue  # "eat" must never match "Death": cows would keel over in a loop
 				var animation: Animation = player.get_animation(clip)
 				if animation != null:
 					animation.loop_mode = Animation.LOOP_NONE if keyword == "death" else Animation.LOOP_LINEAR

@@ -157,6 +157,14 @@ func _wander(animal: Dictionary, step: float) -> void:
 		animal["moving"] = false
 		return
 	var pos: Vector2 = animal["pos"]
+	if not _suitable(Vector2i(int(pos.x), int(pos.y)), String(animal["species"])):
+		# A wall or building went up under the animal: step out to the nearest free ground.
+		pos = _nearest_free(pos, String(animal["species"]))
+		animal["pos"] = pos
+		animal["target"] = pos
+		animal["home"] = pos
+		animal["moving"] = false
+		return
 	var to_target: Vector2 = (animal["target"] as Vector2) - pos
 	if to_target.length() < 0.15:
 		animal["wait"] = _rng.randf_range(3.0, 9.0)
@@ -164,7 +172,7 @@ func _wander(animal: Dictionary, step: float) -> void:
 		var radius: float = float(species["radius"])
 		var home: Vector2 = animal["home"]
 		var candidate: Vector2 = home + Vector2(_rng.randf_range(-radius, radius), _rng.randf_range(-radius, radius))
-		if _suitable(Vector2i(int(candidate.x), int(candidate.y)), String(animal["species"])):
+		if _suitable(Vector2i(int(candidate.x), int(candidate.y)), String(animal["species"])) and _clear_line(pos, candidate, String(animal["species"])):
 			animal["target"] = candidate
 		return
 	var next: Vector2 = pos + to_target.normalized() * float(species["speed"]) * step
@@ -174,6 +182,29 @@ func _wander(animal: Dictionary, step: float) -> void:
 	animal["pos"] = next
 	animal["moving"] = true
 	animal["yaw"] = lerp_angle(float(animal["yaw"]), atan2(to_target.x, to_target.y), clampf(step * 4.0, 0.0, 1.0))
+
+
+## True when every half-cell of the straight line is open ground (no walls or water between).
+func _clear_line(from: Vector2, to: Vector2, species: String) -> bool:
+	var steps: int = maxi(1, int(ceil(from.distance_to(to) * 2.0)))
+	for i: int in range(1, steps + 1):
+		var point: Vector2 = from.lerp(to, float(i) / float(steps))
+		if not _suitable(Vector2i(int(point.x), int(point.y)), species):
+			return false
+	return true
+
+
+func _nearest_free(from: Vector2, species: String) -> Vector2:
+	var cell := Vector2i(int(from.x), int(from.y))
+	for radius: int in range(1, 8):
+		for dy: int in range(-radius, radius + 1):
+			for dx: int in range(-radius, radius + 1):
+				if maxi(absi(dx), absi(dy)) != radius:
+					continue
+				var candidate: Vector2i = cell + Vector2i(dx, dy)
+				if _suitable(candidate, species):
+					return Vector2(candidate) + Vector2(0.5, 0.5)
+	return from
 
 
 ## Each species recovers while at least two remain, up to a little above its starting number.

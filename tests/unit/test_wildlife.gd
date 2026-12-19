@@ -81,5 +81,27 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(workplace._missing_inputs(definition, lodge.id), ["game"], "with no game left the lodge reports it")
 	a.check(workplace.get_environment_rate(lodge.id, definition) <= full_rate, "scarce game slows hunting")
 	a.equal(workplace._produce(definition, lodge.id, 2), 0, "no kill without game")
+	# Walls stop animals: one caught under a new wall steps out, and none cross a wall line.
+	var wall: BuildingInstance = null
+	var wall_near: Vector2i = spot + Vector2i(0, 6)
+	for r: int in range(0, 8):
+		for dx: int in range(-r, r + 1):
+			if wall == null and session.building_manager.validate_placement("wall", wall_near + Vector2i(dx, r), 0).get("ok", false):
+				wall = session.building_manager.add_building("wall", wall_near + Vector2i(dx, r), 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	if wall != null:
+		var beast: Dictionary = wild._add("deer", Vector2(wall.origin) + Vector2(0.5, 0.5))
+		beast["wait"] = 0.0
+		wild._wander(beast, 0.1)
+		var cell := Vector2i(int(beast["pos"].x), int(beast["pos"].y))
+		a.check(not session.grid.is_occupied(cell), "an animal under a new wall is moved out")
+		var line_blocked: bool = not wild._clear_line(Vector2(wall.origin) + Vector2(-1.5, 0.5), Vector2(wall.origin) + Vector2(2.5, 0.5), "deer")
+		a.check(line_blocked, "a straight path through a wall is not clear")
+	# Pen animals must idle, not play their death clip ("eat" used to match "Death").
+	var cow: Node3D = Models3D.prop_fit("Cow", 1.7)
+	if cow != null:
+		Models3D.play_any(cow, ["eat", "idle"])
+		var cow_player: AnimationPlayer = Models3D._find_animation_player(cow)
+		a.check(cow_player != null and not cow_player.current_animation.to_lower().contains("death"), "a pasture cow idles instead of playing death")
+		cow.free()
 	# leave the shared session as other tests expect it
 	session.start_new_game(1)
