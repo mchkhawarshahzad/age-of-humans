@@ -1659,6 +1659,10 @@ func _animate_bakery(id: int, entry: Dictionary, interior: Node3D) -> void:
 	(interior.get_node("TableLoaves") as Node3D).visible = bool(state.get("table_loaves", false))
 
 
+## Indoor trades that step to the doorstep while working, and the tool they use.
+const INDOOR_WORK_TOOLS: Dictionary = {"blacksmith": "hammer", "miller": "", "merchant": ""}
+
+
 ## One 12 s round of the baker's cutaway routine, in building-local metres: knead at the
 ## table, carry the tray to the oven, bake, then bring the loaves back and set them down.
 func _baker_round(t: float) -> Dictionary:
@@ -1842,6 +1846,18 @@ func _sync_people(delta: float) -> void:
 				entry["baker_seen"] = _time
 				entry["baker_state"] = step_state
 		rig["tool_override"] = ""
+		if not node.visible and INDOOR_WORK_TOOLS.has(node.data.profession_id) and node.data.workplace_id >= 0 and workplace_system != null and workplace_system.is_working(node.data.workplace_id):
+			# Indoor trades are shown at the doorstep while the workshop is running.
+			var shop: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
+			if not shop.is_empty() and bool(shop["complete"]):
+				var half: float = float(shop["half_size"])
+				var door: Vector3 = (shop["position"] as Vector3) + Vector3(half * 0.45, 0.0, half + 0.8)
+				shown_position = Vector2(door.x, door.z) / S
+				shown_velocity = Vector2.ZERO
+				shown_visible = true
+				shown_activity = GameEnums.Activity.GATHERING
+				rig["yaw"] = PI
+				rig["tool_override"] = String(INDOOR_WORK_TOOLS[node.data.profession_id])
 		if node.data.profession_id == "farmer" and node.visible:
 			var job: Dictionary = {}
 			if node.data.workplace_id >= 0 and held.is_empty() and (
