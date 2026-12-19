@@ -672,6 +672,20 @@
     "tutorial.next": "Next",
     "tutorial.skip": "Skip",
     "tutorial.done": "Start playing",
-    "hud.help.tutorial": "Replay the walkthrough"
+    "hud.help.tutorial": "Replay the walkthrough",
+    "tutorial.0.title": "Welcome, Lord",
+    "tutorial.0.body": "You rule a small medieval settlement. Grow it, feed it, and keep it safe from raiders.\n\nThe keep in the middle is your seat. Villagers are people with names, families and jobs: click one to see them, drag a box to select several, right-click to give an order.",
+    "tutorial.1.title": "Wood first",
+    "tutorial.1.body": "Open the Build panel (bottom left), choose Industry and place a Woodcutter Camp beside some trees. Idle villagers take the job automatically.\n\nLogs are hauled to a storehouse or the keep. Build a Storehouse (Industry) when stores fill.",
+    "tutorial.2.title": "Homes and food",
+    "tutorial.2.body": "Houses (Casas) let your people grow. Build Farms, a Mill and a Bakery, or Orchards, Fishing huts and Hunting lodges, to feed everyone.\n\nPopularity falls when people go hungry or are taxed hard; the settlement only grows while folk are content.",
+    "tutorial.3.title": "Defence",
+    "tutorial.3.body": "Raiders come in waves and wolves in winter. Drag a row of Walls, add a Gate, Watch Towers and a Barracks. Select villagers and right-click the barracks to train soldiers; man towers and walls with archers.\n\nMoats slow raiders, platforms and guard posts add archers' fire.",
+    "tutorial.4.title": "Trade and research",
+    "tutorial.4.body": "A Market lets you trade goods for gold (B). A Technology Center unlocks the research tree (T), including Society, which raises popularity and taxes.",
+    "tutorial.5.title": "Ages",
+    "tutorial.5.body": "Your settlement starts in the Tribal Age. Open the Technology window (T) to see what the next age needs: villagers, buildings and technologies. Each age unlocks new buildings (warehouse, trading post, armory, stable, merchant house, siege workshop...) and technologies.",
+    "tutorial.6.title": "Controls",
+    "tutorial.6.body": "WASD or screen edges pan, the wheel zooms, Q/E turn the camera (middle-mouse drag turns it freely), Page Up/Down tilts it.\n\nSpace pauses, C cycles formations, M mutes, H opens Help, T research, Esc the menu. The Objectives panel (top right) guides your first steps."
   }
 }
