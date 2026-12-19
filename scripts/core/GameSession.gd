@@ -606,6 +606,7 @@ func _connect_signals() -> void:
 	ship_system.research = research_system
 	ship_system.military = military_system
 	ship_system.population_manager = population_manager
+	ship_system.rival_probe = func() -> int: return rival_council.active_count() if rival_council != null else 0
 	population_manager.ferry_hook = Callable(ship_system, "try_ferry")
 	ship_system.projectiles = projectile_system
 	selection_controller.ship_system = ship_system

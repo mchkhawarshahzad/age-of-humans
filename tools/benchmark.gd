@@ -214,9 +214,9 @@ func _census() -> Dictionary:
 		var stack: Array[Node] = [child]
 		while not stack.is_empty():
 			var node: Node = stack.pop_back()
-			if node is MultiMeshInstance3D and (node as MultiMeshInstance3D).visible:
+			if node is MultiMeshInstance3D and (node as MultiMeshInstance3D).is_visible_in_tree():
 				multi += 1
-			elif node is MeshInstance3D and (node as MeshInstance3D).visible:
+			elif node is MeshInstance3D and (node as MeshInstance3D).is_visible_in_tree():
 				meshes += 1
 			stack.append_array(node.get_children())
 		if meshes + multi > 0:

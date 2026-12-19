@@ -174,8 +174,10 @@ func on_simulation_tick(step: float) -> void:
 
 
 func on_day_passed(day: int, _season_id: String, _year: int) -> void:
-	if day >= PIRATE_FIRST_DAY and pirates.is_empty() and _rng.randf() < PIRATE_CHANCE:
-		var fleet: int = clampi(1 + (day - PIRATE_FIRST_DAY) / 30, 1, 3)
+	var lords: int = int(rival_probe.call()) if rival_probe.is_valid() else 0
+	if day >= PIRATE_FIRST_DAY and pirates.is_empty() and _rng.randf() < PIRATE_CHANCE * float(1 + lords):
+		# Rival lords send their own raiding ships on top of the pirates.
+		var fleet: int = clampi(1 + (day - PIRATE_FIRST_DAY) / 30 + lords, 1, 4)
 		for i: int in range(fleet):
 			launch_pirates(-1, float(i) * 90.0)
 	for dock_id: Variant in ships.keys().duplicate():
@@ -454,7 +456,8 @@ func launch_pirates(dock_id: int = -1, extra_distance: float = 0.0) -> bool:
 	var start: Vector2 = (route["sea"] as Vector2) + Vector2(route["dir"]) * (520.0 + extra_distance)
 	_pirate_serial += 1
 	pirates.append({"id": _pirate_serial, "pos": start, "hp": PIRATE_HEALTH, "dock": dock_id})
-	EventBus.notify("Pirate sails on the horizon! Man your war galleys.", GameEnums.NotificationKind.ERROR)
+	var lords_now: int = int(rival_probe.call()) if rival_probe.is_valid() else 0
+	EventBus.notify("A rival lord's raiding ships close on the harbour! Man your war galleys." if lords_now > 0 else "Pirate sails on the horizon! Man your war galleys.", GameEnums.NotificationKind.ERROR)
 	return true
 
 

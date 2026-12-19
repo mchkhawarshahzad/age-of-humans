@@ -157,6 +157,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			for dx: int in range(-2, 3):
 				if maxi(absi(dx), absi(dy)) == 2:
 					session.navigation.set_solid(land_target + Vector2i(dx, dy), false)
+	ships.rival_probe = func() -> int: return 2
+	ships.pirates.clear()
+	a.check(ships.launch_pirates(dock_id), "rival lords' raiding ships can sail too")
+	ships.rival_probe = Callable()
+	ships.pirates.clear()
 	# Losing the dock loses the ships
 	session.building_manager.remove_building(dock_id)
 	ships.on_day_passed(1, "spring", 1)
