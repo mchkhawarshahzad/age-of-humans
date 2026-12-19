@@ -336,8 +336,8 @@ func _send_woodcutters(grid: GridManager) -> void:
 		if instance.definition_id != "woodcutter" or not instance.is_complete():
 			continue
 		var workplace: Dictionary = workplace_system.get_workplace(instance.id)
-		if workplace.is_empty():
-			continue
+		if workplace.is_empty() or resource_manager.get_space("wood") <= 0:
+			continue  # no room for more wood: the crew waits at the camp
 		var camp_cell: Vector2i = instance.origin
 		for value: Variant in workplace.get("workers", []):
 			var villager_id: int = int(value)

@@ -588,6 +588,48 @@
         ],
         "value": 0.3
       }
+    },
+    {
+      "id": "harbour_trade",
+      "category": "naval",
+      "tier": 2,
+      "name": "Harbour Trade",
+      "description": "Trade cogs bring back 25% more gold and merchants pay 25% more. Needs Woven Nets.",
+      "cost": {
+        "wood": 90,
+        "gold": 60
+      },
+      "days": 7,
+      "requires": [
+        "fishing_nets"
+      ],
+      "effect": {
+        "type": "trade_sell",
+        "value": 0.25
+      }
+    },
+    {
+      "id": "deep_sea_nets",
+      "category": "naval",
+      "tier": 3,
+      "name": "Deep-Sea Nets",
+      "description": "Fishing huts and docks yield 30% more fish. Needs Fishing Fleet and Harbour Trade.",
+      "cost": {
+        "wood": 140,
+        "gold": 100
+      },
+      "days": 9,
+      "requires": [
+        "fishing_fleet",
+        "harbour_trade"
+      ],
+      "effect": {
+        "type": "yield",
+        "resources": [
+          "fish"
+        ],
+        "value": 0.3
+      }
     }
   ]
 }

@@ -419,6 +419,7 @@ func _build_systems() -> void:
 	)
 	add_child(hud)
 	hud.minimap.fog = fog
+	hud.minimap.territory = territory
 	hud.set_workplace_system(workplace_system)
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
@@ -630,6 +631,10 @@ func _connect_signals() -> void:
 	hud.set_post_system(post_system)
 	EventBus.command_post_man.connect(func(building_id: int) -> void:
 		post_system.man(building_id, 1)
+		hud.refresh())
+	EventBus.command_post_man_all.connect(func(definition_id: String) -> void:
+		var sent: int = post_system.man_all(definition_id)
+		EventBus.notify("%d soldier(s) sent to their posts." % sent if sent > 0 else "No free soldiers or free posts.", GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_post_release.connect(func(building_id: int) -> void:
 		post_system.stand_down(building_id, -1)

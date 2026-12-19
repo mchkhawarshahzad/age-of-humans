@@ -13,6 +13,7 @@ var building_manager: BuildingManager = null
 var season_tint: Color = Color.WHITE
 var military_system: MilitarySystem = null
 var fog: FogOfWar = null
+var territory: TerritorySystem = null
 var population_manager: PopulationManager = null
 var _terrain_texture: ImageTexture = null
 var _terrain_signature: String = ""
@@ -154,6 +155,15 @@ func _draw() -> void:
 				true
 			)
 			draw_rect(building_rect, Color("#2a1d0e"), false, 1.0)
+	if territory != null and not territory.segments.is_empty():
+		for segment: Variant in territory.segments:
+			var pair: Array = segment as Array
+			if pair.size() >= 2:
+				draw_line(map_rect.position + (pair[0] as Vector2) * scale, map_rect.position + (pair[1] as Vector2) * scale, Color(0.98, 0.9, 0.45, 0.85), 1.0)
+	if world_manager != null and world_manager.wildlife != null:
+		for animal: Dictionary in world_manager.wildlife.animals:
+			var spot_a: Vector2 = animal["pos"]
+			draw_rect(Rect2(map_rect.position + spot_a * scale - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("#d9a066"))
 	if population_manager != null:
 		for villager: Node in population_manager.get_all_nodes():
 			var villager_node: Node2D = villager as Node2D

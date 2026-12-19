@@ -85,6 +85,7 @@ var post_label: Label = null
 var post_box: HBoxContainer = null
 var post_man_button: Button = null
 var post_release_button: Button = null
+var post_all_button: Button = null
 var garrison_label: Label = null
 var garrison_box: HBoxContainer = null
 var garrison_one_button: Button = null
@@ -1087,6 +1088,17 @@ func _build_ui() -> void:
 	post_release_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	post_release_button.pressed.connect(func() -> void: EventBus.command_post_release.emit(_selected_building_id))
 	post_box.add_child(post_release_button)
+	post_all_button = Button.new()
+	post_all_button.name = "PostAllButton"
+	post_all_button.theme = theme
+	post_all_button.text = localization.translate("hud.post.all", "Man all")
+	post_all_button.tooltip_text = localization.translate("hud.post.all.tip", "Post soldiers at every one of these")
+	post_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	post_all_button.pressed.connect(func() -> void:
+		var picked: BuildingInstance = building_manager.get_instance(_selected_building_id)
+		if picked != null:
+			EventBus.command_post_man_all.emit(picked.definition_id))
+	post_box.add_child(post_all_button)
 	upgrade_button = Button.new()
 	upgrade_button.name = "UpgradeButton"
 	upgrade_button.theme = theme
@@ -2672,6 +2684,7 @@ func _update_building_card() -> void:
 		post_label.text = localization.translate("hud.post.count", "Posted: {n} / {cap}").replace("{n}", str(posted_here)).replace("{cap}", str(post_room)) + (localization.translate("hud.post.archers", " (archers)") if archers_only else localization.translate("hud.post.guards", " (guards)"))
 		post_man_button.disabled = post_system.free_slots(instance.id) <= 0
 		post_release_button.disabled = post_room - post_system.free_slots(instance.id) <= 0
+		post_all_button.disabled = post_system.free_slots(instance.id) <= 0 and post_system.count_at(instance.id) >= post_room
 	rally_button.visible = (is_barracks or (instance.definition_id == "keep" and instance.is_complete())) and military_system != null
 	if rally_button.visible:
 		_set_command_text(
@@ -2829,6 +2842,11 @@ func _update_placement_status() -> void:
 		. replace("{rotation}", str(int(status.get("rotation", 0)) * 90))
 		. replace("{validity}", validity)
 	)
+	if world_manager != null and world_manager.grid != null:
+		var biome_id: String = BiomeMap.IDS[clampi(world_manager.get_biome(placement_manager.hover_cell), 0, BiomeMap.IDS.size() - 1)]
+		var biome_text: String = localization.translate("biome." + biome_id, String(BiomeMap.NAMES[biome_id]))
+		var yield_pct: int = int(round(BiomeMap.FARM_YIELD[BiomeMap.IDS.find(biome_id)] * 100.0))
+		placement_status_label.text += "\n" + localization.translate("hud.placement.biome", "Biome: {name} (farms {pct}%)").replace("{name}", biome_text).replace("{pct}", str(yield_pct))
 
 
 func _update_speed_buttons() -> void:
