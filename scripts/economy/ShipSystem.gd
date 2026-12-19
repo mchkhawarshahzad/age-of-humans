@@ -17,10 +17,14 @@ const TYPES: Dictionary = {
 		"info": "Adds 35% to the dock's catch."},
 	TRADE_COG: {"name": "Trade cog", "costs": {"wood": 90, "gold": 30}, "seconds": 40.0, "model": "BoatWSail", "length": 3.4,
 		"info": "Sails to far ports and returns with gold. Needs a Market."},
+	TRANSPORT: {"name": "Transport", "costs": {"wood": 100}, "seconds": 30.0, "model": "BoatWSail", "length": 4.0,
+		"info": "Ferries up to 8 villagers across water: order them to a far shore."},
 	WAR_GALLEY: {"name": "War galley", "costs": {"wood": 120, "iron": 25}, "seconds": 50.0, "model": "Viking_boat", "length": 4.2,
 		"info": "Fires on raiders near the shore. Click it, then right-click open water to sail."},
 }
 const WAR_GALLEY: String = "war_galley"
+const TRANSPORT: String = "transport"
+const TRANSPORT_CAPACITY: int = 8
 const SPEED: float = 70.0  # world pixels per second
 const GALLEY_RANGE: float = 300.0
 const GALLEY_DAMAGE: float = 9.0
@@ -34,7 +38,7 @@ const PIRATE_CHANCE: float = 0.07
 const PIRATE_RANGE: float = 190.0
 const PIRATE_DAMAGE: float = 7.0
 const PIRATE_COOLDOWN: float = 3.0
-const SHIP_HEALTH: Dictionary = {"fishing_boat": 40.0, "trade_cog": 60.0, "war_galley": 90.0}
+const SHIP_HEALTH: Dictionary = {"transport": 60.0, "fishing_boat": 40.0, "trade_cog": 60.0, "war_galley": 90.0}
 const FISHING_BONUS: float = 0.35
 const VOYAGE_DAYS: int = 4
 const VOYAGE_GOLD: int = 45
@@ -53,6 +57,12 @@ var seen_positions: Dictionary = {}
 var _cooldowns: Dictionary = {}
 ## Pirate ships sailing for a dock: {"id", "pos": Vector2, "hp": float, "dock": int}
 var pirates: Array[Dictionary] = []
+var population_manager: PopulationManager = null
+## Active ferry jobs: {"ship": Dictionary, "dock": int, "ids": Array, "dest": Vector2, "land": Vector2,
+## "state": "gather"|"sail"|"return", "clock": float}
+var ferries: Array[Dictionary] = []
+var rival_probe: Callable = Callable()
+var _water_astar: AStarGrid2D = null
 var _pirate_serial: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -71,6 +81,8 @@ func setup(buildings: BuildingManager, resources: ResourceManager, world: WorldM
 
 
 func reset() -> void:
+	ferries.clear()
+	_water_astar = null
 	pirates.clear()
 	selected = Vector2i(-1, -1)
 	seen_positions.clear()
@@ -290,6 +302,9 @@ func restore(state: Dictionary) -> void:
 					list.append(restored)
 			if not list.is_empty():
 				ships[int(key)] = list
+				for restored_ship: Dictionary in list:
+					if restored_ship.has("goal") and restored_ship.has("pos") and world_manager != null:
+						restored_ship["route"] = water_path(restored_ship["pos"], restored_ship["goal"])
 	var raw_pirates: Variant = state.get("pirates", [])
 	if typeof(raw_pirates) == TYPE_ARRAY:
 		for entry: Variant in raw_pirates:
@@ -365,9 +380,50 @@ func order_move(dock_id: int, index: int, target: Vector2) -> Dictionary:
 		return {"ok": false, "reason": "Ships can only sail on open water."}
 	if not ship.has("pos"):
 		ship["pos"] = position_of(dock_id, index)
+	var route: Array[Vector2] = water_path(ship["pos"], grid.cell_to_world(cell))
+	if route.is_empty():
+		return {"ok": false, "reason": "There is no sea route there."}
+	ship["route"] = route
 	ship["goal"] = grid.cell_to_world(cell)
 	ship["ordered"] = true
 	return {"ok": true, "reason": ""}
+
+
+## Waypoints (world pixels) over open water between two points, or [] if the water does not connect.
+func water_path(from_world: Vector2, to_world: Vector2) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var grid: GridManager = world_manager.grid
+	if _water_astar == null:
+		_water_astar = AStarGrid2D.new()
+		_water_astar.region = Rect2i(Vector2i.ZERO, grid.size)
+		_water_astar.cell_size = Vector2(grid.cell_size, grid.cell_size)
+		_water_astar.offset = Vector2(grid.cell_size * 0.5, grid.cell_size * 0.5)
+		_water_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_water_astar.update()
+		for y: int in range(grid.size.y):
+			for x: int in range(grid.size.x):
+				if not _is_water(Vector2i(x, y)):
+					_water_astar.set_point_solid(Vector2i(x, y), true)
+	var start: Vector2i = _nearest_water(grid.world_to_cell(from_world))
+	var goal: Vector2i = grid.world_to_cell(to_world)
+	if start.x < 0 or not grid.is_inside(goal) or not _is_water(goal):
+		return result
+	for point: Vector2 in _water_astar.get_point_path(start, goal, false):
+		result.append(point)
+	if result.size() > 1:
+		result.remove_at(0)
+	return result
+
+
+func _nearest_water(cell: Vector2i) -> Vector2i:
+	var grid: GridManager = world_manager.grid
+	for radius: int in range(0, 4):
+		for y: int in range(-radius, radius + 1):
+			for x: int in range(-radius, radius + 1):
+				var candidate := cell + Vector2i(x, y)
+				if grid.is_inside(candidate) and _is_water(candidate):
+					return candidate
+	return Vector2i(-1, -1)
 
 
 ## Sends an ordered ship back to its berth and its normal duty.
@@ -377,6 +433,7 @@ func recall(dock_id: int, index: int) -> bool:
 		return false
 	ship.erase("ordered")
 	ship.erase("goal")
+	ship.erase("route")
 	ship.erase("pos")
 	return true
 
@@ -474,6 +531,7 @@ func health_of(ship: Dictionary) -> float:
 
 
 func _move_and_fire(step: float) -> void:
+	_run_ferries(step)
 	_move_pirates(step)
 	for dock_key: Variant in ships.keys():
 		var dock_id: int = int(dock_key)
@@ -483,10 +541,19 @@ func _move_and_fire(step: float) -> void:
 			if bool(ship.get("ordered", false)) and ship.has("goal"):
 				var here: Vector2 = ship["pos"]
 				var goal: Vector2 = ship["goal"]
+				var legs: Array = ship.get("route", [])
+				if not legs.is_empty():
+					goal = legs[0]
+					if here.distance_to(goal) <= SPEED * step:
+						legs.remove_at(0)
+						if legs.is_empty():
+							goal = ship["goal"]
 				var to_goal: Vector2 = goal - here
 				if to_goal.length() <= SPEED * step:
 					ship["pos"] = goal
-					ship.erase("goal")
+					if (ship.get("route", []) as Array).is_empty():
+						ship.erase("goal")
+						ship.erase("route")
 				else:
 					ship["pos"] = here + to_goal.normalized() * SPEED * step
 			if String(ship["kind"]) != WAR_GALLEY or military == null or int(ship["away"]) > 0:
@@ -508,3 +575,136 @@ func _move_and_fire(step: float) -> void:
 				projectiles.fire(at, "enemy", target_id, damage)
 			else:
 				military.damage_enemy(target_id, damage)
+
+
+# --- ferries ------------------------------------------------------------------
+
+## Called for a group move order. If the destination cannot be walked to but a free transport
+## exists, the group boards it at its dock and is carried across. Returns true if it took over.
+func try_ferry(ids: Array, destination: Vector2) -> bool:
+	if population_manager == null or ids.is_empty():
+		return false
+	var nav: NavigationService = population_manager.navigation
+	var first: Villager = population_manager.get_villager_node(int(ids[0]))
+	if first == null:
+		return false
+	var grid: GridManager = world_manager.grid
+	var land_cell: Vector2i = nav.get_nearest_walkable_cell(grid.world_to_cell(destination))
+	if land_cell.x < 0:
+		return false
+	var path: PackedVector2Array = nav.find_path(first.global_position, destination)
+	if not path.is_empty() and grid.world_to_cell(path[path.size() - 1]) == land_cell:
+		return false  # reachable on foot
+	# A free transport, nearest to the group.
+	var best: Dictionary = {}
+	var best_dock: int = -1
+	var best_distance: float = INF
+	for dock_key: Variant in ships.keys():
+		for ship: Dictionary in ships[dock_key]:
+			if String(ship["kind"]) != TRANSPORT or int(ship["away"]) > 0 or bool(ship.get("ordered", false)) or _is_ferrying(ship):
+				continue
+			var dock_at: Vector2 = _dock_door(int(dock_key))
+			var d: float = dock_at.distance_to(first.global_position)
+			if d < best_distance:
+				best_distance = d
+				best = ship
+				best_dock = int(dock_key)
+	if best.is_empty():
+		return false
+	# Where the boat should put in: the water cell next to the landing that the boat can reach.
+	var index: int = (ships[best_dock] as Array).find(best)
+	var from_pos: Vector2 = position_of(best_dock, index)
+	var landing_water := Vector2i(-1, -1)
+	var landing_distance: float = INF
+	for radius: int in range(1, 9):
+		for y: int in range(-radius, radius + 1):
+			for x: int in range(-radius, radius + 1):
+				var cell := land_cell + Vector2i(x, y)
+				if grid.is_inside(cell) and _is_water(cell):
+					var d2: float = float(x * x + y * y)
+					if d2 < landing_distance:
+						landing_distance = d2
+						landing_water = cell
+		if landing_water.x >= 0:
+			break
+	if landing_water.x < 0 or water_path(from_pos, grid.cell_to_world(landing_water)).is_empty():
+		return false
+	var crew: Array = ids.slice(0, TRANSPORT_CAPACITY)
+	ferries.append({"ship": best, "dock": best_dock, "ids": crew, "dest": destination, "land": grid.cell_to_world(land_cell),
+		"water": grid.cell_to_world(landing_water), "state": "gather", "clock": 0.0})
+	population_manager.command_move(crew, _dock_door(best_dock), true)
+	EventBus.notify("%d villager(s) head for the dock to be ferried across." % crew.size(), GameEnums.NotificationKind.INFO)
+	return true
+
+
+func _is_ferrying(ship: Dictionary) -> bool:
+	for job: Dictionary in ferries:
+		if job["ship"] == ship:
+			return true
+	return false
+
+
+func _dock_door(dock_id: int) -> Vector2:
+	var instance: BuildingInstance = building_manager.get_instance(dock_id)
+	if instance == null:
+		return Vector2.INF
+	return world_manager.grid.cell_to_world(instance.origin + Vector2i(1, 1))
+
+
+func _run_ferries(step: float) -> void:
+	for job: Dictionary in ferries.duplicate():
+		var ship: Dictionary = job["ship"]
+		var dock_id: int = int(job["dock"])
+		var index: int = (ships.get(dock_id, []) as Array).find(ship)
+		if index < 0 or not is_dock(dock_id):
+			_abort_ferry(job)
+			continue
+		job["clock"] = float(job["clock"]) + step
+		var at: Vector2 = position_of(dock_id, index)
+		match String(job["state"]):
+			"gather":
+				var near: Array = []
+				for id: Variant in job["ids"]:
+					var node: Villager = population_manager.get_villager_node(int(id))
+					if node != null and node.global_position.distance_to(_dock_door(dock_id)) < 80.0:
+						near.append(id)
+				if near.size() == (job["ids"] as Array).size() or float(job["clock"]) > 40.0:
+					if near.is_empty():
+						_abort_ferry(job)
+						continue
+					job["ids"] = near
+					var result: Dictionary = order_move(dock_id, index, job["water"])
+					if not bool(result["ok"]):
+						_abort_ferry(job)
+						continue
+					job["state"] = "sail"
+			"sail":
+				_carry(job, at)
+				if not bool(ship.get("ordered", false)) or not ship.has("goal"):
+					for k: int in range((job["ids"] as Array).size()):
+						var id: int = int(job["ids"][k])
+						var node: Villager = population_manager.get_villager_node(id)
+						if node != null:
+							node.global_position = (job["land"] as Vector2) + Vector2(float(k % 3) - 1.0, float(k / 3)) * 14.0
+					population_manager.command_move(job["ids"], job["dest"], true)
+					EventBus.notify("The ferry has landed.", GameEnums.NotificationKind.SUCCESS)
+					recall(dock_id, index)
+					ferries.erase(job)
+
+
+## Boarded villagers ride along with the boat.
+func _carry(job: Dictionary, ship_position: Vector2) -> void:
+	for k: int in range((job["ids"] as Array).size()):
+		var node: Villager = population_manager.get_villager_node(int(job["ids"][k]))
+		if node != null:
+			node.set_path(PackedVector2Array())
+			node.global_position = ship_position + Vector2(float(k % 3) - 1.0, float(k / 3) - 0.5) * 10.0
+
+
+func _abort_ferry(job: Dictionary) -> void:
+	ferries.erase(job)
+	for id: Variant in job["ids"]:
+		var node: Villager = population_manager.get_villager_node(int(id))
+		if node != null:
+			node.global_position = population_manager.navigation.get_nearest_walkable_world(node.global_position)
+	EventBus.notify("The ferry could not complete its crossing.", GameEnums.NotificationKind.WARNING)

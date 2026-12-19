@@ -1058,7 +1058,7 @@ func _build_ui() -> void:
 	ship_box.add_theme_constant_override("separation", 4)
 	ship_box.visible = false
 	card_column.add_child(ship_box)
-	for kind: String in [ShipSystem.FISHING_BOAT, ShipSystem.TRADE_COG, ShipSystem.WAR_GALLEY]:
+	for kind: String in [ShipSystem.FISHING_BOAT, ShipSystem.TRADE_COG, ShipSystem.TRANSPORT, ShipSystem.WAR_GALLEY]:
 		var ship_button := Button.new()
 		ship_button.name = "Ship_" + kind
 		ship_button.theme = theme

@@ -605,6 +605,8 @@ func _connect_signals() -> void:
 	ship_system.setup(building_manager, resource_manager, world_manager)
 	ship_system.research = research_system
 	ship_system.military = military_system
+	ship_system.population_manager = population_manager
+	population_manager.ferry_hook = Callable(ship_system, "try_ferry")
 	ship_system.projectiles = projectile_system
 	selection_controller.ship_system = ship_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:

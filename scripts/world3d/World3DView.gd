@@ -1406,6 +1406,9 @@ func _sync_ships(delta: float) -> void:
 			var commanded: bool = bool(ship.get("ordered", false))
 			if commanded:
 				goal = ship["goal"] if ship.has("goal") else ship["pos"]
+				var legs: Array = ship.get("route", [])
+				if not legs.is_empty():
+					goal = legs[0]
 				entry["pos"] = ship["pos"]
 			var position: Vector2 = entry["pos"]
 			var to_goal: Vector2 = goal - position

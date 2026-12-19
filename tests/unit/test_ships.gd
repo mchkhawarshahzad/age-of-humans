@@ -118,6 +118,45 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		ship_entry["kind"] = ShipSystem.FISHING_BOAT
 	ships._move_pirates(1.0)
 	a.check(session.military_system.get_enemy_count() > raiders_before, "unopposed pirates land raiders")
+	# Transport ferry across water
+	session.resource_manager.debit("wood", 100, "ferry_room", "test")
+	session.resource_manager.credit("wood", 100, "ferry_wood", "test")
+	ships.reset()
+	ships.restore({"ships": {str(dock_id): [{"kind": "transport", "away": 0}]}})
+	a.check(not ships.water_path(ships.position_of(dock_id, 0), sea).is_empty() or ships.position_of(dock_id, 0).distance_to(sea) < 40.0, "water routes join the berth and the open water")
+	var land_target := Vector2i(-1, -1)
+	var sea_cell: Vector2i = session.grid.world_to_cell(sea)
+	for ring: int in range(2, 12):
+		for dy: int in range(-ring, ring + 1):
+			for dx: int in range(-ring, ring + 1):
+				var c: Vector2i = sea_cell + Vector2i(dx, dy)
+				if land_target.x < 0 and session.grid.is_inside(c) and Vector2(c).distance_to(Vector2(session.grid.world_to_cell(ships._dock_door(dock_id)))) > 6.0 and not ships._is_water(c) and session.navigation.is_walkable_cell(c):
+					land_target = c
+	a.check(land_target.x >= 0, "there is land near the water")
+	if land_target.x >= 0:
+		for dy: int in range(-2, 3):
+			for dx: int in range(-2, 3):
+				if maxi(absi(dx), absi(dy)) == 2:
+					session.navigation.set_solid(land_target + Vector2i(dx, dy), true)
+		var crew: Array = []
+		var door: Vector2 = ships._dock_door(dock_id)
+		for node: Villager in session.population_manager.get_all_nodes():
+			if crew.size() < 2:
+				node.global_position = door
+				crew.append(node.data.id)
+		var island: Vector2 = session.grid.cell_to_world(land_target)
+		a.check(session.population_manager.command_move(crew, island) == crew.size() and ships.ferries.size() == 1, "an unreachable shore is crossed by ferry")
+		for i: int in range(400):
+			ships.on_simulation_tick(0.5)
+			if ships.ferries.is_empty():
+				break
+		a.check(ships.ferries.is_empty(), "the ferry job finishes")
+		var landed: Villager = session.population_manager.get_villager_node(int(crew[0]))
+		a.check(landed != null and landed.global_position.distance_to(island) < 120.0, "the villagers are put ashore near the target")
+		for dy: int in range(-2, 3):
+			for dx: int in range(-2, 3):
+				if maxi(absi(dx), absi(dy)) == 2:
+					session.navigation.set_solid(land_target + Vector2i(dx, dy), false)
 	# Losing the dock loses the ships
 	session.building_manager.remove_building(dock_id)
 	ships.on_day_passed(1, "spring", 1)

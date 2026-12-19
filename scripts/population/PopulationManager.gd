@@ -203,7 +203,13 @@ func get_villager_at_world(world_position: Vector2, radius: float = 14.0) -> int
 var formation: int = Formation.SQUARE
 
 
-func command_move(villager_ids: Array, destination: Vector2) -> int:
+## Optional hook (ShipSystem.try_ferry): offered group moves first; returns true if it took over.
+var ferry_hook: Callable = Callable()
+
+
+func command_move(villager_ids: Array, destination: Vector2, skip_ferry: bool = false) -> int:
+	if not skip_ferry and ferry_hook.is_valid() and bool(ferry_hook.call(villager_ids, destination)):
+		return villager_ids.size()
 	var members: Array[int] = []
 	var centre := Vector2.ZERO
 	for value: Variant in villager_ids:
