@@ -95,6 +95,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(absf((siege_rig["moving"] as Node3D).position.z) > 0.01 or absf((siege_rig["moving"] as Node3D).rotation.x) > 0.01, "%s animates on attack" % siege_kind)
 		view._attacks.erase("e:999")
 		(siege_rig["root"] as Node3D).free()
+	view._wind_smooth = 1.0
+	view._wind_angle = 0.0
+	a.check(absf(view.ship_heel(0.0, ShipSystem.TRADE_COG)) > 0.05, "a sailing ship heels in a side wind")
+	a.check(absf(view.ship_heel(PI * 0.5, ShipSystem.TRADE_COG)) < 0.01, "and sits upright with the wind astern")
+	a.check(absf(view.ship_heel(0.0, ShipSystem.FISHING_BOAT)) < absf(view.ship_heel(0.0, ShipSystem.TRADE_COG)), "a rowing boat leans less")
 	var shops: Dictionary = view.workshops_nearby()
 	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
 	view._felled_ready = true

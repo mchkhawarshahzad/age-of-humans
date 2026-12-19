@@ -1308,6 +1308,13 @@ func on_research_completed(_tech_id: Variant) -> void:
 	_effects.burst("sparkle", spot + Vector3(0, 1.0, 0), 1.0)
 
 
+## How far a ship leans under the wind: sailing ships heel more, and more with the side wind.
+func ship_heel(yaw: float, kind: String) -> float:
+	var sail_factor: float = 0.4 if kind == ShipSystem.FISHING_BOAT else 1.0
+	var across: float = cos(_wind_angle) * cos(yaw) - sin(_wind_angle) * sin(yaw)
+	return clampf(across * _wind_smooth * 0.12 * sail_factor, -0.25, 0.25)
+
+
 ## Ships moored at docks. Fishing boats put out to sea while their dock has a crew;
 ## trade cogs vanish over the horizon on a voyage.
 func _sync_ships(delta: float) -> void:
@@ -1386,7 +1393,7 @@ func _sync_ships(delta: float) -> void:
 				_ship_ring.visible = true
 				_ship_ring.position = Vector3(position.x * S, 0.15, position.y * S)
 			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
-			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03, float(entry["yaw"]), 0.0)
+			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03 * (0.5 + _wind_smooth), float(entry["yaw"]), ship_heel(float(entry["yaw"]), kind))
 	for key: Variant in _ships.keys().duplicate():
 		if not seen.has(key):
 			((_ships[key] as Dictionary)["node"] as Node3D).queue_free()
