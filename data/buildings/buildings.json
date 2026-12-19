@@ -499,6 +499,29 @@
     "description": "A harbour pier on the shore. Sailors fish the open water from it, and you can build fishing boats (more fish) and trade cogs (gold from far ports) here. Holds three ships."
   },
   {
+    "id": "shipyard",
+    "display_name": "Shipyard",
+    "category": "commerce",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 140,
+      "stone": 30
+    },
+    "construction_time": 20.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "requires_shore": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Shipwrights lay down hulls on a slipway beside the water. Needed before dock crews can build war galleys and transports."
+  },
+  {
     "id": "pasture",
     "display_name": "Cattle Pasture",
     "category": "agriculture",

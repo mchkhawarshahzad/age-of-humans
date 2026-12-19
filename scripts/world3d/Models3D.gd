@@ -1902,6 +1902,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_fishing_hut(st, width, depth)
 		"dock":
 			_dock(st, width, depth)
+		"shipyard":
+			_shipyard(st, width, depth)
 		"pasture":
 			_pasture(st, width, depth)
 		"hunting_lodge":
@@ -2361,6 +2363,24 @@ static func _dock(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(w * 0.28, 0.42, d * 0.05), Vector3(0.45, 0.4, 0.45), Color("#b08a52"))
 	LowPoly.box(st, Vector3(w * 0.28, 0.82, d * 0.05), Vector3(0.38, 0.38, 0.38), Color("#9c7a48"))
 	LowPoly.cylinder(st, Vector3(w * 0.4, 0.5, d * 0.4), 0.09, 0.6, 6, Color("#4f3a22"))
+
+
+static func _shipyard(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank apron, a slipway with the ribs of a hull on it, a timber shed and a stack of planks.
+	var wood := Color("#8a6b44")
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), wood)
+	LowPoly.box(st, Vector3(w * 0.12, 0.22, 0), Vector3(w * 0.34, 0.1, d * 0.9), Color("#5a3f26"))
+	for i: int in range(5):
+		var z: float = -d * 0.36 + float(i) * d * 0.18
+		var half: float = 0.5 - absf(float(i) - 2.0) * 0.12
+		for sx: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(w * 0.12 + sx * half * 0.8, 0.75, z), Vector3(0.1, 1.2 * half + 0.4, 0.1), Color("#b08a52"))
+		LowPoly.box(st, Vector3(w * 0.12, 0.3, z), Vector3(half * 1.6, 0.08, 0.1), Color("#b08a52"))
+	LowPoly.box(st, Vector3(w * 0.12, 0.32, 0), Vector3(0.12, 0.1, d * 0.8), Color("#7a5a38"))
+	LowPoly.box(st, Vector3(-w * 0.32, 1.0, -d * 0.2), Vector3(w * 0.3, 1.8, d * 0.45), Color("#a38660"))
+	LowPoly.gable(st, Vector3(-w * 0.32, 1.9, -d * 0.2), Vector3(w * 0.36, 0.7, d * 0.5), Color("#7b5a3c"))
+	for k: int in range(4):
+		LowPoly.box(st, Vector3(-w * 0.3, 0.3 + float(k) * 0.12, d * 0.3), Vector3(0.9, 0.1, 0.25), Color("#c8a46c"))
 
 
 static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:

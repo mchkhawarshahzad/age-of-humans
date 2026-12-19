@@ -383,6 +383,7 @@
     "storage.group.goods": "bienes",
     "building.fishing_hut": "Cabaña de pesca",
     "building.dock": "Muelle",
+    "building.shipyard": "Astillero",
     "hud.ship.fleet": "Barcos: {n} / {cap}",
     "hud.ship.building": "Astilleros: {pct}%",
     "hud.ship.fishing_boat": "Barco pesquero",

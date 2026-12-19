@@ -48,6 +48,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	ships.restore(state)
 	a.equal(ships.count_at(dock_id), 2, "ships survive saving")
 	# War galley and ship orders
+	a.check(not bool(ships.order(dock_id, ShipSystem.WAR_GALLEY)["ok"]) and not ships.has_shipyard(), "war galleys need a Shipyard")
+	var yard: BuildingInstance = _place(session, "shipyard", found.origin)
+	a.check(yard != null and ships.has_shipyard(), "a shipyard can be built on the shore")
 	session.resource_manager.credit("iron", mini(30, session.resource_manager.get_space("iron")), "test3_iron")
 	session.resource_manager.credit("wood", session.resource_manager.get_space("wood"), "test3")
 	var galley_order: Dictionary = ships.order(dock_id, ShipSystem.WAR_GALLEY)

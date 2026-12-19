@@ -25,6 +25,7 @@ const TYPES: Dictionary = {
 const WAR_GALLEY: String = "war_galley"
 const TRANSPORT: String = "transport"
 const TRANSPORT_CAPACITY: int = 8
+const NEEDS_SHIPYARD: Array[String] = ["war_galley", "transport"]
 const SPEED: float = 70.0  # world pixels per second
 const GALLEY_RANGE: float = 300.0
 const GALLEY_DAMAGE: float = 9.0
@@ -122,6 +123,13 @@ func yield_bonus(building_id: int) -> float:
 	return FISHING_BONUS * float(boats)
 
 
+func has_shipyard() -> bool:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "shipyard" and instance.is_complete():
+			return true
+	return false
+
+
 func has_market() -> bool:
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.definition_id == "market" and instance.is_complete():
@@ -135,6 +143,8 @@ func order(dock_id: int, kind: String) -> Dictionary:
 		return {"ok": false, "reason": "Unknown ship."}
 	if not is_dock(dock_id):
 		return {"ok": false, "reason": "Ships are built at a finished dock."}
+	if NEEDS_SHIPYARD.has(kind) and not has_shipyard():
+		return {"ok": false, "reason": "Build a Shipyard first."}
 	if building.has(dock_id):
 		return {"ok": false, "reason": "The shipwrights are already busy at this dock."}
 	if count_at(dock_id) >= MAX_SHIPS:

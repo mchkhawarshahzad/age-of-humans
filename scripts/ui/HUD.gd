@@ -2685,7 +2685,7 @@ func _update_building_card() -> void:
 			var button: Button = ship_buttons[kind] as Button
 			button.text = "%s: %s" % [localization.translate("hud.ship." + String(kind), String(spec["name"])), ", ".join(cost_parts)]
 			button.tooltip_text = String(spec["info"])
-			button.disabled = ship_system.building.has(instance.id) or ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS or not resource_manager.can_afford(costs)
+			button.disabled = ship_system.building.has(instance.id) or ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS or not resource_manager.can_afford(costs) or (ShipSystem.NEEDS_SHIPYARD.has(String(kind)) and not ship_system.has_shipyard())
 	var post_room: int = post_system.capacity_of(instance.id) if post_system != null else 0
 	post_label.visible = post_room > 0
 	post_box.visible = post_room > 0
