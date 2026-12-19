@@ -236,6 +236,8 @@
     "hud.selection.needs": "Hambre: {hunger}    Abrigo: {warmth}",
     "hud.selection.task": "Tarea: {value}",
     "hud.selection.movement": "Movimiento: {value}",
+    "hud.selection.age": "Edad {value}",
+    "hud.selection.married": "Casado/a con {value}",
     "building.keep": "Torre del homenaje",
     "building.house": "Casa pequeña",
     "building.woodcutter": "Campamento de leñadores",

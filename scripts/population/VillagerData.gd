@@ -18,6 +18,11 @@ extends Resource
 @export var activity: int = GameEnums.Activity.IDLE
 @export var current_task: VillagerTask = null
 @export var life_stage: int = GameEnums.LifeStage.ADULT
+## Family: spouse and parents (-1 = none), and days until the next child.
+@export var spouse_id: int = -1
+@export var parent_a: int = -1
+@export var parent_b: int = -1
+@export var birth_cooldown: int = 0
 
 
 func get_life_stage(adult_age: int, old_age: int) -> int:
@@ -43,6 +48,9 @@ func serialize() -> Dictionary:
 		"position": [position.x, position.y],
 		"activity": activity,
 		"life_stage": life_stage,
+		"spouse": spouse_id,
+		"parents": [parent_a, parent_b],
+		"birth_cooldown": birth_cooldown,
 		"task":
 		current_task.serialize() if current_task != null else VillagerTask.idle(id).serialize(),
 	}
@@ -67,6 +75,12 @@ static func from_dictionary(data: Dictionary) -> VillagerData:
 			villager.position = Vector2(float(position_items[0]), float(position_items[1]))
 	villager.activity = clampi(int(data.get("activity", GameEnums.Activity.IDLE)), 0, 4)
 	villager.life_stage = clampi(int(data.get("life_stage", GameEnums.LifeStage.ADULT)), 0, 2)
+	villager.spouse_id = int(data.get("spouse", -1))
+	var raw_parents: Variant = data.get("parents", [])
+	if typeof(raw_parents) == TYPE_ARRAY and (raw_parents as Array).size() >= 2:
+		villager.parent_a = int((raw_parents as Array)[0])
+		villager.parent_b = int((raw_parents as Array)[1])
+	villager.birth_cooldown = maxi(0, int(data.get("birth_cooldown", 0)))
 	var raw_task: Variant = data.get("task", {})
 	villager.current_task = (
 		VillagerTask.from_dictionary(raw_task)

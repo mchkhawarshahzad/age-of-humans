@@ -640,6 +640,19 @@ func damage_villager(villager_id: int, amount: float) -> void:
 		kill_villager(villager_id)
 
 
+## A villager who dies of old age: same clean-up as a fallen one, no corpse and no loss tally.
+func die_naturally(villager_id: int) -> void:
+	if not population_manager.has_villager(villager_id):
+		return
+	orders.erase(villager_id)
+	archers.erase(villager_id)
+	_soldier_cooldowns.erase(villager_id)
+	_chase_destinations.erase(villager_id)
+	if workplace_system != null:
+		workplace_system.unassign(villager_id)
+	population_manager.remove_villager(villager_id)
+
+
 func kill_villager(villager_id: int) -> void:
 	if not population_manager.has_villager(villager_id):
 		return

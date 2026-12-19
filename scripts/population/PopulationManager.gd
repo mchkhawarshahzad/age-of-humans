@@ -116,6 +116,7 @@ func get_idle_ids() -> Array[int]:
 			data != null
 			and data.activity == GameEnums.Activity.IDLE
 			and data.workplace_id < 0
+			and data.life_stage == GameEnums.LifeStage.ADULT
 			and data.profession_id != "soldier"
 		):
 			result.append(int(id))
@@ -663,7 +664,10 @@ func get_villager_info(villager_id: int) -> Dictionary:
 	return {
 		"id": data.id,
 		"name": data.villager_name,
-		"profession": (profession.display_name if profession != null else data.profession_id) + _rank_suffix(data),
+		"profession": _profession_text(data, profession),
+		"age": data.age,
+		"life_stage": data.life_stage,
+		"spouse_id": data.spouse_id,
 		"profession_id": data.profession_id,
 		"task_type":
 		data.current_task.type if data.current_task != null else GameEnums.TaskType.NONE,
@@ -676,6 +680,14 @@ func get_villager_info(villager_id: int) -> Dictionary:
 		"movement": node.get_movement_status(),
 		"position": [data.position.x, data.position.y],
 	}
+
+
+func _profession_text(data: VillagerData, profession: ProfessionDefinition) -> String:
+	if data.life_stage == GameEnums.LifeStage.CHILD:
+		return "Child"
+	if data.life_stage == GameEnums.LifeStage.ELDER:
+		return "Retired elder"
+	return (profession.display_name if profession != null else data.profession_id) + _rank_suffix(data)
 
 
 func serialize() -> Dictionary:

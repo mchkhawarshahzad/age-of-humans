@@ -71,6 +71,7 @@ var projectile_system: ProjectileSystem = null
 var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
 var post_system: PostSystem = null
+var family_system: FamilySystem = null
 var _demolish_refund: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
@@ -579,6 +580,12 @@ func _connect_signals() -> void:
 		var placed: int = workplace_system.auto_staff()
 		EventBus.notify("%d idle villager(s) sent to empty workplaces." % placed if placed > 0 else "No idle villagers or no workplace needs staff.", GameEnums.NotificationKind.SUCCESS if placed > 0 else GameEnums.NotificationKind.INFO))
 	EventBus.day_passed.connect(growth_system.on_day_passed)
+	family_system = FamilySystem.new()
+	family_system.setup(config, population_manager, growth_system, building_manager, resource_manager)
+	family_system.workplaces = workplace_system
+	family_system.military = military_system
+	family_system.popularity = popularity_system
+	EventBus.day_passed.connect(family_system.on_day_passed)
 	EventBus.day_passed.connect(func(_d: Variant = null, _s: Variant = null, _y: Variant = null) -> void:
 		world_manager.regrow_trees(0.02, _regrow_rng))
 	EventBus.day_passed.connect(raid_system.on_day_passed)
@@ -681,6 +688,7 @@ func start_new_game(seed_value: int) -> bool:
 	_report_progress(0.82, "Preparing the economy…")
 	workplace_system.reset_state()
 	growth_system.reset()
+	family_system.reset()
 	raid_system.reset()
 	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
@@ -1726,6 +1734,7 @@ func serialize() -> Dictionary:
 		"military": military_system.serialize(),
 		"garrison": garrison_system.serialize(),
 		"posts": post_system.serialize(),
+		"family": family_system.serialize(),
 		"raids": raid_system.serialize(),
 		"defense": defense_system.serialize(),
 		"research": research_system.serialize(),
@@ -1759,6 +1768,7 @@ func restore_state(state: Dictionary) -> bool:
 	military_system.clear()
 	garrison_system.reset()
 	post_system.reset()
+	family_system.reset()
 	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
@@ -1796,6 +1806,9 @@ func restore_state(state: Dictionary) -> bool:
 		post_system.restore(posts_state)
 	else:
 		post_system.reset()
+	var family_state: Variant = state.get("family", {})
+	if typeof(family_state) == TYPE_DICTIONARY:
+		family_system.restore(family_state)
 	var research_state: Variant = state.get("research", {})
 	if typeof(research_state) == TYPE_DICTIONARY:
 		research_system.restore(research_state)

@@ -130,6 +130,18 @@
     "warning_days": 5,
     "bounty_per_wave": 20
   },
+  "family": {
+    "enabled": true,
+    "child_years_per_year": 8,
+    "marriage_interval_days": 6,
+    "max_marriage_age_gap": 20,
+    "max_marriage_age": 50,
+    "birth_interval_days": 24,
+    "max_children_per_couple": 4,
+    "max_birth_age": 45,
+    "elder_death_chance_per_year": 0.12,
+    "elder_death_chance_step": 0.06
+  },
   "growth": {
     "train_food_cost": 50,
     "immigration_interval_days": 2,

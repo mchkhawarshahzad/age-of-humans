@@ -236,6 +236,8 @@
     "hud.selection.needs": "Hunger: {hunger}    Warmth: {warmth}",
     "hud.selection.task": "Task: {value}",
     "hud.selection.movement": "Movement: {value}",
+    "hud.selection.age": "Age {value}",
+    "hud.selection.married": "Married to {value}",
     "building.keep": "Small Keep",
     "building.house": "Small House",
     "building.woodcutter": "Woodcutter Camp",

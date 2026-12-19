@@ -354,6 +354,11 @@ func assign(building_id: int, villager_id: int) -> Dictionary:
 		return {"ok": false, "reason": "Workplace is unavailable."}
 	if not population_manager.has_villager(villager_id):
 		return {"ok": false, "reason": "Villager not found."}
+	var worker: VillagerData = population_manager.get_villager_data(villager_id)
+	if worker != null and worker.life_stage == GameEnums.LifeStage.CHILD:
+		return {"ok": false, "reason": "Children are too young to work."}
+	if worker != null and worker.life_stage == GameEnums.LifeStage.ELDER:
+		return {"ok": false, "reason": "Elders have retired from work."}
 	if get_assignment(villager_id) >= 0:
 		return {"ok": false, "reason": "Villager already has a workplace."}
 	var workers: Array = workplace.get("workers", [])

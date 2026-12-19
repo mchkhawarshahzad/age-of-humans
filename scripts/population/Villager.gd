@@ -163,7 +163,8 @@ func _draw() -> void:
 	var art: Texture2D = CharacterSprites.sprite(profession)
 	_walk.apply(self)
 	if art != null:
-		draw_texture_rect(art, Rect2(-20.0, -34.0, 40.0, 44.0), false)
+		var k: float = 0.68 if data != null and data.life_stage == GameEnums.LifeStage.CHILD else 1.0
+		draw_texture_rect(art, Rect2(-20.0 * k, 10.0 - 44.0 * k, 40.0 * k, 44.0 * k), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if data != null and data.health < 35.0:
 			draw_circle(Vector2(12, -30), 2.5, Color("#d9534f"))

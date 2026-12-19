@@ -2023,6 +2023,15 @@ func _set_resource_tooltip(key: String, text: String) -> void:
 	(top_icons[key] as Control).tooltip_text = text
 
 
+## " · Age 24 · Married to Anna" for the selected villager.
+func _family_suffix(info: Dictionary) -> String:
+	var text: String = " · " + localization.translate("hud.selection.age", "Age {value}").replace("{value}", str(int(info.get("age", 0))))
+	var spouse: VillagerData = population_manager.get_villager_data(int(info.get("spouse_id", -1)))
+	if spouse != null:
+		text += " · " + localization.translate("hud.selection.married", "Married to {value}").replace("{value}", spouse.villager_name)
+	return text
+
+
 func _set_health_bar(value: float, show_bar: bool) -> void:
 	if health_bar == null:
 		return
@@ -2172,6 +2181,7 @@ func _update_selection_panel_content() -> void:
 			)
 		)
 	)
+	left_labels["profession"].text += _family_suffix(info)
 	left_labels["health"].text = (
 		localization
 		. translate("hud.selection.health", "Health: {health}%    Morale: {morale}%")

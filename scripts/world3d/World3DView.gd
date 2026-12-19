@@ -13,6 +13,8 @@ const BASE_DISTANCE: float = 38.0
 ## Beyond this camera distance (zoomed out) the shadow pass is skipped.
 const SHADOWS_OFF_DISTANCE: float = 60.0
 const PERSON_SCALE: float = 1.45
+## Children are drawn smaller than adults.
+const CHILD_SCALE: float = 0.68
 const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
@@ -1505,6 +1507,8 @@ func _sync_people(delta: float) -> void:
 				else:
 					rig["off"] = here
 		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
+		if node.data != null and node.data.life_stage == GameEnums.LifeStage.CHILD:
+			(rig["root"] as Node3D).scale *= CHILD_SCALE
 		if post_system != null and post_system.where.has(int(id)):
 			(rig["root"] as Node3D).position.y += post_system.height_of(int(id))
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
