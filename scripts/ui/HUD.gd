@@ -37,6 +37,7 @@ var wall_toggle_button: Button = null
 var slot_button: Button = null
 var save_dialog: SaveLoadDialog = null
 var settings_dialog: SettingsDialog = null
+var tutorial_dialog: TutorialDialog = null
 var current_speed: float = 1.0
 var wall_repeat_on: bool = false
 var player_color_index: int = 0
@@ -813,6 +814,10 @@ func _build_ui() -> void:
 	settings_dialog = SettingsDialog.new()
 	settings_dialog.setup_dialog(self, theme)
 	root.add_child(settings_dialog)
+	tutorial_dialog = TutorialDialog.new()
+	tutorial_dialog.setup_dialog(theme, localization)
+	root.add_child(tutorial_dialog)
+	EventBus.command_show_tutorial.connect(func() -> void: tutorial_dialog.open_from_start())
 	wall_toggle_button = settings_dialog.wall_toggle
 	# Language and the notification log no longer sit in the session menu (language is chosen
 	# on the home screen); their controls live in a hidden holder so the HUD logic is unchanged.
@@ -1807,6 +1812,12 @@ func _toggle_help() -> void:
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(body)
+		var replay := _make_button(localization.translate("hud.help.tutorial", "Replay the walkthrough"), ThemeFactory.button_theme(), false)
+		replay.name = "ReplayTutorialButton"
+		replay.pressed.connect(func() -> void:
+			help_panel.visible = false
+			tutorial_dialog.open_from_start())
+		column.add_child(replay)
 		var close := _make_button(localization.translate("hud.help.close", "Close [H]"), ThemeFactory.button_theme(), false)
 		close.pressed.connect(Callable(self, "_toggle_help"))
 		column.add_child(close)

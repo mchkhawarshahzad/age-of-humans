@@ -597,6 +597,7 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(research_system.on_day_passed)
 	EventBus.command_research.connect(_on_research_command)
 	EventBus.command_advance_age.connect(_on_advance_age_command)
+	military_system.keep_fallen.connect(func() -> void: ending_system.declare_defeat())
 	EventBus.command_trade.connect(_on_trade_command)
 	EventBus.research_completed.connect(_on_research_completed)
 	EventBus.day_passed.connect(weather_system.on_day_passed)

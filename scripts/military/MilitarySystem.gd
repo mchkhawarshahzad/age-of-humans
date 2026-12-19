@@ -17,6 +17,8 @@ signal enemy_killed(enemy_id)
 signal villager_killed(villager_id)
 signal keep_pillaged(resource_id, amount)
 signal building_breached(building_id)
+## The keep itself was battered down: the settlement is lost.
+signal keep_fallen()
 ## A rival caravan reached the place it was sent to (its `home`).
 signal caravan_arrived(enemy_id)
 signal attack_performed(attacker_kind, attacker_id, target_position)
@@ -57,6 +59,9 @@ const RAIDER_RANGE: float = 24.0
 const RAIDER_COOLDOWN: float = 1.5
 const RAIDER_SPEED: float = 55.0
 const MOAT_SLOW: float = 0.4
+## Structure points raiders strip from the keep with each blow while they loot it.
+const KEEP_SIEGE_DAMAGE: float = 2.0
+var _keep_fallen: bool = false
 const RAIDER_AGGRO_RANGE: float = 160.0
 const WOLF_HEALTH: float = 35.0
 const WOLF_DAMAGE: float = 5.0
@@ -527,6 +532,7 @@ func clear() -> void:
 		if raider != null and is_instance_valid(raider):
 			raider.queue_free()
 	enemies.clear()
+	_keep_fallen = false
 	orders.clear()
 	archers.clear()
 	soldier_kills.clear()
@@ -878,6 +884,7 @@ func _tick_enemies(step: float) -> void:
 			# Nobody stopped them: they loot the stores at the keep.
 			_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN * 2.0
 			_pillage()
+			_assault_keep()
 
 
 const STRIKE_DAMAGE: float = 12.0
@@ -1268,6 +1275,22 @@ func _leave_corpse(world_position: Vector2, tint: Color) -> void:
 	corpse.tint = tint
 	units_layer.add_child(corpse)
 	corpse.position = world_position
+
+
+## Raiders that reach the keep batter it as they loot. At zero structure points it falls.
+func _assault_keep() -> void:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "keep":
+			continue
+		instance.health = maxf(0.0, instance.health - KEEP_SIEGE_DAMAGE)
+		var now: int = Time.get_ticks_msec()
+		if now - _last_attack_alert > 20000:
+			_last_attack_alert = now
+			EventBus.notify("The keep is under attack!", GameEnums.NotificationKind.WARNING)
+		if instance.health <= 0.0 and not _keep_fallen:
+			_keep_fallen = true
+			keep_fallen.emit()
+		return
 
 
 func _pillage() -> void:

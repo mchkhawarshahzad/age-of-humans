@@ -6,6 +6,7 @@ extends RefCounted
 const CHAPEL_HEAL: float = 2.0
 const BARRACKS_HEAL: float = 4.0
 const MAX_STACK: int = 3
+const KEEP_MEND: float = 20.0
 
 var population_manager: PopulationManager = null
 var building_manager: BuildingManager = null
@@ -15,6 +16,16 @@ var research: ResearchSystem = null
 func setup(population: PopulationManager, buildings: BuildingManager) -> void:
 	population_manager = population
 	building_manager = buildings
+
+
+## Masons patch up a battered keep: 20 structure points a day while it stands.
+func _mend_keep() -> void:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "keep":
+			var most: float = building_manager.max_health_of("keep")
+			if instance.health > 0.0 and instance.health < most:
+				instance.health = minf(most, instance.health + KEEP_MEND)
+			return
 
 
 func count_complete(definition_id: String) -> int:
@@ -27,6 +38,7 @@ func count_complete(definition_id: String) -> int:
 
 ## Returns how many villagers recovered some health.
 func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0) -> int:
+	_mend_keep()
 	var chapel: float = CHAPEL_HEAL * float(count_complete("chapel")) + (research.bonus("heal") if research != null else 0.0)
 	var barracks: float = BARRACKS_HEAL * float(count_complete("barracks"))
 	if chapel <= 0.0 and barracks <= 0.0:

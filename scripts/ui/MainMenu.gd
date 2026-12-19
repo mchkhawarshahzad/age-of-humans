@@ -78,6 +78,8 @@ func close() -> void:
 		return
 	visible = false
 	SimulationManager.set_paused(_was_paused)
+	if DisplayServer.get_name() != "headless" and not bool(GameSettings.preferences.get_value("tutorial_seen", false)):
+		EventBus.command_show_tutorial.emit()
 
 
 func show_page(new_page: String) -> void:

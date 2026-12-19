@@ -666,6 +666,12 @@
     "age.early_settlement": "Early Settlement Age",
     "age.medieval": "Medieval Age",
     "age.high_medieval": "High Medieval Age",
-    "age.late_medieval": "Late Medieval Age"
+    "age.late_medieval": "Late Medieval Age",
+    "tutorial.title": "How to play",
+    "tutorial.back": "Back",
+    "tutorial.next": "Next",
+    "tutorial.skip": "Skip",
+    "tutorial.done": "Start playing",
+    "hud.help.tutorial": "Replay the walkthrough"
   }
 }

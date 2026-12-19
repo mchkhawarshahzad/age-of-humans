@@ -13,6 +13,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_effects(a, session)
 	_test_society(a, session)
 	_test_moat(a, session)
+	_test_keep_siege(a, session)
+	_test_tutorial(a, session)
 	session.start_new_game(1)
 
 
@@ -177,3 +179,47 @@ func _test_moat(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.placement_manager.supports_line(), "a moat is dragged out in a line like a wall")
 	session.placement_manager.cancel()
 	session.start_new_game(1)
+
+
+func _test_keep_siege(a: TestAssertions, session: GameSession) -> void:
+	a.section("Siege of the keep")
+	session.start_new_game(7173)
+	var keep: BuildingInstance = null
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "keep":
+			keep = instance
+	a.check(keep != null, "the settlement has a keep")
+	var full: float = keep.health
+	session.military_system._assault_keep()
+	a.approx(keep.health, full - MilitarySystem.KEEP_SIEGE_DAMAGE, 0.001, "raiders looting the keep batter it")
+	session.healing_system.on_day_passed()
+	a.approx(keep.health, minf(full, full - MilitarySystem.KEEP_SIEGE_DAMAGE + HealingSystem.KEEP_MEND), 0.001, "masons mend it by day")
+	var fell: Array[bool] = [false]
+	session.military_system.keep_fallen.connect(func() -> void: fell[0] = true)
+	keep.health = 1.0
+	session.military_system._assault_keep()
+	a.check(fell[0], "a keep at zero falls")
+	a.check(session.ending_system.ended and not session.ending_system.victory, "and the settlement is lost")
+	session.start_new_game(1)
+
+
+func _test_tutorial(a: TestAssertions, session: GameSession) -> void:
+	a.section("First-run walkthrough")
+	var dialog: TutorialDialog = session.hud.tutorial_dialog
+	a.check(dialog != null, "the HUD owns a walkthrough")
+	a.check(not dialog.visible, "it does not interrupt headless runs")
+	EventBus.command_show_tutorial.emit()
+	a.check(dialog.visible, "the show command opens it")
+	a.equal(dialog.page, 0, "it opens on the first page")
+	a.check(dialog.body_label.text.length() > 40 and not dialog.title_label.text.is_empty(), "the page has a title and text")
+	dialog.go_to(99)
+	a.equal(dialog.page, TutorialDialog.PAGES.size() - 1, "pages are clamped to the last")
+	a.check(dialog.next_button.text != "Next", "the last page offers to start playing")
+	dialog.go_to(-3)
+	a.check(dialog.back_button.disabled, "no way back from the first page")
+	var seen_before: Variant = GameSettings.preferences.get_value("tutorial_seen", false)
+	dialog.finish()
+	a.check(not dialog.visible, "finishing closes it")
+	a.check(bool(GameSettings.preferences.get_value("tutorial_seen", false)), "and remembers it was seen")
+	GameSettings.preferences.set_value("tutorial_seen", seen_before)
+	a.check(session.hud.help_panel == null or session.hud.help_panel.find_child("ReplayTutorialButton", true, false) != null, "Help offers to replay it")

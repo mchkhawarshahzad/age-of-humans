@@ -63,6 +63,11 @@ func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 		_finish(true)
 
 
+func declare_defeat() -> void:
+	if not ended:
+		_finish(false)
+
+
 func declare_victory() -> void:
 	if not ended:
 		_finish(true)

@@ -666,6 +666,12 @@
     "age.early_settlement": "Edad de Asentamiento",
     "age.medieval": "Edad Media",
     "age.high_medieval": "Alta Edad Media",
-    "age.late_medieval": "Baja Edad Media"
+    "age.late_medieval": "Baja Edad Media",
+    "tutorial.title": "Cómo jugar",
+    "tutorial.back": "Atrás",
+    "tutorial.next": "Siguiente",
+    "tutorial.skip": "Omitir",
+    "tutorial.done": "Empezar a jugar",
+    "hud.help.tutorial": "Repetir la guía"
   }
 }
