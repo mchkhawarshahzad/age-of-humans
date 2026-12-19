@@ -364,12 +364,7 @@ def farm(b):
     for i in range(7):
         y = -2.1 + i * 0.7
         b.box((0, y, 0.18), (5.0, 0.36, 0.16), "soil")  # furrow mound; the crops are grown in the game
-    # fence with a gap at the front
-    for sx in (-1, 1):
-        fence(b, (sx * 2.85, -2.85, 0), (sx * 2.85, 2.85, 0), 0.8, 0.95)
-    fence(b, (-2.85, 2.85, 0), (2.85, 2.85, 0), 0.8, 0.95)
-    fence(b, (-2.85, -2.85, 0), (-0.7, -2.85, 0), 0.8, 0.95)
-    fence(b, (0.7, -2.85, 0), (2.85, -2.85, 0), 0.8, 0.95)
+    # open field: real wheat fields have no fence
     # scarecrow
     b.beam((0.0, 0.0, 0.0), (0.0, 0.0, 1.6), 0.07, 0.07, "wood")
     b.beam((-0.55, 0.0, 1.25), (0.55, 0.0, 1.25), 0.06, 0.06, "wood")

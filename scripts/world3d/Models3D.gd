@@ -400,7 +400,17 @@ static func farm_crops() -> Dictionary:
 		row.add_child(green)
 		row.add_child(gold)
 		root.add_child(row)
-		rows.append({"row": row, "green": green, "gold": gold})
+		var sheaves := Node3D.new()
+		sheaves.position = Vector3(0, -0.26, 0.28)
+		for j: int in range(5):
+			var bundle: MeshInstance3D = field_sheaves()
+			bundle.position = Vector3(-1.9 + float(j) * 0.95, 0.0, 0.0)
+			bundle.rotation.y = float(j * 37 + i * 11)
+			bundle.visible = false
+			sheaves.add_child(bundle)
+		root.add_child(sheaves)
+		sheaves.position = Vector3(0, 0.0, 2.1 - 0.7 * float(i) + 0.28)
+		rows.append({"row": row, "green": green, "gold": gold, "sheaves": sheaves})
 	return {"root": root, "rows": rows}
 
 
@@ -520,10 +530,18 @@ instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
 // 0 limestone, 1 sandstone, 2 lime-washed plaster, 3 pale grey stone; level = upgrade tier (1..3)
 instance uniform float wall_style = 0.0;
 instance uniform float wall_level = 1.0;
+instance uniform float build_cut = 100000.0;
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
+varying float world_y;
+void vertex() {
+	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
 void fragment() {
+	if (world_y > build_cut) {
+		discard;
+	}
 	int id = int(floor(COLOR.a * 32.0));
 	if (roof_open > 0.0 && id == 6) {
 		// cutaway: the tiled roof dissolves in a dither so the room beneath shows
@@ -1254,7 +1272,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 	carry.visible = false
 	body.add_child(carry)
 	var loads: Dictionary = {}
-	for kind: String in ["logs", "stone", "iron", "gold", "bread", "meat", "fish", "apples", "food", "sack"]:
+	for kind: String in ["logs", "stone", "iron", "gold", "bread", "meat", "fish", "apples", "food", "wheat", "sack"]:
 		var holder: Node3D = mesh_instance(_load_mesh(kind))
 		holder.visible = false
 		carry.add_child(holder)
@@ -1633,6 +1651,26 @@ static func _apply_authored_person(rig: Dictionary, profession: String) -> void:
 	rig["authored"] = true
 
 
+## A tied bundle of wheat: upright stalks, a fat tied middle and a spray of ears on top.
+static func _sheaf(st: SurfaceTool, base: Vector3, scale: float = 1.0) -> void:
+	var gold := Color("#e2c352")
+	var straw := Color("#c9a73f")
+	for k: int in range(6):
+		var a: float = float(k) * TAU / 6.0
+		var lean := Transform3D(Basis(Vector3(-sin(a), 0, cos(a)), 0.12), base + Vector3(cos(a), 0, sin(a)) * 0.06 * scale)
+		LowPoly.cylinder(st, Vector3.ZERO, 0.025 * scale, 0.55 * scale, 4, straw, lean)
+		LowPoly.cone(st, Vector3(0, 0.5 * scale, 0), 0.05 * scale, 0.18 * scale, 4, gold, lean)
+	LowPoly.cylinder(st, base + Vector3(0, 0.2 * scale, 0), 0.085 * scale, 0.05 * scale, 6, Color("#6b4a2e"))
+
+
+## Sheaves cut and tied in the field, laid out along a row (see World3DView._animate_farm).
+static func field_sheaves() -> MeshInstance3D:
+	return mesh_instance(cached("field_sheaves", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		_sheaf(st, Vector3.ZERO, 1.1)
+		return LowPoly.finish(st)))
+
+
 ## Model for goods held in front of the chest (local to the body, +Z is forward).
 static func _load_mesh(kind: String) -> ArrayMesh:
 	return cached("load_" + kind, func() -> ArrayMesh:
@@ -1654,6 +1692,9 @@ static func _load_mesh(kind: String) -> ArrayMesh:
 				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.1, 8, Color("#6b5a3e"))
 				for j: int in range(3):
 					LowPoly.sphere(st, front + Vector3(float(j - 1) * 0.12, 0.0, 0.0), 0.09, Color("#8fa6b4"), Vector3(1.8, 0.8, 0.9), 3, 6)
+			"wheat":
+				_sheaf(st, front + Vector3(-0.12, -0.2, 0), 0.9)
+				_sheaf(st, front + Vector3(0.12, -0.2, 0), 0.9)
 			"bread", "meat", "apples", "food":
 				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.16, 8, Color("#9a7442"))
 				var goods: Color = {"bread": Color("#d9a35a"), "meat": Color("#b0453a"), "apples": Color("#c8372d"), "food": Color("#c7b25a")}[kind]
@@ -2258,9 +2299,9 @@ static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), Color("#5f9a3f"))
 	_fence_ring(st, w * 0.96, d * 0.96, 0.9, Color("#7d5c38"))
 	# Water trough and a hay stack.
-	LowPoly.box(st, Vector3(-w * 0.32, 0.2, -d * 0.36), Vector3(1.0, 0.4, 0.4), Color("#6e4a2a"))
-	LowPoly.box(st, Vector3(-w * 0.32, 0.38, -d * 0.36), Vector3(0.84, 0.06, 0.26), Color("#3f7a96"))
-	LowPoly.sphere(st, Vector3(w * 0.34, 0.45, -d * 0.34), 0.7, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
+	LowPoly.box(st, Vector3(-w * 0.32, 0.2, d * 0.36), Vector3(1.0, 0.4, 0.4), Color("#6e4a2a"))
+	LowPoly.box(st, Vector3(-w * 0.32, 0.38, d * 0.36), Vector3(0.84, 0.06, 0.26), Color("#3f7a96"))
+	LowPoly.sphere(st, Vector3(w * 0.34, 0.45, d * 0.34), 0.7, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
 	if prop_exists("Cow"):
 		return
 	for spot: Vector2 in [Vector2(-0.2, 0.05), Vector2(0.2, 0.2), Vector2(0.0, -0.15)]:
@@ -2495,7 +2536,7 @@ static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
 		for lx: float in [-0.2, 0.2]:
 			LowPoly.box(st, p + Vector3(lx, 0.15, 0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 			LowPoly.box(st, p + Vector3(lx, 0.15, -0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
-	LowPoly.box(st, Vector3(w * 0.35, 0.25, -d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
+	LowPoly.box(st, Vector3(w * 0.35, 0.25, d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
 
 
 static func _dock(st: SurfaceTool, w: float, d: float) -> void:

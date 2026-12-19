@@ -41,7 +41,13 @@ func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 
 
+## Set after a double right-click: the unit runs (RUN_FACTOR x speed) until its path ends or a new one is set.
+const RUN_FACTOR: float = 1.8
+var running: bool = false
+
+
 func set_path(points: PackedVector2Array) -> void:
+	running = false
 	path = points.duplicate()
 	_path_index = 0
 	if path.is_empty():
@@ -128,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	var direction: Vector2 = target - global_position
 	# Bound displacement to this waypoint to avoid oscillation at high speeds.
 	velocity = (
-		direction.normalized() * minf(move_speed * simulation_speed, direction.length() / delta)
+		direction.normalized() * minf(move_speed * simulation_speed * (RUN_FACTOR if running else 1.0), direction.length() / delta)
 	)
 	move_and_slide()
 	global_position = Vector2(
@@ -140,6 +146,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _finish_path() -> void:
+	running = false
 	path = PackedVector2Array()
 	_path_index = 0
 	velocity = Vector2.ZERO

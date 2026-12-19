@@ -6,26 +6,47 @@ extends RefCounted
 ## are needed and winding order cannot flip the lighting.
 
 const DETAIL_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
-static var _material: StandardMaterial3D = null
+static var _material: ShaderMaterial = null
+
+## Vertex-coloured, world-triplanar grain texture. `build_cut` (per instance) hides everything
+## above that world height: buildings under construction rise from the ground by raising it.
+const SHADER: String = """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D detail : source_color, repeat_enable, filter_linear_mipmap;
+uniform vec4 albedo_color : source_color = vec4(1.9, 1.9, 1.9, 1.0);
+instance uniform float build_cut = 100000.0;
+varying vec3 wpos;
+varying vec3 wnormal;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnormal = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+void fragment() {
+	if (wpos.y > build_cut) {
+		discard;
+	}
+	vec3 w = abs(wnormal);
+	w = w / max(w.x + w.y + w.z, 0.0001);
+	vec3 grain = texture(detail, wpos.zy * 0.5).rgb * w.x + texture(detail, wpos.xz * 0.5).rgb * w.y + texture(detail, wpos.xy * 0.5).rgb * w.z;
+	ALBEDO = COLOR.rgb * grain * albedo_color.rgb;
+	ROUGHNESS = 0.92;
+	METALLIC = 0.0;
+}
+"""
 
 
-static func shared_material() -> StandardMaterial3D:
+static func shared_material() -> ShaderMaterial:
 	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.roughness = 0.92
-		_material.metallic = 0.0
-		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_material = ShaderMaterial.new()
+		var shader := Shader.new()
+		shader.code = SHADER
+		_material.shader = shader
 		# Grainy world-space texture on every model: stone, plaster, bark and cloth
 		# stop looking like flat plastic.
 		if ResourceLoader.exists(DETAIL_TEXTURE):
 			var detail: Texture2D = load(DETAIL_TEXTURE) as Texture2D
 			if detail != null:
-				_material.albedo_texture = detail
-				_material.uv1_triplanar = true
-				_material.uv1_world_triplanar = true
-				_material.uv1_scale = Vector3.ONE * 0.5
-				_material.albedo_color = Color(1.9, 1.9, 1.9)
+				_material.set_shader_parameter("detail", detail)
 	return _material
 
 

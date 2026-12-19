@@ -112,3 +112,9 @@ running the test suite, not from visual review on a real GPU.
 - Territory border is draped on the terrain (per-vertex ground height, depth-tested). Not checked on steep hills.
 - Raiders/enemies glide toward their simulated position with smoothed velocity to reduce leg jitter; not verified in a real raid.
 - 14 decorations (Other tab): maypole, flower bed, rose garden, wayside shrine, wooden cross, lily pond, heraldic banners add popularity (cap +12); burning stake, pillory, stocks, gallows, whipping post, iron cages, dungeon add fear (cap 10): -1 popularity and +2% work speed per point. Models are original procedural meshes; icons rendered from them. Balance numbers are untested guesses.
+
+### Pass: farms, running, rising construction
+- Farm model: the fence was cut out of the authored farm mesh (and the Blender script) so wheat fields are open. Wheat now grows over 150 s per cycle; cut rows leave tied sheaves that disappear as they are collected, and farmers carry a wheat sheaf load to the store. Farmers only pose as working while the farm is on shift; with no row to plough/sow/reap they weed a row inside the field instead of standing outside.
+- Double right-click makes the selected units run (1.8x speed, run clip) until the path ends or a new order is given.
+- Construction: buildings under construction are revealed from the ground up by a per-instance height cut in the shared shaders (procedural models now use a ShaderMaterial instead of StandardMaterial3D); flags appear on completion. Seen once in a software-GL screenshot (barracks at 50%); wind-sway, night look and other shaders were not re-compared.
+- Pasture and sheep pen: trough and hay moved to the front side (+z) instead of the back.

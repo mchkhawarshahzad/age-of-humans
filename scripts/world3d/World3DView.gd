@@ -265,7 +265,7 @@ func chimney_state(building_id: int) -> Dictionary:
 
 
 func set_tint(tint: Color) -> void:
-	LowPoly.shared_material().albedo_color = tint.lerp(Color.WHITE, 0.7)
+	LowPoly.shared_material().set_shader_parameter("albedo_color", tint.lerp(Color.WHITE, 0.7))
 	_tint_colour = tint
 
 
@@ -1174,8 +1174,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	holder.add_child(model)
 	Models3D.set_wall_style(model, Models3D.wall_style_for(instance.definition_id, definition.category), defense_level(instance.definition_id) + tech_tier)
 	if instance.state != GameEnums.BuildingState.COMPLETE:
-		var progress: float = clampf(instance.progress, 0.05, 1.0)
-		model.scale = Vector3(1.0, progress, 1.0)
+		var progress: float = clampf(instance.progress, 0.02, 1.0)
 		holder.add_child(Models3D.scaffold(cells))
 		holder.add_child(Models3D.site_materials(cells, progress))
 	var wheel: Node3D = null
@@ -1198,6 +1197,12 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		interior = Models3D.bakery_interior()
 		interior.visible = false
 		holder.add_child(interior)
+	var site_height: float = 0.0
+	if instance.state != GameEnums.BuildingState.COMPLETE:
+		# The walls rise from the ground: everything above the shown height is cut away.
+		site_height = _model_top(model) * 1.05
+		_hide_flags(model)
+		_set_build_cut(model, holder.position.y + site_height * clampf(instance.progress, 0.02, 1.0))
 	var crops: Dictionary = {}
 	if instance.definition_id == "farm" and instance.state == GameEnums.BuildingState.COMPLETE:
 		crops = Models3D.farm_crops()
@@ -1205,6 +1210,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	_building_root.add_child(holder)
 	return {
 		"crops": crops,
+		"site_height": site_height,
+		"site_shown": clampf(instance.progress, 0.02, 1.0),
 		"farm_t": randf() * FARM_PERIOD,
 		"interior": interior,
 		"roof": 0.0,
@@ -1773,6 +1780,13 @@ func _animate_buildings() -> void:
 				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
 		if not (entry["crops"] as Dictionary).is_empty():
 			_animate_farm(int(id), entry)
+		if float(entry.get("site_height", 0.0)) > 0.0 and building_manager != null:
+			var site: BuildingInstance = building_manager.get_instance(int(id))
+			if site != null and site.state != GameEnums.BuildingState.COMPLETE:
+				var target: float = clampf(site.progress, 0.02, 1.0)
+				var shown: float = lerpf(float(entry["site_shown"]), target, clampf(get_process_delta_time() * 2.5, 0.0, 1.0))
+				entry["site_shown"] = shown
+				_set_build_cut(entry["model"] as Node3D, (entry["position"] as Vector3).y + float(entry["site_height"]) * shown)
 		var interior: Node3D = entry.get("interior", null) as Node3D
 		if interior != null:
 			_animate_bakery(int(id), entry, interior)
@@ -1797,7 +1811,32 @@ func _animate_buildings() -> void:
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
 
 
-const FARM_PERIOD: float = 84.0
+## Top of a model in building-local metres (the tallest vertex of its meshes).
+func _model_top(node: Node3D) -> float:
+	var top: float = 0.0
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null and node.name != "Flag":
+		top = (node as MeshInstance3D).get_aabb().end.y * node.scale.y + node.position.y
+	for child: Node in node.get_children():
+		if child is Node3D:
+			top = maxf(top, _model_top(child as Node3D) + node.position.y * 0.0)
+	return top
+
+
+func _hide_flags(node: Node) -> void:
+	if node.name == "Flag" and node is Node3D:
+		(node as Node3D).visible = false
+	for child: Node in node.get_children():
+		_hide_flags(child)
+
+
+func _set_build_cut(node: Node, world_height: float) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("build_cut", world_height)
+	for child: Node in node.get_children():
+		_set_build_cut(child, world_height)
+
+
+const FARM_PERIOD: float = 150.0
 const ROW_STAGGER: float = 4.0
 
 
@@ -1831,6 +1870,14 @@ func _animate_farm(id: int, entry: Dictionary) -> void:
 		(parts["row"] as Node3D).scale = Vector3(1.0, growth, 1.0)
 		(parts["green"] as Node3D).visible = not bool(stage["gold"])
 		(parts["gold"] as Node3D).visible = bool(stage["gold"])
+		# Cut wheat is tied into sheaves that appear along the row, then are carried off.
+		var phase: float = fposmod(float(entry["farm_t"]) - float(i) * ROW_STAGGER, FARM_PERIOD) / FARM_PERIOD
+		var bundles: Array[Node] = (parts["sheaves"] as Node3D).get_children()
+		var shown: int = 0
+		if phase >= 0.78 and phase < 0.93:
+			shown = int(ceilf(clampf((phase - 0.78) / 0.12, 0.0, 1.0) * float(bundles.size())))
+		for j: int in range(bundles.size()):
+			(bundles[j] as Node3D).visible = j < shown
 
 
 ## The row a farmer is working on, with the spot to stand at and the tool to hold; empty
@@ -1846,9 +1893,16 @@ func _farm_job(building_id: int, villager_id: int) -> Dictionary:
 		var stage: Dictionary = _row_stage(fposmod(float(entry["farm_t"]) - float(i) * ROW_STAGGER, FARM_PERIOD) / FARM_PERIOD)
 		if String(stage["job"]) != "":
 			active.append({"row": i, "stage": stage})
-	if active.is_empty():
-		return {}
 	var workers: Array = workplace_system.get_workplace(building_id).get("workers", []) as Array
+	if active.is_empty():
+		# Nothing to plough, sow or reap right now: weed and tend a row inside the field.
+		var tend_row: int = (maxi(0, workers.find(villager_id)) * 2 + 1) % 7
+		var sweep: float = sin(_time * 0.25 + float(villager_id)) * 1.9
+		return {
+			"pos": (entry["position"] as Vector3) + Vector3(sweep, 0.0, 2.1 - 0.7 * float(tend_row) + 0.38),
+			"tool": "hoe",
+			"job": "tend",
+		}
 	var pick: Dictionary = active[maxi(0, workers.find(villager_id)) % active.size()] as Dictionary
 	var stage_pick: Dictionary = pick["stage"] as Dictionary
 	var forward: bool = int(pick["row"]) % 2 == 0
@@ -2041,7 +2095,8 @@ func _sync_people(delta: float) -> void:
 			if held.is_empty():
 				held = "sack"
 		var shown_activity: int = node.data.activity
-		if shown_activity == GameEnums.Activity.IDLE and node.data.workplace_id >= 0 and Villager.OPEN_AIR_PROFESSIONS.has(node.data.profession_id):
+		if shown_activity == GameEnums.Activity.IDLE and node.data.workplace_id >= 0 and Villager.OPEN_AIR_PROFESSIONS.has(node.data.profession_id) \
+				and (workplace_system == null or workplace_system.is_working(node.data.workplace_id)):
 			shown_activity = GameEnums.Activity.GATHERING  # tending the field
 			if node.data.profession_id == "stone_miner" and node.visible:
 				# Pickaxe strike: chips fly off the rock every couple of seconds.

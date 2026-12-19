@@ -189,7 +189,28 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		elif not selected_villagers.is_empty():
 			# GameSession resolves the target: build, work, gather or move.
 			EventBus.command_smart.emit(camera_controller.pick_world(event.position))
+			# A quick second right-click in nearly the same place makes the group run there.
+			var now: int = Time.get_ticks_msec()
+			if now - _last_right_click_ms <= DOUBLE_CLICK_MS and event.position.distance_to(_last_right_click_at) <= 24.0:
+				_make_selected_run()
+				_last_right_click_ms = 0
+			else:
+				_last_right_click_ms = now
+				_last_right_click_at = event.position
 		get_viewport().set_input_as_handled()
+
+
+const DOUBLE_CLICK_MS: int = 450
+var _last_right_click_ms: int = 0
+var _last_right_click_at: Vector2 = Vector2.ZERO
+
+
+## Selected units that are on the move break into a run.
+func _make_selected_run() -> void:
+	for id: int in selected_villagers:
+		var node: Villager = population_manager.get_villager_node(id)
+		if node != null and not node.path.is_empty():
+			node.running = true
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:

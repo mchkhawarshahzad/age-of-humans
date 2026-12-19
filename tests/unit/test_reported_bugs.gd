@@ -12,6 +12,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_rotation(a, session)
 	_test_decorations(a, session)
 	_test_flags_and_markers(a, session)
+	_test_run_and_construction(a, session)
 	session.start_new_game(1)
 
 
@@ -208,3 +209,29 @@ func _test_flags_and_markers(a: TestAssertions, session: GameSession) -> void:
 	a.check(view._markers.size() == 1 or view._markers.size() == 0, "marker update with ids does not crash")
 	view._update_markers(80.0)
 	a.equal(view._markers.size(), 0, "a marker never outlives its maximum time")
+
+
+func _test_run_and_construction(a: TestAssertions, session: GameSession) -> void:
+	a.section("Running and rising construction")
+	session.start_new_game(1)
+	var node: Villager = session.population_manager.get_all_nodes()[0]
+	node.set_path(PackedVector2Array([node.global_position + Vector2(400, 0)]))
+	a.check(not node.running, "a new path starts at walking pace")
+	node.running = true
+	node.set_path(PackedVector2Array([node.global_position + Vector2(400, 0)]))
+	a.check(not node.running, "a new order cancels the run")
+	a.check(Villager.RUN_FACTOR > 1.4, "running is clearly faster than walking")
+	node.set_path(PackedVector2Array())
+	var origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var site: BuildingInstance = null
+	for radius: int in range(3, 30):
+		for y: int in range(origin.y - radius, origin.y + radius + 1):
+			for x: int in range(origin.x - radius, origin.x + radius + 1):
+				if site == null and bool(session.building_manager.validate_placement("house", Vector2i(x, y), 0).get("ok", false)):
+					site = session.building_manager.add_building("house", Vector2i(x, y), 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.5)
+	a.check(site != null, "a construction site can be placed")
+	if site != null:
+		session.view3d.set_buildings(session.building_manager.get_all())
+		session.view3d._rebuild_buildings()
+		var entry: Dictionary = session.view3d._building_nodes.get(site.id, {})
+		a.check(not entry.is_empty() and float(entry.get("site_height", 0.0)) > 1.0, "a site knows how tall it will be")
