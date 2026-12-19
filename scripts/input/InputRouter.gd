@@ -15,6 +15,12 @@ func setup(camera: CameraController, placement: PlacementManager) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		var motion: InputEventMouseMotion = event as InputEventMouseMotion
+		camera_controller.turn_camera(-motion.relative.x * 0.006)
+		camera_controller.tilt_camera(-motion.relative.y * 0.2)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
 		if not mouse_event.pressed:

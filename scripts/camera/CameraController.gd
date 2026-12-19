@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 		return
 	var world_direction: Vector2 = CameraCoordinates.screen_direction_to_world_direction(
 		screen_direction.normalized(), orientation
-	)
+	).rotated(rotation - CameraCoordinates.orientation_to_radians(orientation))
 	var speed: float = edge_scroll_speed if using_edge_scroll else pan_speed
 	position = _clamp_position(position + world_direction * speed * delta / maxf(0.1, zoom.x))
 
@@ -115,8 +115,26 @@ func set_orientation(new_orientation: int, emit_event: bool = true) -> void:
 		EventBus.camera_orientation_changed.emit(orientation, rotation)
 
 
+## Q/E: snap to the next quarter turn from wherever the free rotation is now.
 func rotate_camera(direction: int) -> void:
-	set_orientation(orientation + signi(direction))
+	var quarter: float = PI * 0.5
+	var current: int = roundi(rotation / quarter)
+	var d: int = signi(direction)
+	if absf(rotation - float(current) * quarter) > 0.01:
+		# Between quarters: go to the next one in that direction.
+		current = (floori(rotation / quarter) + 1) if d > 0 else ceili(rotation / quarter) - 1
+		set_orientation(current)
+	else:
+		set_orientation(current + d)
+
+
+## Free rotation (middle-mouse drag): any angle, the quarter orientation follows the nearest.
+func turn_camera(radians: float) -> void:
+	rotation = fposmod(rotation + radians, TAU)
+	orientation = CameraCoordinates.normalize_orientation(roundi(rotation / (PI * 0.5)))
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
+	EventBus.camera_orientation_changed.emit(orientation, rotation)
 
 
 func apply_zoom(direction: int, screen_position: Vector2) -> void:
@@ -183,6 +201,7 @@ func serialize() -> Dictionary:
 	return {
 		"position": [position.x, position.y],
 		"orientation": orientation,
+		"rotation": rotation,
 		"zoom": zoom.x,
 	}
 
@@ -200,4 +219,6 @@ func restore(state: Dictionary) -> bool:
 	zoom = Vector2(new_zoom, new_zoom)
 	position = _clamp_position(Vector2(float(items[0]), float(items[1])))
 	set_orientation(int(state.get("orientation", 0)), true)
+	if state.has("rotation"):
+		rotation = fposmod(float(state["rotation"]), TAU)
 	return true

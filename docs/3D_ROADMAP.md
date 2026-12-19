@@ -65,3 +65,4 @@ running the test suite, not from visual review on a real GPU.
 ### 10. Migration
 - Preserve gameplay and saves; delete 2D renderers only after 3D coverage is checked.
 - Phase 3 (partly): day/night cycle with a moon, dusk/dawn colours, and lit lamps and torches on the keep, towers, gates, houses, tavern, chapel, market, barracks and more (the forge glows while it works). Lamp lights are pooled and follow the camera; the count depends on the graphics level (0/6/12/20). Watermills beside water get a turning wheel instead of sails. Building sites show stacked materials as work advances. Checked in night and dusk screenshots on software GL; no frame-time measurements yet.
+- Camera: free rotation. Hold the middle mouse button and drag to turn to any angle (vertical drag tilts); Q/E still snap to the next quarter turn; WASD panning follows the shown angle; the angle is saved. Covered by unit tests; not tried with a real mouse in this environment.

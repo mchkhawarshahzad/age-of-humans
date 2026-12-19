@@ -854,7 +854,7 @@ func _build_ui() -> void:
 	_bind_localized(
 		hint,
 		"hud.hint.controls",
-		"WASD / edge pan · Q/E rotate · wheel zoom · Space centre · R rotate building"
+		"WASD / edge pan · Q/E quarter turn · middle-drag free turn and tilt · wheel zoom · Space centre · R rotate building"
 	)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(220, 0)
