@@ -756,6 +756,23 @@
     "hud.resources.mode.3": "Per villager",
     "hud.resources.priority.3": "High",
     "hud.resources.mode.4": "Automatic",
-    "hud.resources.priority.4": "Highest"
+    "hud.resources.priority.4": "Highest",
+    "hud.areas.title": "Work areas",
+    "hud.areas.hint": "Mark an area, and idle villagers go there to gather whatever the resource limits still want. Camps, quarries and lodges nearby make the work faster.",
+    "hud.areas.count": "{n} areas marked",
+    "hud.areas.on": "On",
+    "hud.areas.workers": "Workers",
+    "hud.areas.radius": "Radius",
+    "hud.areas.priority": "Priority",
+    "hud.areas.move": "Move",
+    "hud.areas.delete": "Delete",
+    "hud.side.areas": "Work areas",
+    "hud.areas.kind.forest": "Forest",
+    "hud.areas.kind.stone": "Stone",
+    "hud.areas.kind.iron": "Iron",
+    "hud.areas.kind.gold": "Gold",
+    "hud.areas.kind.hunting": "Hunting",
+    "hud.areas.kind.fishing": "Fishing",
+    "hud.areas.kind.berries": "Berries"
   }
 }

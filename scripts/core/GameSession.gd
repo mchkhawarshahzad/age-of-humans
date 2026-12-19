@@ -21,8 +21,11 @@ var placement_manager: PlacementManager = null
 var woodcutting_system: WoodcuttingSystem = null
 var hauling_system: HaulingSystem = null
 var workplace_system: WorkplaceSystem = null
+var work_area_system: WorkAreaSystem = null
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
+var area_kind: String = ""  ## kind placed by the next area-tool click
+var area_move_id: int = -1
 var growth_system: GrowthSystem = null
 var raid_system: RaidSystem = null
 var random_events: RandomEventSystem = null
@@ -292,6 +295,21 @@ func _build_systems() -> void:
 		calendar_manager
 	)
 
+	work_area_system = WorkAreaSystem.new()
+	work_area_system.name = "WorkAreaSystem"
+	add_child(work_area_system)
+	work_area_system.setup(world_manager, population_manager, workplace_system)
+	EventBus.command_area_click.connect(_on_area_click)
+	EventBus.command_area_place.connect(func(kind: Variant) -> void:
+		area_kind = String(kind)
+		area_move_id = -1
+		selection_controller.set_tool(GameEnums.Tool.AREA)
+		EventBus.notify("Click the map to mark a %s area (right-click cancels)." % String(WorkAreaSystem.KINDS[area_kind]["name"]).to_lower(), GameEnums.NotificationKind.INFO))
+	EventBus.command_area_move.connect(func(area_id: Variant) -> void:
+		area_move_id = int(area_id)
+		area_kind = ""
+		selection_controller.set_tool(GameEnums.Tool.AREA)
+		EventBus.notify("Click the map to move the area.", GameEnums.NotificationKind.INFO))
 	workplace_system.hauling = hauling_system
 	hauling_system.workplace_system = workplace_system
 	construction_manager.workplace_system = workplace_system
@@ -638,6 +656,8 @@ func _connect_signals() -> void:
 	ship_system.projectiles = projectile_system
 	selection_controller.ship_system = ship_system
 	view3d.selection_controller = selection_controller
+	view3d.work_area_system = work_area_system
+	hud.work_area_system = work_area_system
 	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
 		var picked: Vector2i = ship_system.selected
@@ -745,6 +765,7 @@ func start_new_game(seed_value: int) -> bool:
 		return false
 	_report_progress(0.82, "Preparing the economy…")
 	workplace_system.reset_state()
+	work_area_system.reset()
 	growth_system.reset()
 	family_system.reset()
 	ship_system.reset()
@@ -790,6 +811,7 @@ func _on_simulation_tick(step: float) -> void:
 	world_manager.wildlife.on_simulation_tick(step)
 	hauling_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
+	work_area_system.on_simulation_tick(step)
 	military_system.on_simulation_tick(step)
 	garrison_system.on_simulation_tick(step)
 	post_system.on_simulation_tick(step)
@@ -871,6 +893,17 @@ func _on_cancel() -> void:
 	hud.set_active_building("")
 	selection_controller.set_tool(GameEnums.Tool.SELECT)
 	population_manager.cancel_tasks(selection_controller.get_selected_villager_ids())
+
+
+## Area tool: a click places a new area of the chosen kind, or moves the area being repositioned.
+func _on_area_click(world_position: Vector2) -> void:
+	if area_move_id >= 0:
+		work_area_system.move_area(area_move_id, world_position)
+		area_move_id = -1
+	elif area_kind != "":
+		work_area_system.add_area(area_kind, world_position)
+	selection_controller.set_tool(GameEnums.Tool.SELECT)
+	hud.refresh_work_areas()
 
 
 func _on_set_stance(stance: int) -> void:
@@ -1873,6 +1906,7 @@ func serialize() -> Dictionary:
 		"buildings": building_manager.serialize(),
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
+		"work_areas": work_area_system.serialize(),
 		"military": military_system.serialize(),
 		"garrison": garrison_system.serialize(),
 		"posts": post_system.serialize(),
@@ -1938,6 +1972,11 @@ func restore_state(state: Dictionary) -> bool:
 		workplace_system.restore(workplace_state)
 	else:
 		workplace_system.reset_state()
+	var area_state: Variant = state.get("work_areas", {})
+	if typeof(area_state) == TYPE_DICTIONARY:
+		work_area_system.restore(area_state)
+	else:
+		work_area_system.reset()
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)

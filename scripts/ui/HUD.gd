@@ -48,6 +48,8 @@ var trade_list: VBoxContainer = null
 var trade_source: TradeSystem = null
 var research_panel: PanelContainer = null
 var resource_panel: ResourcePanel = null
+var area_panel: WorkAreaPanel = null
+var work_area_system: WorkAreaSystem = null
 var tech_button: Button = null
 var research_source: ResearchSystem = null
 var sfx_source: SfxPlayer = null
@@ -451,7 +453,7 @@ func _build_ui() -> void:
 		bell_style.set_corner_radius_all(14)
 		bell_button.add_theme_stylebox_override(state, bell_style)
 	side_column.add_child(bell_button)
-	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["resources", "cat_industry", "Resource limits"], ["mood", "heart", "Mood of your people"]]:
+	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["resources", "cat_industry", "Resource limits"], ["areas", "cat_farms", "Work areas"], ["mood", "heart", "Mood of your people"]]:
 		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 28)
 		side_button.name = "Side_" + String(entry[0])
 		for state: String in ["normal", "hover", "pressed"]:
@@ -467,6 +469,7 @@ func _build_ui() -> void:
 	side_buttons["research"].pressed.connect(func() -> void: EventBus.command_toggle_research.emit())
 	side_buttons["trade"].pressed.connect(func() -> void: EventBus.command_toggle_trade.emit())
 	side_buttons["resources"].pressed.connect(Callable(self, "_toggle_resources"))
+	side_buttons["areas"].pressed.connect(Callable(self, "_toggle_areas"))
 	side_buttons["mood"].toggled.connect(func(on: bool) -> void:
 		popularity_button.button_pressed = on)
 
@@ -1823,6 +1826,25 @@ func _toggle_resources() -> void:
 				resource_panel.refresh())
 	resource_panel.visible = not resource_panel.visible
 	resource_panel.refresh()
+
+
+func _toggle_areas() -> void:
+	if work_area_system == null:
+		return
+	if area_panel == null:
+		area_panel = WorkAreaPanel.new()
+		area_panel.setup(work_area_system, localization)
+		area_panel.close_requested.connect(Callable(self, "_toggle_areas"))
+		root.add_child(area_panel)
+		area_panel.visible = false
+	area_panel.visible = not area_panel.visible
+	work_area_system.show_overlay = area_panel.visible
+	area_panel.refresh()
+
+
+func refresh_work_areas() -> void:
+	if area_panel != null:
+		area_panel.refresh()
 
 
 func _refresh_research() -> void:

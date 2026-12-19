@@ -19,6 +19,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	await _test_soldier_orders(a, session)
 	_test_universal_rally(a, session)
 	_test_resource_limits(a, session)
+	await _test_work_areas(a, session)
 	session.start_new_game(1)
 
 
@@ -509,5 +510,58 @@ func _test_resource_limits(a: TestAssertions, session: GameSession) -> void:
 	var panel := ResourcePanel.new()
 	panel.setup(limits, stock, workplaces, null)
 	a.check(panel.rows.has("wood"), "the panel has a wood row")
+	panel.queue_free()
+	session.start_new_game(1)
+
+
+func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
+	a.section("Work areas")
+	session.start_new_game(1)
+	var areas: WorkAreaSystem = session.work_area_system
+	var world: WorldManager = session.world_manager
+	var tree_cell := Vector2i(-1, -1)
+	var origin: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(4, 40):
+		for y: int in range(origin.y - radius, origin.y + radius + 1):
+			for x: int in range(origin.x - radius, origin.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if tree_cell.x < 0 and session.grid.is_inside(cell) and world.get_tree_remaining(cell) > 0 and not world.get_tree_node(cell).sapling:
+					tree_cell = cell
+	a.check(tree_cell.x >= 0, "there is a tree to mark")
+	if tree_cell.x < 0:
+		return
+	var id: int = areas.add_area("forest", session.grid.cell_to_world(tree_cell), 4.0)
+	a.check(id > 0 and areas.areas.size() == 1, "a forest area is marked")
+	a.check(areas.nearest_tree(areas.get_area(id), session.grid.cell_to_world(tree_cell)).x >= 0, "the area finds a tree to fell")
+	var idle_before: int = session.population_manager.get_idle_ids().size()
+	areas.set_max_workers(id, 2)
+	var sent: int = areas.dispatch()
+	a.check(sent == mini(2, idle_before) and sent > 0, "idle villagers are sent, up to the worker limit (%d)" % sent)
+	a.equal(areas.workers_in(areas.get_area(id)).size(), sent, "they count as the area's workers")
+	areas.dispatch()
+	a.check(areas.workers_in(areas.get_area(id)).size() <= 2, "the limit is never exceeded")
+	# A disabled area, or one whose resource is at its limit, sends nobody.
+	session.start_new_game(1)
+	areas = session.work_area_system
+	id = areas.add_area("forest", session.grid.cell_to_world(tree_cell), 4.0)
+	areas.set_enabled(id, false)
+	a.equal(areas.dispatch(), 0, "a disabled area sends nobody")
+	areas.set_enabled(id, true)
+	session.workplace_system.limits.set_mode("wood", ResourceLimits.DISABLED)
+	a.equal(areas.dispatch(), 0, "an area whose resource is disabled sends nobody")
+	session.workplace_system.limits.reset()
+	areas.resize_area(id, 99.0)
+	a.approx(float(areas.get_area(id)["radius"]), WorkAreaSystem.MAX_RADIUS_CELLS, 0.01, "radius is clamped")
+	areas.move_area(id, Vector2(500, 500))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(areas.serialize()))
+	areas.reset()
+	areas.restore(saved)
+	a.check(areas.areas.size() == 1 and (areas.areas[0]["center"] as Vector2).is_equal_approx(Vector2(500, 500)), "areas survive a save")
+	var data: Dictionary = session.serialize()
+	a.check(data.has("work_areas"), "areas are part of the game save")
+	a.check(areas.remove_area(id) and areas.areas.is_empty(), "an area can be deleted")
+	var panel := WorkAreaPanel.new()
+	panel.setup(areas, null)
+	a.check(panel.find_child("Mark_forest", true, false) != null, "the panel can mark a forest")
 	panel.queue_free()
 	session.start_new_game(1)

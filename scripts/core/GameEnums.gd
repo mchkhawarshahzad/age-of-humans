@@ -22,6 +22,7 @@ enum Tool {
 	DEMOLISH = 4,
 	PATROL = 5,
 	ATTACK_MOVE = 6,
+	AREA = 7,
 }
 
 enum Activity {

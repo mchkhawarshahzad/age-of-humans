@@ -96,6 +96,9 @@ signal command_rotate_building
 signal command_rotate_camera(direction)
 signal command_cancel
 signal command_stop
+signal command_area_click(world_position)
+signal command_area_place(kind)
+signal command_area_move(area_id)
 signal command_set_stance(stance)
 signal command_set_formation(kind)
 signal command_patrol(ids, points)

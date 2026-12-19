@@ -1268,6 +1268,7 @@ func _process(delta: float) -> void:
 	_update_people_lod(delta)
 	_update_markers(delta)
 	_update_route_overlay()
+	_update_area_rings()
 	_update_shoppers(delta)
 	_sync_people(delta)
 	_sync_enemies(delta)
@@ -1553,6 +1554,53 @@ func _update_route_overlay() -> void:
 	for index: int in range(places.size()):
 		var spot: Vector2 = aim + places[index]
 		multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(spot.x * S, ground_y(spot.x * S, spot.y * S) + 0.12, spot.y * S)))
+
+
+## Circles of the marked work areas, shown while the window is open or the area tool is active.
+var work_area_system: WorkAreaSystem = null
+var _area_mesh: ImmediateMesh = null
+var _area_node: MeshInstance3D = null
+const AREA_SEGMENTS: int = 48
+
+
+func _update_area_rings() -> void:
+	if work_area_system == null:
+		return
+	var show: bool = not work_area_system.areas.is_empty() and (work_area_system.show_overlay or (selection_controller != null and selection_controller.tool == GameEnums.Tool.AREA))
+	if _area_node == null:
+		if not show:
+			return
+		_area_mesh = ImmediateMesh.new()
+		_area_node = MeshInstance3D.new()
+		_area_node.mesh = _area_mesh
+		_area_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.vertex_color_use_as_albedo = true
+		material.no_depth_test = true
+		_area_node.material_override = material
+		add_child(_area_node)
+	_area_mesh.clear_surfaces()
+	_area_node.visible = show
+	if not show:
+		return
+	_area_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for area: Dictionary in work_area_system.areas:
+		var colour: Color = Color(String(WorkAreaSystem.KINDS[area["kind"]]["colour"]))
+		if not bool(area["enabled"]):
+			colour = colour.darkened(0.55)
+		var centre: Vector2 = area["center"]
+		var radius: float = work_area_system.radius_world(area)
+		for index: int in range(AREA_SEGMENTS):
+			var first: float = TAU * float(index) / float(AREA_SEGMENTS)
+			var second: float = TAU * float(index + 1) / float(AREA_SEGMENTS)
+			var a: Vector2 = centre + Vector2(cos(first), sin(first)) * radius
+			var b: Vector2 = centre + Vector2(cos(second), sin(second)) * radius
+			_area_mesh.surface_set_color(colour)
+			_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.25, a.y * S))
+			_area_mesh.surface_set_color(colour)
+			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
+	_area_mesh.surface_end()
 
 
 func _route_segment(from: Vector2, to: Vector2, colour: Color) -> void:

@@ -756,6 +756,23 @@
     "hud.resources.mode.3": "Por habitante",
     "hud.resources.priority.3": "Alta",
     "hud.resources.mode.4": "Automático",
-    "hud.resources.priority.4": "Máxima"
+    "hud.resources.priority.4": "Máxima",
+    "hud.areas.title": "Zonas de trabajo",
+    "hud.areas.hint": "Marca una zona y los aldeanos ociosos irán a recoger lo que los límites de recursos aún pidan. Campamentos, canteras y cabañas cercanas aceleran el trabajo.",
+    "hud.areas.count": "{n} zonas marcadas",
+    "hud.areas.on": "Activa",
+    "hud.areas.workers": "Obreros",
+    "hud.areas.radius": "Radio",
+    "hud.areas.priority": "Prioridad",
+    "hud.areas.move": "Mover",
+    "hud.areas.delete": "Borrar",
+    "hud.side.areas": "Zonas de trabajo",
+    "hud.areas.kind.forest": "Bosque",
+    "hud.areas.kind.stone": "Piedra",
+    "hud.areas.kind.iron": "Hierro",
+    "hud.areas.kind.gold": "Oro",
+    "hud.areas.kind.hunting": "Caza",
+    "hud.areas.kind.fishing": "Pesca",
+    "hud.areas.kind.berries": "Bayas"
   }
 }
