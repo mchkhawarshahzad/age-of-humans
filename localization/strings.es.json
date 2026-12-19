@@ -672,6 +672,20 @@
     "tutorial.next": "Siguiente",
     "tutorial.skip": "Omitir",
     "tutorial.done": "Empezar a jugar",
-    "hud.help.tutorial": "Repetir la guía"
+    "hud.help.tutorial": "Repetir la guía",
+    "tutorial.0.title": "Bienvenido, señor",
+    "tutorial.0.body": "Gobiernas un pequeño asentamiento medieval. Hazlo crecer, aliméntalo y protégelo de los asaltantes.\n\nEl castillo del centro es tu sede. Los aldeanos tienen nombre, familia y oficio: haz clic en uno para verlo, arrastra una caja para elegir varios y clic derecho para dar órdenes.",
+    "tutorial.1.title": "Primero, madera",
+    "tutorial.1.body": "Abre el panel de construcción (abajo a la izquierda), elige Industria y coloca un campamento de leñador junto a unos árboles. Los aldeanos ociosos toman el trabajo solos.\n\nLos troncos se llevan a un almacén o al castillo. Construye un almacén cuando se llenen las reservas.",
+    "tutorial.2.title": "Casas y comida",
+    "tutorial.2.body": "Las casas permiten crecer a tu gente. Construye granjas, un molino y una panadería, o huertos, cabañas de pesca y refugios de caza, para alimentar a todos.\n\nLa popularidad baja si hay hambre o impuestos altos; el asentamiento solo crece si la gente está contenta.",
+    "tutorial.3.title": "Defensa",
+    "tutorial.3.body": "Los asaltantes llegan en oleadas y los lobos en invierno. Traza una hilera de murallas, añade una puerta, torres de vigilancia y un cuartel. Selecciona aldeanos y haz clic derecho en el cuartel para entrenar soldados; coloca arqueros en torres y murallas.\n\nLos fosos frenan a los asaltantes; plataformas y puestos de guardia suman fuego de arqueros.",
+    "tutorial.4.title": "Comercio e investigación",
+    "tutorial.4.body": "Un mercado permite cambiar bienes por oro (B). Un Centro Tecnológico abre el árbol de investigación (T), incluida Sociedad, que sube la popularidad y los impuestos.",
+    "tutorial.5.title": "Edades",
+    "tutorial.5.body": "Tu asentamiento empieza en la Edad Tribal. Abre la ventana de tecnología (T) para ver qué pide la siguiente edad: aldeanos, edificios y tecnologías. Cada edad desbloquea nuevos edificios (almacén grande, puesto comercial, armería, establo, casa de mercaderes, taller de asedio...) y tecnologías.",
+    "tutorial.6.title": "Controles",
+    "tutorial.6.body": "WASD o los bordes desplazan la vista, la rueda hace zoom, Q/E giran la cámara (arrastrar con el botón central la gira libremente), AvPág/RePág la inclinan.\n\nEspacio pausa, C cambia la formación, M silencia, H abre la ayuda, T investigación, Esc el menú. El panel de objetivos (arriba a la derecha) guía tus primeros pasos."
   }
 }
