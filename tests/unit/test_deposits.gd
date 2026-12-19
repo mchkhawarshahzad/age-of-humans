@@ -311,6 +311,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var enemies_before: int = session.military_system.get_enemy_count()
 	var army: Array[int] = rival.launch_attack()
 	a.check(army.size() >= 1 and session.military_system.get_enemy_count() == enemies_before + army.size(), "an attack spawns an army")
+	# A beaten army falls back instead of dying at the walls.
+	rival.army_start = 8
+	rival.army_ids = army.duplicate()
+	while rival.army_ids.size() > 2:
+		session.military_system.kill_enemy(rival.army_ids.pop_back())
+	rival.army_start = maxi(rival.army_start, 8)
+	rival._review_army()
+	a.check(rival.retreating, "an army down to a third turns back")
+	var retreater: Raider = session.military_system.get_enemy(rival.army_ids[0])
+	a.check(retreater != null and retreater.scout_goal.distance_to(rival.fort_position) < 1.0, "and heads for the fortress")
+	var soldiers_before: int = rival.base.soldiers
+	retreater.position = rival.fort_position
+	rival._review_army()
+	a.check(rival.base.soldiers == soldiers_before + 1 and session.military_system.get_enemy(rival.army_ids[0] if not rival.army_ids.is_empty() else -1) != retreater, "survivors that reach home rejoin the barracks")
 	var rival_state: Dictionary = session.serialize()
 	a.check(bool(rival_state["events"]["rival"]["active"]), "rival state is saved")
 	session.military_system.damage_enemy(rival.fort_id, 100000.0)

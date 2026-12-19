@@ -605,6 +605,18 @@ func _credit_kill(soldier_id: int) -> void:
 		EventBus.notify("%s is promoted to %s!" % [who, "elite" if after == 2 else "veteran"], GameEnums.NotificationKind.SUCCESS)
 
 
+## Removes an enemy without a death (it walked home): no corpse, no kill event.
+func dismiss_enemy(enemy_id: int) -> void:
+	var raider: Raider = get_enemy(enemy_id)
+	if raider == null:
+		return
+	enemies.erase(enemy_id)
+	_enemy_cooldowns.erase(enemy_id)
+	_detours.erase(enemy_id)
+	if is_instance_valid(raider):
+		raider.queue_free()
+
+
 func kill_enemy(enemy_id: int) -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	if raider == null:

@@ -38,6 +38,12 @@ var intel: FogOfWar = FogOfWar.new()
 var knows_keep: bool = false
 var scouted_picks: int = 0
 var field_ids: Array[int] = []
+## The latest attack army, so the lord can pull it back when it is losing.
+var army_ids: Array[int] = []
+var army_start: int = 0
+var retreating: bool = false
+const RETREAT_FRACTION: float = 0.34
+const RETREAT_MIN_ARMY: int = 4
 ## Scouts sent out to explore (a subset of field_ids).
 var scout_ids: Array[int] = []
 ## Days a lord waits for scouts before sending its army out to search anyway.
@@ -106,6 +112,9 @@ func reset() -> void:
 	attacks_launched = 0
 	knows_keep = false
 	field_ids.clear()
+	army_ids.clear()
+	army_start = 0
+	retreating = false
 	scout_ids.clear()
 	intel.render = false
 	intel.reset()
@@ -194,6 +203,7 @@ func _explore() -> void:
 			alive.append(id)
 			sources.append([unit.position, SIGHT_UNIT])
 	field_ids = alive
+	_review_army()
 	intel.update(sources)
 	check_keep_known()
 	_steer_scouts()
@@ -352,6 +362,9 @@ func launch_attack() -> Array[int]:
 	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, toward_keep.angle(), archers)
 	_toughen(spawned)
 	field_ids.append_array(spawned)
+	army_ids = spawned.duplicate()
+	army_start = spawned.size()
+	retreating = false
 	var siege: Array[int] = _launch_siege(toward_keep.angle())
 	attacks_launched += 1
 	_spend_soldiers(count)
@@ -360,6 +373,37 @@ func launch_attack() -> Array[int]:
 		EventBus.notify("%s siege weapons roll out with the army!" % ("Rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.ERROR)
 	EventBus.notify(("The rival lord sends an army of %d against you!" if lone else lord_name() + " sends an army of %d against you!") % spawned.size(), GameEnums.NotificationKind.ERROR)
 	return spawned
+
+
+## A sensible lord does not feed a beaten army to your walls: when fewer than a third of
+## the attackers are left, the survivors fall back to the fortress and rejoin the barracks.
+func _review_army() -> void:
+	if army_ids.is_empty():
+		return
+	var alive: Array[int] = []
+	for id: int in army_ids:
+		if military_system.get_enemy(id) != null:
+			alive.append(id)
+	army_ids = alive
+	if alive.is_empty():
+		retreating = false
+		return
+	if not retreating:
+		if army_start >= RETREAT_MIN_ARMY and float(alive.size()) <= float(army_start) * RETREAT_FRACTION:
+			retreating = true
+			for id: int in alive:
+				military_system.get_enemy(id).scout_goal = fort_position
+			EventBus.notify("%s's battered army falls back!" % ("The rival" if lone else lord_name()), GameEnums.NotificationKind.SUCCESS)
+		return
+	for id: int in alive:
+		var unit: Raider = military_system.get_enemy(id)
+		if unit.position.distance_to(fort_position) < 70.0:
+			military_system.dismiss_enemy(id)
+			base.soldiers += 1
+			strength += 1.0
+			army_ids.erase(id)
+	if army_ids.is_empty():
+		retreating = false
 
 
 ## Ids of this lord's finished farms and woodcutters standing outside its palisade.
@@ -436,6 +480,7 @@ func serialize() -> Dictionary:
 		"strength": strength, "days": days, "next_attack_day": next_attack_day,
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
 		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep, "scouts": scout_ids.duplicate(), "field": field_ids.duplicate(),
+		"army": army_ids.duplicate(), "army_start": army_start, "retreating": retreating,
 	}
 
 
@@ -458,6 +503,12 @@ func restore(state: Dictionary) -> void:
 		if typeof(saved_ids) == TYPE_ARRAY:
 			for saved_id: Variant in saved_ids:
 				(scout_ids if key == "scouts" else field_ids).append(int(saved_id))
+	var saved_army: Variant = state.get("army", [])
+	if typeof(saved_army) == TYPE_ARRAY:
+		for saved_id: Variant in saved_army:
+			army_ids.append(int(saved_id))
+	army_start = int(state.get("army_start", army_ids.size()))
+	retreating = bool(state.get("retreating", false))
 	var saved_intel: Variant = state.get("intel", null)
 	if typeof(saved_intel) == TYPE_DICTIONARY and military_system != null and military_system.grid != null:
 		intel.setup(military_system.grid.size, military_system.grid.cell_size)
