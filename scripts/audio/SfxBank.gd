@@ -250,6 +250,16 @@ static func _synth(name: String) -> PackedFloat32Array:
 			s = _buffer(0.2)
 			_noise(s, 0.0, 0.015, 0.6, 0.9, 231)
 			_tone(s, 0.0, 0.15, 900.0, 700.0, 0.25)
+		"crackle":
+			s = _buffer(1.2)
+			for i: int in range(9):
+				_noise(s, 0.05 + float(i) * 0.12 + float(i * i % 5) * 0.01, 0.012, 0.35, 0.8, 241 + i)
+			_noise(s, 0.0, 1.1, 0.05, 0.1, 250)
+		"clink":
+			s = _buffer(0.5)
+			_noise(s, 0.0, 0.01, 0.5, 0.9, 251)
+			_tone(s, 0.0, 0.4, 1560.0, 1540.0, 0.22)
+			_tone(s, 0.0, 0.3, 3100.0, 3050.0, 0.1)
 		"coin":
 			s = _buffer(0.3)
 			_tone(s, 0.0, 0.1, 988.0, 988.0, 0.35)

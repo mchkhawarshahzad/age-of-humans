@@ -82,11 +82,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		var before_bursts: int = view._effects.burst_count
 		view._effects.burst(kind, Vector3.ZERO)
 		a.check(view._effects.burst_count == before_bursts + 1 and view._effects.last_kind == kind, "effect '%s' fires" % kind)
-	for sound: String in ["splash", "treefall", "chime", "creak", "hammer"]:
+	for sound: String in ["splash", "treefall", "chime", "creak", "hammer", "crackle", "clink"]:
 		a.check(SfxBank.get_stream(sound).get_length() > 0.1, "sound '%s' is synthesised" % sound)
 	var before_sparkles: int = view._effects.burst_count
 	view.on_research_completed("x")
 	a.check(view._effects.burst_count > before_sparkles, "finishing research bursts into sparkles")
+	var shops: Dictionary = view.workshops_nearby()
+	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
 	view._felled_ready = true
 	view._start_fall(Vector2i(session.grid.size.x / 2, session.grid.size.y / 2))
 	a.equal(view._falling.size(), 1, "a felled tree starts its fall animation")

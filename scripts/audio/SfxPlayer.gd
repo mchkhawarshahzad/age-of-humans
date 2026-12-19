@@ -6,7 +6,7 @@ extends Node
 ## Press M to mute.
 
 const POOL_SIZE: int = 10
-const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2}
+const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3}
 
 var muted: bool = false
 var volume_db: float = -9.0
@@ -67,6 +67,9 @@ var _next_bird: float = 8.0
 ## Optional Callable returning how much water is near the camera (0..1).
 var water_probe: Callable = Callable()
 var _next_wave: float = 5.0
+## Optional Callable returning how many working forges / mills are near the camera: {"forge": n, "mill": n}.
+var workshop_probe: Callable = Callable()
+var _next_shop: float = 3.0
 var _next_wind: float = 12.0
 
 
@@ -84,6 +87,14 @@ func _process(delta: float) -> void:
 			nearby = float(water_probe.call())
 		if nearby > 0.0:
 			play("wave", -26.0 + 12.0 * nearby)
+	if _clock >= _next_shop:
+		_next_shop = _clock + randf_range(1.2, 2.6)
+		if workshop_probe.is_valid():
+			var shops: Dictionary = workshop_probe.call()
+			if int(shops.get("forge", 0)) > 0:
+				play("clink" if randf() < 0.6 else "crackle", -12.0)
+			if int(shops.get("mill", 0)) > 0 and randf() < 0.5:
+				play("creak", -16.0)
 	if _clock >= _next_wind:
 		_next_wind = _clock + randf_range(14.0, 30.0)
 		play("wind", -16.0)

@@ -352,6 +352,20 @@ func _fit_shadows(camera_distance: float) -> void:
 
 ## Where a screen point lands on flat ground, in 2D world coordinates.
 ## 0..1 share of water within ~14 cells of the camera centre (for ambience).
+## Working forges and mills within earshot of the camera (for the ambient sound).
+func workshops_nearby() -> Dictionary:
+	var result: Dictionary = {"forge": 0, "mill": 0}
+	if workplace_system == null or building_manager == null:
+		return result
+	for instance: BuildingInstance in building_manager.get_all():
+		var kind: String = "forge" if instance.definition_id == "smithy" else ("mill" if instance.definition_id == "mill" else "")
+		if kind.is_empty() or not instance.is_complete() or not workplace_system.is_working(instance.id):
+			continue
+		if grid.cell_to_world(instance.origin).distance_to(_view_center) < 360.0 / maxf(0.4, _shown_zoom):
+			result[kind] = int(result[kind]) + 1
+	return result
+
+
 func water_nearby() -> float:
 	if grid == null or _terrain.is_empty():
 		return 0.0
@@ -2123,11 +2137,17 @@ func _work_effects(rig: Dictionary, root: Node3D, tool_name: String, player: Ani
 	var spot: Vector3 = root.position + Vector3(sin(yaw), 0.0, cos(yaw)) * 1.0 + Vector3(0.0, 0.7, 0.0)
 	match tool_name:
 		"axe":
+			if sfx != null:
+				sfx.play("chop", sfx.distance_db(Vector2(spot.x, spot.z) / S) - 8.0)
 			_effects.burst("chips", spot, 1.0)
 		"pick":
+			if sfx != null:
+				sfx.play("clink", sfx.distance_db(Vector2(spot.x, spot.z) / S) - 8.0)
 			_effects.burst("stone", spot, 1.0)
 			_effects.burst("spark", spot, 0.7)
 		"hammer":
+			if sfx != null:
+				sfx.play("hammer", sfx.distance_db(Vector2(spot.x, spot.z) / S) - 6.0)
 			_effects.burst("spark", spot, 0.6)
 			_effects.burst("dust", spot - Vector3(0, 0.5, 0), 0.4)
 
