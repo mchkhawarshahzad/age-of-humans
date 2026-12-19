@@ -1686,24 +1686,33 @@ static func build_siege(kind: String) -> Dictionary:
 	var st: SurfaceTool = LowPoly.begin()
 	var wood := Color("#7a5a38")
 	var dark := Color("#4a3622")
+	var moving: MeshInstance3D = null
 	if kind == "ram":
 		LowPoly.box(st, Vector3(0, 0.55, 0), Vector3(0.9, 0.1, 2.2), dark)
 		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(1.0, 0.08, 2.3), wood)
 		for side: float in [-0.5, 0.5]:
 			LowPoly.box(st, Vector3(side, 0.95, 0.4), Vector3(0.08, 0.8, 0.08), dark)
 			LowPoly.box(st, Vector3(side, 0.95, -0.4), Vector3(0.08, 0.8, 0.08), dark)
-		LowPoly.box(st, Vector3(0, 0.8, 0.2), Vector3(0.25, 0.25, 2.6), Color("#6a4a2e"))
-		LowPoly.box(st, Vector3(0, 0.8, 1.55), Vector3(0.3, 0.3, 0.3), Color("#9a9ea4"))
+		var beam_st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(beam_st, Vector3(0, 0.0, 0.2), Vector3(0.25, 0.25, 2.6), Color("#6a4a2e"))
+		LowPoly.box(beam_st, Vector3(0, 0.0, 1.55), Vector3(0.3, 0.3, 0.3), Color("#9a9ea4"))
+		moving = mesh_instance(LowPoly.finish(beam_st))
+		moving.position = Vector3(0, 0.8, 0)
 	else:
 		LowPoly.box(st, Vector3(0, 0.5, 0), Vector3(1.0, 0.18, 1.7), wood)
 		LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.16, 1.2, 0.16), dark)
-		LowPoly.box(st, Vector3(0, 1.8, 0.45), Vector3(0.14, 0.14, 1.7), dark)
-		LowPoly.box(st, Vector3(0, 2.0, 1.25), Vector3(0.4, 0.3, 0.4), Color("#6b6b6b"))
+		var arm_st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(arm_st, Vector3(0, 0.0, 0.45), Vector3(0.14, 0.14, 1.7), dark)
+		LowPoly.box(arm_st, Vector3(0, 0.2, 1.25), Vector3(0.4, 0.3, 0.4), Color("#6b6b6b"))
+		moving = mesh_instance(LowPoly.finish(arm_st))
+		moving.position = Vector3(0, 1.8, 0)
 	for wheel_x: float in [-0.6, 0.6]:
 		for wheel_z: float in [-0.6, 0.6]:
 			LowPoly.box(st, Vector3(wheel_x, 0.3, wheel_z), Vector3(0.1, 0.6, 0.6), dark)
 	root.add_child(mesh_instance(LowPoly.finish(st)))
-	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "siege": true}
+	if moving != null:
+		root.add_child(moving)
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "siege": true, "moving": moving}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)
 	rig.merge(_health_bar(root, 3.2), true)

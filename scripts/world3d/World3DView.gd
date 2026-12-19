@@ -1918,6 +1918,7 @@ func _sync_enemies(delta: float) -> void:
 			rig["last"] = raider.global_position
 			siege_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
 			siege_root.rotation.y = float(rig["yaw"])
+			_animate_siege(rig, raider.kind, "%s:%d" % [raider.kind, int(id)], siege_move.length() > 0.05, delta)
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.kind.begins_with("r_"):
@@ -2232,6 +2233,32 @@ func _on_attack(kind: String, attacker_id: int, target_position: Vector2) -> voi
 	_attacks["%s:%d" % [kind, attacker_id]] = {"target": target_position, "left": ATTACK_SECONDS}
 	if _effects != null and visible:
 		_effects.burst("hit", Vector3(target_position.x * S, 0.9, target_position.y * S), 1.0)
+
+
+## Ram beam thrusts forward on each blow; catapult arm snaps up and falls back; wheels rumble when rolling.
+func _animate_siege(rig: Dictionary, kind: String, key: String, moving_now: bool, delta: float) -> void:
+	var part: Node3D = rig.get("moving", null) as Node3D
+	if part == null:
+		return
+	var attack: Dictionary = _attacks.get(key, {})
+	var swing: float = 0.0
+	if not attack.is_empty():
+		swing = sin(clampf(1.0 - float(attack["left"]) / ATTACK_SECONDS, 0.0, 1.0) * PI)
+		if swing > 0.9 and not bool(rig.get("struck", false)) and _effects != null:
+			rig["struck"] = true
+			var root: Node3D = rig["root"] as Node3D
+			var ahead: Vector3 = root.position + Vector3(sin(root.rotation.y), 0.0, cos(root.rotation.y)) * 2.2
+			_effects.burst("debris" if kind == "ram" else "dust", ahead + Vector3(0, 0.6, 0), 0.8)
+			if sfx != null:
+				sfx.play("thud", sfx.distance_db(Vector2(ahead.x, ahead.z) / S))
+		elif swing < 0.2:
+			rig["struck"] = false
+	if kind == "ram":
+		part.position.z = swing * 0.9
+	else:
+		part.rotation.x = -swing * 1.1
+	var root_node: Node3D = rig["root"] as Node3D
+	root_node.position.y += sin(_time * 14.0) * 0.03 if moving_now else 0.0
 
 
 const ATTACK_SECONDS: float = 0.5

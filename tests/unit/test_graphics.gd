@@ -87,6 +87,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var before_sparkles: int = view._effects.burst_count
 	view.on_research_completed("x")
 	a.check(view._effects.burst_count > before_sparkles, "finishing research bursts into sparkles")
+	for siege_kind: String in ["ram", "catapult"]:
+		var siege_rig: Dictionary = Models3D.build_siege(siege_kind)
+		a.check(siege_rig["moving"] != null, "%s has a moving part" % siege_kind)
+		view._attacks["e:999"] = {"left": World3DView.ATTACK_SECONDS * 0.5, "target": Vector2.ZERO}
+		view._animate_siege(siege_rig, siege_kind, "e:999", false, 0.016)
+		a.check(absf((siege_rig["moving"] as Node3D).position.z) > 0.01 or absf((siege_rig["moving"] as Node3D).rotation.x) > 0.01, "%s animates on attack" % siege_kind)
+		view._attacks.erase("e:999")
+		(siege_rig["root"] as Node3D).free()
 	var shops: Dictionary = view.workshops_nearby()
 	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
 	view._felled_ready = true
