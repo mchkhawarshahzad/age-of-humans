@@ -10,7 +10,7 @@ signal changed
 
 ## Claim radius in cells by building id; others use DEFAULT_RADIUS, NONE never claim.
 const RADII: Dictionary = {
-	"keep": 20.0, "tower": 10.0, "barracks": 9.0, "chapel": 9.0, "market": 8.0, "tavern": 7.0, "tech_center": 7.0,
+	"keep": 20.0, "tower": 10.0, "barracks": 9.0, "chapel": 9.0, "market": 8.0, "tavern": 7.0, "tech_center": 7.0, "dock": 7.0,
 	"granary": 6.0, "storage": 6.0, "mill": 6.0, "house": 5.0, "farm": 5.0,
 }
 const DEFAULT_RADIUS: float = 4.5

@@ -192,6 +192,22 @@
       "enabled": true
     },
     {
+      "id": "dock_catch",
+      "display_name": "Dock",
+      "building_id": "dock",
+      "profession_id": "sailor",
+      "source_kind": "",
+      "inputs": {},
+      "output_id": "fish",
+      "yield_amount": 6,
+      "cycle_seconds": 9.0,
+      "work_rate": 1.0,
+      "max_workers": 4,
+      "shift_start_hour": 0.0,
+      "shift_end_hour": 24.0,
+      "enabled": true
+    },
+    {
       "id": "cattle_meat",
       "display_name": "Cattle Pasture",
       "building_id": "pasture",

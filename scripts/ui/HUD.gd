@@ -77,6 +77,10 @@ var top_icons: Dictionary = {}
 var subsistence_system: SubsistenceSystem = null
 var garrison_system: GarrisonSystem = null
 var post_system: PostSystem = null
+var ship_system: ShipSystem = null
+var ship_label: Label = null
+var ship_box: HBoxContainer = null
+var ship_buttons: Dictionary = {}
 var post_label: Label = null
 var post_box: HBoxContainer = null
 var post_man_button: Button = null
@@ -1045,6 +1049,25 @@ func _build_ui() -> void:
 	post_label.visible = false
 	post_label.add_theme_font_size_override("font_size", 13)
 	card_column.add_child(post_label)
+	ship_label = Label.new()
+	ship_label.name = "ShipLabel"
+	ship_label.visible = false
+	ship_label.add_theme_font_size_override("font_size", 13)
+	ship_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_column.add_child(ship_label)
+	ship_box = HBoxContainer.new()
+	ship_box.name = "ShipBox"
+	ship_box.add_theme_constant_override("separation", 4)
+	ship_box.visible = false
+	card_column.add_child(ship_box)
+	for kind: String in [ShipSystem.FISHING_BOAT, ShipSystem.TRADE_COG]:
+		var ship_button := Button.new()
+		ship_button.name = "Ship_" + kind
+		ship_button.theme = theme
+		ship_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ship_button.pressed.connect(func() -> void: EventBus.command_build_ship.emit(_selected_building_id, kind))
+		ship_box.add_child(ship_button)
+		ship_buttons[kind] = ship_button
 	post_box = HBoxContainer.new()
 	post_box.name = "PostBox"
 	post_box.add_theme_constant_override("separation", 4)
@@ -2471,6 +2494,10 @@ func set_subsistence_system(system: SubsistenceSystem) -> void:
 	subsistence_system = system
 
 
+func set_ship_system(system: ShipSystem) -> void:
+	ship_system = system
+
+
 func set_post_system(system: PostSystem) -> void:
 	post_system = system
 
@@ -2612,6 +2639,30 @@ func _update_building_card() -> void:
 	garrison_box.visible = shelter_room > 0 and inside_count > 0
 	if garrison_label.visible:
 		garrison_label.text = localization.translate("hud.garrison.count", "Sheltering: {n} / {cap}").replace("{n}", str(inside_count)).replace("{cap}", str(shelter_room))
+	var is_dock: bool = ship_system != null and instance.definition_id == ShipSystem.DOCK and instance.is_complete()
+	ship_label.visible = is_dock
+	ship_box.visible = is_dock
+	if is_dock:
+		var fleet: PackedStringArray = PackedStringArray()
+		for ship: Dictionary in ship_system.ships_at(instance.id):
+			var spec: Dictionary = ShipSystem.TYPES[String(ship["kind"])]
+			fleet.append(String(spec["name"]) + (" (at sea)" if int(ship["away"]) > 0 else ""))
+		var line: String = localization.translate("hud.ship.fleet", "Ships: {n} / {cap}").replace("{n}", str(ship_system.count_at(instance.id))).replace("{cap}", str(ShipSystem.MAX_SHIPS))
+		if not fleet.is_empty():
+			line += " — " + ", ".join(fleet)
+		if ship_system.building.has(instance.id):
+			line += "\n" + localization.translate("hud.ship.building", "Shipwrights: {pct}%").replace("{pct}", str(int(ship_system.progress(instance.id) * 100.0)))
+		ship_label.text = line
+		for kind: Variant in ship_buttons.keys():
+			var spec: Dictionary = ShipSystem.TYPES[String(kind)]
+			var costs: Dictionary = spec["costs"]
+			var cost_parts: PackedStringArray = PackedStringArray()
+			for resource_id: Variant in costs.keys():
+				cost_parts.append("%d %s" % [int(costs[resource_id]), String(resource_id)])
+			var button: Button = ship_buttons[kind] as Button
+			button.text = "%s: %s" % [localization.translate("hud.ship." + String(kind), String(spec["name"])), ", ".join(cost_parts)]
+			button.tooltip_text = String(spec["info"])
+			button.disabled = ship_system.building.has(instance.id) or ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS or not resource_manager.can_afford(costs)
 	var post_room: int = post_system.capacity_of(instance.id) if post_system != null else 0
 	post_label.visible = post_room > 0
 	post_box.visible = post_room > 0

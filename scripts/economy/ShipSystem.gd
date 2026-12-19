@@ -1,0 +1,228 @@
+class_name ShipSystem
+extends RefCounted
+
+## Harbour life. A finished Dock holds up to three ships. Fishing boats raise the
+## dock's catch; a trade cog sails to far markets and brings back gold.
+## Ships take time to build, are saved with the game and vanish with their dock.
+
+signal ship_launched(dock_id: int, kind: String)
+signal cog_returned(dock_id: int, gold: int)
+
+const DOCK: String = "dock"
+const MAX_SHIPS: int = 3
+const FISHING_BOAT: String = "fishing_boat"
+const TRADE_COG: String = "trade_cog"
+const TYPES: Dictionary = {
+	FISHING_BOAT: {"name": "Fishing boat", "costs": {"wood": 40}, "seconds": 20.0, "model": "Boat", "length": 2.4,
+		"info": "Adds 35% to the dock's catch."},
+	TRADE_COG: {"name": "Trade cog", "costs": {"wood": 90, "gold": 30}, "seconds": 40.0, "model": "BoatWSail", "length": 3.4,
+		"info": "Sails to far ports and returns with gold. Needs a Market."},
+}
+const FISHING_BONUS: float = 0.35
+const VOYAGE_DAYS: int = 4
+const VOYAGE_GOLD: int = 45
+const SEA_REACH_CELLS: int = 8
+
+var building_manager: BuildingManager = null
+var resource_manager: ResourceManager = null
+var world_manager: WorldManager = null
+var research: ResearchSystem = null
+
+## dock id -> Array of {"kind": String, "away": int}  (away = days left at sea)
+var ships: Dictionary = {}
+## dock id -> {"kind": String, "left": float}
+var building: Dictionary = {}
+var _routes: Dictionary = {}
+var _serial: int = 0
+
+
+func setup(buildings: BuildingManager, resources: ResourceManager, world: WorldManager) -> void:
+	building_manager = buildings
+	resource_manager = resources
+	world_manager = world
+
+
+func reset() -> void:
+	ships.clear()
+	building.clear()
+	_routes.clear()
+
+
+func is_dock(building_id: int) -> bool:
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	return instance != null and instance.definition_id == DOCK and instance.is_complete()
+
+
+func ships_at(dock_id: int) -> Array:
+	return ships.get(dock_id, [])
+
+
+func count_at(dock_id: int) -> int:
+	return ships_at(dock_id).size() + (1 if building.has(dock_id) else 0)
+
+
+func count_of(dock_id: int, kind: String) -> int:
+	var total: int = 0
+	for ship: Dictionary in ships_at(dock_id):
+		if String(ship["kind"]) == kind:
+			total += 1
+	return total
+
+
+## Extra catch fraction for a workplace building (only docks have any).
+func yield_bonus(building_id: int) -> float:
+	return FISHING_BONUS * float(count_of(building_id, FISHING_BOAT))
+
+
+func has_market() -> bool:
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "market" and instance.is_complete():
+			return true
+	return false
+
+
+## Returns {"ok", "reason"}. Pays up front and starts a build.
+func order(dock_id: int, kind: String) -> Dictionary:
+	if not TYPES.has(kind):
+		return {"ok": false, "reason": "Unknown ship."}
+	if not is_dock(dock_id):
+		return {"ok": false, "reason": "Ships are built at a finished dock."}
+	if building.has(dock_id):
+		return {"ok": false, "reason": "The shipwrights are already busy at this dock."}
+	if count_at(dock_id) >= MAX_SHIPS:
+		return {"ok": false, "reason": "This dock has room for %d ships." % MAX_SHIPS}
+	var costs: Dictionary = TYPES[kind]["costs"]
+	if not resource_manager.can_afford(costs):
+		return {"ok": false, "reason": resource_manager.shortfall_text(costs)}
+	_serial += 1
+	for resource_id: Variant in costs.keys():
+		resource_manager.debit(String(resource_id), int(costs[resource_id]), "ship:%d:%d:%d" % [dock_id, _serial, Time.get_ticks_usec()], "ship")
+	building[dock_id] = {"kind": kind, "left": float(TYPES[kind]["seconds"])}
+	return {"ok": true, "reason": ""}
+
+
+func progress(dock_id: int) -> float:
+	if not building.has(dock_id):
+		return 0.0
+	var entry: Dictionary = building[dock_id]
+	var total: float = float(TYPES[String(entry["kind"])]["seconds"])
+	return clampf(1.0 - float(entry["left"]) / total, 0.0, 1.0)
+
+
+func on_simulation_tick(step: float) -> void:
+	for dock_id: Variant in building.keys():
+		if not is_dock(int(dock_id)):
+			continue
+		var entry: Dictionary = building[dock_id]
+		entry["left"] = float(entry["left"]) - step
+		if float(entry["left"]) <= 0.0:
+			var list: Array = ships.get(dock_id, [])
+			list.append({"kind": String(entry["kind"]), "away": 0})
+			ships[dock_id] = list
+			building.erase(dock_id)
+			EventBus.notify("A %s was launched." % String(TYPES[String(entry["kind"])]["name"]).to_lower(), GameEnums.NotificationKind.SUCCESS)
+			ship_launched.emit(int(dock_id), String(entry["kind"]))
+
+
+func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+	for dock_id: Variant in ships.keys().duplicate():
+		if not is_dock(int(dock_id)):
+			ships.erase(dock_id)
+			building.erase(dock_id)
+			_routes.erase(dock_id)
+			continue
+		for ship: Dictionary in ships[dock_id]:
+			if String(ship["kind"]) != TRADE_COG:
+				continue
+			if int(ship["away"]) > 0:
+				ship["away"] = int(ship["away"]) - 1
+				if int(ship["away"]) == 0:
+					_return_cog(int(dock_id))
+			elif has_market():
+				ship["away"] = VOYAGE_DAYS
+
+
+func _return_cog(dock_id: int) -> void:
+	var gold: int = VOYAGE_GOLD
+	if research != null:
+		gold = int(round(float(gold) * (1.0 + research.bonus("trade_sell"))))
+	if resource_manager.credit("gold", gold, "voyage:%d:%d" % [dock_id, Time.get_ticks_usec()], "trade voyage"):
+		EventBus.notify("A trade cog returned with %d gold." % gold, GameEnums.NotificationKind.SUCCESS)
+		cog_returned.emit(dock_id, gold)
+
+
+## World-pixel points for drawing: {"berth": [Vector2...], "sea": Vector2, "dir": Vector2}.
+## Berths line up on water beside the dock; the sea point lies open water out from it.
+func route_for(dock_id: int) -> Dictionary:
+	if _routes.has(dock_id):
+		return _routes[dock_id]
+	var instance: BuildingInstance = building_manager.get_instance(dock_id)
+	if instance == null:
+		return {}
+	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+	var size: Vector2i = instance.get_footprint(definition)
+	var grid: GridManager = world_manager.grid
+	var shore := Vector2i(-1, -1)
+	var direction := Vector2i.ZERO
+	for y: int in range(instance.origin.y, instance.origin.y + size.y):
+		for x: int in range(instance.origin.x, instance.origin.x + size.x):
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var cell := Vector2i(x, y) + step
+				if shore.x < 0 and grid.is_inside(cell) and _is_water(cell):
+					shore = cell
+					direction = step
+	var route: Dictionary = {"berth": [], "sea": Vector2.ZERO, "dir": Vector2(direction)}
+	if shore.x < 0:
+		_routes[dock_id] = route
+		return route
+	var side := Vector2i(direction.y, direction.x)
+	for i: int in range(MAX_SHIPS):
+		var cell: Vector2i = shore + side * (i - 1) + direction
+		if not (grid.is_inside(cell) and _is_water(cell)):
+			cell = shore + direction
+		if not (grid.is_inside(cell) and _is_water(cell)):
+			cell = shore
+		(route["berth"] as Array).append(grid.cell_to_world(cell))
+	var far: Vector2i = shore
+	for i: int in range(1, SEA_REACH_CELLS):
+		var next: Vector2i = shore + direction * i
+		if grid.is_inside(next) and _is_water(next):
+			far = next
+		else:
+			break
+	route["sea"] = grid.cell_to_world(far)
+	_routes[dock_id] = route
+	return route
+
+
+func _is_water(cell: Vector2i) -> bool:
+	return world_manager.get_terrain_id(cell) == "water"
+
+
+func serialize() -> Dictionary:
+	var out_ships: Dictionary = {}
+	for dock_id: Variant in ships.keys():
+		out_ships[str(dock_id)] = (ships[dock_id] as Array).duplicate(true)
+	var out_building: Dictionary = {}
+	for dock_id: Variant in building.keys():
+		out_building[str(dock_id)] = (building[dock_id] as Dictionary).duplicate()
+	return {"ships": out_ships, "building": out_building}
+
+
+func restore(state: Dictionary) -> void:
+	reset()
+	var raw_ships: Variant = state.get("ships", {})
+	if typeof(raw_ships) == TYPE_DICTIONARY:
+		for key: Variant in (raw_ships as Dictionary).keys():
+			var list: Array = []
+			for entry: Variant in (raw_ships as Dictionary)[key]:
+				if typeof(entry) == TYPE_DICTIONARY and TYPES.has(String((entry as Dictionary).get("kind", ""))):
+					list.append({"kind": String(entry["kind"]), "away": maxi(0, int(entry.get("away", 0)))})
+			if not list.is_empty():
+				ships[int(key)] = list
+	var raw_building: Variant = state.get("building", {})
+	if typeof(raw_building) == TYPE_DICTIONARY:
+		for key: Variant in (raw_building as Dictionary).keys():
+			var entry: Variant = (raw_building as Dictionary)[key]
+			if typeof(entry) == TYPE_DICTIONARY and TYPES.has(String((entry as Dictionary).get("kind", ""))):
+				building[int(key)] = {"kind": String(entry["kind"]), "left": float(entry.get("left", 1.0))}

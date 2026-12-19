@@ -56,6 +56,13 @@
     "description": "Planned trade and market systems."
   },
   {
+    "id": "sailor",
+    "display_name": "Sailor",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Sails out from the dock to fish deep water."
+  },
+  {
     "id": "hunter",
     "display_name": "Hunter",
     "work_rate": 1.0,

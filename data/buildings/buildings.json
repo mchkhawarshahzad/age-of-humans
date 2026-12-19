@@ -476,6 +476,29 @@
     "description": "Fishermen cast nets from the shore. Must touch water."
   },
   {
+    "id": "dock",
+    "display_name": "Dock",
+    "category": "commerce",
+    "footprint": [
+      2,
+      3
+    ],
+    "costs": {
+      "wood": 80,
+      "stone": 20
+    },
+    "construction_time": 16.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "requires_shore": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A harbour pier on the shore. Sailors fish the open water from it, and you can build fishing boats (more fish) and trade cogs (gold from far ports) here. Holds three ships."
+  },
+  {
     "id": "pasture",
     "display_name": "Cattle Pasture",
     "category": "agriculture",

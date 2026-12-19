@@ -12,6 +12,7 @@ signal workplace_progress(building_id, ratio)
 ## A production cycle finished and yielded goods (used for hunting visuals).
 signal cycle_completed(building_id, definition_id, amount)
 
+var ships: ShipSystem = null
 var research: ResearchSystem = null
 var definitions: Array[WorkplaceDefinition] = []
 const MINING_REACH: float = 9.0
@@ -267,7 +268,7 @@ func _missing_inputs(definition: WorkplaceDefinition, building_id: int = -1) -> 
 	# until storage is freed or a new store is built, instead of piling up output.
 	if missing.is_empty() and definition.source_kind != "trees":
 		var waiting: int = get_pending(building_id) if building_id >= 0 else 0
-		if resource_manager.get_space(definition.output_id) - waiting < _yield_of(definition):
+		if resource_manager.get_space(definition.output_id) - waiting < _yield_of(definition, building_id):
 			missing.append("storage")
 	return missing
 
@@ -577,10 +578,11 @@ func _is_hauled() -> bool:
 
 
 ## Yield per cycle, including technology bonuses.
-func _yield_of(definition: WorkplaceDefinition) -> int:
-	if research == null:
-		return definition.yield_amount
-	return maxi(1, int(round(float(definition.yield_amount) * (1.0 + research.bonus("yield", definition.output_id)))))
+func _yield_of(definition: WorkplaceDefinition, building_id: int = -1) -> int:
+	var bonus: float = research.bonus("yield", definition.output_id) if research != null else 0.0
+	if ships != null and building_id >= 0:
+		bonus += ships.yield_bonus(building_id)
+	return maxi(1, int(round(float(definition.yield_amount) * (1.0 + bonus))))
 
 
 func _produce(definition: WorkplaceDefinition, building_id: int, cycle_count: int) -> int:
@@ -627,17 +629,17 @@ func _produce_from_inventory(
 			var spent: Dictionary = resource_manager.try_apply(transaction)
 			if not bool(spent.get("ok", false)):
 				return 0
-		stash(building_id, _yield_of(definition))
-		return _yield_of(definition)
-	if not transaction.add_credit(definition.output_id, _yield_of(definition)):
+		stash(building_id, _yield_of(definition, building_id))
+		return _yield_of(definition, building_id)
+	if not transaction.add_credit(definition.output_id, _yield_of(definition, building_id)):
 		return 0
 	var result: Dictionary = resource_manager.try_apply(transaction)
 	if not bool(result.get("ok", false)):
 		return 0
 	EventBus.resource_gained.emit(
-		definition.output_id, _yield_of(definition), definition.display_name
+		definition.output_id, _yield_of(definition, building_id), definition.display_name
 	)
-	return _yield_of(definition)
+	return _yield_of(definition, building_id)
 
 
 ## Live deposits of the workplace's output kind near the building, nearest first.
@@ -679,10 +681,10 @@ func _produce_from_stone(
 		if harvested <= 0:
 			continue
 		if _is_hauled():
-			stash(building_id, _yield_of(definition))
-			return _yield_of(definition)
+			stash(building_id, _yield_of(definition, building_id))
+			return _yield_of(definition, building_id)
 		var transaction := ResourceTransaction.create(source_id, definition.display_name)
-		if not transaction.add_credit(definition.output_id, _yield_of(definition)):
+		if not transaction.add_credit(definition.output_id, _yield_of(definition, building_id)):
 			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)
 			return 0
 		var result: Dictionary = resource_manager.try_apply(transaction)
@@ -690,7 +692,7 @@ func _produce_from_stone(
 			world_manager.refund_stone(node.cell, harvested, previous_harvest_count)
 			return 0
 		EventBus.resource_gained.emit(
-			definition.output_id, _yield_of(definition), definition.display_name
+			definition.output_id, _yield_of(definition, building_id), definition.display_name
 		)
-		return _yield_of(definition)
+		return _yield_of(definition, building_id)
 	return 0

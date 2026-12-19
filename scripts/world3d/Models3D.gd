@@ -1880,6 +1880,8 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			_orchard(st, width, depth)
 		"fishing_hut":
 			_fishing_hut(st, width, depth)
+		"dock":
+			_dock(st, width, depth)
 		"pasture":
 			_pasture(st, width, depth)
 		"hunting_lodge":
@@ -2322,6 +2324,23 @@ static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
 			LowPoly.box(st, p + Vector3(lx, 0.15, 0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 			LowPoly.box(st, p + Vector3(lx, 0.15, -0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 	LowPoly.box(st, Vector3(w * 0.35, 0.25, -d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
+
+
+static func _dock(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank pier on piles, a small storehouse, stacked crates and a mooring post.
+	var wood := Color("#8a6b44")
+	LowPoly.box(st, Vector3(0, 0.1, 0), Vector3(w * 0.96, 0.2, d * 0.96), wood)
+	for i: int in range(5):
+		var z: float = -d * 0.42 + float(i) * d * 0.21
+		LowPoly.box(st, Vector3(0, 0.215, z), Vector3(w * 0.94, 0.03, 0.05), Color("#6e5233"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 0.0, 1.0]:
+			LowPoly.cylinder(st, Vector3(sx * w * 0.46, 0.2, sz * d * 0.44), 0.07, 0.7, 5, Color("#4f3a22"))
+	LowPoly.box(st, Vector3(-w * 0.14, 0.75, -d * 0.3), Vector3(w * 0.55, 1.1, d * 0.3), Color("#a38660"))
+	LowPoly.cone(st, Vector3(-w * 0.14, 1.5, -d * 0.3), w * 0.5, 0.7, 4, Color("#7b5a3c"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(w * 0.28, 0.42, d * 0.05), Vector3(0.45, 0.4, 0.45), Color("#b08a52"))
+	LowPoly.box(st, Vector3(w * 0.28, 0.82, d * 0.05), Vector3(0.38, 0.38, 0.38), Color("#9c7a48"))
+	LowPoly.cylinder(st, Vector3(w * 0.4, 0.5, d * 0.4), 0.09, 0.6, 6, Color("#4f3a22"))
 
 
 static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:

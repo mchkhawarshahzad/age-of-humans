@@ -19,7 +19,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
-	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
+	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "dock": 1.6, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
 }
 
 var camera: Camera3D = null
@@ -69,6 +69,8 @@ var _deposit_label: Label3D = null
 var _deposit_cell: Vector2i = Vector2i(-1, -1)
 var world_manager: WorldManager = null
 var post_system: PostSystem = null
+var ship_system: ShipSystem = null
+var _ships: Dictionary = {}  # "dock:index" -> {"node": Node3D, "kind": String, "pos": Vector2, "yaw": float}
 var _dirty_terrain: bool = false
 var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
@@ -1107,9 +1109,65 @@ func _process(delta: float) -> void:
 	_update_hover()
 	_sync_people(delta)
 	_sync_enemies(delta)
+	_sync_ships(delta)
 	_sync_arrows(delta)
 	_update_corpses(delta)
 	_update_ghost()
+
+
+## Ships moored at docks. Fishing boats put out to sea while their dock has a crew;
+## trade cogs vanish over the horizon on a voyage.
+func _sync_ships(delta: float) -> void:
+	if ship_system == null:
+		return
+	var seen: Dictionary = {}
+	for dock_key: Variant in ship_system.ships.keys():
+		var dock_id: int = int(dock_key)
+		var route: Dictionary = ship_system.route_for(dock_id)
+		if route.is_empty() or (route["berth"] as Array).is_empty():
+			continue
+		var working: bool = workplace_system != null and workplace_system.is_working(dock_id)
+		var list: Array = ship_system.ships_at(dock_id)
+		for index: int in range(list.size()):
+			var ship: Dictionary = list[index]
+			var key: String = "%d:%d" % [dock_id, index]
+			seen[key] = true
+			var berths: Array = route["berth"]
+			var berth: Vector2 = berths[mini(index, berths.size() - 1)]
+			var kind: String = String(ship["kind"])
+			var away: bool = kind == ShipSystem.TRADE_COG and int(ship["away"]) > 0
+			var goal: Vector2 = berth
+			if kind == ShipSystem.FISHING_BOAT and working:
+				goal = (route["sea"] as Vector2) + Vector2(route["dir"]).orthogonal() * float(index - 1) * 20.0
+			elif away:
+				goal = berth + Vector2(route["dir"]) * 900.0
+			var entry: Dictionary = _ships.get(key, {})
+			if entry.is_empty() or String(entry["kind"]) != kind:
+				if not entry.is_empty():
+					(entry["node"] as Node3D).queue_free()
+				var spec: Dictionary = ShipSystem.TYPES[kind]
+				var model: Node3D = Models3D.prop_fit(String(spec["model"]), float(spec["length"]))
+				if model == null:
+					model = Node3D.new()
+				var holder := Node3D.new()
+				holder.add_child(model)
+				add_child(holder)
+				entry = {"node": holder, "kind": kind, "pos": berth, "yaw": atan2(float(route["dir"].x), float(route["dir"].y))}
+				_ships[key] = entry
+			var position: Vector2 = entry["pos"]
+			var to_goal: Vector2 = goal - position
+			var node: Node3D = entry["node"]
+			if to_goal.length() > 4.0:
+				position += to_goal.normalized() * minf(to_goal.length(), 70.0 * delta)
+				entry["pos"] = position
+				entry["yaw"] = lerp_angle(float(entry["yaw"]), atan2(to_goal.x, to_goal.y), clampf(delta * 3.0, 0.0, 1.0))
+			node.visible = not (away and to_goal.length() < 6.0) and position.distance_to(berth) < 800.0
+			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
+			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03, float(entry["yaw"]), 0.0)
+	for key: Variant in _ships.keys().duplicate():
+		if not seen.has(key):
+			((_ships[key] as Dictionary)["node"] as Node3D).queue_free()
+			_ships.erase(key)
 
 
 ## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the

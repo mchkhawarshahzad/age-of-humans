@@ -72,6 +72,7 @@ var popularity_system: PopularitySystem = null
 var advisor_system: AdvisorSystem = null
 var post_system: PostSystem = null
 var family_system: FamilySystem = null
+var ship_system: ShipSystem = null
 var _demolish_refund: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
@@ -606,6 +607,18 @@ func _connect_signals() -> void:
 		var placed_definition: BuildingDefinition = building_manager.get_definition(placed.definition_id)
 		if placed_definition != null:
 			population_manager.unblock_area(placed.origin, placed.get_footprint(placed_definition)))
+	ship_system = ShipSystem.new()
+	ship_system.setup(building_manager, resource_manager, world_manager)
+	ship_system.research = research_system
+	workplace_system.ships = ship_system
+	view3d.ship_system = ship_system
+	hud.set_ship_system(ship_system)
+	EventBus.day_passed.connect(ship_system.on_day_passed)
+	EventBus.command_build_ship.connect(func(building_id: int, kind: String) -> void:
+		var result: Dictionary = ship_system.order(building_id, kind)
+		if not bool(result["ok"]):
+			EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
+		hud.refresh())
 	post_system = PostSystem.new()
 	post_system.name = "PostSystem"
 	add_child(post_system)
@@ -689,6 +702,7 @@ func start_new_game(seed_value: int) -> bool:
 	workplace_system.reset_state()
 	growth_system.reset()
 	family_system.reset()
+	ship_system.reset()
 	raid_system.reset()
 	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
@@ -732,6 +746,7 @@ func _on_simulation_tick(step: float) -> void:
 	military_system.on_simulation_tick(step)
 	garrison_system.on_simulation_tick(step)
 	post_system.on_simulation_tick(step)
+	ship_system.on_simulation_tick(step)
 	defense_system.on_simulation_tick(step)
 	projectile_system.on_simulation_tick(step)
 	construction_manager.on_simulation_tick(step)
@@ -1735,6 +1750,7 @@ func serialize() -> Dictionary:
 		"garrison": garrison_system.serialize(),
 		"posts": post_system.serialize(),
 		"family": family_system.serialize(),
+		"ships": ship_system.serialize(),
 		"raids": raid_system.serialize(),
 		"defense": defense_system.serialize(),
 		"research": research_system.serialize(),
@@ -1769,6 +1785,7 @@ func restore_state(state: Dictionary) -> bool:
 	garrison_system.reset()
 	post_system.reset()
 	family_system.reset()
+	ship_system.reset()
 	hauling_system.clear()
 	building_manager.clear()
 	construction_manager.reset()
@@ -1806,6 +1823,9 @@ func restore_state(state: Dictionary) -> bool:
 		post_system.restore(posts_state)
 	else:
 		post_system.reset()
+	var ships_state: Variant = state.get("ships", {})
+	if typeof(ships_state) == TYPE_DICTIONARY:
+		ship_system.restore(ships_state)
 	var family_state: Variant = state.get("family", {})
 	if typeof(family_state) == TYPE_DICTIONARY:
 		family_system.restore(family_state)
