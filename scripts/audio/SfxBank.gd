@@ -10,6 +10,37 @@ static var _cache: Dictionary = {}
 const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell"]
 
 
+## A seamless looping bed of filtered noise (wind in the grass, water lapping).
+static func bed(name: String) -> AudioStreamWAV:
+	var key: String = "bed_" + name
+	if _cache.has(key):
+		return _cache[key] as AudioStreamWAV
+	var seconds: float = 6.0
+	var count: int = int(seconds * float(RATE))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 301 if name == "wind" else 302
+	var brightness: float = 0.03 if name == "wind" else 0.09
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var last: float = 0.0
+	for i: int in range(count):
+		last = lerpf(last, rng.randf_range(-1.0, 1.0), brightness)
+		var swell: float = 0.65 + 0.35 * sin(TAU * float(i) / float(count) * (1.0 if name == "wind" else 3.0))
+		samples[i] = last * swell * (3.0 if name == "wind" else 1.6)
+	# Crossfade the tail into the head so the loop has no click.
+	var fade: int = int(0.5 * float(RATE))
+	for i: int in range(fade):
+		var t: float = float(i) / float(fade)
+		samples[i] = lerpf(samples[count - fade + i], samples[i], t)
+	samples.resize(count - fade)
+	var stream: AudioStreamWAV = _make(samples)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = samples.size()
+	_cache[key] = stream
+	return stream
+
+
 static func get_stream(name: String) -> AudioStreamWAV:
 	if not _cache.has(name):
 		_cache[name] = _make(_synth(name))

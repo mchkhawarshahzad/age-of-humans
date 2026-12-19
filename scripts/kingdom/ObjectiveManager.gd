@@ -118,6 +118,30 @@ static func default_objectives() -> Array[Dictionary]:
 			"title": "Build a Watch Tower",
 			"title_key": "objective.build_tower",
 		},
+		{
+			"id": "build_market",
+			"kind": Kind.BUILDING_COUNT,
+			"target_id": "market",
+			"target": 1,
+			"title": "Open a Market",
+			"title_key": "objective.build_market",
+		},
+		{
+			"id": "build_dock",
+			"kind": Kind.BUILDING_COUNT,
+			"target_id": "dock",
+			"target": 1,
+			"title": "Build a Dock",
+			"title_key": "objective.build_dock",
+		},
+		{
+			"id": "build_tavern",
+			"kind": Kind.BUILDING_COUNT,
+			"target_id": "tavern",
+			"target": 1,
+			"title": "Build a Tavern",
+			"title_key": "objective.build_tavern",
+		},
 	]
 
 

@@ -1252,6 +1252,7 @@ func _process(delta: float) -> void:
 	_update_hover()
 	_update_people_lod(delta)
 	_update_markers(delta)
+	_update_shoppers(delta)
 	_sync_people(delta)
 	_sync_enemies(delta)
 	_sync_ships(delta)
@@ -1329,6 +1330,62 @@ func _update_falling(delta: float) -> void:
 				sfx.play("treefall", sfx.distance_db(Vector2(node.position.x, node.position.z) / S))
 			node.queue_free()
 			_falling.erase(entry)
+
+
+## Townsfolk who browse around a working market by day. Purely decorative: they are not
+## villagers of the simulation and are only drawn near the camera.
+const SHOPPERS_PER_MARKET: int = 3
+var _shoppers: Dictionary = {}  # market building id -> Array of {"rig", "pos", "goal", "wait"}
+var _shopper_clock: float = 0.0
+
+
+func _update_shoppers(delta: float) -> void:
+	if building_manager == null or grid == null:
+		return
+	var day: bool = _night < 0.55
+	var live: Dictionary = {}
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "market" or not instance.is_complete():
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		var size: Vector2i = instance.get_footprint(definition)
+		var centre: Vector2 = grid.cell_to_world(instance.origin) + Vector2(size) * grid.cell_size * 0.5 - Vector2(grid.cell_size, grid.cell_size) * 0.5
+		var near: bool = centre.distance_to(_view_center) < 700.0 / maxf(0.4, _shown_zoom)
+		var crowd: Array = _shoppers.get(instance.id, [])
+		if crowd.is_empty() and day and near:
+			for k: int in range(SHOPPERS_PER_MARKET):
+				var rig: Dictionary = Models3D.build_person(["orchardist", "shepherd", "fisherman"][k % 3], instance.id * 7 + k)
+				Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, instance.id + k))
+				rig["profession"] = "shopper"
+				rig["yaw"] = 0.0
+				rig["phase"] = 0.0
+				add_child(rig["root"] as Node3D)
+				crowd.append({"rig": rig, "pos": centre + Vector2.from_angle(float(k) * 2.1) * (float(maxi(size.x, size.y)) * grid.cell_size * 0.5 + 30.0), "goal": centre, "wait": float(k)})
+			_shoppers[instance.id] = crowd
+		live[instance.id] = true
+		var radius: float = float(maxi(size.x, size.y)) * grid.cell_size * 0.5 + 34.0
+		for shopper: Dictionary in crowd:
+			var rig2: Dictionary = shopper["rig"]
+			var visible_now: bool = day and near
+			var velocity := Vector2.ZERO
+			if visible_now:
+				var here: Vector2 = shopper["pos"]
+				var goal: Vector2 = shopper["goal"]
+				if float(shopper["wait"]) > 0.0:
+					shopper["wait"] = float(shopper["wait"]) - delta
+				elif here.distance_to(goal) < 4.0 or goal == centre:
+					shopper["goal"] = centre + Vector2.from_angle(randf() * TAU) * radius * randf_range(0.8, 1.2)
+					shopper["wait"] = randf_range(1.5, 5.0)
+				else:
+					velocity = (goal - here).normalized() * 30.0
+					shopper["pos"] = here + velocity * delta
+					rig2["yaw"] = atan2(velocity.x, velocity.y)
+			_pose_person(rig2, shopper["pos"], velocity, visible_now, false, "", GameEnums.Activity.IDLE, delta)
+	for id: Variant in _shoppers.keys().duplicate():
+		if not live.has(id):
+			for shopper: Dictionary in _shoppers[id]:
+				((shopper["rig"] as Dictionary)["root"] as Node3D).queue_free()
+			_shoppers.erase(id)
 
 
 ## Order markers: a ring that contracts and fades where units were sent (green move, red attack, blue sail).

@@ -48,6 +48,13 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
+	for bed_name: String in ["wind", "water"]:
+		var bed := AudioStreamPlayer.new()
+		bed.stream = SfxBank.bed(bed_name)
+		bed.volume_db = -80.0
+		add_child(bed)
+		bed.play()
+		_beds[bed_name] = bed
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = music_db
 	add_child(music_player)
@@ -63,6 +70,8 @@ func _start_music() -> void:
 		music_player.play()
 
 
+var _beds: Dictionary = {}
+var _bed_clock: float = 0.0
 var _next_bird: float = 8.0
 ## Optional Callable returning how much water is near the camera (0..1).
 var water_probe: Callable = Callable()
@@ -75,6 +84,10 @@ var _next_wind: float = 12.0
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_bed_clock += delta
+	if _bed_clock >= 0.5:
+		_bed_clock = 0.0
+		_update_beds()
 	# Occasional birdsong in the background.
 	if _clock >= _next_bird:
 		_next_bird = _clock + randf_range(7.0, 20.0)
@@ -98,6 +111,16 @@ func _process(delta: float) -> void:
 	if _clock >= _next_wind:
 		_next_wind = _clock + randf_range(14.0, 30.0)
 		play("wind", -16.0)
+
+
+## Ambient beds: a soft wind always, lapping water when the camera is near a shore or river.
+func _update_beds() -> void:
+	var nearby: float = float(water_probe.call()) if water_probe.is_valid() else 0.0
+	var quiet: bool = muted or effects_level <= 0.001
+	if _beds.has("wind"):
+		(_beds["wind"] as AudioStreamPlayer).volume_db = -80.0 if quiet else volume_db - 17.0
+	if _beds.has("water"):
+		(_beds["water"] as AudioStreamPlayer).volume_db = -80.0 if (quiet or nearby <= 0.0) else volume_db - 24.0 + 12.0 * nearby
 
 
 func connect_garrison(garrison: GarrisonSystem) -> void:

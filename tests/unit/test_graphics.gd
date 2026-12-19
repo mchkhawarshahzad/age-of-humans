@@ -109,6 +109,28 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view._weather_id = "storm"
 	a.check(view.mist_amount(0.6) >= 1.0, "storms thicken the air")
 	view._weather_id = "clear"
+	var wind_bed: AudioStreamWAV = SfxBank.bed("wind")
+	a.check(wind_bed.loop_mode == AudioStreamWAV.LOOP_FORWARD and wind_bed.get_length() > 4.0, "the wind bed loops")
+	view._night = 0.0
+	var market_spot: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62)) + Vector2i(8, -10)
+	var market: BuildingInstance = null
+	for dy: int in range(-6, 7):
+		for dx: int in range(-6, 7):
+			if market == null and bool(session.building_manager.validate_placement("market", market_spot + Vector2i(dx, dy), 0).get("ok", false)):
+				market = session.building_manager.add_building("market", market_spot + Vector2i(dx, dy), 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	if market != null:
+		view._time = 0.0
+		view._update_shoppers(0.1)
+		a.equal((view._shoppers.get(market.id, []) as Array).size(), World3DView.SHOPPERS_PER_MARKET, "a market draws shoppers by day")
+		view._night = 1.0
+		view._update_shoppers(0.1)
+		var any_shown: bool = false
+		for shopper: Dictionary in view._shoppers.get(market.id, []):
+			any_shown = any_shown or ((shopper["rig"] as Dictionary)["root"] as Node3D).visible
+		a.check(not any_shown, "and sends them home at night")
+		session.building_manager.remove_building(market.id)
+		view._update_shoppers(0.1)
+		a.check(not view._shoppers.has(market.id), "shoppers leave with the market")
 	var shops: Dictionary = view.workshops_nearby()
 	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
 	view._felled_ready = true
