@@ -176,12 +176,16 @@ func route_for(dock_id: int) -> Dictionary:
 		_routes[dock_id] = route
 		return route
 	var side := Vector2i(direction.y, direction.x)
+	var used: Array[Vector2i] = []
+	var offsets: Array[int] = [0, 2, -2, 4, -4, 6, -6]
 	for i: int in range(MAX_SHIPS):
-		var cell: Vector2i = shore + side * (i - 1) + direction
-		if not (grid.is_inside(cell) and _is_water(cell)):
-			cell = shore + direction
-		if not (grid.is_inside(cell) and _is_water(cell)):
-			cell = shore
+		var cell: Vector2i = shore + direction
+		for k: int in offsets:
+			var candidate: Vector2i = shore + direction + side * k
+			if grid.is_inside(candidate) and _is_water(candidate) and not used.has(candidate):
+				cell = candidate
+				break
+		used.append(cell)
 		(route["berth"] as Array).append(grid.cell_to_world(cell))
 	var far: Vector2i = shore
 	for i: int in range(1, SEA_REACH_CELLS):

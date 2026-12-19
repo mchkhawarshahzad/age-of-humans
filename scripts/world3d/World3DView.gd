@@ -1152,7 +1152,7 @@ func _sync_ships(delta: float) -> void:
 				var holder := Node3D.new()
 				holder.add_child(model)
 				add_child(holder)
-				entry = {"node": holder, "kind": kind, "pos": berth, "yaw": atan2(float(route["dir"].x), float(route["dir"].y))}
+				entry = {"node": holder, "kind": kind, "pos": berth, "yaw": atan2(float(route["dir"].y), float(route["dir"].x))}
 				_ships[key] = entry
 			var position: Vector2 = entry["pos"]
 			var to_goal: Vector2 = goal - position
