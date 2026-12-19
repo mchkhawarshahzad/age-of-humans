@@ -9,6 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_blocking(a, session)
 	_test_reassign(a, session)
 	_test_tiles_and_panels(a, session)
+	_test_rotation(a, session)
 	session.start_new_game(1)
 
 
@@ -121,3 +122,25 @@ func _test_tiles_and_panels(a: TestAssertions, session: GameSession) -> void:
 	var margin: float = hud.trade_panel.get_theme_stylebox("panel").get_margin(SIDE_LEFT)
 	a.check(margin >= 20.0, "the market window has padding (%.0f px)" % margin)
 	hud._toggle_trade()
+
+
+func _test_rotation(a: TestAssertions, session: GameSession) -> void:
+	a.section("Rotating buildings")
+	a.equal(Models3D.unrotated_cells("barracks", Vector2i(2, 3), 1), Vector2i(3, 2), "a quarter turn swaps the footprint back for the model")
+	a.equal(Models3D.unrotated_cells("barracks", Vector2i(3, 3), 2), Vector2i(3, 3), "a half turn keeps it")
+	var model := Node3D.new()
+	Models3D.orient(model, "barracks", 1)
+	var quarter: float = model.rotation.y
+	a.approx(absf(quarter), PI * 0.5, 0.001, "a quarter turn turns the model 90 degrees")
+	Models3D.orient(model, "barracks", 2)
+	a.approx(absf(model.rotation.y), PI, 0.001, "a half turn faces the other way")
+	Models3D.orient(model, "gate", 1)
+	a.approx(absf(model.rotation.y), PI, 0.001, "gates turn themselves and are left alone")
+	model.free()
+	session.start_new_game(1)
+	session.placement_manager.begin("barracks")
+	var before: Vector2i = session.placement_manager.footprint
+	session.placement_manager.rotate()
+	a.check(session.placement_manager.rotation == 1, "R turns the building being placed")
+	a.equal(session.placement_manager.footprint, Vector2i(before.y, before.x), "and swaps its footprint")
+	session.placement_manager.cancel()

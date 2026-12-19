@@ -1116,7 +1116,7 @@ func _rebuild_buildings() -> void:
 		var fresh: Dictionary = _make_building_entry(instance, definition, signature)
 		_building_nodes[instance.id] = fresh
 		if night_lights != null:
-			night_lights.register(instance.id, fresh["root"] as Node3D, instance.definition_id, instance.get_footprint(definition), bool(fresh["complete"]))
+			night_lights.register(instance.id, fresh["model"] as Node3D, instance.definition_id, fresh["base_cells"] as Vector2i, bool(fresh["complete"]))
 		if effects_on and _effects != null:
 			var spot: Vector3 = fresh["position"] as Vector3
 			var reach: float = float(fresh["half_size"])
@@ -1162,8 +1162,9 @@ func defense_level(definition_id: String) -> int:
 
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
-	var built: Dictionary = Models3D.build_building(instance.definition_id, cells, defense_level(instance.definition_id), instance.rotation, instance.gate_open)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open)
 	var model: Node3D = built["root"] as Node3D
+	Models3D.orient(model, instance.definition_id, instance.rotation)
 	var holder := Node3D.new()
 	holder.name = "B%d" % instance.id
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
@@ -1208,6 +1209,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"baker_seen": -10.0,
 		"baker_state": {},
 		"root": holder,
+		"model": model,
+		"base_cells": Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation),
 		"signature": signature,
 		"sails": built.get("sails", null),
 		"wheel": wheel,
@@ -2733,10 +2736,11 @@ func _update_ghost_model(definition_id: String, cells: Vector2i, at: Vector3, va
 	if key != _ghost_key or _ghost_model == null:
 		recolour = true
 		_clear_ghost_model()
-		var built: Dictionary = Models3D.build_building(definition_id, cells, level, placement_manager.rotation, false)
+		var built: Dictionary = Models3D.build_building(definition_id, Models3D.unrotated_cells(definition_id, cells, placement_manager.rotation), level, placement_manager.rotation, false)
 		var model: Node3D = built.get("root", null) as Node3D
 		if model == null:
 			return
+		Models3D.orient(model, definition_id, placement_manager.rotation)
 		_ghost_model = Node3D.new()
 		_ghost_model.name = "GhostModel"
 		_ghost_model.add_child(model)
@@ -2779,16 +2783,28 @@ func _update_territory_border() -> void:
 		_territory_mesh = MeshInstance3D.new()
 		_territory_mesh.name = "TerritoryBorder"
 		_territory_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.vertex_color_use_as_albedo = true
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.no_depth_test = true
+		var shader := Shader.new()
+		shader.code = TERRITORY_SHADER
+		var material := ShaderMaterial.new()
+		material.shader = shader
 		material.render_priority = 20
 		_territory_mesh.material_override = material
 		add_child(_territory_mesh)
 	_territory_mesh.mesh = _territory_ribbon()
+
+
+## The border is a dashed line whose dashes march along it (UV.x is the distance along the contour).
+const TERRITORY_SHADER: String = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, blend_mix;
+uniform float dash_length = 4.5;
+uniform float speed = 0.45;
+void fragment() {
+	float phase = fract(UV.x / dash_length - TIME * speed);
+	float dash = smoothstep(0.0, 0.07, phase) * (1.0 - smoothstep(0.5, 0.57, phase));
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * dash;
+}
+"""
 
 
 func _territory_ribbon() -> ArrayMesh:
@@ -2799,6 +2815,8 @@ func _territory_ribbon() -> ArrayMesh:
 	var indices := PackedInt32Array()
 	var half: float = 0.7 * cell_world  # ribbon half-width
 	var y: float = 0.3
+	var uvs := PackedVector2Array()
+	var travelled: float = 0.0
 	for segment: Array in territory.segments:
 		var a: Vector2 = (segment[0] as Vector2) * cell_world
 		var b: Vector2 = (segment[1] as Vector2) * cell_world
@@ -2807,8 +2825,14 @@ func _territory_ribbon() -> ArrayMesh:
 			continue
 		var normal: Vector2 = Vector2(-along.y, along.x).normalized() * half
 		var base: int = vertices.size()
+		var starts: float = travelled
+		travelled += along.length()
 		# outer edge fades out, the centre line is solid, the inner edge fades out again
 		for point: Vector2 in [a, b]:
+			var u: float = starts if point == a else travelled
+			uvs.append(Vector2(u, 0.0))
+			uvs.append(Vector2(u, 0.5))
+			uvs.append(Vector2(u, 1.0))
 			vertices.append(Vector3(point.x + normal.x, y, point.y + normal.y))
 			colours.append(Color(colour.r, colour.g, colour.b, 0.0))
 			vertices.append(Vector3(point.x, y, point.y))
@@ -2825,6 +2849,7 @@ func _territory_ribbon() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

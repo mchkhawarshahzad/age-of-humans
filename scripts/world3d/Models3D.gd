@@ -1830,6 +1830,19 @@ const HOME_SMOKE: Array[String] = ["house", "house_stone", "tavern", "barracks"]
 
 
 ## Returns {"root": Node3D, "sails": Node3D or null, "smoke": Node3D or null}.
+## Footprints rotate in quarter turns; the model is built for the unrotated footprint and then
+## turned, so doors and sides really face the way the player chose. Gates turn themselves.
+static func unrotated_cells(definition_id: String, cells: Vector2i, rotation: int) -> Vector2i:
+	if definition_id == "gate" or rotation % 2 == 0:
+		return cells
+	return Vector2i(cells.y, cells.x)
+
+
+static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
+	if model != null and definition_id != "gate":
+		model.rotation.y = -float(rotation % 4) * PI * 0.5
+
+
 static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
 	var width: float = float(cells.x) * CELL
 	var depth: float = float(cells.y) * CELL

@@ -102,3 +102,5 @@ running the test suite, not from visual review on a real GPU.
 - Assigning workers: an explicit order moves already-employed villagers to the new farm or pasture if it has room, and the refusal names the reason.
 - Build panel: tiles show only a picture; name, cost and description appear on hover and in the preview card. 14 buildings that had no picture now have one rendered from their model (`tools/render_building_icons.gd --only=...`).
 - The market and help windows have a frame and padding.
+- Territory border is now a dashed line whose dashes march along it (shader on the ribbon). A software-GL screenshot pair shows the dashes and a change between frames.
+- Buildings really rotate: the model is built for the unrotated footprint and turned a quarter per press of R (button or key), in the placement preview and once built; night lamps follow. A screenshot of four barracks at rotations 0-3 shows them facing different ways (the chimney and door sides differ). Gates and the bakery interior/farm crops are not turned.
