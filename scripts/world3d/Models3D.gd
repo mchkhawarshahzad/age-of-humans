@@ -3113,6 +3113,57 @@ static func animate_smoke(smoke: Node3D, time_value: float, dusty: bool, strengt
 			material.albedo_color.a = (1.0 - t) * 0.5 * clampf(strength, 0.3, 1.3)
 
 
+## The settlement fire pit: ring of stones, crossed logs, a flame cone and a light.
+static func fire_pit() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "FirePit"
+	var st: SurfaceTool = LowPoly.begin()
+	for k: int in range(10):
+		var angle: float = float(k) / 10.0 * TAU
+		LowPoly.box(st, Vector3(cos(angle) * 1.05, 0.14, sin(angle) * 1.05), Vector3(0.42, 0.28, 0.34), Color("#8d8a84").darkened(0.05 * float(k % 3)), Transform3D(Basis(Vector3.UP, -angle), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0, 0.02, 0), 0.9, 0.08, 10, Color("#2a2420"))
+	for k: int in range(3):
+		var rotation := Basis(Vector3.UP, float(k) / 3.0 * PI)
+		LowPoly.box(st, Vector3(0, 0.2, 0), Vector3(1.3, 0.16, 0.16), Color("#5a3d22"), Transform3D(rotation, Vector3.ZERO))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	var flame_material := StandardMaterial3D.new()
+	flame_material.albedo_color = Color("#ffb347")
+	flame_material.emission_enabled = true
+	flame_material.emission = Color("#ff8a1f")
+	flame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var flame_mesh := CylinderMesh.new()
+	flame_mesh.top_radius = 0.0
+	flame_mesh.bottom_radius = 0.38
+	flame_mesh.height = 0.9
+	flame_mesh.radial_segments = 6
+	var flame := MeshInstance3D.new()
+	flame.name = "Flame"
+	flame.mesh = flame_mesh
+	flame.material_override = flame_material
+	flame.position = Vector3(0, 0.62, 0)
+	holder.add_child(flame)
+	var light := OmniLight3D.new()
+	light.name = "Light"
+	light.light_color = Color("#ffa24a")
+	light.omni_range = 11.0
+	light.position = Vector3(0, 1.2, 0)
+	light.shadow_enabled = false
+	holder.add_child(light)
+	var smoke: Node3D = _smoke(1.0, 1.0, "fire_pit")
+	smoke.position = Vector3(0, 1.0, 0)
+	smoke.visible = true
+	holder.add_child(smoke)
+	return holder
+
+
+static func animate_fire_pit(pit: Node3D, time_value: float, night: float) -> void:
+	var flicker: float = 0.85 + 0.15 * sin(time_value * 13.0) * sin(time_value * 7.3 + 1.0)
+	var flame: Node3D = pit.get_node("Flame") as Node3D
+	flame.scale = Vector3(1.0 + 0.12 * sin(time_value * 11.0), flicker * 1.1, 1.0 + 0.12 * cos(time_value * 9.0))
+	(pit.get_node("Light") as OmniLight3D).light_energy = (0.8 + 1.8 * night) * flicker
+	animate_smoke(pit.get_node("Smoke") as Node3D, time_value, false, 0.5 + 0.4 * night, Vector2(0.15, 0.0))
+
+
 ## A paddle wheel that turns about its x axis (rotate the returned node's rotation.x).
 static func water_wheel() -> Node3D:
 	var holder := Node3D.new()

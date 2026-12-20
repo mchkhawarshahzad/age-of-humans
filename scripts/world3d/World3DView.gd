@@ -1284,6 +1284,7 @@ func _process(delta: float) -> void:
 	if _dirty_buildings:
 		_rebuild_buildings()
 	_animate_buildings()
+	_update_fire_pit()
 	_update_hover()
 	_update_people_lod(delta)
 	_update_markers(delta)
@@ -1695,6 +1696,23 @@ func _update_route_overlay() -> void:
 ## Circles of the marked work areas, shown while the window is open or the area tool is active.
 var work_area_system: WorkAreaSystem = null
 var daily_life: DailyLifeSystem = null
+var _fire_pit_view: Node3D = null
+
+
+## The settlement fire: stone ring, logs, flickering flame and light (stronger at night), a thread of smoke.
+func _update_fire_pit() -> void:
+	if daily_life == null or not daily_life.has_fire_pit() or _building_root == null:
+		if _fire_pit_view != null:
+			_fire_pit_view.visible = false
+		return
+	if _fire_pit_view == null:
+		_fire_pit_view = Models3D.fire_pit()
+		_building_root.add_child(_fire_pit_view)
+	var at: Vector2 = daily_life.fire_pit_position
+	_fire_pit_view.position = Vector3(at.x * S, ground_y(at.x * S, at.y * S), at.y * S)
+	_fire_pit_view.visible = true
+	var night: float = 1.0 if daily_life.is_night() else 0.35
+	Models3D.animate_fire_pit(_fire_pit_view, _time, night)
 var area_localization: LocalizationRepository = null
 var _area_banners: Dictionary = {}  ## area id -> Label3D shown at the circle's centre
 var _area_mesh: ImmediateMesh = null
@@ -2732,7 +2750,7 @@ func _sync_people(delta: float) -> void:
 					rig["strike_fire"] = true
 		var shown_position: Vector2 = node.global_position
 		var shown_velocity: Vector2 = node.velocity
-		var shown_visible: bool = node.visible
+		var shown_visible: bool = node.visible and node.data.inside_id < 0  # asleep indoors: out of sight
 		if not node.visible and node.data.profession_id == "baker" and node.data.workplace_id >= 0:
 			var entry: Dictionary = _building_nodes.get(node.data.workplace_id, {}) as Dictionary
 			if (

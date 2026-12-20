@@ -73,6 +73,7 @@ var wells: Dictionary = {}  ## well building id -> water left
 var ration_pool: float = 0.0  ## rations from a food unit already taken out of stock
 var eaten_today: int = 0
 var meals_total: int = 0
+var _tree_cells: Dictionary = {}
 var drinks_total: int = 0
 
 var _clock: float = 0.0
@@ -134,19 +135,25 @@ func place_fire_pit() -> bool:
 	var definition: BuildingDefinition = building_manager.get_definition(keep.definition_id)
 	var footprint: Vector2i = keep.get_footprint(definition)
 	var preferred := Vector2i(keep.origin.x + footprint.x / 2, keep.origin.y + footprint.y + 8)
-	for radius: int in range(0, 9):
-		for dy: int in range(-radius, radius + 1):
-			for dx: int in range(-radius, radius + 1):
-				if maxi(absi(dx), absi(dy)) != radius:
-					continue
-				var centre: Vector2i = preferred + Vector2i(dx, dy)
-				if _pit_site_ok(centre, keep, footprint):
-					_occupy_pit(centre)
-					return true
+	_tree_cells.clear()
+	for tree: ResourceNode in world_manager.get_all_trees():
+		if not tree.is_depleted():
+			_tree_cells[tree.cell] = true
+	# First choice: an open clearing (no trees within 3 cells); then anywhere that is free.
+	for clearance: int in [3, 1, 0]:
+		for radius: int in range(0, 13):
+			for dy: int in range(-radius, radius + 1):
+				for dx: int in range(-radius, radius + 1):
+					if maxi(absi(dx), absi(dy)) != radius:
+						continue
+					var centre: Vector2i = preferred + Vector2i(dx, dy)
+					if _pit_site_ok(centre, keep, footprint, clearance):
+						_occupy_pit(centre)
+						return true
 	return false
 
 
-func _pit_site_ok(centre: Vector2i, keep: BuildingInstance, keep_footprint: Vector2i) -> bool:
+func _pit_site_ok(centre: Vector2i, keep: BuildingInstance, keep_footprint: Vector2i, clearance: int = 0) -> bool:
 	var grid: GridManager = world_manager.grid
 	# The road from the keep's door stays clear: the pit may not stand in the corridor in front of it.
 	var corridor_x: int = keep.origin.x + keep_footprint.x / 2
@@ -158,6 +165,11 @@ func _pit_site_ok(centre: Vector2i, keep: BuildingInstance, keep_footprint: Vect
 			var cell: Vector2i = centre + Vector2i(x, y)
 			if not grid.is_inside(cell) or grid.is_occupied(cell) or not world_manager.is_walkable_terrain(cell):
 				return false
+	if clearance > 0:
+		for y: int in range(-1 - clearance, 2 + clearance):
+			for x: int in range(-1 - clearance, 2 + clearance):
+				if _tree_cells.has(centre + Vector2i(x, y)):
+					return false
 	return true
 
 
