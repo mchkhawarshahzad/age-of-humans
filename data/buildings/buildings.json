@@ -837,7 +837,8 @@
     "construction_time": 26.0,
     "description": "Engineers mount bolt throwers: every tower hits 20% harder and reaches 10% further per workshop (up to 2). Needs the High Medieval Age.",
     "min_age": 3,
-    "max_health": 260.0
+    "max_health": 260.0,
+    "requires_tech": "fortification"
   },
   {
     "required_workers": 1,

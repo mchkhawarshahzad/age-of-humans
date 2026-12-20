@@ -35,11 +35,14 @@ func _spot(session: GameSession, id: String, skip: int = 0) -> Vector2i:
 func _build(session: GameSession, id: String) -> BuildingInstance:
 	var saved: Callable = session.building_manager.age_lookup
 	session.building_manager.age_lookup = Callable()
+	var saved_tech: Callable = session.building_manager.tech_lookup
+	session.building_manager.tech_lookup = Callable()
 	var cell: Vector2i = _spot(session, id)
 	var instance: BuildingInstance = null
 	if cell.x >= 0:
 		instance = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
 	session.building_manager.age_lookup = saved
+	session.building_manager.tech_lookup = saved_tech
 	return instance
 
 

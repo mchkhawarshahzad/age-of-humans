@@ -22,6 +22,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	await _test_work_areas(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
+	_test_tech_prerequisite(a, session)
 	_test_crowd_performance(a, session)
 	session.start_new_game(1)
 
@@ -684,4 +685,19 @@ func _test_crowd_performance(a: TestAssertions, session: GameSession) -> void:
 		Formation.offsets(kind, 150, Vector2.RIGHT, 20.0)
 	a.check(float(Time.get_ticks_usec() - formation_start) / 1000.0 < 50.0, "all thirteen formations for 150 units compute instantly")
 	military.clear()
+	session.start_new_game(1)
+
+
+func _test_tech_prerequisite(a: TestAssertions, session: GameSession) -> void:
+	a.section("Technology prerequisites")
+	session.start_new_game(1)
+	var bm: BuildingManager = session.building_manager
+	a.equal(bm.get_definition("siege_workshop").requires_tech, "fortification", "the siege workshop names its technology")
+	var saved_age: Callable = bm.age_lookup
+	bm.age_lookup = Callable()
+	var cell := Vector2i(60, 66)
+	a.equal(String(bm.validate_placement("siege_workshop", cell, 0).get("reason_code", "")), "tech_locked", "it cannot be built before the technology")
+	session.research_system.completed["fortification"] = true
+	a.check(String(bm.validate_placement("siege_workshop", cell, 0).get("reason_code", "")) != "tech_locked", "researching it lifts the lock")
+	bm.age_lookup = saved_age
 	session.start_new_game(1)
