@@ -694,6 +694,7 @@ func _connect_signals() -> void:
 	view3d.banner_system = banner_system
 	hud.banner_system = banner_system
 	hud.work_area_system = work_area_system
+	hud.daily_life = daily_life
 	hud.world_manager = world_manager
 	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:

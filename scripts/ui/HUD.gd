@@ -56,6 +56,7 @@ var _areas_hidden_for_aim: bool = false
 var banner_panel: BannerPanel = null
 var banner_system: BannerSystem = null
 var work_area_system: WorkAreaSystem = null
+var daily_life: DailyLifeSystem = null
 var tech_button: Button = null
 var research_source: ResearchSystem = null
 var sfx_source: SfxPlayer = null
@@ -2509,8 +2510,10 @@ func _update_selection_panel_content() -> void:
 	)
 	left_labels["needs"].text = (
 		localization
-		. translate("hud.selection.needs", "Hunger: {hunger}    Warmth: {warmth}")
+		. translate("hud.selection.needs", "Hunger: {hunger}    Thirst: {thirst}    Fatigue: {fatigue}    Warmth: {warmth}")
 		. replace("{hunger}", str(int(info["hunger"])))
+		. replace("{thirst}", str(int(info.get("thirst", 0.0))))
+		. replace("{fatigue}", str(int(info.get("fatigue", 0.0))))
 		. replace("{warmth}", str(int(info["warmth"])))
 	)
 	left_labels["task"].text = (
@@ -2571,7 +2574,35 @@ func _update_building_panel_content() -> void:
 		building_info_label.text = "%s: %d%%\nBuilders: %d" % [
 			state_text, int(float(info["progress"]) * 100.0), (info["workers"] as Array).size()
 		]
+	building_info_label.text += _daily_life_building_text(shown_instance)
 	_update_workplace_panel()
+
+
+## Extra lines for the keep (workforce) and houses (who lives there, food and water in store).
+func _daily_life_building_text(instance: BuildingInstance) -> String:
+	if daily_life == null or instance == null or instance.state != GameEnums.BuildingState.COMPLETE:
+		return ""
+	if instance.definition_id == "keep":
+		var counts: Dictionary = daily_life.workforce_summary()
+		return "\n" + (
+			localization.translate("hud.keep.workforce", "Workforce: {idle} idle, {returning} returning, {gathering} gathering, {employed} employed, {asleep} asleep (of {total})")
+			. replace("{idle}", str(counts["idle"])).replace("{returning}", str(counts["returning"]))
+			. replace("{gathering}", str(counts["gathering"])).replace("{employed}", str(counts["employed"]))
+			. replace("{asleep}", str(counts["asleep"])).replace("{total}", str(counts["total"]))
+		)
+	if daily_life.housing_capacity_of(instance) > 0:
+		var tenants: Array[int] = daily_life.occupants_of(instance.id)
+		var inside: int = 0
+		for id: int in tenants:
+			var data: VillagerData = population_manager.get_villager_data(id) if population_manager != null else null
+			if data != null and data.inside_id == instance.id:
+				inside += 1
+		return "\n" + (
+			localization.translate("hud.house.life", "Residents: {n} ({inside} inside)    Food: {food}    Water: {water}")
+			. replace("{n}", str(tenants.size())).replace("{inside}", str(inside))
+			. replace("{food}", str(daily_life.food_of(instance.id))).replace("{water}", str(daily_life.water_of(instance.id)))
+		)
+	return ""
 
 
 func set_weather_system(system: WeatherSystem) -> void:

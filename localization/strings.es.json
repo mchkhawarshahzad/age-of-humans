@@ -233,7 +233,7 @@
     "season.winter": "Invierno",
     "hud.selection.profession": "Profesión: {value}",
     "hud.selection.health": "Salud: {health}%    Moral: {morale}%",
-    "hud.selection.needs": "Hambre: {hunger}    Abrigo: {warmth}",
+    "hud.selection.needs": "Hambre: {hunger}    Sed: {thirst}    Cansancio: {fatigue}    Calor: {warmth}",
     "hud.selection.task": "Tarea: {value}",
     "hud.selection.movement": "Movimiento: {value}",
     "hud.selection.age": "Edad {value}",
@@ -917,6 +917,8 @@
     "status.carrying_water": "Llevando agua a casa",
     "status.going_to_bed": "Volviendo a casa a dormir",
     "status.sleeping": "Durmiendo",
-    "status.waking_up": "Despertando"
+    "status.waking_up": "Despertando",
+    "hud.keep.workforce": "Fuerza laboral: {idle} libres, {returning} de regreso, {gathering} recolectando, {employed} empleados, {asleep} durmiendo (de {total})",
+    "hud.house.life": "Residentes: {n} ({inside} dentro)    Comida: {food}    Agua: {water}"
   }
 }

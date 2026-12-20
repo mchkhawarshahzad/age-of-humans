@@ -723,6 +723,8 @@ func get_villager_info(villager_id: int) -> Dictionary:
 		data.current_task.type if data.current_task != null else GameEnums.TaskType.NONE,
 		"health": data.health,
 		"hunger": data.hunger,
+		"thirst": data.thirst,
+		"fatigue": data.fatigue,
 		"warmth": data.warmth,
 		"morale": data.morale,
 		"activity": data.activity,

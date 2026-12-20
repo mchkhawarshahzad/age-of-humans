@@ -1005,6 +1005,19 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	session.daily_life.restore(saved)
 	a.check(session.daily_life.has_fire_pit(), "the fire pit survives a save")
 	SimulationManager.set_speed(1.0)
+	# Test D: the keep reports the workforce and a house reports its residents.
+	var panel_keep: BuildingInstance = null
+	var panel_house: BuildingInstance = null
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "keep":
+			panel_keep = instance
+		elif session.daily_life.housing_capacity_of(instance) > 0 and panel_house == null:
+			panel_house = instance
+	a.check(session.hud._daily_life_building_text(panel_keep).contains(str(session.daily_life.workforce_summary()["total"])), "the keep card shows the workforce")
+	if panel_house != null:
+		session.daily_life.stock_household(panel_house.id, 2)
+		a.check(session.hud._daily_life_building_text(panel_house).contains("2"), "a house card shows what it stores")
+	a.check(int(session.population_manager.get_villager_info(int(session.population_manager.villagers.keys()[0]))["thirst"]) >= 0, "the villager card carries thirst")
 	session.start_new_game(1)
 
 
