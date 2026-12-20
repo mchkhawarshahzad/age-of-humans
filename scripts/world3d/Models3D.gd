@@ -1561,6 +1561,23 @@ static func _apply_skinned_person(rig: Dictionary, profession: String, seed_valu
 	return true
 
 
+## Small things held in a hand while eating, drinking or fetching water.
+static func _held_mesh(kind: String) -> ArrayMesh:
+	return cached("held_" + kind, func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		match kind:
+			"bread":
+				LowPoly.sphere(st, Vector3(0, 0.05, 0), 0.07, Color("#c98f4d"), Vector3(1.5, 0.8, 1.0))
+			"cup":
+				LowPoly.cylinder(st, Vector3(0, -0.02, 0), 0.045, 0.1, 7, Color("#8a6a42"), Transform3D.IDENTITY, 0.06)
+			"jug":
+				LowPoly.cylinder(st, Vector3(0, -0.08, 0), 0.08, 0.2, 7, Color("#a8744a"), Transform3D.IDENTITY, 0.05)
+			_:
+				LowPoly.cylinder(st, Vector3(0, -0.14, 0), 0.12, 0.2, 8, Color("#6a4a2a"), Transform3D.IDENTITY, 0.15)
+				LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(0.3, 0.02, 0.02), Color("#3a2a18"))
+		return LowPoly.finish(st))
+
+
 ## Hammer, axe and pick for the right hand of a skinned character. The tools hang
 ## from a top-level grip node that World3DView re-places from `bone` every frame.
 ## `head_direction` / `grip` are in the bone's local frame.
@@ -1585,6 +1602,13 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 		tool_node.visible = false
 		grip.add_child(tool_node)
 		tools[tool_kind] = tool_node
+	var held_items: Dictionary = {}
+	for held_kind: String in ["bread", "cup", "jug", "bucket"]:
+		var held_node: Node3D = mesh_instance(_held_mesh(held_kind))
+		held_node.visible = false
+		grip.add_child(held_node)
+		held_items[held_kind] = held_node
+	rig["held_items"] = held_items
 	rig["tools"] = tools
 	rig["grip"] = grip
 	rig["attach"] = attach
@@ -2110,6 +2134,8 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_pasture(st, width, depth)
 		"hunting_lodge":
 			_hunting_lodge(st, width, depth)
+		"well":
+			_well(st, width, depth)
 		"wall":
 			_wall_piece(st, width, depth, level)
 		"tower":
@@ -2141,6 +2167,20 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		result["smoke"] = smoke
 	result["root"] = root
 	return result
+
+
+static func _well(st: SurfaceTool, w: float, d: float) -> void:
+	var stone := Color("#9b968c")
+	var wood := Color("#6a4a2a")
+	var rim: float = minf(w, d) * 0.3
+	LowPoly.cylinder(st, Vector3.ZERO, rim * 1.1, 0.7, 10, stone)
+	LowPoly.cylinder(st, Vector3(0, 0.62, 0), rim * 0.78, 0.1, 10, Color("#2f6f96"))
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * rim * 1.05, 1.3, 0), Vector3(0.14, 1.3, 0.14), wood)
+	LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(rim * 2.4, 0.14, 0.16), wood)
+	LowPoly.cone(st, Vector3(0, 1.98, 0), rim * 1.5, 0.45, 4, Color("#7a4a2e"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0, 1.45, 0), 0.06, 0.5, 5, Color("#b8a27a"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0.02, 0.95, 0), 0.17, 0.22, 7, wood, Transform3D.IDENTITY, 0.13)
 
 
 static func _hunting_lodge(st: SurfaceTool, w: float, d: float) -> void:
@@ -3113,6 +3153,47 @@ static func animate_smoke(smoke: Node3D, time_value: float, dusty: bool, strengt
 			material.albedo_color.a = (1.0 - t) * 0.5 * clampf(strength, 0.3, 1.3)
 
 
+## What a cut-away house shows: four beds with blankets, a table and stools, a hearth with a glow.
+static func house_interior() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "HouseInterior"
+	var st: SurfaceTool = LowPoly.begin()
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(3.3, 0.06, 3.3), Color("#8a6a42"))  # plank floor
+	var blankets: Array[Color] = [Color("#9a3f2c"), Color("#2c4f9a"), Color("#4f7a3a"), Color("#c9a24a")]
+	for k: int in range(4):
+		var x: float = -1.2 + float(k) * 0.8
+		LowPoly.box(st, Vector3(x, 0.17, -0.6), Vector3(0.66, 0.22, 2.4), Color("#5a3d22"))
+		LowPoly.box(st, Vector3(x, 0.32, -0.55), Vector3(0.58, 0.1, 2.25), Color("#e6dcc0"))
+		LowPoly.box(st, Vector3(x, 0.38, 0.2), Vector3(0.6, 0.1, 1.0), blankets[k])
+		LowPoly.box(st, Vector3(x, 0.4, -1.55), Vector3(0.44, 0.12, 0.26), Color("#f1ede0"))
+	LowPoly.box(st, Vector3(0.0, 0.55, 1.05), Vector3(1.1, 0.08, 0.6), Color("#7a5430"))
+	for lx: float in [-0.45, 0.45]:
+		for lz: float in [0.8, 1.3]:
+			LowPoly.box(st, Vector3(lx, 0.26, lz), Vector3(0.07, 0.52, 0.07), Color("#5a3d22"))
+	for sx: float in [-0.9, 0.9]:
+		LowPoly.cylinder(st, Vector3(sx, 0.0, 1.05), 0.17, 0.32, 6, Color("#7a5430"))
+	LowPoly.box(st, Vector3(1.45, 0.45, 0.2), Vector3(0.3, 0.9, 0.9), Color("#8d8a84"))  # hearth
+	LowPoly.box(st, Vector3(1.28, 0.4, 0.2), Vector3(0.1, 0.4, 0.6), Color("#1c1813"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("#ffa24a")
+	glow.omni_range = 5.0
+	glow.light_energy = 1.4
+	glow.position = Vector3(1.1, 0.6, 0.2)
+	holder.add_child(glow)
+	var flame_mesh := BoxMesh.new()
+	flame_mesh.size = Vector3(0.12, 0.2, 0.3)
+	var flame := MeshInstance3D.new()
+	flame.mesh = flame_mesh
+	var flame_material := StandardMaterial3D.new()
+	flame_material.albedo_color = Color("#ffb347")
+	flame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flame.material_override = flame_material
+	flame.position = Vector3(1.28, 0.32, 0.2)
+	holder.add_child(flame)
+	return holder
+
+
 ## The settlement fire pit: ring of stones, crossed logs, a flame cone and a light.
 static func fire_pit() -> Node3D:
 	var holder := Node3D.new()
@@ -3125,6 +3206,14 @@ static func fire_pit() -> Node3D:
 	for k: int in range(3):
 		var rotation := Basis(Vector3.UP, float(k) / 3.0 * PI)
 		LowPoly.box(st, Vector3(0, 0.2, 0), Vector3(1.3, 0.16, 0.16), Color("#5a3d22"), Transform3D(rotation, Vector3.ZERO))
+	# Four log benches where the sitting places are (DailyLifeSystem.slot_position).
+	for k: int in range(4):
+		var bench_angle: float = TAU * float(k) / 4.0 + 0.78
+		var at := Vector3(cos(bench_angle) * 3.4, 0.0, sin(bench_angle) * 3.4)
+		var turn := Basis(Vector3.UP, -bench_angle + PI * 0.5)
+		var about := Transform3D(turn, at - turn * at)
+		LowPoly.box(st, at + Vector3(0, 0.22, 0), Vector3(1.5, 0.44, 0.46), Color("#7a5430"), about)
+		LowPoly.box(st, at + Vector3(0, 0.22, 0), Vector3(1.56, 0.1, 0.5), Color("#8d6538"), about)
 	holder.add_child(mesh_instance(LowPoly.finish(st)))
 	var flame_material := StandardMaterial3D.new()
 	flame_material.albedo_color = Color("#ffb347")

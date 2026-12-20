@@ -919,6 +919,14 @@
     "status.sleeping": "Durmiendo",
     "status.waking_up": "Despertando",
     "hud.keep.workforce": "Fuerza laboral: {idle} libres, {returning} de regreso, {gathering} recolectando, {employed} empleados, {asleep} durmiendo (de {total})",
-    "hud.house.life": "Residentes: {n} ({inside} dentro)    Comida: {food}    Agua: {water}"
+    "hud.house.life": "Residentes: {n} ({inside} dentro)    Comida: {food}    Agua: {water}",
+    "building.well": "Pozo",
+    "hud.inspect.caption": "Dentro",
+    "hud.inspect.tooltip": "Inspeccionar el interior: abre la casa para ver quién está en casa",
+    "hud.areas.assign": "Asignar",
+    "hud.areas.assign_tip": "Enviar a los aldeanos seleccionados a trabajar aquí",
+    "hud.areas.assigned": "{n} aldeanos enviados al área",
+    "hud.areas.free": "Liberar",
+    "hud.areas.free_tip": "Devolver a los trabajadores de esta área a la hoguera"
   }
 }

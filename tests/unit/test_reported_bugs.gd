@@ -1000,11 +1000,43 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	var raider: int = session.military_system.spawn_raider(session.military_system.get_keep_position() + Vector2(900, 0), -1, -1.0, "wolf")
 	await _life_run(session, 2)
 	a.check(sleepers[0].life_state != DailyLifeSystem.SLEEPING and sleepers[0].inside_id < 0, "an attack wakes the sleepers")
+	# Test E: a worker with a workplace goes home at night too (no vanishing into the workshop).
+	session.military_system.clear()
+	if _place_complete(session, "bakery") and sleepers.size() > 1:
+		var shop: BuildingInstance = null
+		for instance: BuildingInstance in session.building_manager.get_all():
+			if instance.definition_id == "bakery":
+				shop = instance
+		var worker: VillagerData = sleepers[1]
+		var hired: Dictionary = session.workplace_system.assign(shop.id, worker.id)
+		a.check(worker.workplace_id >= 0, "a villager is employed at the bakery (%s)" % str(hired))
+		worker.fatigue = 60.0
+		session.calendar_manager.clock.restore(0, 0.9)
+		await _life_run(session, 120, func() -> bool: return worker.life_state == DailyLifeSystem.SLEEPING)
+		a.check(worker.life_state == DailyLifeSystem.SLEEPING and worker.inside_id == worker.home_id, "an employed villager sleeps at home at night")
+		session.calendar_manager.clock.restore(0, 0.45)
+		await _life_run(session, 6)
+		a.check(worker.life_state != DailyLifeSystem.SLEEPING and worker.inside_id < 0, "and leaves in the morning")
+		a.check(worker.workplace_id >= 0, "while keeping the job")
 	# Save and load keeps routines coherent.
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(session.daily_life.serialize()))
 	session.daily_life.restore(saved)
 	a.check(session.daily_life.has_fire_pit(), "the fire pit survives a save")
 	SimulationManager.set_speed(1.0)
+	# Test F: manual assignment to a work area, and freeing it again.
+	session.start_new_game(1)
+	var manual_tree: ResourceNode = null
+	for tree_node: ResourceNode in session.world_manager.get_all_trees():
+		if tree_node.amount > 0 and not tree_node.sapling:
+			manual_tree = tree_node
+			break
+	var manual: int = session.work_area_system.add_area("forest", session.grid.cell_to_world(manual_tree.cell), 6.0)
+	session.work_area_system.set_max_workers(manual, 2)
+	var picked: Array = _free_villagers(session).map(func(v: VillagerData) -> int: return v.id)
+	a.equal(session.work_area_system.assign_villagers(manual, picked), 2, "assigning stops at the worker limit")
+	a.equal(session.work_area_system.workers_in(session.work_area_system.get_area(manual)).size(), 2, "the area counts the assigned villagers")
+	a.equal(session.work_area_system.release_area(manual), 2, "freeing the area releases them")
+	a.equal(session.work_area_system.workers_in(session.work_area_system.get_area(manual)).size(), 0, "nobody is left working there")
 	# Test D: the keep reports the workforce and a house reports its residents.
 	var panel_keep: BuildingInstance = null
 	var panel_house: BuildingInstance = null

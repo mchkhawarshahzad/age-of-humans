@@ -7,7 +7,7 @@ extends RefCounted
 const RATE: int = 22050
 static var _cache: Dictionary = {}
 
-const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell"]
+const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell", "door", "munch", "gulp", "snore", "bucket"]
 
 
 ## A seamless looping bed of filtered noise (wind in the grass, water lapping).
@@ -268,6 +268,33 @@ static func _synth(name: String) -> PackedFloat32Array:
 			_tone(s, 0.0, 0.3, 90.0, 60.0, 0.3, 1)
 			_tone(s, 0.75, 0.3, 80.0, 40.0, 0.9)
 			_noise(s, 0.75, 0.2, 0.45, 0.3, 212)
+		"door":
+			s = _buffer(0.7)
+			_tone(s, 0.0, 0.45, 150.0, 210.0, 0.22, 2)
+			_noise(s, 0.0, 0.4, 0.12, 0.12, 231)
+			_tone(s, 0.46, 0.14, 120.0, 70.0, 0.6)
+			_noise(s, 0.46, 0.05, 0.3, 0.5, 232)
+		"munch":
+			s = _buffer(0.6)
+			for bite: int in range(3):
+				_noise(s, float(bite) * 0.18, 0.1, 0.45, 0.35, 241 + bite)
+				_tone(s, float(bite) * 0.18, 0.08, 180.0, 110.0, 0.2)
+		"gulp":
+			s = _buffer(0.5)
+			for swallow: int in range(2):
+				_tone(s, float(swallow) * 0.22, 0.16, 260.0, 120.0, 0.35)
+				_noise(s, float(swallow) * 0.22, 0.1, 0.12, 0.2, 251 + swallow)
+		"snore":
+			s = _buffer(1.8)
+			_tone(s, 0.0, 0.7, 70.0, 95.0, 0.25, 2)
+			_noise(s, 0.0, 0.7, 0.18, 0.05, 261)
+			_tone(s, 0.9, 0.7, 65.0, 90.0, 0.22, 2)
+			_noise(s, 0.9, 0.7, 0.16, 0.05, 262)
+		"bucket":
+			s = _buffer(0.8)
+			_tone(s, 0.0, 0.12, 420.0, 300.0, 0.3, 1)
+			_noise(s, 0.1, 0.5, 0.25, 0.28, 271)
+			_tone(s, 0.35, 0.3, 500.0, 220.0, 0.15)
 		"chime":
 			s = _buffer(1.6)
 			for i: int in range(3):

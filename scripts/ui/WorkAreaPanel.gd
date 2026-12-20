@@ -9,6 +9,7 @@ var areas: WorkAreaSystem = null
 var localization: LocalizationRepository = null
 var _list: VBoxContainer = null
 var _summary: Label = null
+var selected_provider: Callable = Callable()  ## returns the selected villager ids
 
 
 func setup(system: WorkAreaSystem, texts: LocalizationRepository) -> void:
@@ -16,7 +17,7 @@ func setup(system: WorkAreaSystem, texts: LocalizationRepository) -> void:
 	localization = texts
 	name = "WorkAreaPanel"
 	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(700, 420)
+	custom_minimum_size = Vector2(900, 420)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_theme_stylebox_override("panel", ThemeFactory.panel_style())
@@ -120,6 +121,24 @@ func _row(area: Dictionary) -> Control:
 	row.add_child(_stepper(_t("hud.areas.priority", "Priority"), int(area["priority"]), func(value: int) -> void:
 		areas.set_priority(area_id, value)
 		refresh(), 1, 5))
+	var assign := Button.new()
+	assign.text = _t("hud.areas.assign", "Assign")
+	assign.tooltip_text = _t("hud.areas.assign_tip", "Send the selected villagers to work here")
+	assign.focus_mode = Control.FOCUS_NONE
+	assign.pressed.connect(func() -> void:
+		var picked: Array = selected_provider.call() if selected_provider.is_valid() else []
+		var sent: int = areas.assign_villagers(area_id, picked)
+		EventBus.notification.emit(_t("hud.areas.assigned", "{n} villagers sent to the area").replace("{n}", str(sent)), GameEnums.NotificationKind.INFO)
+		refresh())
+	row.add_child(assign)
+	var free := Button.new()
+	free.text = _t("hud.areas.free", "Free")
+	free.tooltip_text = _t("hud.areas.free_tip", "Send this area's workers back to the fire")
+	free.focus_mode = Control.FOCUS_NONE
+	free.pressed.connect(func() -> void:
+		areas.release_area(area_id)
+		refresh())
+	row.add_child(free)
 	var move := Button.new()
 	move.text = _t("hud.areas.move", "Move")
 	move.focus_mode = Control.FOCUS_NONE

@@ -57,6 +57,7 @@ var banner_panel: BannerPanel = null
 var banner_system: BannerSystem = null
 var work_area_system: WorkAreaSystem = null
 var daily_life: DailyLifeSystem = null
+var view3d_inspecting: int = -1
 var tech_button: Button = null
 var research_source: ResearchSystem = null
 var sfx_source: SfxPlayer = null
@@ -129,6 +130,7 @@ var train_archer_button: Button = null
 var rally_button: Button = null
 var rally_clear_button: Button = null
 var gate_button: Button = null
+var inspect_button: Button = null
 var gate_pair_button: Button = null
 var gate_mode_box: HBoxContainer = null
 var gate_mode_buttons: Array[Button] = []
@@ -1161,6 +1163,15 @@ func _build_ui() -> void:
 	gate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gate_button.pressed.connect(func() -> void: EventBus.command_convert_gate.emit(_selected_building_id, false))
 	card_buttons.add_child(gate_button)
+	inspect_button = Button.new()
+	inspect_button.name = "InspectInteriorButton"
+	inspect_button.theme = theme
+	inspect_button.visible = false
+	inspect_button.toggle_mode = true
+	inspect_button.pressed.connect(func() -> void:
+		view3d_inspecting = _selected_building_id if inspect_button.button_pressed else -1
+		EventBus.command_inspect_interior.emit(view3d_inspecting))
+	card_buttons.add_child(inspect_button)
 	gate_pair_button = Button.new()
 	gate_pair_button.name = "ConvertGatePairButton"
 	gate_pair_button.theme = theme
@@ -1201,6 +1212,7 @@ func _build_ui() -> void:
 	_style_command(rally_button, "rally")
 	_style_command(upgrade_button, "upgrade")
 	_style_command(gate_button, "gate")
+	_style_command(inspect_button, "eye")
 	_style_command(gate_pair_button, "gate")
 	_style_command(repair_button, "repair")
 
@@ -1985,6 +1997,7 @@ func _toggle_areas() -> void:
 	if area_panel == null:
 		area_panel = WorkAreaPanel.new()
 		area_panel.setup(work_area_system, localization)
+		area_panel.selected_provider = func() -> Array: return _selected_villagers.duplicate()
 		area_panel.close_requested.connect(Callable(self, "_toggle_areas"))
 		root.add_child(area_panel)
 		area_panel.visible = false
@@ -3024,6 +3037,9 @@ func _update_building_card() -> void:
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false
+	inspect_button.visible = daily_life != null and daily_life.housing_capacity_of(instance) > 0 and instance.definition_id != "keep"
+	inspect_button.button_pressed = inspect_button.visible and view3d_inspecting == instance.id
+	_set_command_text(inspect_button, localization.translate("hud.inspect.caption", "Inside"), localization.translate("hud.inspect.tooltip", "Inspect the interior: cut the house open to see who is home"))
 	gate_mode_box.visible = instance.definition_id == "gate" and instance.is_complete()
 	if gate_mode_box.visible:
 		for mode_index: int in range(gate_mode_buttons.size()):
@@ -3511,6 +3527,9 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 	_selected_villager_ids.clear()
 	for id: Variant in villager_ids:
 		_selected_villager_ids[int(id)] = true
+	if building_id != _selected_building_id and view3d_inspecting >= 0:
+		view3d_inspecting = -1
+		EventBus.command_inspect_interior.emit(-1)
 	_selected_building_id = building_id
 	_selection_refresh_pending = false
 	if not villager_ids.is_empty() or building_id >= 0:

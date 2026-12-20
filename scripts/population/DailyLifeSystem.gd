@@ -567,9 +567,14 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 		_clear_if_stuck(data, node)
 		return
 	if data.workplace_id >= 0:
-		_employed(data)
-		return
-	if _busy_with_orders(data):
+		# Workers keep their post by day. Off the clock at night they go home to bed like everyone else
+		# (a worker standing idle in a closed workshop is otherwise drawn as vanished).
+		var on_routine: bool = data.life_state == SLEEPING or data.life_state == TO_BED or data.life_state == WAKING
+		var bedtime: bool = not alarm and data.activity == GameEnums.Activity.IDLE and _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress)
+		if not on_routine and not bedtime:
+			_employed(data)
+			return
+	elif _busy_with_orders(data):
 		# Someone given a job (gathering, building, a march) keeps at it: needs are met on the spot,
 		# and the rest of the routine waits until they are free again.
 		if data.life_state == AT_FIRE or data.life_state == TO_FIRE:
@@ -641,6 +646,9 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	# Bedtime comes first, then thirst, then hunger, then the fire.
 	if _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress) and _budget > 0:
 		_go_to_bed(data, node)
+		return
+	if data.workplace_id >= 0:
+		_meet_needs_in_place(data)
 		return
 	if data.thirst >= DRINK_AT and _budget > 0 and _go_to_drink(data, node):
 		return

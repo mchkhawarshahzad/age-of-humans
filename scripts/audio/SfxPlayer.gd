@@ -6,7 +6,7 @@ extends Node
 ## Press M to mute.
 
 const POOL_SIZE: int = 10
-const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3}
+const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3, "door": 0.25, "munch": 0.6, "gulp": 0.6, "snore": 2.5, "bucket": 0.5}
 
 var muted: bool = false
 var volume_db: float = -9.0

@@ -339,6 +339,39 @@ func dispatch() -> int:
 	return sent
 
 
+## Manual assignment: sends the given villagers to an area (up to its worker limit). Villagers who
+## have a workplace are left alone. Returns how many went.
+func assign_villagers(area_id: int, villager_ids: Array) -> int:
+	var area: Dictionary = get_area(area_id)
+	if area.is_empty():
+		return 0
+	var room: int = int(area["max_workers"]) - workers_in(area).size()
+	var sent: int = 0
+	for id: Variant in villager_ids:
+		if room <= 0:
+			break
+		var data: VillagerData = population_manager.get_villager_data(int(id))
+		if data == null or data.workplace_id >= 0 or data.life_stage != GameEnums.LifeStage.ADULT or data.profession_id == "soldier":
+			continue
+		if data.inside_id >= 0 or data.life_state == "sleeping":
+			continue
+		if _send(area, int(id)):
+			sent += 1
+			room -= 1
+	return sent
+
+
+## Frees every villager this area sent: they go back to the fire and are available again.
+func release_area(area_id: int) -> int:
+	var area: Dictionary = get_area(area_id)
+	if area.is_empty():
+		return 0
+	var ids: Array[int] = workers_in(area)
+	population_manager.cancel_tasks(ids)
+	_assigned.erase(area_id)
+	return ids.size()
+
+
 func _send(area: Dictionary, villager_id: int) -> bool:
 	if String(area["kind"]) == "forest":
 		var cell: Vector2i = nearest_tree(area, population_manager.get_villager_node(villager_id).global_position)

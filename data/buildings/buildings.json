@@ -1244,5 +1244,28 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "A dark dungeon beneath the keep yard. Fear 3."
+  },
+  {
+    "id": "well",
+    "display_name": "Well",
+    "category": "civic",
+    "panel_category": "infrastructure",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 10,
+      "stone": 20
+    },
+    "construction_time": 8.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Fresh water close to home: thirsty villagers drink here and fill their household jugs."
   }
 ]

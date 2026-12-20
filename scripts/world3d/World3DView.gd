@@ -16,7 +16,7 @@ const PERSON_SCALE: float = 1.45
 ## Children are drawn smaller than adults.
 const CHILD_SCALE: float = 0.68
 const BUILDING_HEIGHTS: Dictionary = {
-	"keep": 4.2, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
+	"keep": 4.2, "well": 2.3, "house": 3.2, "woodcutter": 2.2, "storage": 3.2, "granary": 3.2,
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
 	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "dock": 1.6, "shipyard": 2.4, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
@@ -1214,6 +1214,10 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 			if shore.x != 0:
 				wheel.rotation.y = PI * 0.5
 			holder.add_child(wheel)
+	var door_parts: Dictionary = {}
+	if definition.housing_capacity > 0 and instance.state == GameEnums.BuildingState.COMPLETE and instance.definition_id != "keep":
+		door_parts = _make_door(model)
+		holder.add_child(door_parts["node"] as Node3D)
 	var interior: Node3D = null
 	if instance.definition_id == "bakery" and instance.state == GameEnums.BuildingState.COMPLETE:
 		interior = Models3D.bakery_interior()
@@ -1236,6 +1240,9 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"site_shown": clampf(instance.progress, 0.02, 1.0),
 		"farm_t": randf() * FARM_PERIOD,
 		"interior": interior,
+		"door_pivot": door_parts.get("pivot", null),
+		"door_open": 0.0,
+		"door_until": 0.0,
 		"roof": 0.0,
 		"baker_seen": -10.0,
 		"baker_state": {},
@@ -1284,6 +1291,7 @@ func _process(delta: float) -> void:
 	if _dirty_buildings:
 		_rebuild_buildings()
 	_animate_buildings()
+	_update_interior()
 	_update_fire_pit()
 	_update_hover()
 	_update_people_lod(delta)
@@ -1697,10 +1705,140 @@ func _update_route_overlay() -> void:
 var work_area_system: WorkAreaSystem = null
 var daily_life: DailyLifeSystem = null
 var _fire_pit_view: Node3D = null
+var _door_hooked: bool = false
+var _fire_sound_at: float = 0.0
+var _inspect_id: int = -1  ## house shown cut-away, or -1
+var _inspect_applied: int = -1
+var _inspect_node: Node3D = null
+
+
+func _on_door_used(building_id: int, _entering: bool) -> void:
+	var entry: Dictionary = _building_nodes.get(building_id, {}) as Dictionary
+	if entry.is_empty():
+		return
+	entry["door_until"] = _time + 1.8
+	if sfx != null:
+		var at: Vector3 = entry["position"] as Vector3
+		sfx.play("door", sfx.distance_db(Vector2(at.x, at.z) / S) - 6.0)
+
+
+## Bounds of a model in its holder's space.
+func _model_bounds(node: Node3D) -> AABB:
+	var box := AABB()
+	var first: bool = true
+	var stack: Array = [[node, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var current: Node = item[0]
+		var xf: Transform3D = item[1]
+		if current is Node3D:
+			xf = xf * (current as Node3D).transform
+		if current is MeshInstance3D and (current as MeshInstance3D).mesh != null and current.name != "Flag" and current.name != "Smoke":
+			var part: AABB = xf * (current as MeshInstance3D).mesh.get_aabb()
+			box = part if first else box.merge(part)
+			first = false
+		for child: Node in current.get_children():
+			stack.append([child, xf])
+	return box
+
+
+## A hinged door on the south face (the side villagers walk to): frame, dark doorway, swinging leaf.
+func _make_door(model: Node3D) -> Dictionary:
+	var bounds: AABB = _model_bounds(model)
+	var door := Node3D.new()
+	door.name = "Door"
+	door.position = Vector3(bounds.position.x + bounds.size.x * 0.5, 0.0, bounds.end.z - 0.5)
+	var dark := MeshInstance3D.new()
+	var dark_mesh := BoxMesh.new()
+	dark_mesh.size = Vector3(0.62, 1.15, 0.04)
+	dark.mesh = dark_mesh
+	dark.position = Vector3(0, 0.575, 0)
+	var dark_material := StandardMaterial3D.new()
+	dark_material.albedo_color = Color("#1c1510")
+	dark.material_override = dark_material
+	door.add_child(dark)
+	var pivot := Node3D.new()
+	pivot.name = "Pivot"
+	pivot.position = Vector3(-0.29, 0, 0.03)
+	var leaf := MeshInstance3D.new()
+	var leaf_mesh := BoxMesh.new()
+	leaf_mesh.size = Vector3(0.58, 1.12, 0.06)
+	leaf.mesh = leaf_mesh
+	leaf.position = Vector3(0.29, 0.56, 0)
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.albedo_color = Color("#5a3a20")
+	leaf.material_override = leaf_material
+	pivot.add_child(leaf)
+	var handle := MeshInstance3D.new()
+	var handle_mesh := SphereMesh.new()
+	handle_mesh.radius = 0.04
+	handle_mesh.height = 0.08
+	handle.mesh = handle_mesh
+	handle.position = Vector3(0.5, 0.55, 0.05)
+	var handle_material := StandardMaterial3D.new()
+	handle_material.albedo_color = Color("#d4b25a")
+	handle.material_override = handle_material
+	pivot.add_child(handle)
+	door.add_child(pivot)
+	return {"node": door, "pivot": pivot}
+
+
+func _animate_door(entry: Dictionary, delta: float) -> void:
+	var pivot: Node3D = entry.get("door_pivot", null) as Node3D
+	if pivot == null:
+		return
+	var target: float = 1.0 if _time < float(entry.get("door_until", 0.0)) else 0.0
+	var now: float = move_toward(float(entry.get("door_open", 0.0)), target, delta / 0.35)
+	entry["door_open"] = now
+	pivot.rotation.y = -smoothstep(0.0, 1.0, now) * 1.55
+
+
+## Cut a house open so the inside shows (roof and upper walls hidden, beds and table in view).
+func inspect_interior(building_id: int) -> void:
+	_inspect_id = building_id
+
+
+func inspected_interior() -> int:
+	return _inspect_id
+
+
+func _update_interior() -> void:
+	if _inspect_applied == _inspect_id:
+		return
+	var old: Dictionary = _building_nodes.get(_inspect_applied, {}) as Dictionary
+	if not old.is_empty():
+		_set_build_cut(old["model"] as Node3D, 100000.0)
+	if _inspect_node != null:
+		_inspect_node.queue_free()
+		_inspect_node = null
+	_inspect_applied = _inspect_id
+	var entry: Dictionary = _building_nodes.get(_inspect_id, {}) as Dictionary
+	if entry.is_empty() or not bool(entry["complete"]):
+		_inspect_id = -1
+		_inspect_applied = -1
+		return
+	var holder: Node3D = entry["root"] as Node3D
+	var top: float = _model_top(entry["model"] as Node3D)
+	_set_build_cut(entry["model"] as Node3D, holder.position.y + clampf(top * 0.3, 0.7, 1.0))
+	_inspect_node = Models3D.house_interior()
+	holder.add_child(_inspect_node)
+
+
+## Where a sleeper lies in the cut-away house (world pixels), or INF when no house is open.
+func _bed_spot(building_id: int, villager_id: int) -> Vector2:
+	var entry: Dictionary = _building_nodes.get(building_id, {}) as Dictionary
+	if entry.is_empty() or daily_life == null:
+		return Vector2(INF, INF)
+	var index: int = maxi(0, daily_life.occupants_of(building_id).find(villager_id)) % 4
+	var at: Vector3 = (entry["position"] as Vector3) + Vector3(-1.2 + float(index) * 0.8, 0.0, 0.5)
+	return Vector2(at.x, at.z) / S
 
 
 ## The settlement fire: stone ring, logs, flickering flame and light (stronger at night), a thread of smoke.
 func _update_fire_pit() -> void:
+	if daily_life != null and not _door_hooked:
+		_door_hooked = true
+		daily_life.door_used.connect(_on_door_used)
 	if daily_life == null or not daily_life.has_fire_pit() or _building_root == null:
 		if _fire_pit_view != null:
 			_fire_pit_view.visible = false
@@ -1713,6 +1851,9 @@ func _update_fire_pit() -> void:
 	_fire_pit_view.visible = true
 	var night: float = 1.0 if daily_life.is_night() else 0.35
 	Models3D.animate_fire_pit(_fire_pit_view, _time, night)
+	if sfx != null and _time >= _fire_sound_at:
+		_fire_sound_at = _time + randf_range(3.5, 7.0)
+		sfx.play("crackle", sfx.distance_db(at) - 14.0)
 var area_localization: LocalizationRepository = null
 var _area_banners: Dictionary = {}  ## area id -> Label3D shown at the circle's centre
 var _area_mesh: ImmediateMesh = null
@@ -2273,6 +2414,7 @@ func _animate_buildings() -> void:
 		var entry: Dictionary = _building_nodes[id]
 		if not bool(entry["complete"]):
 			continue
+		_animate_door(entry, get_process_delta_time())
 		var working: bool = workplace_system != null and workplace_system.is_working(int(id))
 		var sails: Node3D = entry["sails"] as Node3D
 		if sails != null and working:
@@ -2884,6 +3026,15 @@ func _sync_people(delta: float) -> void:
 					if _effects != null and shown_visible:
 						var forward := Vector3(sin(float(rig["yaw"])), 0.0, cos(float(rig["yaw"])))
 						_effects.burst("debris", Vector3(shown_position.x * S, 0.9, shown_position.y * S) + forward * 0.8, 0.4)
+		_apply_life_look(rig, node, id, shown_velocity)
+		if node.data.inside_id >= 0 and node.data.inside_id == _inspect_id:
+			# Cut-away house: the sleeper is drawn in bed.
+			var bed: Vector2 = _bed_spot(_inspect_id, int(id))
+			if bed.x != INF:
+				shown_position = bed
+				shown_visible = true
+				shown_velocity = Vector2.ZERO
+				rig["yaw"] = 0.0
 		_pose_person(rig, shown_position, shown_velocity, shown_visible, node.is_selected(), held, shown_activity, delta)
 		if node.data != null and node.data.life_stage == GameEnums.LifeStage.CHILD:
 			(rig["root"] as Node3D).scale *= CHILD_SCALE
@@ -3036,6 +3187,140 @@ func _sync_enemies(delta: float) -> void:
 			_enemy_people.erase(id)
 
 
+## Posture and held things from the villager's daily-life state; sounds on each change.
+func _apply_life_look(rig: Dictionary, node: Villager, id: Variant, velocity: Vector2) -> void:
+	var data: VillagerData = node.data
+	var base: String = ""
+	var arm: String = ""
+	var tool_name: String = ""
+	var face_fire: bool = false
+	if velocity.length() <= 4.0:
+		match data.life_state:
+			DailyLifeSystem.SLEEPING:
+				base = "lie"
+			DailyLifeSystem.EATING:
+				arm = "eat"
+				tool_name = "bread"
+				face_fire = true
+			DailyLifeSystem.DRINKING:
+				arm = "drink"
+				tool_name = "cup"
+			DailyLifeSystem.AT_FIRE:
+				face_fire = true
+				match data.pose:
+					"sit":
+						base = "sit"
+					"talk":
+						arm = "talk"
+					"warm":
+						arm = "warm"
+	if tool_name == "" and data.held.begins_with("water"):
+		tool_name = "bucket"
+	rig["life_base"] = base
+	rig["life_arm"] = arm
+	rig["life_tool"] = tool_name
+	if face_fire and daily_life != null and daily_life.has_fire_pit():
+		var to_fire: Vector2 = daily_life.fire_pit_position - node.global_position
+		if to_fire.length() > 1.0:
+			rig["yaw"] = lerp_angle(float(rig["yaw"]), atan2(to_fire.x, to_fire.y), 0.2)
+	var previous: String = String(rig.get("life_seen", ""))
+	if previous != data.life_state:
+		rig["life_seen"] = data.life_state
+		if sfx != null and node.visible and data.inside_id < 0:
+			var at: Vector2 = node.global_position
+			match data.life_state:
+				DailyLifeSystem.EATING:
+					sfx.play("munch", sfx.distance_db(at) - 10.0)
+				DailyLifeSystem.DRINKING:
+					sfx.play("gulp", sfx.distance_db(at) - 10.0)
+				DailyLifeSystem.TO_STORE_WATER:
+					sfx.play("bucket", sfx.distance_db(at) - 8.0)
+	if data.life_state == DailyLifeSystem.SLEEPING and data.inside_id == _inspect_id and sfx != null and _time >= float(rig.get("snore_at", 0.0)):
+		rig["snore_at"] = _time + randf_range(3.0, 6.0)
+		sfx.play("snore", -10.0)
+
+
+const LIFE_SIT_DROP: float = 0.43
+
+
+## Poses the skeleton by hand (the model has no sit, eat or sleep clips). Returns true when it
+## took over from the animation player this frame.
+func _apply_life_pose(rig: Dictionary, root: Node3D, moving: bool) -> bool:
+	var skeleton: Skeleton3D = rig.get("skeleton") as Skeleton3D
+	var player: AnimationPlayer = rig.get("anim") as AnimationPlayer
+	var base: String = String(rig.get("life_base", ""))
+	var arm: String = String(rig.get("life_arm", ""))
+	var wanted: bool = skeleton != null and not moving and (base != "" or arm != "")
+	if not wanted:
+		if bool(rig.get("posed", false)):
+			rig["posed"] = false
+			if skeleton != null:
+				skeleton.reset_bone_poses()
+			root.rotation.x = 0.0
+			rig["clip"] = ""  # replay the animation
+		return false
+	rig["posed"] = true
+	if player != null and player.is_playing():
+		player.stop()
+	skeleton.reset_bone_poses()
+	var lying: bool = base == "lie"
+	root.rotation.x = -PI * 0.5 if lying else 0.0
+	if lying:
+		root.position.y += 0.22 * PERSON_SCALE
+	if base == "sit":
+		_bone_move(skeleton, "hips", Vector3(0, -LIFE_SIT_DROP, 0))
+		for side: String in ["L", "R"]:
+			_bone_turn(skeleton, "thigh." + side, -90.0)
+			_bone_turn(skeleton, "shin." + side, 90.0)
+	elif lying:
+		for side: String in ["L", "R"]:
+			_bone_turn(skeleton, "upper_arm." + side, 8.0)
+			_bone_turn(skeleton, "shin." + side, 12.0)
+	var sway: float = sin(_time * 3.0 + float(rig["yaw"]) * 2.0)
+	match arm:
+		"eat", "drink":
+			_bone_turn(skeleton, "upper_arm.R", -15.0)
+			_bone_turn(skeleton, "forearm.R", -135.0 + (8.0 * sway if arm == "drink" else 4.0 * sway))
+			_bone_turn(skeleton, "upper_arm.L", -10.0)
+		"warm":
+			_bone_turn(skeleton, "upper_arm.L", -50.0)
+			_bone_turn(skeleton, "forearm.L", -10.0)
+			_bone_turn(skeleton, "upper_arm.R", -50.0)
+			_bone_turn(skeleton, "forearm.R", -10.0)
+		"talk":
+			_bone_turn(skeleton, "upper_arm.R", -45.0 - 20.0 * sway)
+			_bone_turn(skeleton, "forearm.R", -50.0 + 15.0 * sway)
+			_bone_turn(skeleton, "upper_arm.L", -10.0)
+	if base == "sit" and arm == "":
+		_bone_turn(skeleton, "upper_arm.L", -35.0)
+		_bone_turn(skeleton, "upper_arm.R", -35.0)
+		_bone_turn(skeleton, "forearm.L", -25.0)
+		_bone_turn(skeleton, "forearm.R", -25.0)
+	return true
+
+
+func _bone_turn(skeleton: Skeleton3D, bone: String, degrees: float) -> void:
+	var index: int = skeleton.find_bone(bone)
+	if index < 0:
+		return
+	var rest: Quaternion = skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(index, rest * Quaternion(Vector3.RIGHT, deg_to_rad(degrees)))
+
+
+func _bone_move(skeleton: Skeleton3D, bone: String, offset: Vector3) -> void:
+	var index: int = skeleton.find_bone(bone)
+	if index >= 0:
+		skeleton.set_bone_pose_position(index, skeleton.get_bone_rest(index).origin + offset)
+
+
+func _place_grip(rig: Dictionary) -> void:
+	var attach: BoneAttachment3D = rig.get("attach") as BoneAttachment3D
+	var grip: Node3D = rig.get("grip") as Node3D
+	if attach != null and grip != null and attach.is_inside_tree():
+		var hand: Basis = attach.global_transform.basis.orthonormalized()
+		grip.global_transform = Transform3D(hand * Basis(Vector3.RIGHT, GRIP_TILT) * Basis.IDENTITY.scaled(Vector3.ONE * PERSON_SCALE), attach.global_transform.origin)
+
+
 func _pose_person(
 	rig: Dictionary, world_position: Vector2, velocity: Vector2, shown: bool,
 	selected: bool, carried: String, activity: int, delta: float
@@ -3116,6 +3401,13 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 		activity == GameEnums.Activity.GATHERING or activity == GameEnums.Activity.BUILDING
 	)
 	_show_tool(rig, tool_name if carried.is_empty() else "")
+	var life_tool: String = String(rig.get("life_tool", ""))
+	var posed_now: bool = not moving and (String(rig.get("life_base", "")) != "" or String(rig.get("life_arm", "")) != "")
+	if (life_tool != "" or posed_now) and carried.is_empty():
+		_show_tool(rig, life_tool)  # off-duty: no axe in hand
+	if rig.has("pilot") and _apply_life_pose(rig, root, moving):
+		_place_grip(rig)
+		return
 	var wanted: String = "idle"
 	var pilot: bool = rig.has("pilot")
 	if int(rig.get("attack_frame", -10)) >= Engine.get_process_frames() - 3:
@@ -3210,6 +3502,9 @@ func _show_tool(rig: Dictionary, wanted: String) -> void:
 	var tools: Dictionary = rig.get("tools", {})
 	for key: Variant in tools.keys():
 		(tools[key] as Node3D).visible = String(key) == wanted
+	var held_items: Dictionary = rig.get("held_items", {})
+	for key: Variant in held_items.keys():
+		(held_items[key] as Node3D).visible = String(key) == wanted
 
 
 func _show_carried(rig: Dictionary, resource: String) -> void:

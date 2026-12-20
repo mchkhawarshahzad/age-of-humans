@@ -475,6 +475,7 @@ func _build_systems() -> void:
 	hud.set_settlement_rank(settlement_rank)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
 	view3d.world_manager = world_manager
+	EventBus.command_inspect_interior.connect(func(building_id: Variant) -> void: view3d.inspect_interior(int(building_id)))
 	EventBus.tree_selected.connect(func(cell: Variant) -> void: view3d.inspect_object("tree", cell))
 	EventBus.animal_selected.connect(func(animal_id: Variant) -> void: view3d.inspect_object("animal", animal_id))
 	EventBus.command_hunt_animal.connect(_on_hunt_animal)
