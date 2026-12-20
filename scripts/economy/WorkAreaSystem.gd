@@ -29,6 +29,9 @@ var workplace_system: WorkplaceSystem = null
 var areas: Array[Dictionary] = []
 var _next_id: int = 1
 var _clock: float = 0.0
+var pending_kind: String = ""  ## kind the area tool will place
+var pending_radius: float = DEFAULT_RADIUS_CELLS  ## mouse wheel changes this while aiming
+var moving_id: int = -1
 var show_overlay: bool = false  ## the work-area window is open: the map draws every circle
 
 
@@ -108,6 +111,15 @@ func set_priority(area_id: int, priority: int) -> void:
 	if not area.is_empty():
 		area["priority"] = clampi(priority, 1, 5)
 		areas_changed.emit()
+
+
+## Mouse wheel: resizes the area under `world_position` (window open) and returns true if one was changed.
+func scroll_resize(world_position: Vector2, direction: int) -> bool:
+	for area: Dictionary in areas:
+		if contains(area, world_position):
+			resize_area(int(area["id"]), float(area["radius"]) + float(direction))
+			return true
+	return false
 
 
 func radius_world(area: Dictionary) -> float:

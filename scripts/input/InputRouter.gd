@@ -5,6 +5,8 @@ extends Node
 ## CameraController; discrete actions are routed through EventBus commands.
 
 var camera_controller: CameraController = null
+## Optional (direction, screen position) -> bool: a feature that wants the wheel (work-area sizing).
+var wheel_hook: Callable = Callable()
 var placement_manager: PlacementManager = null
 
 
@@ -27,6 +29,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if mouse_event.ctrl_pressed and (mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP or mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			camera_controller.tilt_camera(4.0 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP else -4.0)
+			get_viewport().set_input_as_handled()
+			return
+		var wheel_direction: int = 1 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP else (-1 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN else 0)
+		if wheel_direction != 0 and wheel_hook.is_valid() and bool(wheel_hook.call(wheel_direction, mouse_event.position)):
 			get_viewport().set_input_as_handled()
 			return
 		if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP:

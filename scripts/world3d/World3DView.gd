@@ -1590,7 +1590,8 @@ var _area_mark_clock: float = 0.0
 func _update_area_rings() -> void:
 	if work_area_system == null:
 		return
-	var show: bool = not work_area_system.areas.is_empty() and (work_area_system.show_overlay or (selection_controller != null and selection_controller.tool == GameEnums.Tool.AREA))
+	var aiming: bool = selection_controller != null and selection_controller.tool == GameEnums.Tool.AREA
+	var show: bool = (not work_area_system.areas.is_empty() and work_area_system.show_overlay) or aiming
 	if _area_node == null:
 		if not show:
 			return
@@ -1626,6 +1627,26 @@ func _update_area_rings() -> void:
 			_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.25, a.y * S))
 			_area_mesh.surface_set_color(colour)
 			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
+	if aiming and get_viewport().gui_get_hovered_control() == null:
+		var aim: Vector2 = ground_point(get_viewport().get_mouse_position())
+		var aim_radius: float = work_area_system.pending_radius
+		var aim_colour := Color.WHITE
+		if work_area_system.moving_id >= 0:
+			var moved: Dictionary = work_area_system.get_area(work_area_system.moving_id)
+			if not moved.is_empty():
+				aim_radius = float(moved["radius"])
+				aim_colour = Color(String(WorkAreaSystem.KINDS[moved["kind"]]["colour"]))
+		elif work_area_system.pending_kind != "":
+			aim_colour = Color(String(WorkAreaSystem.KINDS[work_area_system.pending_kind]["colour"]))
+		for index: int in range(AREA_SEGMENTS):
+			var first_angle: float = TAU * float(index) / float(AREA_SEGMENTS)
+			var second_angle: float = TAU * float(index + 1) / float(AREA_SEGMENTS)
+			var from_point: Vector2 = aim + Vector2(cos(first_angle), sin(first_angle)) * aim_radius * grid.cell_size
+			var to_point: Vector2 = aim + Vector2(cos(second_angle), sin(second_angle)) * aim_radius * grid.cell_size
+			_area_mesh.surface_set_color(aim_colour)
+			_area_mesh.surface_add_vertex(Vector3(from_point.x * S, ground_y(from_point.x * S, from_point.y * S) + 0.3, from_point.y * S))
+			_area_mesh.surface_set_color(aim_colour)
+			_area_mesh.surface_add_vertex(Vector3(to_point.x * S, ground_y(to_point.x * S, to_point.y * S) + 0.3, to_point.y * S))
 	_area_mesh.surface_end()
 	_highlight_area_resources()
 

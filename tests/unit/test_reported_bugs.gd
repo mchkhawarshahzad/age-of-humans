@@ -565,6 +565,15 @@ func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
 	session.workplace_system.limits.set_mode("wood", ResourceLimits.DISABLED)
 	a.equal(areas.dispatch(), 0, "an area whose resource is disabled sends nobody")
 	session.workplace_system.limits.reset()
+	areas.show_overlay = true
+	var before_radius: float = float(areas.get_area(id)["radius"])
+	a.check(areas.scroll_resize(areas.get_area(id)["center"] as Vector2, 1) and float(areas.get_area(id)["radius"]) == before_radius + 1.0, "the mouse wheel grows the area under the cursor")
+	a.check(not areas.scroll_resize(Vector2(-9999, -9999), 1), "the wheel ignores empty ground")
+	session.selection_controller.set_tool(GameEnums.Tool.AREA)
+	var pending: float = areas.pending_radius
+	a.check(session._on_wheel_area(-1, Vector2.ZERO) and areas.pending_radius == pending - 1.0, "while aiming, the wheel sizes the new area")
+	session.selection_controller.set_tool(GameEnums.Tool.SELECT)
+	areas.show_overlay = false
 	areas.resize_area(id, 99.0)
 	a.approx(float(areas.get_area(id)["radius"]), WorkAreaSystem.MAX_RADIUS_CELLS, 0.01, "radius is clamped")
 	areas.move_area(id, Vector2(500, 500))

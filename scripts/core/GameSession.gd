@@ -306,12 +306,13 @@ func _build_systems() -> void:
 	EventBus.command_area_click.connect(_on_area_click)
 	EventBus.command_area_place.connect(func(kind: Variant) -> void:
 		area_kind = String(kind)
-		area_move_id = -1
+		work_area_system.pending_kind = area_kind
+		work_area_system.moving_id = -1
 		selection_controller.set_tool(GameEnums.Tool.AREA)
-		EventBus.notify("Click the map to mark a %s area (right-click cancels)." % String(WorkAreaSystem.KINDS[area_kind]["name"]).to_lower(), GameEnums.NotificationKind.INFO))
+		EventBus.notify("Click the map to mark a %s area. Mouse wheel changes its size; right-click cancels." % String(WorkAreaSystem.KINDS[area_kind]["name"]).to_lower(), GameEnums.NotificationKind.INFO))
 	EventBus.command_area_move.connect(func(area_id: Variant) -> void:
-		area_move_id = int(area_id)
-		area_kind = ""
+		work_area_system.moving_id = int(area_id)
+		work_area_system.pending_kind = ""
 		selection_controller.set_tool(GameEnums.Tool.AREA)
 		EventBus.notify("Click the map to move the area.", GameEnums.NotificationKind.INFO))
 	banner_system = BannerSystem.new()
@@ -493,6 +494,7 @@ func _build_systems() -> void:
 	input_router.name = "InputRouter"
 	add_child(input_router)
 	input_router.setup(camera_controller, placement_manager)
+	input_router.wheel_hook = Callable(self, "_on_wheel_area")
 
 
 func _get_profession(profession_id: String) -> ProfessionDefinition:
@@ -916,13 +918,32 @@ func _on_cancel() -> void:
 
 ## Area tool: a click places a new area of the chosen kind, or moves the area being repositioned.
 func _on_area_click(world_position: Vector2) -> void:
-	if area_move_id >= 0:
-		work_area_system.move_area(area_move_id, world_position)
-		area_move_id = -1
-	elif area_kind != "":
-		work_area_system.add_area(area_kind, world_position)
+	if work_area_system.moving_id >= 0:
+		work_area_system.move_area(work_area_system.moving_id, world_position)
+		work_area_system.moving_id = -1
+	elif work_area_system.pending_kind != "":
+		work_area_system.add_area(work_area_system.pending_kind, world_position, work_area_system.pending_radius)
+	work_area_system.pending_kind = ""
 	selection_controller.set_tool(GameEnums.Tool.SELECT)
 	hud.refresh_work_areas()
+
+
+## Mouse wheel resizes work areas: the one being aimed with the area tool, or the one under the
+## cursor while the work-area window is open. Returns true when it used the wheel.
+func _on_wheel_area(direction: int, screen_position: Vector2) -> bool:
+	if selection_controller.tool == GameEnums.Tool.AREA and work_area_system.moving_id < 0:
+		work_area_system.pending_radius = clampf(work_area_system.pending_radius + float(direction), WorkAreaSystem.MIN_RADIUS_CELLS, WorkAreaSystem.MAX_RADIUS_CELLS)
+		return true
+	var radius_target: int = work_area_system.moving_id if selection_controller.tool == GameEnums.Tool.AREA else -1
+	if radius_target >= 0:
+		var moving: Dictionary = work_area_system.get_area(radius_target)
+		work_area_system.resize_area(radius_target, float(moving["radius"]) + float(direction))
+		return true
+	if work_area_system.show_overlay and selection_controller.tool == GameEnums.Tool.SELECT:
+		if work_area_system.scroll_resize(camera_controller.pick_world(screen_position), direction):
+			hud.refresh_work_areas()
+			return true
+	return false
 
 
 func _on_set_stance(stance: int) -> void:
