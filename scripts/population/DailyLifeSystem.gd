@@ -497,8 +497,25 @@ func _is_asleep_hour(villager_id: int, progress: float) -> bool:
 	return progress >= bedtime_of(villager_id) or progress < wake_of(villager_id)
 
 
+## A real threat: raiders (not far-off wolves or a distant camp) within ALARM_RANGE of the keep or any house.
+const ALARM_RANGE: float = 640.0
+
+
 func emergency() -> bool:
-	return military_system != null and military_system.get_enemy_count() > 0
+	if military_system == null or military_system.get_enemy_count() <= 0:
+		return false
+	var anchors: Array[Vector2] = [military_system.get_keep_position()]
+	for instance: BuildingInstance in building_manager.get_all():
+		if housing_capacity_of(instance) > 0:
+			anchors.append(world_manager.grid.cell_to_world(instance.origin))
+	for raider: Variant in military_system.enemies.values():
+		var enemy: Raider = raider as Raider
+		if enemy == null or enemy.is_structure() or enemy.is_garrison():
+			continue
+		for anchor: Vector2 in anchors:
+			if enemy.global_position.distance_to(anchor) <= ALARM_RANGE:
+				return true
+	return false
 
 
 # --- The simulation -------------------------------------------------------------------------------
@@ -581,7 +598,10 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			data.pose = ""
 	var child: bool = data.life_stage == GameEnums.LifeStage.CHILD
 	var on_routine: bool = data.life_state == SLEEPING or data.life_state == TO_BED or data.life_state == WAKING
-	var night_bed: bool = not alarm and _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress)
+	var order: VillagerTask = data.current_task
+	# Someone walking where the player sent them is left to arrive; bedtime comes after.
+	var ordered_walk: bool = order != null and order.type == GameEnums.TaskType.MOVE and order.target_id != MOVE_MARK and not order.completed and data.activity != GameEnums.Activity.IDLE
+	var night_bed: bool = not alarm and not ordered_walk and _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress)
 	if child and not on_routine and not night_bed:
 		_clear_if_stuck(data, node)
 		return

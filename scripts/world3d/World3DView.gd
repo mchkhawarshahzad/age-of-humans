@@ -1546,7 +1546,7 @@ func _update_dash_lines() -> void:
 		_dash_node.material_override = material
 		add_child(_dash_node)
 	_dash_mesh.clear_surfaces()
-	if selection_controller == null or population_manager == null or _markers.is_empty():
+	if selection_controller == null or population_manager == null:
 		return
 	var selected: Array[int] = selection_controller.get_selected_villager_ids()
 	if selected.is_empty():
@@ -1580,6 +1580,26 @@ func _update_dash_lines() -> void:
 				open = true
 			_dash_polyline(points, colour, seconds)
 			drawn += 1
+	# Everyday walks (to bed, the fire, a meal, water) of the selected villagers: a softer line.
+	for id: int in selected:
+		if drawn >= DASH_PATHS_MAX:
+			break
+		var walker: Villager = population_manager.get_villager_node(id)
+		if walker == null or walker.data == null or walker.data.life_state == "":
+			continue
+		var walk_task: VillagerTask = walker.data.current_task
+		if walk_task == null or walk_task.type != GameEnums.TaskType.MOVE or walk_task.completed or walk_task.target_id != DailyLifeSystem.MOVE_MARK:
+			continue
+		var route: Array[Vector2] = [walker.global_position]
+		for waypoint: Vector2 in walker.remaining_path():
+			route.append(waypoint)
+		if route.size() < 2:
+			continue
+		if not open:
+			_dash_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			open = true
+		_dash_polyline(route, Color("#e8d27a"), seconds)
+		drawn += 1
 	if open:
 		_dash_mesh.surface_end()
 

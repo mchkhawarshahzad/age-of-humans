@@ -997,9 +997,13 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	session.calendar_manager.clock.restore(0, 0.9)
 	sleepers[0].life_state = DailyLifeSystem.SLEEPING
 	sleepers[0].inside_id = sleepers[0].home_id
-	var raider: int = session.military_system.spawn_raider(session.military_system.get_keep_position() + Vector2(900, 0), -1, -1.0, "wolf")
+	var raider: int = session.military_system.spawn_raider(session.military_system.get_keep_position() + Vector2(400, 0), -1, -1.0, "wolf")
 	await _life_run(session, 2)
 	a.check(sleepers[0].life_state != DailyLifeSystem.SLEEPING and sleepers[0].inside_id < 0, "an attack wakes the sleepers")
+	session.military_system.clear()
+	session.military_system.spawn_raider(session.military_system.get_keep_position() + Vector2(3000, 0), -1, -1.0, "wolf")
+	a.check(not life.emergency(), "a far-off raider is no emergency")
+	session.military_system.clear()
 	# Test E: a worker with a workplace goes home at night too (no vanishing into the workshop).
 	session.military_system.clear()
 	if _place_complete(session, "bakery") and sleepers.size() > 1:
