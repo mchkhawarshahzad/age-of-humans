@@ -1058,6 +1058,20 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.work_area_system.workers_in(session.work_area_system.get_area(manual)).size(), 2, "the area counts the assigned villagers")
 	a.equal(session.work_area_system.release_area(manual), 2, "freeing the area releases them")
 	a.equal(session.work_area_system.workers_in(session.work_area_system.get_area(manual)).size(), 0, "nobody is left working there")
+	# Test H: woodcutters stand down when wood is at its limit.
+	session.start_new_game(1)
+	var limit_tree: ResourceNode = null
+	for tree_node: ResourceNode in session.world_manager.get_all_trees():
+		if tree_node.amount > 0 and not tree_node.sapling:
+			limit_tree = tree_node
+			break
+	var logger: VillagerData = _free_villagers(session)[0]
+	session.population_manager.command_gather([logger.id], limit_tree.cell)
+	logger.activity = GameEnums.Activity.GATHERING
+	session.workplace_system.limits.set_mode("wood", ResourceLimits.DISABLED)
+	session.woodcutting_system.on_simulation_tick(1.0)
+	a.check(logger.current_task == null or logger.current_task.completed or logger.current_task.type != GameEnums.TaskType.GATHER, "a gatherer stops when wood is at its limit")
+	session.workplace_system.limits.set_mode("wood", ResourceLimits.UNLIMITED)
 	# Test D: the keep reports the workforce and a house reports its residents.
 	var panel_keep: BuildingInstance = null
 	var panel_house: BuildingInstance = null

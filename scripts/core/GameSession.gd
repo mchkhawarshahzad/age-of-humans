@@ -290,6 +290,7 @@ func _build_systems() -> void:
 
 	workplace_system = WorkplaceSystem.new()
 	population_manager.workplace_system = workplace_system
+	woodcutting_system.limits = workplace_system.limits
 	population_manager.building_manager = building_manager
 	workplace_system.name = "WorkplaceSystem"
 	add_child(workplace_system)

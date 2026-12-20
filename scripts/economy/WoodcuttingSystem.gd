@@ -13,6 +13,7 @@ var gather_interval: float = 2.5
 var work_rate: float = 1.0
 var hauling: HaulingSystem = null
 var research: ResearchSystem = null
+var limits: ResourceLimits = null  ## the player's stock limits: gatherers stop when wood is at its limit
 const SEARCH_RADIUS: int = 24
 
 
@@ -46,6 +47,9 @@ func on_simulation_tick(step: float) -> void:
 			continue
 		var data: VillagerData = population_manager.get_villager_data(task.villager_id)
 		if data == null or data.activity != GameEnums.Activity.GATHERING:
+			continue
+		if limits != null and not limits.wants_more("wood"):
+			_stop_for_limit(task.villager_id)
 			continue
 		task.work_accumulator += step * work_rate * (1.0 + (research.bonus("work_speed", "wood") if research != null else 0.0))
 		var cycles: int = 0
@@ -104,6 +108,18 @@ func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 		_continue_or_finish(task, cell)
 		return false
 	return true
+
+
+## Wood is at its limit: hand over what is carried (if anything) and stand down.
+func _stop_for_limit(villager_id: int) -> void:
+	if (
+		hauling != null
+		and not hauling.instant
+		and hauling.get_load_amount(villager_id) > 0
+		and hauling.dispatch(villager_id, {"kind": "none"})
+	):
+		return
+	population_manager.complete_task(villager_id)
 
 
 ## A finished tree sends the woodcutter to the nearest standing tree, one after
