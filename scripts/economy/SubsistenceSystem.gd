@@ -12,6 +12,8 @@ var config: ConfigRepository = null
 var _food_per_villager: float = 1.0
 var _hunger_carry: float = 0.0
 var ration_factor: float = 1.0
+## Set by DailyLifeSystem: how many of `needed` rations were already eaten at visible meals today.
+var prepaid_hook: Callable = Callable()
 var shortage_today: bool = false
 ## Foods the player has stopped villagers from eating (resource id -> true).
 var stopped_foods: Dictionary = {}
@@ -69,6 +71,8 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 	_hunger_carry += float(population_count) * _food_per_villager * modifier * ration_factor
 	var needed: int = int(floor(_hunger_carry + 0.0001))
 	_hunger_carry -= float(needed)
+	if prepaid_hook.is_valid() and needed > 0:
+		needed = maxi(0, needed - int(prepaid_hook.call(needed)))
 	shortage_today = false
 	if needed <= 0:
 		return

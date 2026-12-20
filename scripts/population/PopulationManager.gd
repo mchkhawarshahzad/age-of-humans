@@ -121,8 +121,11 @@ func get_idle_ids() -> Array[int]:
 			and data.workplace_id < 0
 			and data.life_stage == GameEnums.LifeStage.ADULT
 			and data.profession_id != "soldier"
+			and (data.life_state == "" or data.life_state == "at_fire")
 		):
 			result.append(int(id))
+		elif data != null and data.life_state == "to_fire" and data.workplace_id < 0:
+			result.append(int(id))  # still walking to the fire: free for work
 	result.sort()
 	return result
 
@@ -193,8 +196,8 @@ func get_villager_at_world(world_position: Vector2, radius: float = 14.0) -> int
 	var best_distance: float = radius
 	for id: Variant in nodes.keys():
 		var node: Villager = nodes[id] as Villager
-		if node == null:
-			continue
+		if node == null or (node.data != null and node.data.inside_id >= 0):
+			continue  # asleep indoors: nothing to click
 		var distance: float = node.global_position.distance_to(world_position)
 		if distance <= best_distance:
 			best_distance = distance

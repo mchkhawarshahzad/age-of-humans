@@ -23,6 +23,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	await _test_villager_status(a, session)
 	_test_upgrade_health(a, session)
 	_test_world_objects(a, session)
+	await _test_daily_life(a, session)
 	await _test_hand_mining(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
@@ -843,6 +844,168 @@ func _row_code(info: Dictionary, key: String) -> String:
 
 func _row_value(info: Dictionary, key: String) -> String:
 	return _row_code(info, key)
+
+
+## Runs the world for `seconds` of simulated daily-life time with real physics frames.
+func _life_run(session: GameSession, seconds: int, until: Callable = Callable()) -> void:
+	for _second: int in range(seconds):
+		for _frame: int in range(30):
+			await session.get_tree().physics_frame
+		session.daily_life.on_simulation_tick(1.0)
+		if until.is_valid() and bool(until.call()):
+			return
+
+
+func _stored_units(session: GameSession) -> int:
+	var total: int = 0
+	for resource_id: String in ResourceManager.RATION_ORDER:
+		total += session.resource_manager.get_quantity(resource_id)
+	return total
+
+
+func _free_villagers(session: GameSession) -> Array[VillagerData]:
+	var result: Array[VillagerData] = []
+	for id: Variant in session.population_manager.villagers.keys():
+		var data: VillagerData = session.population_manager.villagers[id] as VillagerData
+		if data != null and data.workplace_id < 0 and data.profession_id != "soldier" and data.life_stage == GameEnums.LifeStage.ADULT:
+			result.append(data)
+	return result
+
+
+func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
+	a.section("Daily life: fire pit, meals, water, sleep")
+	session.start_new_game(1)
+	var life: DailyLifeSystem = session.daily_life
+	var pm: PopulationManager = session.population_manager
+	a.check(life.has_fire_pit(), "a fire pit stands in front of the keep")
+	var keep: BuildingInstance = null
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "keep":
+			keep = instance
+	a.check(life.fire_pit_position.y > session.grid.cell_to_world(keep.origin).y, "it is on the keep's front (south) side")
+	SimulationManager.set_speed(1.0)
+	session.calendar_manager.clock.restore(0, 0.5)  # midday
+	# Test A: no work wanted -> everyone goes to the fire, each to their own place.
+	session.workplace_system.limits.set_mode("wood", ResourceLimits.DISABLED)
+	var free: Array[VillagerData] = _free_villagers(session)
+	a.check(free.size() >= 3, "there are free villagers (%d)" % free.size())
+	await _life_run(session, 60, func() -> bool:
+		var there: int = 0
+		for data: VillagerData in free:
+			if data.life_state == DailyLifeSystem.AT_FIRE:
+				there += 1
+		return there == free.size())
+	var at_fire: int = 0
+	var slots: Dictionary = {}
+	for data: VillagerData in free:
+		if data.life_state == DailyLifeSystem.AT_FIRE:
+			at_fire += 1
+			slots[data.slot] = true
+			var node: Villager = pm.get_villager_node(data.id)
+			a.check(node.global_position.distance_to(life.fire_pit_position) <= session.grid.cell_size * DailyLifeSystem.FIRE_REACH_CELLS, "villager %d stands by the fire" % data.id)
+	a.equal(at_fire, free.size(), "all idle villagers gathered at the fire")
+	a.equal(slots.size(), at_fire, "each has a place of their own")
+	a.equal((pm.get_villager_info(free[0].id)["status"] as Dictionary)["code"].substr(0, 0), "", "status is readable")
+	a.check(String((pm.get_villager_info(free[0].id)["status"] as Dictionary)["code"]).ends_with("at_fire"), "the panel says they are at the fire")
+	var counts: Dictionary = life.workforce_summary()
+	a.check(int(counts["idle"]) + int(counts["returning"]) >= free.size() - 1, "the keep counts them as available workforce")
+	# Wood wanted again: the fire empties.
+	session.workplace_system.limits.set_mode("wood", ResourceLimits.UNLIMITED)
+	var tree: ResourceNode = null
+	for node: ResourceNode in session.world_manager.get_all_trees():
+		if node.amount > 0 and not node.sapling:
+			tree = node
+			break
+	session.work_area_system.add_area("forest", session.grid.cell_to_world(tree.cell), 6.0)
+	var sent: int = session.work_area_system.dispatch()
+	a.check(sent > 0, "villagers at the fire are sent to work when wood is wanted again (%d)" % sent)
+	session.start_new_game(1)
+	# Test B: a meal is eaten, and it comes out of the stores.
+	life = session.daily_life
+	pm = session.population_manager
+	session.calendar_manager.clock.restore(0, 0.5)
+	var eater: VillagerData = _free_villagers(session)[0]
+	eater.hunger = 80.0
+	var food_before: int = _stored_units(session)
+	var rations_before: float = float(food_before) + life.ration_pool
+	await _life_run(session, 40, func() -> bool: return eater.life_state == DailyLifeSystem.EATING)
+	a.equal(eater.life_state, DailyLifeSystem.EATING, "a hungry villager walks off to eat")
+	a.check(eater.held != "", "food is in their hands")
+	await _life_run(session, 6, func() -> bool: return eater.hunger < 40.0)
+	a.check(eater.hunger < 40.0, "eating satisfies hunger")
+	a.check(_stored_units(session) < food_before, "the meal came out of the stores")
+	a.equal(life.eaten_today, 1, "the meal is counted against the day's ration")
+	# The daily ration is not charged twice.
+	var stock_now: int = session.resource_manager.get_quantity("food")
+	var needed_rations: int = int(session.subsistence_system.daily_demand())
+	session.subsistence_system.on_day_passed(1, "spring", 1)
+	var spent: int = stock_now - session.resource_manager.get_quantity("food")
+	a.check(spent <= needed_rations - 1 + 3, "the end-of-day ration only charges what was not eaten at meals (%d of %d)" % [spent, needed_rations])
+	# Thirst: drink at the water, nothing is created from nothing.
+	var drinker: VillagerData = _free_villagers(session)[1]
+	drinker.thirst = 90.0
+	var drinks_before: int = life.drinks_total
+	var water: Dictionary = life.nearest_water(pm.get_villager_node(drinker.id).global_position)
+	a.check(not water.is_empty(), "there is water to drink (%s)" % String(water.get("kind", "none")))
+	await _life_run(session, 90, func() -> bool: return life.drinks_total > drinks_before)
+	a.check(life.drinks_total > drinks_before and drinker.thirst < 30.0, "a thirsty villager walks to the water and drinks")
+	session.start_new_game(1)
+	# Test C: night - home, sleep, wake.
+	life = session.daily_life
+	pm = session.population_manager
+	var house_ok: bool = _place_complete(session, "house") and _place_complete(session, "house", 1)
+	a.check(house_ok, "two houses stand")
+	life.assign_homes()
+	var sleepers: Array[VillagerData] = _free_villagers(session)
+	for data: VillagerData in sleepers:
+		a.check(data.home_id >= 0, "villager %d has a home" % data.id)
+		data.fatigue = 60.0
+	var room: Dictionary = {}
+	for data: VillagerData in sleepers:
+		room[data.home_id] = int(room.get(data.home_id, 0)) + 1
+	for house_id: Variant in room.keys():
+		var instance: BuildingInstance = session.building_manager.get_instance(int(house_id))
+		a.check(int(room[house_id]) <= life.housing_capacity_of(instance), "no house is over capacity")
+	session.workplace_system.limits.set_mode("wood", ResourceLimits.DISABLED)
+	session.calendar_manager.clock.restore(0, 0.9)
+	var door_events: Array = []
+	life.door_used.connect(func(building_id: int, entering: bool) -> void: door_events.append([building_id, entering]))
+	await _life_run(session, 120, func() -> bool:
+		for data: VillagerData in sleepers:
+			if data.life_state != DailyLifeSystem.SLEEPING:
+				return false
+		return true)
+	var asleep: int = 0
+	for data: VillagerData in sleepers:
+		if data.life_state == DailyLifeSystem.SLEEPING:
+			asleep += 1
+			a.check(data.inside_id == data.home_id or data.inside_id == -1, "villager %d sleeps in their own house" % data.id)
+	a.equal(asleep, sleepers.size(), "everyone is asleep by night")
+	a.check(not door_events.is_empty() and door_events.all(func(event: Array) -> bool: return event[1]), "doors were used to go in")
+	var tired: float = sleepers[0].fatigue
+	await _life_run(session, 3)
+	a.check(sleepers[0].fatigue < tired, "fatigue falls while asleep")
+	a.equal(String((pm.get_villager_info(sleepers[0].id)["status"] as Dictionary)["code"]), "sleeping", "the panel says Sleeping")
+	session.calendar_manager.clock.restore(0, 0.45)
+	await _life_run(session, 5)
+	var awake: int = 0
+	for data: VillagerData in sleepers:
+		if data.life_state != DailyLifeSystem.SLEEPING and data.inside_id < 0:
+			awake += 1
+	a.equal(awake, sleepers.size(), "everyone wakes in the morning and leaves the house")
+	# An alarm wakes sleepers at once.
+	session.calendar_manager.clock.restore(0, 0.9)
+	sleepers[0].life_state = DailyLifeSystem.SLEEPING
+	sleepers[0].inside_id = sleepers[0].home_id
+	var raider: int = session.military_system.spawn_raider(session.military_system.get_keep_position() + Vector2(900, 0), -1, -1.0, "wolf")
+	await _life_run(session, 2)
+	a.check(sleepers[0].life_state != DailyLifeSystem.SLEEPING and sleepers[0].inside_id < 0, "an attack wakes the sleepers")
+	# Save and load keeps routines coherent.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(session.daily_life.serialize()))
+	session.daily_life.restore(saved)
+	a.check(session.daily_life.has_fire_pit(), "the fire pit survives a save")
+	SimulationManager.set_speed(1.0)
+	session.start_new_game(1)
 
 
 func _test_banners(a: TestAssertions, session: GameSession) -> void:

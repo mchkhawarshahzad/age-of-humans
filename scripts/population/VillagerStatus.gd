@@ -41,6 +41,23 @@ const TEXT: Dictionary = {
 	"returning_to_storage": "Returning to Storage",
 	"garrisoned": "Garrisoned",
 	"following_orders": "Following Orders",
+	"walking_to_fire": "Walking to the Fire",
+	"resting_at_fire": "Resting at the Fire",
+	"sitting_at_fire": "Sitting by the Fire",
+	"talking_at_fire": "Talking by the Fire",
+	"going_to_eat": "Going to Eat",
+	"eating": "Eating",
+	"going_to_drink": "Going to Drink",
+	"drinking": "Drinking",
+	"carrying_water": "Carrying Water Home",
+	"going_to_bed": "Going Home to Sleep",
+	"sleeping": "Sleeping",
+	"waking_up": "Waking Up",
+}
+const LIFE_CODE: Dictionary = {
+	"to_fire": "walking_to_fire", "at_fire": "resting_at_fire", "to_eat": "going_to_eat", "eating": "eating",
+	"to_drink": "going_to_drink", "drinking": "drinking", "to_store_water": "carrying_water",
+	"to_bed": "going_to_bed", "sleeping": "sleeping", "waking": "waking_up",
 }
 
 ## What a workplace's output is called as an activity.
@@ -65,6 +82,11 @@ static func describe(data: VillagerData, population: PopulationManager) -> Dicti
 	var work: Dictionary = _work_of_task(data, population)
 	if data.activity == GameEnums.Activity.GARRISONED:
 		result["code"] = "garrisoned"
+	elif data.life_state != "" and LIFE_CODE.has(data.life_state):
+		var life_code: String = String(LIFE_CODE[data.life_state])
+		if data.life_state == "at_fire":
+			life_code = {"sit": "sitting_at_fire", "talk": "talking_at_fire"}.get(data.pose, "resting_at_fire")
+		result["code"] = life_code
 	elif task_type == GameEnums.TaskType.DELIVER:
 		result["code"] = "delivering" if str(result["carried_resource"]) != "" else "returning_to_storage"
 		result["resource"] = String(result["carried_resource"])

@@ -905,6 +905,18 @@
     "hud.object.v.still": "Quieto",
     "hud.object.v.alone": "Solo",
     "hud.object.v.marked": "Marcado por un pabellon de caza",
-    "hud.object.v.unmarked": "Sin marcar"
+    "hud.object.v.unmarked": "Sin marcar",
+    "status.walking_to_fire": "Yendo a la hoguera",
+    "status.resting_at_fire": "Descansando junto al fuego",
+    "status.sitting_at_fire": "Sentado junto al fuego",
+    "status.talking_at_fire": "Charlando junto al fuego",
+    "status.going_to_eat": "Yendo a comer",
+    "status.eating": "Comiendo",
+    "status.going_to_drink": "Yendo a beber",
+    "status.drinking": "Bebiendo",
+    "status.carrying_water": "Llevando agua a casa",
+    "status.going_to_bed": "Volviendo a casa a dormir",
+    "status.sleeping": "Durmiendo",
+    "status.waking_up": "Despertando"
   }
 }

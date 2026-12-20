@@ -905,6 +905,18 @@
     "hud.object.v.still": "Standing still",
     "hud.object.v.alone": "Alone",
     "hud.object.v.marked": "Marked by a hunting lodge",
-    "hud.object.v.unmarked": "Not marked"
+    "hud.object.v.unmarked": "Not marked",
+    "status.walking_to_fire": "Walking to the Fire",
+    "status.resting_at_fire": "Resting at the Fire",
+    "status.sitting_at_fire": "Sitting by the Fire",
+    "status.talking_at_fire": "Talking by the Fire",
+    "status.going_to_eat": "Going to Eat",
+    "status.eating": "Eating",
+    "status.going_to_drink": "Going to Drink",
+    "status.drinking": "Drinking",
+    "status.carrying_water": "Carrying Water Home",
+    "status.going_to_bed": "Going Home to Sleep",
+    "status.sleeping": "Sleeping",
+    "status.waking_up": "Waking Up"
   }
 }

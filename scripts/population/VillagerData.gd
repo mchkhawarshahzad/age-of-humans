@@ -23,6 +23,17 @@ extends Resource
 @export var parent_a: int = -1
 @export var parent_b: int = -1
 @export var birth_cooldown: int = 0
+## Daily life (DailyLifeSystem owns these): needs run 0 (fine) .. 100 (desperate); `life_state` names
+## the routine the villager is in ("" = none), `inside_id` the house they sleep in (-1 = outdoors).
+@export var thirst: float = 0.0
+@export var fatigue: float = 0.0
+@export var life_state: String = ""
+@export var life_timer: float = 0.0
+@export var inside_id: int = -1
+@export var slot: int = -1  ## standing/sitting place at the fire pit
+@export var pose: String = ""
+@export var held: String = ""  ## what is in the hands during a routine ("bread", "water", ...)
+@export var resume: Dictionary = {}  ## the task to pick up again after eating or drinking
 
 
 func get_life_stage(adult_age: int, old_age: int) -> int:
@@ -51,6 +62,15 @@ func serialize() -> Dictionary:
 		"spouse": spouse_id,
 		"parents": [parent_a, parent_b],
 		"birth_cooldown": birth_cooldown,
+		"thirst": thirst,
+		"fatigue": fatigue,
+		"life_state": life_state,
+		"life_timer": life_timer,
+		"inside_id": inside_id,
+		"slot": slot,
+		"pose": pose,
+		"held": held,
+		"resume": resume,
 		"task":
 		current_task.serialize() if current_task != null else VillagerTask.idle(id).serialize(),
 	}
@@ -81,6 +101,16 @@ static func from_dictionary(data: Dictionary) -> VillagerData:
 		villager.parent_a = int((raw_parents as Array)[0])
 		villager.parent_b = int((raw_parents as Array)[1])
 	villager.birth_cooldown = maxi(0, int(data.get("birth_cooldown", 0)))
+	villager.thirst = clampf(float(data.get("thirst", 0.0)), 0.0, 100.0)
+	villager.fatigue = clampf(float(data.get("fatigue", 0.0)), 0.0, 100.0)
+	villager.life_state = String(data.get("life_state", ""))
+	villager.life_timer = maxf(0.0, float(data.get("life_timer", 0.0)))
+	villager.inside_id = int(data.get("inside_id", -1))
+	villager.slot = int(data.get("slot", -1))
+	villager.pose = String(data.get("pose", ""))
+	villager.held = String(data.get("held", ""))
+	var saved_resume: Variant = data.get("resume", {})
+	villager.resume = (saved_resume as Dictionary).duplicate(true) if typeof(saved_resume) == TYPE_DICTIONARY else {}
 	var raw_task: Variant = data.get("task", {})
 	villager.current_task = (
 		VillagerTask.from_dictionary(raw_task)

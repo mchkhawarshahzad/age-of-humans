@@ -28,6 +28,7 @@ var banner_rotation: float = 0.0
 var rally_all_of_type: bool = false  ## Shift held: a rally point applies to every building of the same type
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
+var daily_life: DailyLifeSystem = null
 var area_kind: String = ""  ## kind placed by the next area-tool click
 var area_move_id: int = -1
 var growth_system: GrowthSystem = null
@@ -367,6 +368,11 @@ func _build_systems() -> void:
 	military_system.navigation = navigation
 	military_system.fog = fog
 	military_system.soldier_trained.connect(_on_soldier_trained)
+	daily_life = DailyLifeSystem.new()
+	daily_life.name = "DailyLifeSystem"
+	add_child(daily_life)
+	daily_life.setup(population_manager, building_manager, world_manager, resource_manager, military_system, subsistence_system, calendar_manager)
+	building_manager.building_removed.connect(func(building_id: Variant) -> void: daily_life.on_building_removed(int(building_id)))
 	projectile_system = ProjectileSystem.new()
 	projectile_system.setup(military_system, population_manager)
 	defense_system = DefenseSystem.new()
@@ -683,6 +689,7 @@ func _connect_signals() -> void:
 	selection_controller.ship_system = ship_system
 	view3d.selection_controller = selection_controller
 	view3d.work_area_system = work_area_system
+	view3d.daily_life = daily_life
 	view3d.area_localization = hud.localization if hud != null else null
 	view3d.banner_system = banner_system
 	hud.banner_system = banner_system
@@ -796,6 +803,8 @@ func start_new_game(seed_value: int) -> bool:
 	_report_progress(0.82, "Preparing the economy…")
 	workplace_system.reset_state()
 	work_area_system.reset()
+	daily_life.reset()
+	daily_life.place_fire_pit()
 	banner_system.reset()
 	growth_system.reset()
 	family_system.reset()
@@ -843,6 +852,7 @@ func _on_simulation_tick(step: float) -> void:
 	hauling_system.on_simulation_tick(step)
 	workplace_system.on_simulation_tick(step, start_progress, seconds_per_day)
 	work_area_system.on_simulation_tick(step)
+	daily_life.on_simulation_tick(step)
 	military_system.on_simulation_tick(step)
 	garrison_system.on_simulation_tick(step)
 	post_system.on_simulation_tick(step)
@@ -1995,6 +2005,7 @@ func serialize() -> Dictionary:
 		"camera": camera_controller.serialize(),
 		"workplaces": workplace_system.serialize(),
 		"work_areas": work_area_system.serialize(),
+		"daily_life": daily_life.serialize(),
 		"banners": banner_system.serialize(),
 		"military": military_system.serialize(),
 		"garrison": garrison_system.serialize(),
@@ -2066,6 +2077,11 @@ func restore_state(state: Dictionary) -> bool:
 		work_area_system.restore(area_state)
 	else:
 		work_area_system.reset()
+	var life_state: Variant = state.get("daily_life", {})
+	if typeof(life_state) == TYPE_DICTIONARY:
+		daily_life.restore(life_state)
+	else:
+		daily_life.restore({})
 	var banner_state: Variant = state.get("banners", {})
 	if typeof(banner_state) == TYPE_DICTIONARY:
 		banner_system.restore(banner_state)

@@ -1694,6 +1694,7 @@ func _update_route_overlay() -> void:
 
 ## Circles of the marked work areas, shown while the window is open or the area tool is active.
 var work_area_system: WorkAreaSystem = null
+var daily_life: DailyLifeSystem = null
 var area_localization: LocalizationRepository = null
 var _area_banners: Dictionary = {}  ## area id -> Label3D shown at the circle's centre
 var _area_mesh: ImmediateMesh = null
