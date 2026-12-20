@@ -563,20 +563,36 @@ func _slice() -> void:
 
 
 func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) -> void:
-	if data.life_stage == GameEnums.LifeStage.CHILD or data.profession_id == "soldier" or data.activity == GameEnums.Activity.GARRISONED:
+	# Soldiers stand their watch. Everyone else (workers, gatherers, children) goes home at night.
+	if data.profession_id == "soldier" or data.activity == GameEnums.Activity.GARRISONED:
+		_clear_if_stuck(data, node)
+		return
+	# A player order (or another system's job) overrides any routine in progress.
+	if data.life_state != "" and data.life_state != WAKING and data.activity != GameEnums.Activity.IDLE:
+		var current: VillagerTask = data.current_task
+		var own_walk: bool = current != null and current.type == GameEnums.TaskType.MOVE and current.target_id == MOVE_MARK
+		if not own_walk:
+			if data.inside_id >= 0:
+				_exit_house(data, node)
+			_release_slot(data)
+			data.life_state = ""
+			data.held = ""
+			data.resume = {}
+			data.pose = ""
+	var child: bool = data.life_stage == GameEnums.LifeStage.CHILD
+	var on_routine: bool = data.life_state == SLEEPING or data.life_state == TO_BED or data.life_state == WAKING
+	var night_bed: bool = not alarm and _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress)
+	if child and not on_routine and not night_bed:
 		_clear_if_stuck(data, node)
 		return
 	if data.workplace_id >= 0:
-		# Workers keep their post by day. Off the clock at night they go home to bed like everyone else
-		# (a worker standing idle in a closed workshop is otherwise drawn as vanished).
-		var on_routine: bool = data.life_state == SLEEPING or data.life_state == TO_BED or data.life_state == WAKING
-		var bedtime: bool = not alarm and data.activity == GameEnums.Activity.IDLE and _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress)
-		if not on_routine and not bedtime:
+		# Workers keep their post by day and go home to bed at night.
+		if not on_routine and not night_bed:
 			_employed(data)
 			return
-	elif _busy_with_orders(data):
-		# Someone given a job (gathering, building, a march) keeps at it: needs are met on the spot,
-		# and the rest of the routine waits until they are free again.
+	elif not child and not night_bed and not on_routine and _busy_with_orders(data):
+		# Someone given a job (gathering, building, a march) keeps at it by day: needs are met on the
+		# spot, and the rest of the routine waits until they are free again.
 		if data.life_state == AT_FIRE or data.life_state == TO_FIRE:
 			_release_slot(data)
 			data.life_state = ""
@@ -597,7 +613,8 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 				_abort(data)
 			return
 		WAKING:
-			data.life_state = ""
+			_resume(data)  # back to the interrupted job, if there was one
+			return
 		EATING:
 			_eating(data, node)
 			return
@@ -647,8 +664,9 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	if _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress) and _budget > 0:
 		_go_to_bed(data, node)
 		return
-	if data.workplace_id >= 0:
-		_meet_needs_in_place(data)
+	if data.workplace_id >= 0 or child:
+		if not child:
+			_meet_needs_in_place(data)
 		return
 	if data.thirst >= DRINK_AT and _budget > 0 and _go_to_drink(data, node):
 		return
@@ -664,7 +682,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 
 func _wants_sleep(data: VillagerData, progress: float) -> bool:
 	# Only turn in when tired, or when the night is well under way: the day's chores come first.
-	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 or progress < NIGHT_END - 0.04
+	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 or (progress < NIGHT_END - 0.04 and data.fatigue >= 10.0)
 
 
 func _is_idleish(data: VillagerData) -> bool:
@@ -728,7 +746,7 @@ func _walk(data: VillagerData, destination: Vector2, state: String) -> bool:
 
 func _save_resume(data: VillagerData) -> void:
 	var task: VillagerTask = data.current_task
-	if task != null and task.type == GameEnums.TaskType.GATHER and not task.completed:
+	if task != null and (task.type == GameEnums.TaskType.GATHER or task.type == GameEnums.TaskType.BUILD) and not task.completed:
 		data.resume = task.serialize()
 	else:
 		data.resume = {}
@@ -743,6 +761,12 @@ func _resume(data: VillagerData) -> void:
 	data.life_timer = 0.0
 	population_manager.cancel_tasks([data.id])
 	if saved.is_empty():
+		return
+	if int(saved.get("type", -1)) == GameEnums.TaskType.BUILD:
+		var site: BuildingInstance = building_manager.get_instance(int(saved.get("target_id", -1)))
+		if site != null and not site.is_complete():
+			var definition: BuildingDefinition = building_manager.get_definition(site.definition_id)
+			population_manager._assign_build_task(data.id, site.id, site.origin, site.get_footprint(definition), data.id)
 		return
 	var raw: Array = saved.get("target_cell", [-1, -1]) as Array
 	var cell := Vector2i(int(raw[0]), int(raw[1]))
@@ -910,14 +934,15 @@ func _home_valid(home_id: int) -> bool:
 func _go_to_bed(data: VillagerData, node: Villager) -> void:
 	if _home_valid(data.home_id):
 		var instance: BuildingInstance = building_manager.get_instance(data.home_id)
+		_save_resume(data)
 		if _walk(data, door_position(instance.id), TO_BED):
 			_release_slot(data)
-			data.resume = {}
 		return
 	# No house with room: sleep out by the fire.
 	if has_fire_pit():
 		var slot: int = data.slot if data.slot >= 0 else _claim_slot(data.id)
 		if slot >= 0:
+			_save_resume(data)
 			data.slot = slot
 			data.life_state = SLEEPING
 			data.pose = "sleep"

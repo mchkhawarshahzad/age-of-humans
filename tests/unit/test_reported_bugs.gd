@@ -1018,6 +1018,27 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 		await _life_run(session, 6)
 		a.check(worker.life_state != DailyLifeSystem.SLEEPING and worker.inside_id < 0, "and leaves in the morning")
 		a.check(worker.workplace_id >= 0, "while keeping the job")
+	# Test G: someone busy chopping wood still goes home at night (only soldiers keep watch).
+	if sleepers.size() > 2:
+		var chopper: VillagerData = sleepers[2]
+		var night_tree: ResourceNode = null
+		for tree_node: ResourceNode in session.world_manager.get_all_trees():
+			if tree_node.amount > 0 and not tree_node.sapling:
+				night_tree = tree_node
+				break
+		session.calendar_manager.clock.restore(0, 0.45)
+		await _life_run(session, 4)
+		session.population_manager.command_gather([chopper.id], night_tree.cell)
+		chopper.fatigue = 60.0
+		session.calendar_manager.clock.restore(0, 0.9)
+		await _life_run(session, 120, func() -> bool: return chopper.life_state == DailyLifeSystem.SLEEPING)
+		a.check(chopper.life_state == DailyLifeSystem.SLEEPING and chopper.inside_id >= 0, "a villager given work still goes home to sleep at night")
+		var guard: VillagerData = sleepers[3] if sleepers.size() > 3 else null
+		if guard != null:
+			guard.profession_id = "soldier"
+			session.calendar_manager.clock.restore(0, 0.9)
+			await _life_run(session, 10)
+			a.check(guard.life_state != DailyLifeSystem.SLEEPING and guard.inside_id < 0, "soldiers do not go to bed")
 	# Save and load keeps routines coherent.
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(session.daily_life.serialize()))
 	session.daily_life.restore(saved)
