@@ -1593,7 +1593,7 @@ func _update_area_rings() -> void:
 	if work_area_system == null:
 		return
 	var aiming: bool = selection_controller != null and selection_controller.tool == GameEnums.Tool.AREA
-	var show: bool = (not work_area_system.areas.is_empty() and work_area_system.show_overlay) or aiming
+	var show: bool = not work_area_system.areas.is_empty() or aiming  # marked areas stay visible on the map
 	if _area_node == null:
 		if not show:
 			return
