@@ -49,6 +49,7 @@ var trade_source: TradeSystem = null
 var research_panel: PanelContainer = null
 var resource_panel: ResourcePanel = null
 var area_panel: WorkAreaPanel = null
+var _areas_hidden_for_aim: bool = false
 var banner_panel: BannerPanel = null
 var banner_system: BannerSystem = null
 var work_area_system: WorkAreaSystem = null
@@ -1915,6 +1916,9 @@ func _toggle_areas() -> void:
 		area_panel.close_requested.connect(Callable(self, "_toggle_areas"))
 		root.add_child(area_panel)
 		area_panel.visible = false
+		# Aiming needs the whole map: the window steps aside and returns when the tool is put away.
+		EventBus.command_area_place.connect(func(_kind: Variant) -> void: _hide_areas_for_aiming())
+		EventBus.command_area_move.connect(func(_id: Variant) -> void: _hide_areas_for_aiming())
 	area_panel.visible = not area_panel.visible
 	work_area_system.show_overlay = area_panel.visible
 	area_panel.refresh()
@@ -1936,6 +1940,12 @@ func _toggle_banners() -> void:
 func refresh_banners() -> void:
 	if banner_panel != null:
 		banner_panel.refresh()
+
+
+func _hide_areas_for_aiming() -> void:
+	if area_panel != null and area_panel.visible:
+		area_panel.visible = false
+		_areas_hidden_for_aim = true
 
 
 func refresh_work_areas() -> void:
@@ -3508,6 +3518,11 @@ func _on_stop_command() -> void:
 
 
 func _on_tool_changed(tool_id: int) -> void:
+	if _areas_hidden_for_aim and tool_id != GameEnums.Tool.AREA:
+		_areas_hidden_for_aim = false
+		if area_panel != null:
+			area_panel.visible = true
+			area_panel.refresh()
 	var tool_commands: Dictionary = {
 		"move": GameEnums.Tool.MOVE, "gather": GameEnums.Tool.GATHER, "build": GameEnums.Tool.BUILD,
 		"patrol": GameEnums.Tool.PATROL, "attack_move": GameEnums.Tool.ATTACK_MOVE

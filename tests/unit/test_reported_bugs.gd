@@ -545,7 +545,20 @@ func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
 	a.check(tree_cell.x >= 0, "there is a tree to mark")
 	if tree_cell.x < 0:
 		return
-	var id: int = areas.add_area("forest", session.grid.cell_to_world(tree_cell), 4.0)
+	if session.hud != null:
+		session.hud._toggle_areas()
+		a.check(session.hud.area_panel.visible, "the work areas window opens")
+		EventBus.command_area_place.emit("forest")
+		a.check(not session.hud.area_panel.visible, "the window steps aside while aiming so the map is clickable")
+		a.equal(session.selection_controller.tool, GameEnums.Tool.AREA, "aiming tool is active")
+		session.selection_controller.set_tool(GameEnums.Tool.SELECT)
+		a.check(session.hud.area_panel.visible, "the window returns once aiming ends")
+		session.hud._toggle_areas()
+	areas.pending_kind = "forest"
+	areas.pending_radius = 4.0
+	EventBus.command_area_click.emit(session.grid.cell_to_world(tree_cell))
+	a.check(areas.areas.size() == 1, "a click on the map marks the area")
+	var id: int = int(areas.areas[0].get("id", 0)) if areas.areas.size() > 0 else 0
 	a.check(id > 0 and areas.areas.size() == 1, "a forest area is marked")
 	a.check(areas.nearest_tree(areas.get_area(id), session.grid.cell_to_world(tree_cell)).x >= 0, "the area finds a tree to fell")
 	var idle_before: int = session.population_manager.get_idle_ids().size()
