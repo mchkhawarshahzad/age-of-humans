@@ -1582,6 +1582,9 @@ var work_area_system: WorkAreaSystem = null
 var _area_mesh: ImmediateMesh = null
 var _area_node: MeshInstance3D = null
 const AREA_SEGMENTS: int = 48
+const AREA_MARKS_MAX: int = 400
+var _area_marks: MultiMeshInstance3D = null
+var _area_mark_clock: float = 0.0
 
 
 func _update_area_rings() -> void:
@@ -1603,6 +1606,8 @@ func _update_area_rings() -> void:
 		add_child(_area_node)
 	_area_mesh.clear_surfaces()
 	_area_node.visible = show
+	if _area_marks != null:
+		_area_marks.visible = show
 	if not show:
 		return
 	_area_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
@@ -1622,6 +1627,65 @@ func _update_area_rings() -> void:
 			_area_mesh.surface_set_color(colour)
 			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
 	_area_mesh.surface_end()
+	_highlight_area_resources()
+
+
+## Marks the trees and rock/ore deposits that lie inside enabled work areas (refreshed twice a second).
+func _highlight_area_resources() -> void:
+	if _area_marks == null:
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.5
+		disc.bottom_radius = 0.5
+		disc.height = 0.05
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = disc
+		multi.instance_count = AREA_MARKS_MAX
+		multi.visible_instance_count = 0
+		_area_marks = MultiMeshInstance3D.new()
+		_area_marks.multimesh = multi
+		_area_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1.0, 0.95, 0.4, 0.8)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.no_depth_test = true
+		_area_marks.material_override = material
+		add_child(_area_marks)
+	_area_marks.visible = true
+	_area_mark_clock += get_process_delta_time()
+	if _area_mark_clock < 0.5 or world_manager == null:
+		return
+	_area_mark_clock = 0.0
+	var multi_mesh: MultiMesh = _area_marks.multimesh
+	var count: int = 0
+	for area: Dictionary in work_area_system.areas:
+		if not bool(area["enabled"]):
+			continue
+		var kind: String = String(area["kind"])
+		var wanted: String = String(WorkAreaSystem.KINDS[kind]["output"])
+		var centre_cell: Vector2i = grid.world_to_cell(area["center"] as Vector2)
+		var reach: int = int(ceil(float(area["radius"])))
+		for y: int in range(centre_cell.y - reach, centre_cell.y + reach + 1):
+			for x: int in range(centre_cell.x - reach, centre_cell.x + reach + 1):
+				var cell := Vector2i(x, y)
+				if count >= AREA_MARKS_MAX or not grid.is_inside(cell):
+					continue
+				var hit: bool = false
+				if kind == "forest":
+					var tree: ResourceNode = world_manager.get_tree_node(cell)
+					hit = tree != null and tree.amount > 0 and not tree.sapling
+				elif wanted == "stone" or wanted == "iron" or wanted == "gold":
+					var rock: ResourceNode = world_manager.get_stone_node(cell)
+					hit = rock != null and rock.amount > 0 and rock.resource_id == wanted
+				if not hit:
+					continue
+				var spot: Vector2 = grid.cell_to_world(cell)
+				if not work_area_system.contains(area, spot):
+					continue
+				multi_mesh.set_instance_transform(count, Transform3D(Basis.IDENTITY, Vector3(spot.x * S, ground_y(spot.x * S, spot.y * S) + 0.15, spot.y * S)))
+				count += 1
+	multi_mesh.visible_instance_count = count
 
 
 ## Player banners follow BannerSystem: rebuilt when the system changes or the civilisation colour
