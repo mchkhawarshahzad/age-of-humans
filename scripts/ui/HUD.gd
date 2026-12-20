@@ -48,6 +48,9 @@ var trade_list: VBoxContainer = null
 var trade_source: TradeSystem = null
 var research_panel: PanelContainer = null
 var resource_panel: ResourcePanel = null
+var object_panel: WorldObjectPanel = null
+var _object_cell: Vector2i = Vector2i(-1, -1)
+var _object_animal: int = -1
 var area_panel: WorkAreaPanel = null
 var _areas_hidden_for_aim: bool = false
 var banner_panel: BannerPanel = null
@@ -1892,6 +1895,73 @@ func _toggle_research() -> void:
 	_refresh_research()
 
 
+func _ensure_object_panel() -> void:
+	if object_panel != null:
+		return
+	object_panel = WorldObjectPanel.new()
+	object_panel.setup(localization)
+	object_panel.close_requested.connect(Callable(self, "_close_object_panel"))
+	object_panel.hunt_requested.connect(func(animal_id: int) -> void: EventBus.command_hunt_animal.emit(animal_id))
+	root.add_child(object_panel)
+	var timer := Timer.new()
+	timer.wait_time = 0.5
+	timer.autostart = true
+	timer.timeout.connect(Callable(self, "_refresh_object_panel"))
+	object_panel.add_child(timer)
+
+
+func _on_tree_selected(cell: Variant) -> void:
+	if not cell is Vector2i or (cell as Vector2i).x < 0:
+		return
+	_ensure_object_panel()
+	_object_cell = cell
+	_object_animal = -1
+	_refresh_object_panel()
+
+
+func _on_animal_selected(animal_id: Variant) -> void:
+	if int(animal_id) < 0:
+		return
+	_ensure_object_panel()
+	_object_animal = int(animal_id)
+	_object_cell = Vector2i(-1, -1)
+	_refresh_object_panel()
+
+
+func _close_object_panel() -> void:
+	_object_cell = Vector2i(-1, -1)
+	_object_animal = -1
+	if object_panel != null:
+		object_panel.visible = false
+
+
+## Rebuilds the open tree / animal card from the live simulation (it changes as villagers chop and herds move).
+func _refresh_object_panel() -> void:
+	if object_panel == null or world_manager == null:
+		return
+	if _object_cell.x >= 0:
+		var info: Dictionary = WorldObjectInfo.tree_info(world_manager, _object_cell, work_area_system, population_manager)
+		if info.is_empty():
+			_close_object_panel()
+			return
+		object_panel.show_info(info, false)
+	elif _object_animal >= 0:
+		var animal: Dictionary = WorldObjectInfo.animal_info(world_manager.wildlife, _object_animal, world_manager)
+		if animal.is_empty():
+			_close_object_panel()
+			return
+		object_panel.show_info(animal, _hunting_lodges_exist())
+
+
+func _hunting_lodges_exist() -> bool:
+	if building_manager == null:
+		return false
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id == "hunting_lodge" and instance.is_complete():
+			return true
+	return false
+
+
 func _toggle_resources() -> void:
 	if workplace_system == null:
 		return
@@ -2069,6 +2139,9 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(_on_day_passed)
 	EventBus.simulation_speed_changed.connect(_on_speed_changed)
 	EventBus.selection_changed.connect(_on_selection_changed)
+	EventBus.tree_selected.connect(_on_tree_selected)
+	EventBus.animal_selected.connect(_on_animal_selected)
+	EventBus.deposit_selected.connect(func(_cell: Variant) -> void: _close_object_panel())
 	EventBus.villager_state_changed.connect(_on_villager_state_changed)
 	EventBus.building_placed.connect(_on_building_placed)
 	EventBus.building_completed.connect(_on_building_completed)

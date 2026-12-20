@@ -54,6 +54,13 @@ func set_path(points: PackedVector2Array) -> void:
 		velocity = Vector2.ZERO
 
 
+## The points still to walk, starting with the next waypoint.
+func remaining_path() -> PackedVector2Array:
+	if path.is_empty() or _path_index >= path.size():
+		return PackedVector2Array()
+	return path.slice(_path_index)
+
+
 func has_reached_destination() -> bool:
 	return path.is_empty()
 

@@ -246,7 +246,12 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 
 func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
-	var world_position: Vector2 = camera_controller.pick_world(screen_position)
+	click_world(camera_controller.pick_world(screen_position), additive)
+
+
+## A left click on the ground at `world_position`: selects whatever is there (villager, ship,
+## building, animal, ore deposit, tree - in that order) or clears the selection.
+func click_world(world_position: Vector2, additive: bool) -> void:
 	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
 	if rally_building_id >= 0:
 		var target_building: int = rally_building_id
@@ -309,7 +314,30 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 		EventBus.deposit_selected.emit(Vector2i(-1, -1))
 		_publish_selection()
 		return
+	var world_for_pick: WorldManager = building_manager.world_manager
+	if world_for_pick != null and world_for_pick.wildlife != null:
+		var animal_index: int = WorldObjectInfo.animal_near(world_for_pick.wildlife, grid, world_position)
+		if animal_index >= 0:
+			if not additive:
+				selected_villagers = _empty_ids()
+				selected_building_id = -1
+				_publish_selection()
+			EventBus.deposit_selected.emit(Vector2i(-1, -1))
+			EventBus.tree_selected.emit(Vector2i(-1, -1))
+			EventBus.animal_selected.emit(int(world_for_pick.wildlife.animals[animal_index]["id"]))
+			return
 	var deposit: ResourceNode = _deposit_near(world_position)
+	if deposit == null and world_for_pick != null:
+		var tree: ResourceNode = WorldObjectInfo.tree_near(world_for_pick, world_position)
+		if tree != null:
+			if not additive:
+				selected_villagers = _empty_ids()
+				selected_building_id = -1
+				_publish_selection()
+			EventBus.deposit_selected.emit(Vector2i(-1, -1))
+			EventBus.animal_selected.emit(-1)
+			EventBus.tree_selected.emit(tree.cell)
+			return
 	if deposit != null:
 		if not additive:
 			selected_villagers = _empty_ids()
@@ -320,6 +348,8 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 	if not additive:
 		clear_selection()
 	EventBus.deposit_selected.emit(Vector2i(-1, -1))
+	EventBus.tree_selected.emit(Vector2i(-1, -1))
+	EventBus.animal_selected.emit(-1)
 
 
 ## The live stone, iron or gold deposit under a click, if any.

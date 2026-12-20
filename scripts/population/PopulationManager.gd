@@ -239,7 +239,13 @@ func command_move(villager_ids: Array, destination: Vector2, skip_ferry: bool = 
 		index += 1
 		commanded += 1
 	if commanded > 0:
-		EventBus.destination_marked.emit(destination, "move", {"ids": members})
+		var reachable: bool = false
+		for villager_id: int in members:
+			var walker: Villager = get_villager_node(villager_id)
+			if not walker.path.is_empty() or walker.global_position.distance_to(get_villager_data(villager_id).current_task.destination) < world_manager.grid.cell_size * 2.0:
+				reachable = true
+		# No route to the spot (water, walls, a closed pocket): show a red cross instead of a green ring.
+		EventBus.destination_marked.emit(destination, "move" if reachable else "invalid", {"ids": members})
 	return commanded
 
 

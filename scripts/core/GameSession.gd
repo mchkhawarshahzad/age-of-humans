@@ -469,6 +469,9 @@ func _build_systems() -> void:
 	hud.set_settlement_rank(settlement_rank)
 	view3d.bind(building_manager, population_manager, military_system, placement_manager, hauling_system, workplace_system)
 	view3d.world_manager = world_manager
+	EventBus.tree_selected.connect(func(cell: Variant) -> void: view3d.inspect_object("tree", cell))
+	EventBus.animal_selected.connect(func(animal_id: Variant) -> void: view3d.inspect_object("animal", animal_id))
+	EventBus.command_hunt_animal.connect(_on_hunt_animal)
 	EventBus.deposit_selected.connect(func(cell: Vector2i) -> void:
 		view3d.inspect_deposit(cell)
 		var node: ResourceNode = world_manager.get_stone_node(cell) if cell.x >= 0 else null
@@ -684,6 +687,7 @@ func _connect_signals() -> void:
 	view3d.banner_system = banner_system
 	hud.banner_system = banner_system
 	hud.work_area_system = work_area_system
+	hud.world_manager = world_manager
 	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
 		var picked: Vector2i = ship_system.selected
@@ -1712,6 +1716,28 @@ func _on_convert_gate(wall_id: int, include_neighbour: bool) -> void:
 	else:
 		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
+
+
+## "Mark for hunting": the nearest working hunting lodge is pointed at the chosen animal.
+func _on_hunt_animal(animal_id: Variant) -> void:
+	var wildlife: WildlifeSystem = world_manager.wildlife
+	var index: int = wildlife._index_of(int(animal_id))
+	if index < 0:
+		return
+	var target: Vector2 = wildlife.animals[index]["pos"]
+	var best_id: int = -1
+	var best_distance: float = INF
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.definition_id != "hunting_lodge" or not instance.is_complete():
+			continue
+		var distance: float = Vector2(instance.origin).distance_to(target)
+		if distance < best_distance:
+			best_distance = distance
+			best_id = instance.id
+	if best_id >= 0 and wildlife.mark_for_hunt(best_id, int(animal_id)):
+		EventBus.notify("A hunting lodge will take this animal.", GameEnums.NotificationKind.INFO)
+	else:
+		EventBus.notify("No hunting lodge can take this animal now.", GameEnums.NotificationKind.WARNING)
 
 
 func _on_repair(building_id: int) -> void:

@@ -152,6 +152,16 @@ func hunt_target(building_id: int, from: Vector2, radius: float) -> Dictionary:
 	return animals[best]
 
 
+## The player points a hunting lodge at one animal (it must be standing and not already taken).
+func mark_for_hunt(building_id: int, animal_id: int) -> bool:
+	var index: int = _index_of(animal_id)
+	if index < 0 or hunt_marks.values().has(animal_id):
+		return false
+	hunt_marks[building_id] = animal_id
+	animals[index]["moving"] = false
+	return true
+
+
 func clear_hunt(building_id: int) -> void:
 	hunt_marks.erase(building_id)
 

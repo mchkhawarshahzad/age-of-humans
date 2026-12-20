@@ -1289,6 +1289,7 @@ func _process(delta: float) -> void:
 	_update_markers(delta)
 	_update_route_overlay()
 	_update_area_rings()
+	_update_object_ring()
 	_sync_banners()
 	_update_shoppers(delta)
 	_sync_people(delta)
@@ -1434,6 +1435,16 @@ const MARKER_FADE_SECONDS: float = 0.5
 const MARKER_PULSE: float = 0.9
 
 
+## One colour per kind of command: move green, attack red, attack-move orange, patrol blue,
+## rally gold, sail light blue, unreachable (invalid) dark red.
+static func marker_colour(kind: String) -> Color:
+	return {
+		"attack": Color("#e0453a"), "attack_move": Color("#ff9a3c"), "patrol": Color("#6fd0ff"),
+		"patrol_point": Color("#6fd0ff"), "rally": Color("#ffd24a"), "sail": Color("#58b4ff"),
+		"invalid": Color("#b02a2a"),
+	}.get(kind, Color("#7be06a"))
+
+
 func show_destination(world_position: Variant, kind: Variant, info: Variant = {}) -> void:
 	if not visible or not world_position is Vector2:
 		return
@@ -1447,7 +1458,7 @@ func show_destination(world_position: Variant, kind: Variant, info: Variant = {}
 	torus.ring_segments = 6
 	var ring := MeshInstance3D.new()
 	ring.mesh = torus
-	var colour: Color = {"attack": Color("#e0453a"), "sail": Color("#58b4ff")}.get(String(kind), Color("#7be06a"))
+	var colour: Color = marker_colour(String(kind))
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1487,6 +1498,110 @@ func _marker_wanted(entry: Dictionary) -> bool:
 				if data != null and data.activity == GameEnums.Activity.MOVING and data.current_task != null and not data.current_task.completed and data.current_task.type == GameEnums.TaskType.MOVE and data.current_task.destination.distance_to(entry["at"]) < 160.0:
 					return true
 			return false
+
+
+## A marker belongs to the units it was issued to: it is only shown while one of them is selected
+## (rally and sail markers, which have no unit list, always show for their short life).
+func _marker_visible(entry: Dictionary) -> bool:
+	var ids: Array = (entry["info"] as Dictionary).get("ids", [])
+	if ids.is_empty() or selection_controller == null:
+		return true
+	var selected: Array[int] = selection_controller.get_selected_villager_ids()
+	for id: Variant in ids:
+		if selected.has(int(id)):
+			return true
+	return false
+
+
+const DASH_LENGTH: float = 0.7
+const DASH_GAP: float = 0.5
+const DASH_SPEED: float = 2.2  ## world units per second the dashes travel towards the destination
+const DASH_PATHS_MAX: int = 12
+var _dash_mesh: ImmediateMesh = null
+var _dash_node: MeshInstance3D = null
+
+
+## Animated dashed lines from each selected unit to the spot it was sent to, hugging the terrain.
+## The dashes run towards the destination; a line disappears with its marker when the unit arrives.
+func _update_dash_lines() -> void:
+	if _dash_node == null:
+		_dash_mesh = ImmediateMesh.new()
+		_dash_node = MeshInstance3D.new()
+		_dash_node.mesh = _dash_mesh
+		_dash_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.vertex_color_use_as_albedo = true
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.no_depth_test = true
+		_dash_node.material_override = material
+		add_child(_dash_node)
+	_dash_mesh.clear_surfaces()
+	if selection_controller == null or population_manager == null or _markers.is_empty():
+		return
+	var selected: Array[int] = selection_controller.get_selected_villager_ids()
+	if selected.is_empty():
+		return
+	var seconds: float = float(Time.get_ticks_msec()) / 1000.0
+	var open: bool = false
+	var drawn: int = 0
+	for entry: Dictionary in _markers:
+		if entry.has("fade") or ["sail", "rally", "invalid"].has(String(entry["kind"])):
+			continue
+		var colour: Color = entry["colour"]
+		var goal: Vector2 = entry["at"]
+		for value: Variant in (entry["info"] as Dictionary).get("ids", []):
+			var id: int = int(value)
+			if not selected.has(id) or drawn >= DASH_PATHS_MAX:
+				continue
+			var node: Villager = population_manager.get_villager_node(id)
+			if node == null:
+				continue
+			var data: VillagerData = node.data
+			# Only units still on the way: arrived or re-ordered units drop out at once.
+			if data == null or data.current_task == null or data.current_task.type != GameEnums.TaskType.MOVE or data.current_task.completed:
+				continue
+			var points: Array[Vector2] = [node.global_position]
+			for waypoint: Vector2 in node.remaining_path():
+				points.append(waypoint)
+			if points[points.size() - 1].distance_to(goal) > 1.0:
+				points.append(goal)
+			if not open:
+				_dash_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+				open = true
+			_dash_polyline(points, colour, seconds)
+			drawn += 1
+	if open:
+		_dash_mesh.surface_end()
+
+
+func _dash_polyline(points: Array[Vector2], colour: Color, seconds: float) -> void:
+	var travelled: float = 0.0
+	var half_width: float = 0.07
+	for index: int in range(points.size() - 1):
+		var from_point: Vector2 = points[index] * S
+		var to_point: Vector2 = points[index + 1] * S
+		var length: float = from_point.distance_to(to_point)
+		if length < 0.001:
+			continue
+		var steps: int = maxi(1, int(ceil(length / 0.4)))
+		var side: Vector2 = (to_point - from_point).normalized().orthogonal() * half_width
+		for step: int in range(steps):
+			var start: Vector2 = from_point.lerp(to_point, float(step) / float(steps))
+			var finish: Vector2 = from_point.lerp(to_point, float(step + 1) / float(steps))
+			var segment_length: float = length / float(steps)
+			var phase: float = fposmod(travelled - seconds * DASH_SPEED, DASH_LENGTH + DASH_GAP)
+			travelled += segment_length
+			if phase > DASH_LENGTH:
+				continue
+			var a := Vector3(start.x, ground_y(start.x, start.y) + 0.14, start.y)
+			var b := Vector3(finish.x, ground_y(finish.x, finish.y) + 0.14, finish.y)
+			var offset := Vector3(side.x, 0.0, side.y)
+			var fade: float = clampf(1.0 - phase / DASH_LENGTH * 0.45, 0.4, 1.0)
+			var tint := Color(colour.r, colour.g, colour.b, fade)
+			for vertex: Vector3 in [a - offset, a + offset, b + offset, a - offset, b + offset, b - offset]:
+				_dash_mesh.surface_set_color(tint)
+				_dash_mesh.surface_add_vertex(vertex)
 
 
 ## Rings pulse over the destination until everyone sent there has arrived (at most a minute), then fade.
@@ -1850,6 +1965,7 @@ func _route_segment(from: Vector2, to: Vector2, colour: Color) -> void:
 
 
 func _update_markers(delta: float) -> void:
+	_update_dash_lines()
 	for entry: Dictionary in _markers.duplicate():
 		entry["t"] = float(entry["t"]) + delta
 		var node: Node3D = entry["node"]
@@ -1866,6 +1982,7 @@ func _update_markers(delta: float) -> void:
 				_markers.erase(entry)
 				continue
 		var pulse: float = fmod(age, MARKER_PULSE) / MARKER_PULSE
+		node.visible = _marker_visible(entry)
 		node.scale = Vector3.ONE * lerpf(1.9, 0.8, 1.0 - pow(1.0 - pulse, 2.0))
 		var faded: Color = entry["colour"]
 		faded.a = alpha * (0.45 + 0.55 * (1.0 - pulse))
@@ -2420,6 +2537,59 @@ func _baker_round(t: float) -> Dictionary:
 		var direction: Vector3 = (oven - table) * (1.0 if phase < 6.0 else -1.0)
 		result["dir"] = Vector2(direction.x, direction.z).normalized()
 	return result
+
+
+## A ring on the ground under the clicked tree or animal (kind "tree" with a cell, "animal" with an id).
+var _object_ring: MeshInstance3D = null
+var _object_kind: String = ""
+var _object_ref: Variant = null
+
+
+func inspect_object(kind: String, reference: Variant) -> void:
+	var cleared: bool = (kind == "tree" and reference is Vector2i and (reference as Vector2i).x < 0) or (kind == "animal" and int(reference) < 0)
+	if cleared:
+		if _object_kind == kind:
+			_object_kind = ""
+		return
+	_object_kind = kind
+	_object_ref = reference
+
+
+func _update_object_ring() -> void:
+	if _object_ring == null:
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.8
+		torus.outer_radius = 0.95
+		torus.rings = 24
+		torus.ring_segments = 6
+		_object_ring = MeshInstance3D.new()
+		_object_ring.mesh = torus
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color("#ffe27a")
+		material.no_depth_test = true
+		_object_ring.material_override = material
+		_object_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_object_ring)
+	_object_ring.visible = false
+	var at := Vector2.ZERO
+	if _object_kind == "tree" and world_manager != null and _object_ref is Vector2i:
+		if world_manager.get_tree_node(_object_ref) == null:
+			_object_kind = ""
+			return
+		at = world_manager.grid.cell_to_world(_object_ref)
+	elif _object_kind == "animal" and world_manager != null:
+		var index: int = world_manager.wildlife._index_of(int(_object_ref))
+		if index < 0:
+			_object_kind = ""
+			return
+		at = (world_manager.wildlife.animals[index]["pos"] as Vector2) * world_manager.grid.cell_size
+	else:
+		return
+	_object_ring.visible = true
+	var pulse: float = 1.0 + 0.08 * sin(float(Time.get_ticks_msec()) / 220.0)
+	_object_ring.scale = Vector3(pulse, 1.0, pulse)
+	_object_ring.position = Vector3(at.x * S, ground_y(at.x * S, at.y * S) + 0.12, at.y * S)
 
 
 func inspect_deposit(cell: Vector2i) -> void:

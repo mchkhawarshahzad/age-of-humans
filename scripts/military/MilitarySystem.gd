@@ -269,6 +269,7 @@ func set_rally(building_id: int, world_position: Vector2) -> void:
 	if navigation != null:
 		world_position = navigation.get_nearest_walkable_world(world_position)
 	rally_points[building_id] = world_position
+	EventBus.destination_marked.emit(world_position, "rally", {})
 
 
 ## Where units leaving this building should go: its rally point, or null when none is set.

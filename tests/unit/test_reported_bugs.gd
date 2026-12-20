@@ -22,6 +22,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	await _test_work_areas(a, session)
 	await _test_villager_status(a, session)
 	_test_upgrade_health(a, session)
+	_test_world_objects(a, session)
 	await _test_hand_mining(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
@@ -774,6 +775,74 @@ func _test_upgrade_health(a: TestAssertions, session: GameSession) -> void:
 		a.check(reloaded != null and absf(reloaded.health - before) < 0.01, "upgraded health survives a save")
 	session.age_system.index = 0
 	session.start_new_game(1)
+
+
+func _test_world_objects(a: TestAssertions, session: GameSession) -> void:
+	a.section("Clickable trees and wild animals")
+	session.start_new_game(1)
+	var world: WorldManager = session.world_manager
+	var tree: ResourceNode = null
+	for node: ResourceNode in world.get_all_trees():
+		if node.amount > 0 and not node.sapling:
+			tree = node
+			break
+	a.check(tree != null, "there is a tree")
+	var at: Vector2 = session.grid.cell_to_world(tree.cell)
+	a.check(WorldObjectInfo.tree_near(world, at + Vector2(3, 3)) != null, "a click beside the trunk finds the tree")
+	var info: Dictionary = WorldObjectInfo.tree_info(world, tree.cell, session.work_area_system, session.population_manager)
+	var keys: Array = (info["rows"] as Array).map(func(r: Dictionary) -> String: return String(r["key"]))
+	for needed: String in ["type", "condition", "wood", "growth", "health", "in_area", "assigned", "regenerates", "available"]:
+		a.check(keys.has(needed), "tree card shows %s" % needed)
+	a.equal(_row_value(info, "available"), "yes", "a standing tree can be harvested")
+	a.equal(_row_value(info, "in_area"), "no", "outside any marked area")
+	session.work_area_system.add_area("forest", at, 4.0)
+	a.equal(_row_value(WorldObjectInfo.tree_info(world, tree.cell, session.work_area_system, session.population_manager), "in_area"), "yes", "inside a marked forest area")
+	world.harvest_tree(tree.cell, 3)
+	a.check(String(_row_text(WorldObjectInfo.tree_info(world, tree.cell, null, null), "wood")).begins_with("%d /" % tree.amount), "wood left follows the chopping")
+	# Animals.
+	var wildlife: WildlifeSystem = world.wildlife
+	a.check(not wildlife.animals.is_empty(), "there are animals")
+	var animal: Dictionary = wildlife.animals[0]
+	var spot: Vector2 = (animal["pos"] as Vector2) * session.grid.cell_size
+	var index: int = WorldObjectInfo.animal_near(wildlife, session.grid, spot + Vector2(4, 4))
+	a.check(index >= 0 and int(wildlife.animals[index]["id"]) == int(animal["id"]), "a click beside an animal finds it")
+	var card: Dictionary = WorldObjectInfo.animal_info(wildlife, int(animal["id"]), world)
+	var animal_keys: Array = (card["rows"] as Array).map(func(r: Dictionary) -> String: return String(r["key"]))
+	for needed: String in ["species", "health", "behaviour", "location", "status", "huntable", "movement", "herd"]:
+		a.check(animal_keys.has(needed), "animal card shows %s" % needed)
+	animal["moving"] = true
+	a.check(["walking", "herd_walk"].has(_row_code(WorldObjectInfo.animal_info(wildlife, int(animal["id"]), world), "behaviour")), "a walking animal reads as walking")
+	animal["moving"] = false
+	a.check(["grazing", "resting", "drinking"].has(_row_code(WorldObjectInfo.animal_info(wildlife, int(animal["id"]), world), "behaviour")), "a standing animal grazes, rests or drinks")
+	a.check(wildlife.mark_for_hunt(9999, int(animal["id"])), "a lodge can be pointed at an animal")
+	a.equal(_row_code(WorldObjectInfo.animal_info(wildlife, int(animal["id"]), world), "behaviour"), "fleeing", "a hunted animal flees")
+	wildlife.clear_hunt(9999)
+	# The click path: the selection controller announces the tree.
+	var seen: Array = []
+	var catcher: Callable = func(cell: Variant) -> void: seen.append(cell)
+	EventBus.tree_selected.connect(catcher)
+	session.selection_controller.click_world(at, false)
+	EventBus.tree_selected.disconnect(catcher)
+	a.check(seen.has(tree.cell), "clicking a tree announces it")
+	session.start_new_game(1)
+
+
+func _row_text(info: Dictionary, key: String) -> String:
+	for entry: Dictionary in info["rows"] as Array:
+		if String(entry["key"]) == key:
+			return String(entry["value"])
+	return ""
+
+
+func _row_code(info: Dictionary, key: String) -> String:
+	for entry: Dictionary in info["rows"] as Array:
+		if String(entry["key"]) == key:
+			return String(entry["code"])
+	return ""
+
+
+func _row_value(info: Dictionary, key: String) -> String:
+	return _row_code(info, key)
 
 
 func _test_banners(a: TestAssertions, session: GameSession) -> void:
