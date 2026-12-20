@@ -104,7 +104,7 @@ func upgrade(definition_id: String) -> Dictionary:
 	var new_max: float = building_manager.max_health_of(definition_id)
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.definition_id == definition_id:
-			instance.health = clampf(instance.health / maxf(1.0, old_max) * new_max, 1.0, new_max)
+			building_manager.rescale_health(instance, old_max, new_max)
 	building_manager._refresh_view()
 	return {"ok": true, "reason": ""}
 
@@ -120,8 +120,7 @@ func restore(state: Dictionary) -> void:
 		for key: Variant in (saved as Dictionary).keys():
 			if levels.has(String(key)):
 				levels[String(key)] = clampi(int((saved as Dictionary)[key]), 1, max_level_of(String(key)))
-	for instance: BuildingInstance in building_manager.get_all():
-		instance.health = minf(instance.health, building_manager.max_health_of(instance.definition_id))
+	building_manager.clamp_all_health()
 
 
 const GATE_LENGTH: int = 4

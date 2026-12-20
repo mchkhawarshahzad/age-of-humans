@@ -14,6 +14,9 @@ var navigation: NavigationService = null
 var world_manager: WorldManager = null
 var units_layer: Node2D = null
 var season_manager: SeasonManager = null
+var hauling: HaulingSystem = null
+var workplace_system: WorkplaceSystem = null
+var building_manager: BuildingManager = null
 var name_generator: NameGenerator = null
 
 var villagers: Dictionary = {}
@@ -697,10 +700,12 @@ func get_villager_info(villager_id: int) -> Dictionary:
 	var profession: ProfessionDefinition = (
 		profession_definitions.get(data.profession_id, null) as ProfessionDefinition
 	)
+	var status: Dictionary = VillagerStatus.describe(data, self)
+	var display_profession: String = VillagerStatus.display_profession(data, self)
 	return {
 		"id": data.id,
 		"name": data.villager_name,
-		"profession": _profession_text(data, profession),
+		"profession": _profession_text(data, profession, display_profession),
 		"age": data.age,
 		"life_stage": data.life_stage,
 		"spouse_id": data.spouse_id,
@@ -712,17 +717,22 @@ func get_villager_info(villager_id: int) -> Dictionary:
 		"warmth": data.warmth,
 		"morale": data.morale,
 		"activity": data.activity,
-		"task": data.current_task.label if data.current_task != null else "Idle",
+		"task": String(status["text"]),
+		"status": status,
+		"display_profession_id": display_profession,
 		"movement": node.get_movement_status(),
 		"position": [data.position.x, data.position.y],
 	}
 
 
-func _profession_text(data: VillagerData, profession: ProfessionDefinition) -> String:
+func _profession_text(data: VillagerData, profession: ProfessionDefinition, display_id: String = "") -> String:
 	if data.life_stage == GameEnums.LifeStage.CHILD:
 		return "Child"
 	if data.life_stage == GameEnums.LifeStage.ELDER:
 		return "Retired elder"
+	if display_id != "" and display_id != data.profession_id:
+		var shown: ProfessionDefinition = profession_definitions.get(display_id, null) as ProfessionDefinition
+		return (shown.display_name if shown != null else display_id.capitalize()) + _rank_suffix(data)
 	return (profession.display_name if profession != null else data.profession_id) + _rank_suffix(data)
 
 

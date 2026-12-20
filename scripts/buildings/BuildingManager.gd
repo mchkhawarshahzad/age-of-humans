@@ -318,7 +318,8 @@ func is_blocking_at(cell: Vector2i) -> BuildingInstance:
 var level_lookup: Callable = Callable()
 var health_per_level: float = 0.6
 ## Extra health fraction from technologies (set by the session).
-var health_bonus: float = 0.0
+var health_bonus: float = 0.0  ## research bonus; applies to DEFENCE_IDS only
+const DEFENCE_IDS: Array[String] = ["wall", "gate", "tower"]
 ## Research: extra storage capacity share (Better Storehouses).
 var storage_bonus: float = 0.0
 
@@ -333,7 +334,23 @@ func max_health_of(definition_id: String, age: int = -1) -> float:
 	var definition: BuildingDefinition = get_definition(definition_id)
 	if definition == null:
 		return 100.0
-	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1)) * (1.0 + health_bonus) * upgrades.health_multiplier(definition_id, _age(age))
+	var bonus: float = health_bonus if DEFENCE_IDS.has(definition_id) else 0.0
+	return definition.max_health * (1.0 + health_per_level * float(level_of(definition_id) - 1)) * (1.0 + bonus) * upgrades.health_multiplier(definition_id, _age(age))
+
+
+## The one health policy for every change of maximum health (age tier, level upgrade, research):
+## the percentage is kept, so a healthy building ends full and a damaged one stays as damaged.
+func rescale_health(instance: BuildingInstance, old_max: float, new_max: float) -> void:
+	if instance.health >= old_max - 0.001:
+		instance.health = new_max
+	else:
+		instance.health = clampf(instance.health / maxf(1.0, old_max) * new_max, minf(1.0, new_max), new_max)
+
+
+## Current health may never exceed the maximum (after loading, or any rule change).
+func clamp_all_health() -> void:
+	for instance: BuildingInstance in get_all():
+		instance.health = minf(instance.health, max_health_of(instance.definition_id))
 
 
 func _age(age: int) -> int:
@@ -358,7 +375,7 @@ func apply_age_upgrades(previous_age: int) -> int:
 			continue
 		var old_max: float = max_health_of(instance.definition_id, previous_age)
 		var new_max: float = max_health_of(instance.definition_id)
-		instance.health = clampf(instance.health / maxf(1.0, old_max) * new_max, 1.0, new_max)
+		rescale_health(instance, old_max, new_max)
 		building_upgraded.emit(instance.id, after)
 		changed += 1
 	if changed > 0:
@@ -423,6 +440,7 @@ func get_building_info(building_id: int) -> Dictionary:
 		"state": instance.state,
 		"progress": instance.progress,
 		"health": instance.health,
+		"max_health": max_health_of(instance.definition_id),
 		"workers": instance.assigned_workers.duplicate(),
 		"origin": [instance.origin.x, instance.origin.y],
 		"rotation": instance.rotation,

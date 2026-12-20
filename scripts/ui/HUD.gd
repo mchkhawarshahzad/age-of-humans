@@ -1590,7 +1590,8 @@ func _refresh_build_preview() -> void:
 		art = BuildingIcons.make(definition.id)
 	_bp_icon.texture = art
 	_bp_name.text = localization.translate("building." + definition.id, definition.display_name)
-	_bp_health.text = "%d / %d" % [int(definition.max_health), int(definition.max_health)]
+	var planned_max: int = roundi(building_manager.max_health_of(definition.id)) if building_manager != null else int(definition.max_health)
+	_bp_health.text = "%d / %d" % [planned_max, planned_max]
 	var detail: String = definition.description
 	if definition.housing_capacity > 0:
 		detail = localization.translate("hud.build.houses", "Houses up to {count} villagers").replace("{count}", str(definition.housing_capacity)) + "\n" + detail
@@ -2415,14 +2416,14 @@ func _update_selection_panel_content() -> void:
 		return
 	left_labels["name"].text = String(info["name"])
 	_set_health_bar(float(info["health"]), true)
-	portrait.show_villager(String(info.get("profession_id", "")), float(info["health"]))
+	portrait.show_villager(String(info.get("display_profession_id", info.get("profession_id", ""))), float(info["health"]))
 	left_labels["profession"].text = (
 		localization
 		. translate("hud.selection.profession", "Profession: {value}")
 		. replace(
 			"{value}",
 			localization.translate(
-				"profession." + String(info["profession_id"]), String(info["profession"])
+				"profession." + String(info.get("display_profession_id", info["profession_id"])), String(info["profession"])
 			)
 		)
 	)
@@ -2442,11 +2443,11 @@ func _update_selection_panel_content() -> void:
 	left_labels["task"].text = (
 		localization
 		. translate("hud.selection.task", "Task: {value}")
-		. replace(
-			"{value}",
-			localization.translate("task." + str(int(info["task_type"])), String(info["task"]))
-		)
+		. replace("{value}", _status_text(info))
 	)
+	var carried: String = _carried_text(info)
+	if carried != "":
+		left_labels["task"].text += "    " + carried
 	left_labels["movement"].text = (
 		localization
 		. translate("hud.selection.movement", "Movement: {value}")
@@ -2479,10 +2480,11 @@ func _update_building_panel_content() -> void:
 	var shown_instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
 	var shown_definition: BuildingDefinition = building_manager.get_definition(shown_instance.definition_id) if shown_instance != null else null
 	if shown_definition != null and _bi_bar != null:
-		_bi_bar.max_value = maxf(1.0, shown_definition.max_health)
-		_bi_bar.value = shown_instance.health
-		_bi_health.text = "%d / %d" % [int(shown_instance.health), int(shown_definition.max_health)]
-		var ratio: float = shown_instance.health / maxf(1.0, shown_definition.max_health)
+		var shown_max: float = building_manager.max_health_of(shown_instance.definition_id)
+		_bi_bar.max_value = maxf(1.0, shown_max)
+		_bi_bar.value = minf(shown_instance.health, shown_max)
+		_bi_health.text = "%d / %d" % [roundi(minf(shown_instance.health, shown_max)), roundi(shown_max)]
+		var ratio: float = shown_instance.health / maxf(1.0, shown_max)
 		var fill_style: StyleBoxFlat = _bi_bar.get_theme_stylebox("fill") as StyleBoxFlat
 		fill_style.bg_color = ThemeFactory.SUCCESS if ratio > 0.6 else (ThemeFactory.WARNING if ratio > 0.3 else ThemeFactory.DANGER)
 	var state_text: String = (
@@ -2998,6 +3000,31 @@ func _apply_info_mode(instance: BuildingInstance) -> void:
 		info_title_label.visible = true
 
 
+## The villager's current activity, translated, from the single VillagerStatus description.
+func _status_text(info: Dictionary) -> String:
+	var status: Dictionary = info.get("status", {}) as Dictionary
+	if status.is_empty():
+		return String(info.get("task", ""))
+	var resource: String = String(status.get("resource", ""))
+	var resource_name: String = localization.translate("resource." + resource, resource.capitalize()) if resource != "" else localization.translate("status.goods", "Goods")
+	var target: String = String(status.get("target", ""))
+	if target != "" and VillagerStatus.TEXT.has(target):
+		target = localization.translate("status." + target, String(VillagerStatus.TEXT[target]))
+	return (
+		localization.translate("status." + String(status["code"]), String(status["text"]))
+		. replace("{resource}", resource_name)
+		. replace("{target}", target)
+	)
+
+
+func _carried_text(info: Dictionary) -> String:
+	var status: Dictionary = info.get("status", {}) as Dictionary
+	if int(status.get("carried_amount", 0)) <= 0:
+		return ""
+	var resource: String = String(status.get("carried_resource", ""))
+	return localization.translate("hud.selection.carrying", "Carrying: {amount} {resource}").replace("{amount}", str(int(status["carried_amount"]))).replace("{resource}", localization.translate("resource." + resource, resource.capitalize()))
+
+
 func _update_workers_label(instance: BuildingInstance) -> void:
 	var lines: PackedStringArray = PackedStringArray()
 	var worker_ids: Array = []
@@ -3014,7 +3041,7 @@ func _update_workers_label(instance: BuildingInstance) -> void:
 		var info: Dictionary = population_manager.get_villager_info(int(id))
 		if info.is_empty():
 			continue
-		lines.append("• %s: %s" % [String(info["name"]), localization.translate("task." + str(int(info["task_type"])), String(info["task"])).trim_prefix("Task: ")])
+		lines.append("• %s: %s" % [String(info["name"]), _status_text(info)])
 	building_workers_label.text = "\n".join(lines)
 	building_workers_label.visible = true
 

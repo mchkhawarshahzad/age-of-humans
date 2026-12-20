@@ -20,6 +20,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_universal_rally(a, session)
 	_test_resource_limits(a, session)
 	await _test_work_areas(a, session)
+	await _test_villager_status(a, session)
+	_test_upgrade_health(a, session)
 	await _test_hand_mining(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
@@ -673,6 +675,103 @@ func _test_age_upgrades(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.military_system.has_rally(barracks.id), "the rally point survives the upgrade")
 	a.equal(bm.age_tier_of("market"), 0, "buildings with no upgrade path stay as they are")
 	a.equal(bm.apply_age_upgrades(2), 0, "nothing changes when the age does not")
+	session.age_system.index = 0
+	session.start_new_game(1)
+
+
+func _test_villager_status(a: TestAssertions, session: GameSession) -> void:
+	a.section("Villager task display")
+	session.start_new_game(1)
+	var pm: PopulationManager = session.population_manager
+	var ids: Array = pm.villagers.keys()
+	var vid: int = int(ids[0])
+	var data: VillagerData = pm.get_villager_data(vid)
+	var info: Dictionary = pm.get_villager_info(vid)
+	a.equal((info["status"] as Dictionary)["code"], "idle", "an idle villager reads Idle")
+	a.equal(info["display_profession_id"], "villager", "an idle villager is not called a woodcutter")
+	# Wood: walking, then cutting.
+	var tree_cell: Vector2i = Vector2i(-1, -1)
+	for node: ResourceNode in session.world_manager.get_all_trees():
+		if node.amount > 0 and not node.sapling:
+			tree_cell = node.cell
+			break
+	pm.command_gather([vid], tree_cell)
+	a.equal((pm.get_villager_info(vid)["status"] as Dictionary)["code"], "walking_to_work", "walking toward the trees")
+	pm.set_activity(vid, GameEnums.Activity.GATHERING)
+	info = pm.get_villager_info(vid)
+	a.equal((info["status"] as Dictionary)["code"], "wood_cutting", "felling a tree is Wood Cutting")
+	a.equal(info["display_profession_id"], "woodcutter", "and the villager is shown as a woodcutter")
+	# Each ore reads as its own job, never as wood.
+	for ore: String in ["stone", "iron", "gold"]:
+		var deposit: ResourceNode = null
+		for node: ResourceNode in session.world_manager.get_all_stones():
+			if node.resource_id == ore and node.amount > 0:
+				deposit = node
+				break
+		if deposit == null:
+			continue
+		pm.command_mine([vid], deposit.cell, VillagerStatus.MINER_OF[ore])
+		pm.set_activity(vid, GameEnums.Activity.GATHERING)
+		info = pm.get_villager_info(vid)
+		a.equal((info["status"] as Dictionary)["code"], "mining_" + ore, "%s mining is shown as %s mining" % [ore, ore])
+		a.check(session.hud._status_text(info).to_lower().contains(ore), "the panel text names the ore (%s)" % session.hud._status_text(info))
+		a.equal(info["display_profession_id"], VillagerStatus.MINER_OF[ore], "and the profession follows the ore")
+		var restored: VillagerData = VillagerData.from_dictionary(JSON.parse_string(JSON.stringify(data.serialize())))
+		a.equal(VillagerStatus.describe(restored, pm)["code"], "mining_" + ore, "the status survives a save")
+	# Carried goods are shown with their real resource.
+	pm.cancel_tasks([vid])
+	a.equal((pm.get_villager_info(vid)["status"] as Dictionary)["code"], "idle", "an interrupted villager is Idle again")
+	session.hauling_system.pick_up(vid, "stone", 3)
+	var carried: Dictionary = pm.get_villager_info(vid)["status"] as Dictionary
+	if not session.hauling_system.instant:
+		a.check(carried["carried_resource"] == "stone" and int(carried["carried_amount"]) == 3, "carried goods are named")
+	session.start_new_game(1)
+
+
+func _test_upgrade_health(a: TestAssertions, session: GameSession) -> void:
+	a.section("Upgraded buildings show their real health")
+	session.start_new_game(1)
+	var bm: BuildingManager = session.building_manager
+	var kinds: Array[String] = ["house", "barracks", "tower", "wall", "gate", "storage"]
+	var placed: Dictionary = {}
+	var skip: int = 0
+	for kind: String in kinds:
+		if _place_complete(session, kind, skip):
+			skip += 1
+			for instance: BuildingInstance in bm.get_all():
+				if instance.definition_id == kind:
+					placed[kind] = instance
+	a.check(placed.size() >= 4, "several upgradeable buildings stand (%d)" % placed.size())
+	var damaged_ratio: float = 0.5
+	for age: int in [1, 2, 3, 4]:
+		var previous: int = session.age_system.index
+		for kind: String in placed:
+			var instance: BuildingInstance = placed[kind]
+			if age == 2:
+				instance.health = bm.max_health_of(kind) * damaged_ratio  # damaged across this upgrade
+		session.age_system.index = age
+		bm.apply_age_upgrades(previous)
+		for kind: String in placed:
+			var instance: BuildingInstance = placed[kind]
+			var max_now: float = bm.max_health_of(kind)
+			var info: Dictionary = bm.get_building_info(instance.id)
+			a.approx(float(info["max_health"]), max_now, 0.01, "%s info reports the current maximum at age %d" % [kind, age])
+			a.check(instance.health <= max_now + 0.001, "%s health never exceeds its maximum" % kind)
+			if age == 2:
+				if bm.upgrades.tier_at(kind, 1) != bm.upgrades.tier_at(kind, 2):
+					a.approx(instance.health / max_now, damaged_ratio, 0.01, "%s keeps its damage across the upgrade" % kind)
+			elif age == 1 and bm.upgrades.tier_at(kind, 0) != bm.upgrades.tier_at(kind, 1):
+				a.approx(instance.health, max_now, 0.01, "%s was full and stays full after upgrading" % kind)
+	# Repair goes to the new maximum; a save keeps the value.
+	var house: BuildingInstance = placed.get("house") as BuildingInstance
+	if house != null:
+		session.defense_system.repair(house.id)
+		a.approx(house.health, bm.max_health_of("house"), 0.01, "repair restores up to the new maximum")
+		var before: float = house.health
+		bm.restore(JSON.parse_string(JSON.stringify(bm.serialize())))
+		bm.clamp_all_health()
+		var reloaded: BuildingInstance = bm.get_instance(house.id)
+		a.check(reloaded != null and absf(reloaded.health - before) < 0.01, "upgraded health survives a save")
 	session.age_system.index = 0
 	session.start_new_game(1)
 

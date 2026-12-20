@@ -239,7 +239,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(hud.building_info_label.text.contains("Completado"), "building panel localizes state")
 	hud._on_selection_changed([member_ids[0]], -1)
 	a.check(
-		hud.left_labels["profession"].text.contains("Leñador"), "villager profession is localized"
+		hud.left_labels["profession"].text.contains("Aldeano"), "villager profession is localized"
 	)
 	a.check(hud.left_labels["task"].text.contains("Inactivo"), "villager task is localized")
 	a.check(hud.left_labels["movement"].text.contains("Inactivo"), "villager movement is localized")

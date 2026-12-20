@@ -274,6 +274,7 @@ func _build_systems() -> void:
 		population_manager, building_manager, resource_manager, world_manager, navigation
 	)
 	hauling_system.woodcutting_system = woodcutting_system
+	population_manager.hauling = hauling_system
 	woodcutting_system.hauling = hauling_system
 
 	subsistence_system = SubsistenceSystem.new()
@@ -287,6 +288,8 @@ func _build_systems() -> void:
 	housing_system.setup(config, population_manager, building_manager)
 
 	workplace_system = WorkplaceSystem.new()
+	population_manager.workplace_system = workplace_system
+	population_manager.building_manager = building_manager
 	workplace_system.name = "WorkplaceSystem"
 	add_child(workplace_system)
 	workplace_system.setup(
@@ -1486,8 +1489,9 @@ func _apply_defense_bonus() -> void:
 		return
 	building_manager.health_bonus = new_bonus
 	for instance: BuildingInstance in building_manager.get_all():
-		if ["wall", "gate", "tower"].has(instance.definition_id):
-			instance.health *= (1.0 + new_bonus) / (1.0 + old_bonus)
+		if BuildingManager.DEFENCE_IDS.has(instance.definition_id):
+			var level_max: float = building_manager.max_health_of(instance.definition_id)
+			building_manager.rescale_health(instance, level_max / (1.0 + new_bonus) * (1.0 + old_bonus), level_max)
 	building_manager._refresh_view()
 
 
@@ -2076,6 +2080,7 @@ func restore_state(state: Dictionary) -> bool:
 		defense_system.restore(defense_state)
 	else:
 		defense_system.reset()
+	building_manager.clamp_all_health()
 	ending_system.reset()
 	var raid_state: Variant = state.get("raids", {})
 	if typeof(raid_state) == TYPE_DICTIONARY:
