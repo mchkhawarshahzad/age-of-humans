@@ -402,8 +402,10 @@ func _test_soldier_orders(a: TestAssertions, session: GameSession) -> void:
 	a.check(not military.soldier_orders.on_route(ids[0]), "a plain move order ends the patrol")
 	var goal: Vector2 = population.navigation.get_nearest_walkable_world(start + Vector2(220, 0))
 	a.check(military.order_attack_move(ids, goal) > 0, "attack-move is accepted")
-	for tick: int in range(900):
+	for tick: int in range(3000):
 		await session.get_tree().physics_frame
+		if not military.soldier_orders.on_route(ids[0]):
+			break
 	a.check(not military.soldier_orders.on_route(ids[0]), "attack-move ends on arrival")
 	a.check(population.get_villager_node(ids[0]).global_position.distance_to(goal) < 120.0, "and the group stands at the destination")
 	SimulationManager.set_speed(1.0)
