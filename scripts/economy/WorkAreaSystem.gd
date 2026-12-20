@@ -19,6 +19,9 @@ const DEFAULT_RADIUS_CELLS: float = 6.0
 const MIN_RADIUS_CELLS: float = 2.0
 const MAX_RADIUS_CELLS: float = 16.0
 const DISPATCH_INTERVAL: float = 3.0
+const HAND_INTERVAL: float = 3.0  ## seconds per load when mining by hand (a mine building is faster)
+const HAND_YIELD: int = 2
+const HAND_KINDS: Dictionary = {"stone": "stone_miner", "iron": "iron_miner", "gold": "gold_miner"}
 const CAMP_REACH_CELLS: float = 14.0  ## how far from the circle a camp may stand and still serve it
 
 signal areas_changed
@@ -26,6 +29,8 @@ signal areas_changed
 var world_manager: WorldManager = null
 var population_manager: PopulationManager = null
 var workplace_system: WorkplaceSystem = null
+var resource_manager: ResourceManager = null
+var research: ResearchSystem = null
 var areas: Array[Dictionary] = []
 var _next_id: int = 1
 var _clock: float = 0.0
@@ -148,6 +153,8 @@ func workers_in(area: Dictionary) -> Array[int]:
 					result.append(id)
 		_assigned[int(area["id"])] = kept
 		return result
+	if HAND_KINDS.has(String(area["kind"])):
+		result.append_array(_hand_miners_in(area))
 	for workplace: Dictionary in workplace_system.get_workplaces():
 		var definition: WorkplaceDefinition = workplace_system.get_definition(String(workplace.get("definition_id", "")))
 		if definition == null or definition.output_id != String(KINDS[area["kind"]]["output"]):
@@ -156,6 +163,46 @@ func workers_in(area: Dictionary) -> Array[int]:
 			for worker: Variant in workplace.get("workers", []):
 				result.append(int(worker))
 	return result
+
+
+## Villagers this area sent to mine by hand that are still on the job.
+func _hand_miners_in(area: Dictionary) -> Array[int]:
+	var result: Array[int] = []
+	var kept: Array = []
+	for value: Variant in _assigned.get(int(area["id"]), []):
+		var id: int = int(value)
+		var data: VillagerData = population_manager.villagers.get(id) as VillagerData
+		if data != null and data.current_task != null and data.current_task.target_id == VillagerTask.MINING and not data.current_task.completed:
+			kept.append(id)
+			result.append(id)
+	_assigned[int(area["id"])] = kept
+	return result
+
+
+## The nearest live deposit of the area's resource inside the circle, or (-1,-1).
+func nearest_deposit(area: Dictionary, from: Vector2) -> Vector2i:
+	var grid: GridManager = world_manager.grid
+	var output: String = String(KINDS[area["kind"]]["output"])
+	var centre_cell: Vector2i = grid.world_to_cell(area["center"] as Vector2)
+	var reach: int = int(ceil(float(area["radius"])))
+	var best := Vector2i(-1, -1)
+	var best_distance: float = INF
+	for y: int in range(centre_cell.y - reach, centre_cell.y + reach + 1):
+		for x: int in range(centre_cell.x - reach, centre_cell.x + reach + 1):
+			var cell := Vector2i(x, y)
+			if not grid.is_inside(cell):
+				continue
+			var node: ResourceNode = world_manager.get_stone_node(cell)
+			if node == null or node.is_depleted() or node.resource_id != output:
+				continue
+			var world: Vector2 = grid.cell_to_world(cell)
+			if not contains(area, world):
+				continue
+			var distance: float = from.distance_to(world)
+			if distance < best_distance:
+				best_distance = distance
+				best = cell
+	return best
 
 
 func _camp_in_reach(area: Dictionary, building_id: int) -> bool:
@@ -167,7 +214,10 @@ func _camp_in_reach(area: Dictionary, building_id: int) -> bool:
 
 
 func on_simulation_tick(step: float) -> void:
-	if areas.is_empty() or population_manager == null:
+	if population_manager == null:
+		return
+	_mine_by_hand(step)
+	if areas.is_empty():
 		return
 	_clock += step
 	if _clock < DISPATCH_INTERVAL:
@@ -186,6 +236,8 @@ func status_of(area: Dictionary) -> String:
 		return "limit"
 	if String(area["kind"]) == "forest":
 		return "" if nearest_tree(area, area["center"] as Vector2).x >= 0 else "no_trees"
+	if HAND_KINDS.has(String(area["kind"])) and nearest_deposit(area, area["center"] as Vector2).x < 0:
+		return "no_deposit"
 	var any_camp: bool = false
 	for workplace: Dictionary in workplace_system.get_workplaces():
 		var definition: WorkplaceDefinition = workplace_system.get_definition(String(workplace.get("definition_id", "")))
@@ -195,7 +247,68 @@ func status_of(area: Dictionary) -> String:
 		any_camp = true
 		if workplace_system.free_slots(building_id) > 0:
 			return ""
+	if HAND_KINDS.has(String(area["kind"])):
+		return ""  # no mine with a free place, but villagers dig by hand
 	return "no_slots" if any_camp else "no_camp"
+
+
+## Hand miners chip away at their deposit and credit each load straight to the stores.
+## When it is worked out they move to the next deposit inside the same circle.
+func _mine_by_hand(step: float) -> void:
+	if resource_manager == null:
+		return
+	for task: VillagerTask in population_manager.get_active_tasks(GameEnums.TaskType.GATHER):
+		if task.completed or task.target_id != VillagerTask.MINING:
+			continue
+		var data: VillagerData = population_manager.get_villager_data(task.villager_id)
+		if data == null:
+			continue
+		var cell: Vector2i = task.target_cell
+		var node: ResourceNode = world_manager.get_stone_node(cell)
+		var area: Dictionary = _area_at(world_manager.grid.cell_to_world(cell), true)
+		if area.is_empty() or not bool(area["enabled"]):
+			population_manager.complete_task(task.villager_id)  # the area was removed or switched off
+			continue
+		var output: String = String(KINDS[area["kind"]]["output"])
+		if node == null or node.is_depleted():
+			var next_cell: Vector2i = nearest_deposit(area, world_manager.grid.cell_to_world(cell))
+			var profession: String = String(HAND_KINDS.get(String(area["kind"]), "stone_miner"))
+			if next_cell.x < 0 or population_manager.command_mine([task.villager_id], next_cell, profession) <= 0:
+				population_manager.complete_task(task.villager_id)
+			continue
+		if data.activity != GameEnums.Activity.GATHERING:
+			continue
+		if workplace_system.limits != null and not workplace_system.limits.wants_more(output):
+			population_manager.complete_task(task.villager_id)
+			continue
+		task.work_accumulator += step * (1.0 + (research.bonus("work_speed", output) if research != null else 0.0))
+		if task.work_accumulator < HAND_INTERVAL:
+			continue
+		var space: int = resource_manager.get_space(output)
+		if space <= 0:
+			task.work_accumulator = HAND_INTERVAL
+			EventBus.storage_full.emit(ResourceManager.storage_group_of(output))
+			continue
+		task.work_accumulator -= HAND_INTERVAL
+		var yield_amount: int = maxi(1, int(round(float(HAND_YIELD) * (1.0 + (research.bonus("yield", output) if research != null else 0.0)))))
+		var previous_count: int = world_manager.get_stone_harvest_count(cell)
+		var harvested: int = world_manager.harvest_stone(cell, mini(yield_amount, space))
+		if harvested <= 0:
+			continue
+		var source_id: String = "handmine:%d,%d:%d" % [cell.x, cell.y, previous_count + 1]
+		if resource_manager.credit(output, harvested, source_id, "Mining"):
+			EventBus.resource_gained.emit(output, harvested, "Mining")
+		else:
+			world_manager.refund_stone(cell, harvested, previous_count)
+
+
+func _area_at(world_position: Vector2, only_enabled: bool = false) -> Dictionary:
+	for area: Dictionary in areas:
+		if only_enabled and not bool(area["enabled"]):
+			continue
+		if contains(area, world_position) and HAND_KINDS.has(String(area["kind"])):
+			return area
+	return {}
 
 
 ## Sends idle villagers to areas, best priority first. Returns how many were sent.
@@ -250,7 +363,18 @@ func _send(area: Dictionary, villager_id: int) -> bool:
 		if distance < best_distance:
 			best_distance = distance
 			best = building_id
-	return best >= 0 and bool(workplace_system.assign(best, villager_id).get("ok", false))
+	if best >= 0 and bool(workplace_system.assign(best, villager_id).get("ok", false)):
+		return true
+	# No mine or quarry with a free place: dig by hand, slower, straight from the deposit.
+	if HAND_KINDS.has(String(area["kind"])):
+		var node: Villager = population_manager.get_villager_node(villager_id)
+		var deposit: Vector2i = nearest_deposit(area, node.global_position if node != null else area["center"] as Vector2)
+		if deposit.x >= 0 and population_manager.command_mine([villager_id], deposit, String(HAND_KINDS[String(area["kind"])])) > 0:
+			var list: Array = _assigned.get(int(area["id"]), [])
+			list.append(villager_id)
+			_assigned[int(area["id"])] = list
+			return true
+	return false
 
 
 ## The standing tree inside the circle that is closest to `from`, or (-1,-1).

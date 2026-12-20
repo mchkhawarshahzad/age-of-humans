@@ -3,6 +3,8 @@ extends Resource
 
 ## A single villager assignment. Task progress is runtime state and is saved.
 
+const MINING: int = 7001  ## `target_id` of a GATHER task that mines a deposit by hand instead of felling a tree
+
 @export var villager_id: int = -1
 @export var type: int = GameEnums.TaskType.NONE
 @export var label: String = "Idle"
@@ -48,6 +50,13 @@ static func gather(villager: int, cell: Vector2i, work_position: Vector2) -> Vil
 	task.label = "Gathering wood"
 	task.target_cell = cell
 	task.destination = work_position
+	return task
+
+
+static func mine(villager: int, cell: Vector2i, work_position: Vector2) -> VillagerTask:
+	var task := gather(villager, cell, work_position)
+	task.label = "Mining"
+	task.target_id = MINING
 	return task
 
 

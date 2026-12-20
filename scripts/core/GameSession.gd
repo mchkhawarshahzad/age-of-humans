@@ -303,6 +303,7 @@ func _build_systems() -> void:
 	work_area_system.name = "WorkAreaSystem"
 	add_child(work_area_system)
 	work_area_system.setup(world_manager, population_manager, workplace_system)
+	work_area_system.resource_manager = resource_manager
 	EventBus.command_area_click.connect(_on_area_click)
 	EventBus.command_area_place.connect(func(kind: Variant) -> void:
 		area_kind = String(kind)
@@ -387,6 +388,7 @@ func _build_systems() -> void:
 	research_system.setup(resource_manager)
 	workplace_system.research = research_system
 	woodcutting_system.research = research_system
+	work_area_system.research = research_system
 	construction_manager.research = research_system
 	trade_system.research = research_system
 	popularity_system.research = research_system

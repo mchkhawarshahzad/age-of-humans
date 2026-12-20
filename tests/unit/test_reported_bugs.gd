@@ -20,6 +20,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_universal_rally(a, session)
 	_test_resource_limits(a, session)
 	await _test_work_areas(a, session)
+	await _test_hand_mining(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
 	_test_tech_prerequisite(a, session)
@@ -529,6 +530,39 @@ func _test_resource_limits(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(1)
 
 
+func _test_hand_mining(a: TestAssertions, session: GameSession) -> void:
+	a.section("Work areas: hand mining")
+	session.start_new_game(1)
+	var areas: WorkAreaSystem = session.work_area_system
+	var deposit: ResourceNode = null
+	for node: ResourceNode in session.world_manager.get_all_stones():
+		if node.resource_id == "stone" and node.amount > 20 and (deposit == null or node.cell.distance_to(Vector2(session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65)))) < deposit.cell.distance_to(Vector2(session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))))):
+			deposit = node
+	a.check(deposit != null, "there is a stone deposit")
+	if deposit == null:
+		return
+	var id: int = areas.add_area("stone", session.grid.cell_to_world(deposit.cell), 3.0)
+	a.equal(areas.status_of(areas.get_area(id)), "", "a stone area over a deposit needs no building")
+	areas.set_max_workers(id, 2)
+	var stone_before: int = session.resource_manager.get_quantity("stone")
+	SimulationManager.set_speed(16.0)
+	var sent: int = areas.dispatch()
+	a.check(sent > 0, "idle villagers are sent to mine by hand (%d)" % sent)
+	a.check(areas.workers_in(areas.get_area(id)).size() <= 2, "the miner limit holds")
+	for _frame: int in range(4000):
+		await session.get_tree().physics_frame
+		var arrived: bool = true
+		for miner_id: int in areas.workers_in(areas.get_area(id)):
+			arrived = arrived and session.population_manager.get_villager_data(miner_id).activity == GameEnums.Activity.GATHERING
+		if arrived:
+			break
+	for _second: int in range(6):
+		areas.on_simulation_tick(1.0)
+	SimulationManager.set_speed(1.0)
+	a.check(session.resource_manager.get_quantity("stone") > stone_before, "hand miners bring in stone")
+	session.start_new_game(1)
+
+
 func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
 	a.section("Work areas")
 	session.start_new_game(1)
@@ -569,7 +603,7 @@ func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
 	areas.dispatch()
 	a.check(areas.workers_in(areas.get_area(id)).size() <= 2, "the limit is never exceeded")
 	var other: int = areas.add_area("iron", session.grid.cell_to_world(tree_cell), 4.0)
-	a.equal(areas.status_of(areas.get_area(other)), "no_camp", "an iron area with no mine nearby says what it needs")
+	a.equal(areas.status_of(areas.get_area(other)), "no_deposit", "an iron area with no deposit inside says what it needs")
 	areas.remove_area(other)
 	# A disabled area, or one whose resource is at its limit, sends nobody.
 	session.start_new_game(1)

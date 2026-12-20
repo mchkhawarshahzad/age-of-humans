@@ -268,6 +268,27 @@ func command_gather(villager_ids: Array, cell: Vector2i) -> int:
 	return commanded
 
 
+## Sends villagers to hand-mine the deposit at `cell` (stone, iron or gold) from the nearest standing spot.
+func command_mine(villager_ids: Array, cell: Vector2i, profession_id: String) -> int:
+	var commanded: int = 0
+	for value: Variant in villager_ids:
+		var villager_id: int = int(value)
+		var node: Villager = get_villager_node(villager_id)
+		var data: VillagerData = get_villager_data(villager_id)
+		if node == null or data == null:
+			continue
+		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + _adjacent_offset(commanded))
+		var work_position: Vector2 = navigation.get_nearest_walkable_world(world_manager.grid.cell_to_world(work_cell))
+		_path_retry_countdown.erase(villager_id)
+		data.current_task = VillagerTask.mine(villager_id, cell, work_position)
+		_assign_profession(villager_id, profession_id)
+		data.activity = GameEnums.Activity.MOVING
+		node.set_path(navigation.find_path(node.global_position, work_position))
+		EventBus.villager_state_changed.emit(villager_id)
+		commanded += 1
+	return commanded
+
+
 func assign_builders(
 	building_id: int, preferred_ids: Array, max_workers: int, origin: Vector2i, footprint: Vector2i
 ) -> int:

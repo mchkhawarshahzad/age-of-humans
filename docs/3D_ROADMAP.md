@@ -153,3 +153,4 @@ Verified by unit tests unless noted; none of it was played by hand, and screensh
 - Work areas window steps aside while aiming (it covered the map, so clicks never placed the area) and returns when the tool is put away.
 - Marked work areas pulse (breathing circle plus an outward ripple ring) and show a floating title banner (kind, number, workers/limit) at their centre while the window is open.
 - Work areas: the worker limit counts only villagers the area sent (hand-ordered woodcutters no longer show 7/3), and an area that cannot be staffed says why (needs a mine/camp nearby, no free slots, limit reached, no trees) in the window and on its banner.
+- Stone, iron and gold work areas: idle villagers now mine the deposits inside the circle by hand (slower than a mine or quarry, which is still preferred when it has a free place), move on to the next deposit when one runs out, and stop when the resource limit is reached.

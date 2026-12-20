@@ -38,7 +38,7 @@ func on_simulation_tick(step: float) -> void:
 		return
 	var tasks: Array[VillagerTask] = population_manager.get_active_tasks(GameEnums.TaskType.GATHER)
 	for task: VillagerTask in tasks:
-		if task.completed:
+		if task.completed or task.target_id == VillagerTask.MINING:
 			continue
 		var cell: Vector2i = task.target_cell
 		if not world_manager.has_tree(cell) or world_manager.get_tree_remaining(cell) <= 0:

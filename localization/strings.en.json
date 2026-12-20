@@ -826,6 +826,7 @@
     "hud.areas.status.limit": "Resource limit reached - nobody sent",
     "hud.areas.status.no_trees": "No standing trees in this circle",
     "hud.areas.status.no_camp": "Needs a mine, quarry or camp for this resource near the circle",
-    "hud.areas.status.no_slots": "The camp nearby has no free worker slots"
+    "hud.areas.status.no_slots": "The camp nearby has no free worker slots",
+    "hud.areas.status.no_deposit": "No stone, iron or gold deposit of this kind inside the circle"
   }
 }
