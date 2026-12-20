@@ -822,6 +822,10 @@
     "hud.banners.colour.4": "Marrón",
     "hud.banners.colour.5": "Blanco",
     "hud.banners.colour.6": "Negro",
-    "hud.banners.colour.7": "Morado"
+    "hud.banners.colour.7": "Morado",
+    "hud.areas.status.limit": "Limite de recurso alcanzado - nadie enviado",
+    "hud.areas.status.no_trees": "No quedan arboles en este circulo",
+    "hud.areas.status.no_camp": "Necesita una mina, cantera o campamento de este recurso cerca del circulo",
+    "hud.areas.status.no_slots": "El campamento cercano no tiene puestos libres"
   }
 }

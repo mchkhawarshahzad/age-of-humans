@@ -822,6 +822,10 @@
     "hud.banners.colour.4": "Brown",
     "hud.banners.colour.5": "White",
     "hud.banners.colour.6": "Black",
-    "hud.banners.colour.7": "Purple"
+    "hud.banners.colour.7": "Purple",
+    "hud.areas.status.limit": "Resource limit reached - nobody sent",
+    "hud.areas.status.no_trees": "No standing trees in this circle",
+    "hud.areas.status.no_camp": "Needs a mine, quarry or camp for this resource near the circle",
+    "hud.areas.status.no_slots": "The camp nearby has no free worker slots"
   }
 }

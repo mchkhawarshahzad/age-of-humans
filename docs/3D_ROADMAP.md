@@ -152,3 +152,4 @@ Verified by unit tests unless noted; none of it was played by hand, and screensh
 - Work areas can be sized with the mouse wheel: while aiming a new area (a preview circle follows the cursor) or moving one, and on an existing area under the cursor while the work-area window is open (wheel up = larger, 1 cell per notch, 2-16). Logic is unit-tested; the live wheel feel was not tried.
 - Work areas window steps aside while aiming (it covered the map, so clicks never placed the area) and returns when the tool is put away.
 - Marked work areas pulse (breathing circle plus an outward ripple ring) and show a floating title banner (kind, number, workers/limit) at their centre while the window is open.
+- Work areas: the worker limit counts only villagers the area sent (hand-ordered woodcutters no longer show 7/3), and an area that cannot be staffed says why (needs a mine/camp nearby, no free slots, limit reached, no trees) in the window and on its banner.

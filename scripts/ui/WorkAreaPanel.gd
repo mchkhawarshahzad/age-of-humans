@@ -82,6 +82,13 @@ func refresh() -> void:
 	_summary.text = _t("hud.areas.count", "{n} areas marked").replace("{n}", str(areas.areas.size()))
 	for area: Dictionary in areas.areas:
 		_list.add_child(_row(area))
+		var status: String = areas.status_of(area)
+		if status != "" and status != "off":
+			var note := Label.new()
+			note.text = "    " + _t("hud.areas.status." + status, status)
+			note.add_theme_font_size_override("font_size", 12)
+			note.add_theme_color_override("font_color", Color("#e8a85a"))
+			_list.add_child(note)
 
 
 func _row(area: Dictionary) -> Control:

@@ -1693,6 +1693,9 @@ func _update_area_banner(area: Dictionary, centre: Vector2, colour: Color, secon
 	var title: String = area_localization.translate("hud.areas.kind." + kind, fallback) if area_localization != null else fallback
 	var workers: int = work_area_system.workers_in(area).size()
 	label.text = "%s #%d\n%d/%d" % [title, area_id, workers, int(area["max_workers"])]
+	var status: String = work_area_system.status_of(area)
+	if status != "" and status != "off":
+		label.text += "\n" + (area_localization.translate("hud.areas.status." + status, status) if area_localization != null else status)
 	label.modulate = colour.lightened(0.45) if bool(area["enabled"]) else Color(0.7, 0.7, 0.7)
 	label.visible = true
 	var bob: float = 0.12 * sin(seconds * 2.0 + float(area_id))

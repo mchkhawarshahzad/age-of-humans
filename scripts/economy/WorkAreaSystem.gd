@@ -32,6 +32,7 @@ var _clock: float = 0.0
 var pending_kind: String = ""  ## kind the area tool will place
 var pending_radius: float = DEFAULT_RADIUS_CELLS  ## mouse wheel changes this while aiming
 var moving_id: int = -1
+var _assigned: Dictionary = {}  ## area id -> villager ids this system sent (the worker limit counts only these)
 var show_overlay: bool = false  ## the work-area window is open: the map draws every circle
 
 
@@ -43,6 +44,7 @@ func setup(world: WorldManager, population: PopulationManager, workplaces: Workp
 
 func reset() -> void:
 	areas.clear()
+	_assigned.clear()
 	_next_id = 1
 	_clock = 0.0
 	areas_changed.emit()
@@ -70,6 +72,7 @@ func get_area(area_id: int) -> Dictionary:
 
 
 func remove_area(area_id: int) -> bool:
+	_assigned.erase(area_id)
 	for index: int in range(areas.size()):
 		if int(areas[index]["id"]) == area_id:
 			areas.remove_at(index)
@@ -130,15 +133,20 @@ func contains(area: Dictionary, world_position: Vector2) -> bool:
 	return (area["center"] as Vector2).distance_to(world_position) <= radius_world(area)
 
 
-## Villagers currently working this area.
+## Villagers working this area. Forest: those sent here that are still felling trees inside the circle
+## (villagers you ordered by hand do not use up the limit). Other kinds: workers of camps in reach.
 func workers_in(area: Dictionary) -> Array[int]:
 	var result: Array[int] = []
 	if String(area["kind"]) == "forest":
-		for id: Variant in population_manager.villagers.keys():
-			var data: VillagerData = population_manager.villagers[id] as VillagerData
+		var kept: Array = []
+		for value: Variant in _assigned.get(int(area["id"]), []):
+			var id: int = int(value)
+			var data: VillagerData = population_manager.villagers.get(id) as VillagerData
 			if data != null and data.current_task != null and data.current_task.type == GameEnums.TaskType.GATHER and not data.current_task.completed:
 				if contains(area, world_manager.grid.cell_to_world(data.current_task.target_cell)):
-					result.append(int(id))
+					kept.append(id)
+					result.append(id)
+		_assigned[int(area["id"])] = kept
 		return result
 	for workplace: Dictionary in workplace_system.get_workplaces():
 		var definition: WorkplaceDefinition = workplace_system.get_definition(String(workplace.get("definition_id", "")))
@@ -166,6 +174,28 @@ func on_simulation_tick(step: float) -> void:
 		return
 	_clock = 0.0
 	dispatch()
+
+
+## Why an area is not (fully) staffed: "" when fine, else off / limit / no_trees / no_camp / no_slots.
+## Stone, iron, gold, hunting, fishing and berries are worked through a camp or mine standing near the circle.
+func status_of(area: Dictionary) -> String:
+	if not bool(area["enabled"]):
+		return "off"
+	var output: String = String(KINDS[area["kind"]]["output"])
+	if workplace_system.limits != null and not workplace_system.limits.wants_more(output):
+		return "limit"
+	if String(area["kind"]) == "forest":
+		return "" if nearest_tree(area, area["center"] as Vector2).x >= 0 else "no_trees"
+	var any_camp: bool = false
+	for workplace: Dictionary in workplace_system.get_workplaces():
+		var definition: WorkplaceDefinition = workplace_system.get_definition(String(workplace.get("definition_id", "")))
+		var building_id: int = int(workplace.get("building_id", -1))
+		if definition == null or definition.output_id != output or not _camp_in_reach(area, building_id):
+			continue
+		any_camp = true
+		if workplace_system.free_slots(building_id) > 0:
+			return ""
+	return "no_slots" if any_camp else "no_camp"
 
 
 ## Sends idle villagers to areas, best priority first. Returns how many were sent.
@@ -201,7 +231,12 @@ func _send(area: Dictionary, villager_id: int) -> bool:
 		var cell: Vector2i = nearest_tree(area, population_manager.get_villager_node(villager_id).global_position)
 		if cell.x < 0:
 			return false
-		return population_manager.command_gather([villager_id], cell) > 0
+		if population_manager.command_gather([villager_id], cell) <= 0:
+			return false
+		var list: Array = _assigned.get(int(area["id"]), [])
+		list.append(villager_id)
+		_assigned[int(area["id"])] = list
+		return true
 	var output: String = String(KINDS[area["kind"]]["output"])
 	var best: int = -1
 	var best_distance: float = INF
@@ -257,6 +292,7 @@ func serialize() -> Dictionary:
 
 func restore(state: Dictionary) -> void:
 	areas.clear()
+	_assigned.clear()
 	_next_id = maxi(1, int(state.get("next_id", 1)))
 	var saved: Variant = state.get("areas", [])
 	if typeof(saved) == TYPE_ARRAY:

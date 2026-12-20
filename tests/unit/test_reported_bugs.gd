@@ -568,6 +568,9 @@ func _test_work_areas(a: TestAssertions, session: GameSession) -> void:
 	a.equal(areas.workers_in(areas.get_area(id)).size(), sent, "they count as the area's workers")
 	areas.dispatch()
 	a.check(areas.workers_in(areas.get_area(id)).size() <= 2, "the limit is never exceeded")
+	var other: int = areas.add_area("iron", session.grid.cell_to_world(tree_cell), 4.0)
+	a.equal(areas.status_of(areas.get_area(other)), "no_camp", "an iron area with no mine nearby says what it needs")
+	areas.remove_area(other)
 	# A disabled area, or one whose resource is at its limit, sends nobody.
 	session.start_new_game(1)
 	areas = session.work_area_system
