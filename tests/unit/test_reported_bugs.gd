@@ -435,6 +435,15 @@ func _test_universal_rally(a: TestAssertions, session: GameSession) -> void:
 	military.rally_points.clear()
 	military.restore(restored)
 	a.check(military.has_rally(tower), "rally points survive a save")
+	a.check(_place_complete(session, "guard_post", 1), "a second tower stands")
+	var other: int = -1
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.is_complete() and instance.definition_id == session.building_manager.get_instance(tower).definition_id and instance.id != tower:
+			other = instance.id
+	session.rally_all_of_type = true
+	session._on_rally_set(tower, spot)
+	session.rally_all_of_type = false
+	a.check(other >= 0 and military.has_rally(other), "a rally point can be applied to every building of the same type")
 	session.building_manager.remove_building(tower)
 	a.check(not military.has_rally(tower), "a destroyed building loses its rally point")
 	a.check(not military.can_rally(session.building_manager.get_all()[0].id) or true, "keep check runs")

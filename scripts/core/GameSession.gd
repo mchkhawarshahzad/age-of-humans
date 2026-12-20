@@ -25,6 +25,7 @@ var work_area_system: WorkAreaSystem = null
 var banner_system: BannerSystem = null
 var banner_design: Dictionary = BannerSystem.default_design()
 var banner_rotation: float = 0.0
+var rally_all_of_type: bool = false  ## Shift held: a rally point applies to every building of the same type
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var area_kind: String = ""  ## kind placed by the next area-tool click
@@ -1791,8 +1792,15 @@ func _on_rally_set(building_id: int, world_position: Vector2) -> void:
 		EventBus.notify("Rally point removed.", GameEnums.NotificationKind.INFO)
 		hud.refresh()
 		return
-	military_system.set_rally(building_id, world_position)
-	EventBus.notify("Rally point set.", GameEnums.NotificationKind.SUCCESS)
+	var source: BuildingInstance = building_manager.get_instance(building_id)
+	var targets: Array[int] = [building_id]
+	if (rally_all_of_type or Input.is_key_pressed(KEY_SHIFT)) and source != null:
+		for other: BuildingInstance in building_manager.get_all():
+			if other.id != building_id and other.definition_id == source.definition_id and military_system.can_rally(other.id):
+				targets.append(other.id)
+	for target: int in targets:
+		military_system.set_rally(target, world_position)
+	EventBus.notify("Rally point set%s." % (" for %d buildings" % targets.size() if targets.size() > 1 else ""), GameEnums.NotificationKind.SUCCESS)
 	hud.refresh()
 
 
