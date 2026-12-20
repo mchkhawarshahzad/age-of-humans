@@ -1579,6 +1579,8 @@ func _update_route_overlay() -> void:
 
 ## Circles of the marked work areas, shown while the window is open or the area tool is active.
 var work_area_system: WorkAreaSystem = null
+var area_localization: LocalizationRepository = null
+var _area_banners: Dictionary = {}  ## area id -> Label3D shown at the circle's centre
 var _area_mesh: ImmediateMesh = null
 var _area_node: MeshInstance3D = null
 const AREA_SEGMENTS: int = 48
@@ -1610,23 +1612,43 @@ func _update_area_rings() -> void:
 	if _area_marks != null:
 		_area_marks.visible = show
 	if not show:
+		for banner: Label3D in _area_banners.values():
+			banner.visible = false
 		return
 	_area_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	var seconds: float = float(Time.get_ticks_msec()) / 1000.0
+	var live_ids: Dictionary = {}
 	for area: Dictionary in work_area_system.areas:
 		var colour: Color = Color(String(WorkAreaSystem.KINDS[area["kind"]]["colour"]))
-		if not bool(area["enabled"]):
+		var enabled: bool = bool(area["enabled"])
+		if not enabled:
 			colour = colour.darkened(0.55)
 		var centre: Vector2 = area["center"]
 		var radius: float = work_area_system.radius_world(area)
-		for index: int in range(AREA_SEGMENTS):
-			var first: float = TAU * float(index) / float(AREA_SEGMENTS)
-			var second: float = TAU * float(index + 1) / float(AREA_SEGMENTS)
-			var a: Vector2 = centre + Vector2(cos(first), sin(first)) * radius
-			var b: Vector2 = centre + Vector2(cos(second), sin(second)) * radius
-			_area_mesh.surface_set_color(colour)
-			_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.25, a.y * S))
-			_area_mesh.surface_set_color(colour)
-			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
+		# The circle breathes, and a second ring ripples outwards, so marked areas read at a glance.
+		var breathe: float = 1.0 + 0.025 * sin(seconds * 2.4 + float(area["id"]))
+		var ripple: float = fposmod(seconds * 0.35 + float(area["id"]) * 0.21, 1.0)
+		var bright: Color = colour.lightened(0.25 * (0.5 + 0.5 * sin(seconds * 3.0))) if enabled else colour
+		for ring: int in range(2):
+			var ring_radius: float = radius * breathe if ring == 0 else radius * (0.55 + 0.45 * ripple)
+			var ring_colour: Color = bright if ring == 0 else Color(colour.r, colour.g, colour.b, 1.0 - ripple)
+			if ring == 1:
+				ring_colour = colour.lerp(Color(0, 0, 0), ripple * 0.8)
+			for index: int in range(AREA_SEGMENTS):
+				var first: float = TAU * float(index) / float(AREA_SEGMENTS)
+				var second: float = TAU * float(index + 1) / float(AREA_SEGMENTS)
+				var a: Vector2 = centre + Vector2(cos(first), sin(first)) * ring_radius
+				var b: Vector2 = centre + Vector2(cos(second), sin(second)) * ring_radius
+				_area_mesh.surface_set_color(ring_colour)
+				_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.25, a.y * S))
+				_area_mesh.surface_set_color(ring_colour)
+				_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
+		_update_area_banner(area, centre, colour, seconds)
+		live_ids[int(area["id"])] = true
+	for stale: int in _area_banners.keys():
+		if not live_ids.has(stale):
+			(_area_banners[stale] as Label3D).queue_free()
+			_area_banners.erase(stale)
 	if aiming and get_viewport().gui_get_hovered_control() == null:
 		var aim: Vector2 = ground_point(get_viewport().get_mouse_position())
 		var aim_radius: float = work_area_system.pending_radius
@@ -1649,6 +1671,32 @@ func _update_area_rings() -> void:
 			_area_mesh.surface_add_vertex(Vector3(to_point.x * S, ground_y(to_point.x * S, to_point.y * S) + 0.3, to_point.y * S))
 	_area_mesh.surface_end()
 	_highlight_area_resources()
+
+
+## A floating title at the middle of a marked area: kind, number and how many villagers work it.
+func _update_area_banner(area: Dictionary, centre: Vector2, colour: Color, seconds: float) -> void:
+	var area_id: int = int(area["id"])
+	var label: Label3D = _area_banners.get(area_id) as Label3D
+	if label == null:
+		label = Label3D.new()
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.fixed_size = false
+		label.font_size = 48
+		label.pixel_size = 0.014
+		label.outline_size = 14
+		label.outline_modulate = Color(0.05, 0.04, 0.03, 0.95)
+		add_child(label)
+		_area_banners[area_id] = label
+	var kind: String = String(area["kind"])
+	var fallback: String = String(WorkAreaSystem.KINDS[kind]["name"])
+	var title: String = area_localization.translate("hud.areas.kind." + kind, fallback) if area_localization != null else fallback
+	var workers: int = work_area_system.workers_in(area).size()
+	label.text = "%s #%d\n%d/%d" % [title, area_id, workers, int(area["max_workers"])]
+	label.modulate = colour.lightened(0.45) if bool(area["enabled"]) else Color(0.7, 0.7, 0.7)
+	label.visible = true
+	var bob: float = 0.12 * sin(seconds * 2.0 + float(area_id))
+	label.position = Vector3(centre.x * S, ground_y(centre.x * S, centre.y * S) + 2.6 + bob, centre.y * S)
 
 
 ## Marks the trees and rock/ore deposits that lie inside enabled work areas (refreshed twice a second).

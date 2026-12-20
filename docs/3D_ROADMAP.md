@@ -151,3 +151,4 @@ Verified by unit tests unless noted; none of it was played by hand, and screensh
 - **Performance**: 150 soldiers + 20 raiders cost about 3 ms per simulated tick (headless, no rendering). Rendering cost was not measured on integrated GPUs.
 - Work areas can be sized with the mouse wheel: while aiming a new area (a preview circle follows the cursor) or moving one, and on an existing area under the cursor while the work-area window is open (wheel up = larger, 1 cell per notch, 2-16). Logic is unit-tested; the live wheel feel was not tried.
 - Work areas window steps aside while aiming (it covered the map, so clicks never placed the area) and returns when the tool is put away.
+- Marked work areas pulse (breathing circle plus an outward ripple ring) and show a floating title banner (kind, number, workers/limit) at their centre while the window is open.

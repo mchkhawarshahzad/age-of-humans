@@ -675,6 +675,7 @@ func _connect_signals() -> void:
 	selection_controller.ship_system = ship_system
 	view3d.selection_controller = selection_controller
 	view3d.work_area_system = work_area_system
+	view3d.area_localization = hud.localization if hud != null else null
 	view3d.banner_system = banner_system
 	hud.banner_system = banner_system
 	hud.work_area_system = work_area_system
