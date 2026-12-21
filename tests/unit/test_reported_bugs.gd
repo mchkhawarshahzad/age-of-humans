@@ -884,7 +884,7 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 			keep = instance
 	a.check(life.fire_pit_position.y > session.grid.cell_to_world(keep.origin).y, "it is on the keep's front (south) side")
 	SimulationManager.set_speed(1.0)
-	session.calendar_manager.clock.restore(0, 0.5)  # midday
+	session.calendar_manager.clock.restore(0, 0.35)  # morning
 	# Test A: no work wanted -> everyone goes to the fire, each to their own place.
 	session.workplace_system.limits.set_mode("wood", ResourceLimits.DISABLED)
 	var free: Array[VillagerData] = _free_villagers(session)
@@ -986,7 +986,7 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	await _life_run(session, 3)
 	a.check(sleepers[0].fatigue < tired, "fatigue falls while asleep")
 	a.equal(String((pm.get_villager_info(sleepers[0].id)["status"] as Dictionary)["code"]), "sleeping", "the panel says Sleeping")
-	session.calendar_manager.clock.restore(0, 0.45)
+	session.calendar_manager.clock.restore(0, 0.3)
 	await _life_run(session, 5)
 	var awake: int = 0
 	for data: VillagerData in sleepers:
@@ -1018,7 +1018,7 @@ func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 		session.calendar_manager.clock.restore(0, 0.9)
 		await _life_run(session, 120, func() -> bool: return worker.life_state == DailyLifeSystem.SLEEPING)
 		a.check(worker.life_state == DailyLifeSystem.SLEEPING and worker.inside_id == worker.home_id, "an employed villager sleeps at home at night")
-		session.calendar_manager.clock.restore(0, 0.45)
+		session.calendar_manager.clock.restore(0, 0.3)
 		await _life_run(session, 6)
 		a.check(worker.life_state != DailyLifeSystem.SLEEPING and worker.inside_id < 0, "and leaves in the morning")
 		a.check(worker.workplace_id >= 0, "while keeping the job")

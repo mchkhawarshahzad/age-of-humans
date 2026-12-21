@@ -592,7 +592,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			if data.inside_id >= 0:
 				_exit_house(data, node)
 			_release_slot(data)
-			data.life_state = ""
+			_set_state(data, "", "order: player or another system took over")
 			data.held = ""
 			data.resume = {}
 			data.pose = ""
@@ -601,7 +601,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	var order: VillagerTask = data.current_task
 	# Someone walking where the player sent them is left to arrive; bedtime comes after.
 	var ordered_walk: bool = order != null and order.type == GameEnums.TaskType.MOVE and order.target_id != MOVE_MARK and not order.completed and data.activity != GameEnums.Activity.IDLE
-	var night_bed: bool = not alarm and not ordered_walk and _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress)
+	var night_bed: bool = not alarm and not ordered_walk and _bedtime_reached(data, node, progress) and _wants_sleep(data, progress, _home_lead(data, node))
 	if child and not on_routine and not night_bed:
 		_clear_if_stuck(data, node)
 		return
@@ -615,12 +615,12 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 		# spot, and the rest of the routine waits until they are free again.
 		if data.life_state == AT_FIRE or data.life_state == TO_FIRE:
 			_release_slot(data)
-			data.life_state = ""
+			_set_state(data, "", "busy with orders")
 		_idle_for.erase(data.id)
 		_meet_needs_in_place(data)
 		return
 	if alarm and (data.life_state == SLEEPING or data.life_state == TO_BED):
-		_wake(data, node)
+		_wake(data, node, "alarm: raiders near")
 		return
 	match data.life_state:
 		SLEEPING:
@@ -628,9 +628,16 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			return
 		TO_BED:
 			if _arrived(data, node):
-				_enter_house(data, node)
+				_commute[data.id] = data.life_timer / _seconds_per_day()
+				if _may_sleep(data, progress):
+					_enter_house(data, node)
+				else:
+					# The walk home outlasted the evening decision: no reason left to go in.
+					_resume(data, "arrived home but it is not time to sleep: back to the job")
+			elif not _in_sleep_window(data.id, progress) and data.fatigue < 70.0:
+				_resume(data, "morning came before arriving home: back to the job")
 			elif _timed_out(data):
-				_abort(data)
+				_abort(data, "walk home timed out")
 			return
 		WAKING:
 			_resume(data)  # back to the interrupted job, if there was one
@@ -661,18 +668,18 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			return
 		TO_FIRE:
 			if _arrived(data, node):
-				data.life_state = AT_FIRE
+				_set_state(data, AT_FIRE, "arrived at the fire")
 				data.life_timer = 0.0
 			elif not _is_idleish(data) or _timed_out(data):
 				_release_slot(data)
-				data.life_state = ""
+				_set_state(data, "", "fire trip interrupted")
 			else:
 				data.life_timer += SLICE
 			# fall through to the needs: a villager walking to the fire may still turn to a meal
 		AT_FIRE:
 			if not _is_idleish(data):
 				_release_slot(data)
-				data.life_state = ""
+				_set_state(data, "", "no longer idle")
 			else:
 				_at_fire(data, node)
 	if alarm:
@@ -681,7 +688,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	if not free_to_decide:
 		return
 	# Bedtime comes first, then thirst, then hunger, then the fire.
-	if _is_asleep_hour(data.id, progress) and _wants_sleep(data, progress) and _budget > 0:
+	if _bedtime_reached(data, node, progress) and _wants_sleep(data, progress, _home_lead(data, node)) and _budget > 0:
 		_go_to_bed(data, node)
 		return
 	if data.workplace_id >= 0 or child:
@@ -700,9 +707,122 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 		_idle_for.erase(data.id)
 
 
-func _wants_sleep(data: VillagerData, progress: float) -> bool:
+# --- The schedule and the audit trail ---------------------------------------------------------------
+
+## Every routine change goes through here: it keeps the previous state and the reason on the villager and
+## in a bounded log, so "why did they go home?" always has an answer.
+const LOG_LIMIT: int = 400
+var transition_log: Array[Dictionary] = []
+
+
+func _set_state(data: VillagerData, state: String, reason: String) -> void:
+	if data.life_state == state:
+		return
+	data.previous_state = data.life_state
+	data.transition_reason = reason
+	data.life_state = state
+	transition_log.append(
+		{"day": calendar.clock.total_days if calendar != null else 0, "progress": day_progress(), "id": data.id, "from": data.previous_state, "to": state, "reason": reason}
+	)
+	if transition_log.size() > LOG_LIMIT:
+		transition_log = transition_log.slice(transition_log.size() - LOG_LIMIT)
+
+
+## The day's shape, from the game clock: wake and prepare, morning work, a midday meal break,
+## afternoon work, evening (head home), night (sleep). Per-villager variation comes from bedtime_of/wake_of.
+func phase_of(progress: float, villager_id: int = 0) -> String:
+	if _is_asleep_hour(villager_id, progress):
+		return "night" if progress >= NIGHT_START or progress < NIGHT_END else "evening"
+	if progress < NIGHT_END + 0.08:
+		return "morning"
+	if progress < MEAL_START:
+		return "work"
+	if progress < MEAL_END:
+		return "meal"
+	return "afternoon"
+
+
+const MEAL_START: float = 0.48
+const MEAL_END: float = 0.56
+
+
+func next_activity(data: VillagerData, progress: float) -> String:
+	match phase_of(progress, data.id):
+		"morning":
+			return "work (%d%% of the day)" % int((NIGHT_END + 0.08) * 100.0)
+		"work":
+			return "meal break (%d%% of the day)" % int(MEAL_START * 100.0)
+		"meal":
+			return "afternoon work (%d%% of the day)" % int(MEAL_END * 100.0)
+		"afternoon", "evening":
+			return "bed (%d%% of the day)" % int(bedtime_of(data.id) * 100.0)
+	return "wake (%d%% of the day)" % int(wake_of(data.id) * 100.0)
+
+
+## Everything the development panel shows about one villager.
+func debug_info(villager_id: int) -> Dictionary:
+	var data: VillagerData = population_manager.villagers.get(villager_id) as VillagerData
+	if data == null:
+		return {}
+	var progress: float = day_progress()
+	var task: VillagerTask = data.current_task
+	var owner_name: String = "idle"
+	if task != null and task.type != GameEnums.TaskType.NONE and not task.completed:
+		owner_name = "daily life" if (task.type == GameEnums.TaskType.MOVE and task.target_id == MOVE_MARK) else "orders/jobs"
+	var destination: String = "-"
+	if task != null and not task.completed and task.type == GameEnums.TaskType.MOVE:
+		destination = "(%d, %d)" % [int(task.destination.x), int(task.destination.y)]
+	return {
+		"state": data.life_state if data.life_state != "" else "working/idle",
+		"previous": data.previous_state if data.previous_state != "" else "-",
+		"reason": data.transition_reason,
+		"phase": phase_of(progress, data.id),
+		"next": next_activity(data, progress),
+		"profession": data.profession_id,
+		"workplace": data.workplace_id,
+		"home": data.home_id,
+		"destination": destination,
+		"task_owner": owner_name,
+	}
+
+
+func _wants_sleep(data: VillagerData, progress: float, lead: float = 0.0) -> bool:
 	# Only turn in when tired, or when the night is well under way: the day's chores come first.
-	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 or (progress < NIGHT_END - 0.04 and data.fatigue >= 10.0)
+	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 - lead or (progress < NIGHT_END - 0.04 and data.fatigue >= 10.0)
+
+
+const MAX_LEAD: float = 0.3
+const ESTIMATE_LEAD: float = 0.2
+var _commute: Dictionary = {}  ## villager id -> days the last walk home took (learned, not saved)
+
+
+## How much of a day the walk home takes: people set off early enough to be in bed at bedtime.
+func _home_lead(data: VillagerData, node: Villager) -> float:
+	if not _home_valid(data.home_id):
+		return 0.0
+	var door: Vector2 = door_position(data.home_id)
+	var seconds: float = node.global_position.distance_to(door) * 1.25 / 96.0
+	var lead: float = clampf(seconds / _seconds_per_day(), 0.0, ESTIMATE_LEAD)
+	# What the walk really took last time beats the straight-line guess (trees, water and detours).
+	return clampf(maxf(lead, float(_commute.get(data.id, 0.0)) * 1.15), 0.0, MAX_LEAD)
+
+
+## Bedtime counts from the start of the walk home (`lead` before the villager's bedtime).
+func _bedtime_reached(data: VillagerData, node: Villager, progress: float) -> bool:
+	var lead: float = _home_lead(data, node)
+	return progress >= bedtime_of(data.id) - lead or progress < wake_of(data.id)
+
+
+## Whether turning in is right at this hour: the sleeping window (a little slack before bedtime), or
+## real exhaustion. Checked again on arrival, because the walk takes a while.
+func _may_sleep(data: VillagerData, progress: float) -> bool:
+	return _in_sleep_window(data.id, progress) or data.fatigue >= 70.0
+
+
+## The one definition of "the sleeping hours" shared by leaving for bed, going in and waking, so the
+## three can never disagree (they used to, and villagers walked home only to walk straight out again).
+func _in_sleep_window(villager_id: int, progress: float) -> bool:
+	return progress >= bedtime_of(villager_id) - MAX_LEAD - 0.02 or progress < wake_of(villager_id)
 
 
 func _is_idleish(data: VillagerData) -> bool:
@@ -734,9 +854,9 @@ func _timed_out(data: VillagerData) -> bool:
 
 
 ## A trip that cannot finish (no path, task replaced): drop the routine and let the villager be.
-func _abort(data: VillagerData) -> void:
+func _abort(data: VillagerData, reason: String = "trip failed") -> void:
 	_release_slot(data)
-	data.life_state = ""
+	_set_state(data, "", reason)
 	data.life_timer = 0.0
 	data.held = ""
 	data.resume = {}
@@ -750,7 +870,16 @@ func _clear_if_stuck(data: VillagerData, node: Villager) -> void:
 		_abort(data)
 
 
-func _walk(data: VillagerData, destination: Vector2, state: String) -> bool:
+const TRIP_REASONS: Dictionary = {
+	"to_fire": "idle with no job: join the fire",
+	"to_eat": "hungry: go and eat",
+	"to_drink": "thirsty: go and drink",
+	"to_store_water": "fetch water for the household",
+	"to_bed": "bedtime: walk home",
+}
+
+
+func _walk(data: VillagerData, destination: Vector2, state: String, reason: String = "") -> bool:
 	if _budget <= 0:
 		return false
 	_budget -= 1
@@ -759,7 +888,7 @@ func _walk(data: VillagerData, destination: Vector2, state: String) -> bool:
 	task.label = state
 	if not population_manager.start_walking_task(data.id, task):
 		return false
-	data.life_state = state
+	_set_state(data, state, reason if reason != "" else String(TRIP_REASONS.get(state, "walking")))
 	data.life_timer = 0.0
 	return true
 
@@ -773,11 +902,12 @@ func _save_resume(data: VillagerData) -> void:
 
 
 ## After a routine: pick the old job up again (felling the same tree, mining the same deposit).
-func _resume(data: VillagerData) -> void:
+func _resume(data: VillagerData, reason: String = "routine finished: back to the job") -> void:
 	var saved: Dictionary = data.resume
 	data.resume = {}
 	data.held = ""
-	data.life_state = ""
+	_release_slot(data)
+	_set_state(data, "", reason)
 	data.life_timer = 0.0
 	population_manager.cancel_tasks([data.id])
 	if saved.is_empty():
@@ -845,7 +975,7 @@ func _go_to_eat(data: VillagerData, node: Villager) -> bool:
 
 
 func _begin_meal(data: VillagerData, node: Villager) -> void:
-	data.life_state = EATING
+	_set_state(data, EATING, "meal at hand")
 	data.life_timer = EAT_SECONDS
 	data.held = "bread"
 	node.set_path(PackedVector2Array())
@@ -897,7 +1027,7 @@ func _go_to_drink(data: VillagerData, node: Villager) -> bool:
 
 
 func _begin_drink(data: VillagerData, node: Villager) -> void:
-	data.life_state = DRINKING
+	_set_state(data, DRINKING, "water at hand")
 	data.life_timer = DRINK_SECONDS
 	node.set_path(PackedVector2Array())
 
@@ -964,7 +1094,7 @@ func _go_to_bed(data: VillagerData, node: Villager) -> void:
 		if slot >= 0:
 			_save_resume(data)
 			data.slot = slot
-			data.life_state = SLEEPING
+			_set_state(data, SLEEPING, "night: sleeping by the fire")
 			data.pose = "sleep"
 			data.inside_id = -1
 			node.set_path(PackedVector2Array())
@@ -975,7 +1105,7 @@ func _enter_house(data: VillagerData, node: Villager) -> void:
 	if not _home_valid(data.home_id):
 		_abort(data)
 		return
-	data.life_state = SLEEPING
+	_set_state(data, SLEEPING, "arrived home at sleeping hour")
 	data.inside_id = data.home_id
 	data.held = ""
 	node.collision_layer = 0
@@ -991,16 +1121,17 @@ func _enter_house(data: VillagerData, node: Villager) -> void:
 func _sleeping(data: VillagerData, node: Villager, progress: float) -> void:
 	if data.inside_id >= 0 and not _home_valid(data.inside_id):
 		_exit_house(data, node)  # the house is gone
-		data.life_state = ""
+		_set_state(data, "", "home is gone")
 		return
-	var morning: bool = not _is_asleep_hour(data.id, progress)
-	if morning or (data.fatigue <= 2.0 and not is_night(progress)):
-		_wake(data, node)
+	# Up at the villager's waking hour; no early rising in the evening (the old "rested and not yet night"
+	# test woke people straight after they turned in).
+	if not _in_sleep_window(data.id, progress) and data.fatigue <= 2.0:
+		_wake(data, node, "waking hour reached and rested")
 
 
-func _wake(data: VillagerData, node: Villager) -> void:
+func _wake(data: VillagerData, node: Villager, reason: String = "wake") -> void:
 	_exit_house(data, node)
-	data.life_state = WAKING
+	_set_state(data, WAKING, reason)
 	data.life_timer = 0.0
 	data.pose = ""
 	_release_slot(data)

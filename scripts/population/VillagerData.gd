@@ -29,6 +29,8 @@ extends Resource
 @export var fatigue: float = 0.0
 @export var life_state: String = ""
 @export var life_timer: float = 0.0
+@export var previous_state: String = ""  ## the routine before the current one (debug/audit)
+@export var transition_reason: String = ""  ## why the last state change happened
 @export var inside_id: int = -1
 @export var slot: int = -1  ## standing/sitting place at the fire pit
 @export var pose: String = ""
@@ -66,6 +68,8 @@ func serialize() -> Dictionary:
 		"fatigue": fatigue,
 		"life_state": life_state,
 		"life_timer": life_timer,
+		"previous_state": previous_state,
+		"transition_reason": transition_reason,
 		"inside_id": inside_id,
 		"slot": slot,
 		"pose": pose,
@@ -105,6 +109,8 @@ static func from_dictionary(data: Dictionary) -> VillagerData:
 	villager.fatigue = clampf(float(data.get("fatigue", 0.0)), 0.0, 100.0)
 	villager.life_state = String(data.get("life_state", ""))
 	villager.life_timer = maxf(0.0, float(data.get("life_timer", 0.0)))
+	villager.previous_state = String(data.get("previous_state", ""))
+	villager.transition_reason = String(data.get("transition_reason", ""))
 	villager.inside_id = int(data.get("inside_id", -1))
 	villager.slot = int(data.get("slot", -1))
 	villager.pose = String(data.get("pose", ""))

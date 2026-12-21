@@ -547,7 +547,7 @@ func _build_ui() -> void:
 	building_info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	building_info_box.visible = false
 	info_column.add_child(building_info_box)
-	for key: String in ["name", "profession", "health", "needs", "task", "movement"]:
+	for key: String in ["name", "profession", "health", "needs", "task", "movement", "ai"]:
 		var label := Label.new()
 		label.text = ""
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2444,6 +2444,7 @@ func _show_settlement_summary() -> void:
 	left_labels["needs"].text = popularity_button.text if popularity_button != null else ""
 	left_labels["task"].text = localization.translate("hud.summary.hint", "Select a building or villager for details.")
 	left_labels["movement"].text = ""
+	left_labels["ai"].text = ""
 	_set_health_bar(0.0, false)
 	portrait.clear_subject()
 
@@ -2497,6 +2498,7 @@ func _update_selection_panel_content() -> void:
 			"hud.selection.group_hint", "Left-drag to select; right-click to move."
 		)
 		left_labels["movement"].text = ""
+		left_labels["ai"].text = ""
 		return
 	var info: Dictionary = population_manager.get_villager_info(int(_selected_villagers[0]))
 	if info.is_empty():
@@ -2534,6 +2536,7 @@ func _update_selection_panel_content() -> void:
 		. translate("hud.selection.task", "Task: {value}")
 		. replace("{value}", _status_text(info))
 	)
+	left_labels["ai"].text = _ai_debug_text(info)
 	var carried: String = _carried_text(info)
 	if carried != "":
 		left_labels["task"].text += "    " + carried
@@ -2546,6 +2549,30 @@ func _update_selection_panel_content() -> void:
 				"movement." + String(info["movement"]).to_lower(), String(info["movement"])
 			)
 		)
+	)
+
+
+## Development-only villager AI panel (F9): routine, phase, reason of the last change, owner of the task.
+var ai_debug: bool = false
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_F9 and OS.is_debug_build():
+		ai_debug = not ai_debug
+		_update_selection_panel_content()
+		get_viewport().set_input_as_handled()
+
+
+func _ai_debug_text(info: Dictionary) -> String:
+	if not ai_debug or daily_life == null:
+		return ""
+	var d: Dictionary = daily_life.debug_info(int(info["id"]))
+	if d.is_empty():
+		return ""
+	return (
+		"[AI] state: %s (was %s) because: %s\nphase: %s · next: %s · job: %s · work %d · home %d\ndestination: %s · task owner: %s"
+		% [d["state"], d["previous"], d["reason"], d["phase"], d["next"], d["profession"], d["workplace"], d["home"], d["destination"], d["task_owner"]]
 	)
 
 
