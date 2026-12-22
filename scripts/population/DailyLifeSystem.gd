@@ -25,7 +25,7 @@ const EAT_RELIEF: float = 60.0
 const EAT_SECONDS: float = 4.0
 const DRINK_AT: float = 60.0
 const DRINK_SECONDS: float = 3.0
-const HUNGER_PER_DAY: float = 5.0  ## a meal about every 12 days (a day lasts seconds_per_day, 8 s by default)
+const HUNGER_PER_DAY: float = 5.0  ## a meal about every 12 days (a day lasts seconds_per_day, 24 s by default)
 const THIRST_PER_DAY: float = 12.0
 const FATIGUE_PER_DAY: float = 15.0
 const SLEEP_RECOVERY_PER_DAY: float = 240.0
@@ -472,7 +472,7 @@ func _scan_shore() -> void:
 
 
 func _seconds_per_day() -> float:
-	return calendar.clock.seconds_per_day if calendar != null else 8.0
+	return calendar.clock.seconds_per_day if calendar != null else 24.0
 
 
 func day_progress() -> float:

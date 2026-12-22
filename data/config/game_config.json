@@ -44,7 +44,7 @@
   "calendar": {
     "days_per_season": 30,
     "seasons_per_year": 4,
-    "seconds_per_day": 8.0,
+    "seconds_per_day": 24.0,
     "start_year": 1,
     "start_season": "spring",
     "start_day": 1

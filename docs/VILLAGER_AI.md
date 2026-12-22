@@ -8,7 +8,7 @@ a villager and hands the job back (`resume`).
 
 Found by logging every routine change in a multi-day simulation (the log is now permanent: `transition_log`):
 
-1. **Bedtime was decided at the start of the walk, never checked on arrival.** A day lasts 8 s and the walk
+1. **Bedtime was decided at the start of the walk, never checked on arrival.** A day lasted 8 s (now 24 s) and the walk
    home from a work area takes up to half a day, so villagers who set off in the evening arrived in daytime and
    went in anyway.
 2. **Three different definitions of "night"** (`_is_asleep_hour`, `is_night`, the fatigue test in `_sleeping`)

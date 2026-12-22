@@ -2028,7 +2028,7 @@ func serialize() -> Dictionary:
 		{
 			"edge_scroll_enabled": camera_controller.edge_scroll_enabled,
 			"days_per_season": config.get_int("calendar.days_per_season", 30),
-			"seconds_per_day": config.get_float("calendar.seconds_per_day", 8.0),
+			"seconds_per_day": config.get_float("calendar.seconds_per_day", 24.0),
 			"fixed_step": config.get_float("simulation.fixed_step", 0.1),
 		},
 	}

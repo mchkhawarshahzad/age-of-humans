@@ -105,6 +105,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	shipped.shift_end_hour = 18.0
 	var saved: Dictionary = SaveSerializer.pack(session.serialize())
 	var clock: GameClock = session.calendar_manager.clock
+	clock.seconds_per_day = 8.0  # these checks are about shifts and speed scaling, not the default day length
 	var season_rate: float = session.season_manager.get_modifier("production_speed", 1.0)
 	# Workers' morale scales output; pin it to the neutral value for this check.
 	for node: Villager in session.population_manager.get_all_nodes():
