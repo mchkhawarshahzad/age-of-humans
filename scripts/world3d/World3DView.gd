@@ -1554,6 +1554,7 @@ func _update_dash_lines() -> void:
 	var seconds: float = float(Time.get_ticks_msec()) / 1000.0
 	var open: bool = false
 	var drawn: int = 0
+	var vertices: int = 0
 	for entry: Dictionary in _markers:
 		if entry.has("fade") or ["sail", "rally", "invalid"].has(String(entry["kind"])):
 			continue
@@ -1578,7 +1579,7 @@ func _update_dash_lines() -> void:
 			if not open:
 				_dash_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 				open = true
-			_dash_polyline(points, colour, seconds)
+			vertices += _dash_polyline(points, colour, seconds)
 			drawn += 1
 	# Everyday walks (to bed, the fire, a meal, water) of the selected villagers: a softer line.
 	for id: int in selected:
@@ -1598,13 +1599,20 @@ func _update_dash_lines() -> void:
 		if not open:
 			_dash_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 			open = true
-		_dash_polyline(route, Color("#e8d27a"), seconds)
+		vertices += _dash_polyline(route, Color("#e8d27a"), seconds)
 		drawn += 1
 	if open:
+		if vertices == 0:
+			# Every dash was in a gap this frame: a surface needs at least one triangle.
+			for _corner: int in range(3):
+				_dash_mesh.surface_set_color(Color(0, 0, 0, 0))
+				_dash_mesh.surface_add_vertex(Vector3.ZERO)
 		_dash_mesh.surface_end()
 
 
-func _dash_polyline(points: Array[Vector2], colour: Color, seconds: float) -> void:
+## Returns how many vertices were added (a line that is all gap adds none).
+func _dash_polyline(points: Array[Vector2], colour: Color, seconds: float) -> int:
+	var added: int = 0
 	var travelled: float = 0.0
 	var half_width: float = 0.07
 	for index: int in range(points.size() - 1):
@@ -1631,6 +1639,8 @@ func _dash_polyline(points: Array[Vector2], colour: Color, seconds: float) -> vo
 			for vertex: Vector3 in [a - offset, a + offset, b + offset, a - offset, b + offset, b - offset]:
 				_dash_mesh.surface_set_color(tint)
 				_dash_mesh.surface_add_vertex(vertex)
+				added += 1
+	return added
 
 
 ## Rings pulse over the destination until everyone sent there has arrived (at most a minute), then fade.
