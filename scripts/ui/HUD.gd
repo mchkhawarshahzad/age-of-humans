@@ -1593,7 +1593,7 @@ func _build_preview_panel(theme: Theme) -> void:
 	button_rule.color = Color("#7a5e28")
 	button_rule.custom_minimum_size = Vector2(2, 0)
 	build_preview.add_child(button_rule)
-	_bp_button = _make_button("Build", theme, false)
+	_bp_button = _make_button(localization.translate("hud.build.button", "Build"), theme, false)
 	ThemeFactory.style_tile_button(_bp_button)
 	_bp_button.add_theme_color_override("font_color", ThemeFactory.GOLD)
 	_bp_button.name = "PreviewBuildButton"
@@ -1624,9 +1624,10 @@ func _refresh_build_preview() -> void:
 		art = BuildingIcons.make(definition.id)
 	_bp_icon.texture = art
 	_bp_name.text = localization.translate("building." + definition.id, definition.display_name)
+	_bp_button.text = localization.translate("hud.build.button", "Build")
 	var planned_max: int = roundi(building_manager.max_health_of(definition.id)) if building_manager != null else int(definition.max_health)
 	_bp_health.text = "%d / %d" % [planned_max, planned_max]
-	var detail: String = definition.description
+	var detail: String = localization.translate("building.%s.desc" % definition.id, definition.description)
 	if definition.housing_capacity > 0:
 		detail = localization.translate("hud.build.houses", "Houses up to {count} villagers").replace("{count}", str(definition.housing_capacity)) + "\n" + detail
 	elif definition.required_workers > 0:
@@ -1785,7 +1786,7 @@ func set_build_tab(tab_id: String, open_list: bool = true) -> void:
 func _building_tooltip(definition: BuildingDefinition) -> String:
 	var text: String = _building_button_text(definition)
 	if not definition.description.is_empty():
-		text += "\n" + definition.description
+		text += "\n" + localization.translate("building.%s.desc" % definition.id, definition.description)
 	return text
 
 

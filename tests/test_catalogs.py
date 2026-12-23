@@ -35,6 +35,20 @@ class CatalogTests(unittest.TestCase):
                         if locale == "en":
                             self.assertEqual(entries[key], item["display_name"])
 
+    def test_building_descriptions_are_translated(self):
+        document = json.loads((ROOT.parent / "data/buildings/buildings.json").read_text(encoding="utf-8"))
+        data = document["buildings"] if isinstance(document, dict) else document
+        for locale in ("en", "es"):
+            entries = json.loads((ROOT / f"strings.{locale}.json").read_text(encoding="utf-8"))["strings"]
+            for item in data:
+                with self.subTest(locale=locale, building=item["id"]):
+                    text = entries.get(f"building.{item['id']}.desc")
+                    self.assertTrue(text)
+                    if locale == "en":
+                        self.assertEqual(text, item["description"])
+                    else:
+                        self.assertNotEqual(text, item["description"])
+
     def test_placement_reason_and_terrain_coverage(self):
         terrains = json.loads((ROOT.parent / "data/world/terrains.json").read_text(encoding="utf-8"))
         reasons = ("unknown_building", "unbuildable", "outside_map", "occupied", "terrain", "resource_node", "insufficient_resources", "choose_location")
