@@ -6,7 +6,7 @@ extends Node
 ## Press M to mute.
 
 const POOL_SIZE: int = 10
-const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3, "door": 0.25, "munch": 0.6, "gulp": 0.6, "snore": 2.5, "bucket": 0.5}
+const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3, "door": 0.25, "munch": 0.6, "gulp": 0.6, "snore": 2.5, "bucket": 0.5, "fanfare": 4.0, "gong": 1.5, "cannon": 0.4}
 
 var muted: bool = false
 var volume_db: float = -9.0
@@ -139,6 +139,16 @@ func connect_garrison(garrison: GarrisonSystem) -> void:
 
 ## The bell keeps tolling until the player stops it.
 const ALARM_INTERVAL: float = 2.4
+
+
+## Naval gunfire, treaties and decisions have their own sounds.
+func connect_diplomacy(naval: NavalAi, diplomacy: DiplomacySystem, decisions: DecisionEvents) -> void:
+	naval.shot_fired.connect(func(at: Variant) -> void:
+		var db: float = distance_db(at)
+		if db > SILENT_DB:
+			play("cannon", db))
+	diplomacy.treaty_changed.connect(func(_lord: Variant, _status: Variant) -> void: play("gong", -3.0))
+	decisions.event_raised.connect(func(_id: Variant) -> void: play("chime", -4.0))
 
 
 func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> void:

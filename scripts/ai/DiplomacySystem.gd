@@ -1,5 +1,8 @@
 class_name DiplomacySystem
 extends RefCounted
+
+## A treaty was signed (lord index, new status).
+signal treaty_changed(lord, status)
 ## Relations between you and each rival lord, and between the lords themselves.
 ##
 ## You and a lord are at war, in a ceasefire (30 days), at peace (90 days) or allied. A lord at
@@ -212,6 +215,7 @@ func _sign(index: int, kind: String) -> void:
 	treaties[index] = {"status": kind, "until": until}
 	weariness[index] = 0.0
 	treaties_signed += 1
+	treaty_changed.emit(index, kind)
 	var lord: RivalLord = _lord(index)
 	lord.recall_forces()
 	if ship_system != null:

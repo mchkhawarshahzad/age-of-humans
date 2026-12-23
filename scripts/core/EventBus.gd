@@ -43,6 +43,8 @@ signal command_advance_age()
 signal command_show_tutorial()
 signal command_toggle_research
 signal command_toggle_trade
+## The settlement entered a new age (index): the view celebrates and shifts its light.
+signal age_celebrated(index)
 signal command_toggle_diplomacy
 signal command_trade(resource_id, selling)
 signal research_completed(tech_id)

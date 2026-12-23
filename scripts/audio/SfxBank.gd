@@ -299,6 +299,22 @@ static func _synth(name: String) -> PackedFloat32Array:
 			s = _buffer(1.6)
 			for i: int in range(3):
 				_tone(s, float(i) * 0.14, 1.2, [660.0, 880.0, 1320.0][i], [660.0, 880.0, 1320.0][i], 0.3)
+		"fanfare":
+			s = _buffer(2.2)
+			for i: int in range(4):
+				var f: float = [392.0, 523.0, 659.0, 784.0][i]
+				_tone(s, float(i) * 0.22, 0.5 if i < 3 else 1.2, f, f, 0.28, 1)
+				_tone(s, float(i) * 0.22, 0.5 if i < 3 else 1.2, f * 2.0, f * 2.0, 0.08)
+		"gong":
+			s = _buffer(2.4)
+			_tone(s, 0.0, 2.2, 110.0, 104.0, 0.35)
+			_tone(s, 0.0, 1.8, 165.0, 160.0, 0.2)
+			_tone(s, 0.0, 1.2, 247.0, 240.0, 0.12)
+			_noise(s, 0.0, 0.08, 0.3, 0.5, 313)
+		"cannon":
+			s = _buffer(0.9)
+			_noise(s, 0.0, 0.5, 0.9, 0.2, 331)
+			_tone(s, 0.0, 0.45, 90.0, 40.0, 0.5)
 		"creak":
 			s = _buffer(0.8)
 			_tone(s, 0.0, 0.7, 120.0, 170.0, 0.25, 1)

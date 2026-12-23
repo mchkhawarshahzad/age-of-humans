@@ -695,6 +695,7 @@ func _connect_signals() -> void:
 	ship_system.rival_probe = func() -> int: return rival_council.active_count() if rival_council != null else 0
 	diplomacy.setup(rival_council, military_system, resource_manager, ship_system)
 	rival_council.diplomacy = diplomacy
+	sfx.connect_diplomacy(ship_system.naval, diplomacy, decisions)
 	decisions.setup(resource_manager, population_manager, military_system, random_events)
 	decisions.enabled = DisplayServer.get_name() != "headless"
 	decisions.present_callback = func(request: Dictionary) -> void:
@@ -1562,6 +1563,8 @@ func _on_advance_age_command() -> void:
 func _on_age_advanced(index: int) -> void:
 	EventBus.notify("Your settlement enters the %s! New buildings and technologies are unlocked." % age_system.name_of(index), GameEnums.NotificationKind.SUCCESS)
 	_age_hint_shown = -1
+	sfx.play("fanfare")
+	EventBus.age_celebrated.emit(index)
 	var upgraded: int = building_manager.apply_age_upgrades(index - 1)
 	if upgraded > 0:
 		EventBus.notify("%d buildings were rebuilt in better materials." % upgraded, GameEnums.NotificationKind.SUCCESS)
@@ -2215,6 +2218,8 @@ func restore_state(state: Dictionary) -> bool:
 	var age_state: Variant = state.get("ages", {})
 	if typeof(age_state) == TYPE_DICTIONARY:
 		age_system.restore(age_state)
+		if view3d != null:
+			view3d.age_light_index = clampi(age_system.current(), 0, World3DView.AGE_LIGHT.size() - 1)
 	else:
 		age_system.reset()
 	_age_hint_shown = -1

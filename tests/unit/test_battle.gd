@@ -9,6 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_morale(a, session)
 	await _test_commander(a, session)
 	_test_camps(a, session)
+	_test_age_and_sound(a, session)
 
 
 func _test_formations(a: TestAssertions) -> void:
@@ -227,6 +228,7 @@ func _test_camps(a: TestAssertions, session: GameSession) -> void:
 	a.check(lord.camp_alive(), "a strong lord pitches a camp")
 	a.approx(lord.strength, before - RivalLord.CAMP_COST, 0.01, "which costs strength")
 	var camp: Raider = military.get_enemy(lord.camp_id)
+	a.check(military.fog == null or military.fog.cells[int(camp.position.y / military.fog.cell_size) * military.fog.size.x + int(camp.position.x / military.fog.cell_size)] != FogOfWar.UNSEEN, "the camp is revealed on the map when it is pitched")
 	a.check(camp != null and camp.kind == "r_camp" and camp.is_structure(), "it is a structure on the map you can attack")
 	a.check(camp.position.distance_to(military.get_keep_position()) < 1200.0 and camp.position.distance_to(lord.fort_position) > 300.0, "near your keep, far from its fortress (%.0f px from your keep)" % camp.position.distance_to(military.get_keep_position()))
 	a.check(Raider.structure_health("r_camp") > 100.0, "it has health")
@@ -259,4 +261,26 @@ func _test_camps(a: TestAssertions, session: GameSession) -> void:
 	military.damage_enemy(restored.camp_id, 100000.0)
 	a.check(not restored.camp_alive(), "destroying it removes it")
 	a.check(restored.camp_next_day > restored.days, "and it will not rebuild at once")
+	session.start_new_game(1)
+
+
+func _test_age_and_sound(a: TestAssertions, session: GameSession) -> void:
+	a.section("Age celebration and sounds")
+	session.start_new_game(61)
+	var view: World3DView = session.view3d
+	a.check(view != null, "there is a 3D view")
+	var heard: Array[int] = [0]
+	var token: Callable = func(_i: int) -> void: heard[0] += 1
+	EventBus.age_celebrated.connect(token)
+	session._on_age_advanced(1)
+	EventBus.age_celebrated.disconnect(token)
+	a.equal(heard[0], 1, "an age-up announces itself to the view")
+	a.equal(view.age_light_index, 1, "the view takes the new age's light")
+	a.check(view.celebration_left > 0.0, "and celebrates for a few seconds")
+	a.check(World3DView.AGE_LIGHT[1] != World3DView.AGE_LIGHT[0], "each age has its own tint")
+	a.equal(World3DView.AGE_LIGHT.size(), 5, "one per age")
+	for name: String in ["fanfare", "gong", "cannon", "cry"]:
+		var stream: AudioStreamWAV = SfxBank.get_stream(name)
+		a.check(stream != null and stream.data.size() > 2000, "the %s sound is made" % name)
+	a.check(SfxPlayer.MIN_GAP.has("fanfare") and SfxPlayer.MIN_GAP.has("gong") and SfxPlayer.MIN_GAP.has("cannon"), "new sounds are rate limited")
 	session.start_new_game(1)

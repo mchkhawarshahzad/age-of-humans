@@ -175,6 +175,8 @@ func bind(
 	placement_manager = placement
 	hauling_system = hauling
 	workplace_system = workplaces
+	if not EventBus.age_celebrated.is_connected(_on_age_celebrated):
+		EventBus.age_celebrated.connect(_on_age_celebrated)
 	if not military_system.attack_performed.is_connected(_on_attack):
 		military_system.attack_performed.connect(_on_attack)
 		military_system.enemy_killed.connect(func(enemy_id: int) -> void: _dying["e:%d" % enemy_id] = true)
@@ -1272,6 +1274,11 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if celebration_left > 0.0:
+		var before: int = int(celebration_left * 2.0)
+		celebration_left -= delta
+		if int(celebration_left * 2.0) != before and visible:
+			_celebrate_age()
 	_ease_camera(delta)
 	_update_territory_border()
 	_update_wind(delta)
@@ -2448,7 +2455,7 @@ func _update_sun() -> void:
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		env.background_color = Color("#0c1322").lerp(Color("#a9c3d6").lerp(Color("#e0a878"), (1.0 - smoothstep(0.0, 0.35, elevation)) * daylight * 0.55), daylight)
-		env.ambient_light_color = Color("#2a3558").lerp(Color("#d6cdb2"), daylight)
+		env.ambient_light_color = Color("#2a3558").lerp(AGE_LIGHT[age_light_index], daylight)
 		env.ambient_light_energy = lerpf(0.26, 0.7, daylight)
 		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
 		env.fog_density = 0.0016 * (1.0 + 3.0 * mist_amount(phase))
@@ -3619,6 +3626,32 @@ func add_tracer(from_position: Vector2, to_position: Vector2) -> void:
 	add_child(mesh_instance)
 	mesh_instance.look_at_from_position((start + end) * 0.5, end, Vector3.UP)
 	get_tree().create_timer(0.18).timeout.connect(mesh_instance.queue_free)
+
+
+## Ambient light for each age: dawn-warm for the first, cooler and brighter as the realm grows.
+const AGE_LIGHT: Array[Color] = [Color("#d6cdb2"), Color("#d8d2b8"), Color("#e0d4b0"), Color("#d4d8e0"), Color("#e6dcc4")]
+var age_light_index: int = 0
+var celebration_left: float = 0.0
+
+
+func _on_age_celebrated(index: int) -> void:
+	age_light_index = clampi(index, 0, AGE_LIGHT.size() - 1)
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.ambient_light_color = AGE_LIGHT[age_light_index]
+	celebration_left = 3.0
+	_celebrate_age()
+
+
+## Sparkle bursts rise from the keep a few times over three seconds.
+func _celebrate_age() -> void:
+	if _effects == null or military_system == null:
+		return
+	var at: Vector2 = military_system.get_keep_position()
+	for n: int in range(4):
+		var angle: float = TAU * float(n) / 4.0
+		var place := Vector3(at.x * S + cos(angle) * 2.5, 2.5, at.y * S + sin(angle) * 2.5)
+		_effects.burst("sparkle", place, 2.0)
+	_effects.burst("sparkle", Vector3(at.x * S, 5.0, at.y * S), 3.0)
 
 
 func _on_attack(kind: String, attacker_id: int, target_position: Vector2) -> void:

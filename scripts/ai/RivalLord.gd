@@ -429,6 +429,8 @@ func _build_camp() -> bool:
 	camp_pos = site
 	camp_until = days + CAMP_DAYS
 	camps_built += 1
+	if military_system.fog != null:
+		military_system.fog.mark_explored(site, 9)
 	camp_next_day = days + CAMP_DAYS + 12
 	strength = maxf(0.0, strength - CAMP_COST)
 	camp_reinforced = (camps_built - 1) * CAMP_MAX_REINFORCEMENTS

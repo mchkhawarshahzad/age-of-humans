@@ -1,5 +1,8 @@
 class_name NavalAi
 extends RefCounted
+
+## A warship fired (world position).
+signal shot_fired(position)
 ## Enemy fleets. A rival lord that has built a shipyard sends ships against the player's harbour:
 ## they pick the least defended dock (and remember the ones that sank them), sail to a firing
 ## position, bombard ships and coastal buildings, then land marines from transports. A fleet that
@@ -293,6 +296,7 @@ func _fire(ship: Dictionary, step: float) -> void:
 				best = Vector2i(int(dock_key), index)
 	if best.x >= 0:
 		_towers_cd[key] = float(data["cooldown"])
+		shot_fired.emit(at)
 		var target: Dictionary = ships.ship_at_index(best.x, best.y)
 		target["hp"] = ships.health_of(target) - float(data["damage"])
 		if float(target["hp"]) <= 0.0:
@@ -315,6 +319,7 @@ func _fire(ship: Dictionary, step: float) -> void:
 			mark = instance
 	if mark != null:
 		_towers_cd[key] = float(data["cooldown"])
+		shot_fired.emit(at)
 		ships.military.damage_building(mark.id, float(data["damage"]) * 2.5)
 
 

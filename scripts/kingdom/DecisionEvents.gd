@@ -1,5 +1,8 @@
 class_name DecisionEvents
 extends RefCounted
+
+## A decision was put to the player.
+signal event_raised(id)
 ## World events that ask you what to do: refugees at the gate, a merchant's offer, bandits
 ## demanding tribute, a rumour of fever. Each has two or three answers with real costs and
 ## consequences. One at a time, never more often than every MIN_GAP days; an unanswered event
@@ -61,6 +64,7 @@ func trigger(id: String) -> bool:
 		return false
 	var params: Dictionary = _roll(id)
 	pending = {"id": id, "params": params, "until": day + EXPIRY_DAYS}
+	event_raised.emit(id)
 	last_day = day
 	_present()
 	return true

@@ -75,6 +75,19 @@ func update(sources: Array) -> void:
 	_refresh_texture()
 
 
+## Marks a disc as explored (not currently visible): news of an enemy camp, a map from an ally.
+func mark_explored(world_position: Vector2, radius: int) -> void:
+	var centre := Vector2i(int(floor(world_position.x / cell_size)), int(floor(world_position.y / cell_size)))
+	for offset: Vector2i in _disc(radius):
+		var cell: Vector2i = centre + offset
+		if cell.x < 0 or cell.y < 0 or cell.x >= size.x or cell.y >= size.y:
+			continue
+		if cells[cell.y * size.x + cell.x] == UNSEEN:
+			cells[cell.y * size.x + cell.x] = EXPLORED
+	revision += 1
+	_refresh_texture()
+
+
 func _stamp(world_position: Vector2, radius: int) -> void:
 	var centre := Vector2i(int(floor(world_position.x / cell_size)), int(floor(world_position.y / cell_size)))
 	for offset: Vector2i in _disc(radius):
