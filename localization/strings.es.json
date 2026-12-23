@@ -944,6 +944,24 @@
     "personality.expansionist": "Expansionista",
     "personality.tactical": "Táctico",
     "personality.opportunist": "Oportunista",
-    "personality.siege_master": "Maestro de asedio"
+    "personality.siege_master": "Maestro de asedio",
+    "menu.mode": "Modo de juego",
+    "mode.custom": "Escaramuza personalizada",
+    "mode.survival": "Supervivencia",
+    "mode.conquest": "Conquista",
+    "mode.koth": "Rey de la colina",
+    "mode.fortress": "Defensa de la fortaleza",
+    "mode.economic": "Victoria económica",
+    "mode.naval": "Conquista naval",
+    "mode.free": "Construcción libre",
+    "mode.desc.custom": "Elige tú el oponente, los señores, la habilidad, la personalidad, el mapa y los recursos iniciales.",
+    "mode.desc.survival": "Incursiones crecientes sin fin. Resiste 60 días.",
+    "mode.desc.conquest": "Dos señores rivales. Destruye ambas fortalezas.",
+    "mode.desc.koth": "Mantén la colina marcada con tus soldados durante 15 días; las bandas rivales vendrán a por ella.",
+    "mode.desc.fortress": "Inicio rico y oleadas tempranas y frecuentes. Rechaza 12 oleadas.",
+    "mode.desc.economic": "Sin enemigos. Alcanza 50 aldeanos, 400 de oro y un mercado.",
+    "mode.desc.naval": "Flotas rivales atacan tu puerto. Construye muelles y galeras de guerra y hunde 10 barcos enemigos.",
+    "mode.desc.free": "Modo libre: sin enemigos ni derrota y con muchos recursos.",
+    "personality.naval": "Naval"
   }
 }

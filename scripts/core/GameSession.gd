@@ -82,6 +82,7 @@ var advisor_system: AdvisorSystem = null
 var post_system: PostSystem = null
 var family_system: FamilySystem = null
 var ship_system: ShipSystem = null
+var mode_system := ModeSystem.new()
 var _demolish_refund: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
@@ -422,6 +423,7 @@ func _build_systems() -> void:
 	rival_council = RivalCouncil.new()
 	rival_council.setup(military_system, ending_system)
 	rival_lord = rival_council.lords[0]
+	rival_council.set_naval_callback(func(lord: int, level: int, personality: Dictionary, points: float) -> float: return ship_system.naval.launch(lord, level, personality, points))
 	rival_council.set_block_callback(func(cell: Vector2i, solid: bool) -> void: navigation.set_solid(cell, solid))
 	rival_council.set_site_check(func(point: Vector2) -> bool:
 		var cell: Vector2i = grid.world_to_cell(point)
@@ -661,6 +663,7 @@ func _connect_signals() -> void:
 		world_manager.regrow_trees(0.02, _regrow_rng))
 	EventBus.day_passed.connect(raid_system.on_day_passed)
 	EventBus.day_passed.connect(ending_system.on_day_passed)
+	EventBus.day_passed.connect(mode_system.on_day_passed)
 	EventBus.day_passed.connect(research_system.on_day_passed)
 	EventBus.command_research.connect(_on_research_command)
 	EventBus.command_advance_age.connect(_on_advance_age_command)
@@ -686,6 +689,7 @@ func _connect_signals() -> void:
 	ship_system.military = military_system
 	ship_system.population_manager = population_manager
 	ship_system.rival_probe = func() -> int: return rival_council.active_count() if rival_council != null else 0
+	mode_system.setup(raid_system, ending_system, military_system, population_manager, resource_manager, building_manager, ship_system)
 	population_manager.ferry_hook = Callable(ship_system, "try_ferry")
 	ship_system.projectiles = projectile_system
 	selection_controller.ship_system = ship_system
@@ -711,6 +715,7 @@ func _connect_signals() -> void:
 		hud.refresh())
 	workplace_system.ships = ship_system
 	view3d.ship_system = ship_system
+	view3d.mode_system = mode_system
 	hud.set_ship_system(ship_system)
 	EventBus.day_passed.connect(ship_system.on_day_passed)
 	EventBus.command_build_ship.connect(func(building_id: int, kind: String) -> void:
@@ -812,6 +817,7 @@ func start_new_game(seed_value: int) -> bool:
 	growth_system.reset()
 	family_system.reset()
 	ship_system.reset()
+	mode_system.reset()
 	raid_system.reset()
 	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
@@ -1092,6 +1098,64 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	return true
 
 
+## Starts a game in one of the `ModeSystem` modes. Returns false if the map could not be made.
+func start_mode(id: String, seed_value: int, level: int, lord_count: int, skill_level: int, personality: String, wealth: int) -> bool:
+	var ok: bool = false
+	match id:
+		ModeSystem.SURVIVAL, ModeSystem.FORTRESS:
+			ok = GameManager.start_new_game(seed_value)
+			if ok:
+				raid_system.set_difficulty(level)
+				raid_system.set_ai_level(skill_level if skill_level >= 0 else AiProfile.level_for_legacy(level))
+				mode_system.begin(id)
+		ModeSystem.CONQUEST:
+			ok = start_rival_game(seed_value, level, maxi(2, lord_count), skill_level, personality)
+			if ok:
+				mode_system.begin(id)
+		ModeSystem.KOTH:
+			ok = start_rival_game(seed_value, level, maxi(2, lord_count), skill_level, personality)
+			if ok:
+				var site: Vector2 = _hill_site()
+				mode_system.begin(id, site)
+				_garrison_hill(site, skill_level if skill_level >= 0 else AiProfile.level_for_legacy(level))
+		ModeSystem.NAVAL:
+			next_map_type = "lakes"
+			ok = start_rival_game(seed_value, level, maxi(2, lord_count), skill_level, "naval" if personality == "" else personality)
+			if ok:
+				mode_system.begin(id)
+				EventBus.notify("Rival fleets will raid your shore. Build a dock, a shipyard and war galleys.", GameEnums.NotificationKind.WARNING)
+		ModeSystem.ECONOMIC, ModeSystem.FREE:
+			ok = start_peaceful_game(seed_value)
+			if ok:
+				mode_system.begin(id)
+		_:
+			return false
+	if ok:
+		if id == ModeSystem.FORTRESS or id == ModeSystem.FREE:
+			wealth = 2
+		apply_start_resources(wealth)
+		EventBus.notify("%s: %s" % [ModeSystem.label_of(id), ModeSystem.description_of(id)], GameEnums.NotificationKind.INFO)
+	return ok
+
+
+## A hill 700-1100 pixels from the keep toward the middle of the map.
+func _hill_site() -> Vector2:
+	var keep: Vector2 = military_system.get_keep_position()
+	var bounds: Rect2 = grid.world_bounds()
+	var centre: Vector2 = bounds.position + bounds.size * 0.5
+	var direction: Vector2 = (centre - keep).normalized() if centre.distance_to(keep) > 1.0 else Vector2.RIGHT
+	var distance: float = clampf(centre.distance_to(keep), 700.0, 1100.0)
+	return navigation.get_nearest_walkable_world(keep + direction * distance)
+
+
+## A warband already stands on the hill; later raids reinforce it.
+func _garrison_hill(site: Vector2, skill_level: int) -> void:
+	var roles: Array[String] = [UnitRoles.MILITIA, UnitRoles.ARCHER, UnitRoles.SPEARMAN, UnitRoles.MILITIA, UnitRoles.ARCHER, UnitRoles.SPEARMAN, UnitRoles.SWORDSMAN, UnitRoles.SHIELD]
+	var count: int = 4 + skill_level
+	for i: int in range(count):
+		military_system.spawn_role(site + Vector2.from_angle(float(i) * 0.9) * (40.0 + 10.0 * float(i % 3)), roles[i % roles.size()])
+
+
 ## Starts campaign scenario `index` (must be unlocked).
 func start_campaign(index: int) -> bool:
 	campaign.load_progress()
@@ -1137,7 +1201,8 @@ func goal_lines() -> Array[Dictionary]:
 	if campaign.is_running():
 		return campaign.progress_lines(_campaign_snapshot())
 	var lines: Array[Dictionary] = []
-	if peaceful:
+	lines.append_array(mode_system.goal_lines())
+	if peaceful and not mode_system.is_special():
 		var rank_now: int = SettlementRank.rank_for_population(population_manager.get_population_count())
 		lines.append({"text": "Grow into a City (%d villagers)" % SettlementRank.POPULATION_FOR_RANK[SettlementRank.TITLES.size() - 1], "done": settlement_rank.best_rank >= SettlementRank.TITLES.size() - 1 or rank_now >= SettlementRank.TITLES.size() - 1})
 	if rival_council.active_count() > 1:
@@ -1396,7 +1461,7 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 	if not promoted.is_empty():
 		resource_manager.credit("gold", int(promoted["gold"]), "rank:%s" % promoted["title"], "Settlement rank")
 		popularity_system.tax_multiplier = 1.0 + 0.1 * float(settlement_rank.best_rank)
-		if peaceful and int(promoted["rank"]) >= SettlementRank.TITLES.size() - 1:
+		if peaceful and not mode_system.is_special() and int(promoted["rank"]) >= SettlementRank.TITLES.size() - 1:
 			EventBus.notify("Your peaceful city is complete. You win!", GameEnums.NotificationKind.SUCCESS)
 			ending_system.declare_victory()
 		EventBus.notify("Your settlement is now a %s! The crown grants %d gold." % [String(promoted["title"]).to_lower(), int(promoted["gold"])], GameEnums.NotificationKind.SUCCESS)
@@ -2024,7 +2089,7 @@ func serialize() -> Dictionary:
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"fog": fog.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful, "mode": mode_system.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -2175,6 +2240,10 @@ func restore_state(state: Dictionary) -> bool:
 			raid_system.enabled = not rival_lord.active and config.get_bool("raids.enabled", true)
 		if campaign.active >= 0:
 			ending_system.rival_mode = true
+		if typeof(events_state.get("mode", null)) == TYPE_DICTIONARY:
+			mode_system.restore(events_state["mode"] as Dictionary)
+		else:
+			mode_system.reset()
 		stats_history.restore(events_state.get("history", []))
 		settlement_rank.restore(events_state.get("rank", {}))
 		var tally: Variant = events_state.get("tally", {})

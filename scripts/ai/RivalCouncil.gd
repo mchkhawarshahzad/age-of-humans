@@ -48,6 +48,11 @@ func set_site_check(check: Callable) -> void:
 		lord.set_site_check(check)
 
 
+func set_naval_callback(callback: Callable) -> void:
+	for lord: RivalLord in lords:
+		lord.naval_launch = callback
+
+
 func set_block_callback(callback: Callable) -> void:
 	for lord: RivalLord in lords:
 		lord.set_block_callback(callback)

@@ -33,6 +33,15 @@ var fort_position: Vector2 = Vector2.ZERO
 var strength: float = 0.0
 var days: int = 0
 var next_attack_day: int = 0
+## Naval war: set by the council; called with (lord index, skill level, personality, points) and
+## returns the points spent (0 when no fleet could sail).
+var naval_launch: Callable = Callable()
+var shipyard: bool = false
+var fleet_next_day: int = 0
+var fleets_sent: int = 0
+const FLEET_FIRST_DAY: int = 18
+const YARD_WOOD: float = 60.0
+const YARD_STONE: float = 20.0
 var attacks_launched: int = 0
 var border_raids: int = 0
 ## What this lord has explored: its own land plus everything its units have walked
@@ -117,6 +126,9 @@ func reset() -> void:
 	strength = 0.0
 	days = 0
 	next_attack_day = 0
+	shipyard = false
+	fleet_next_day = 0
+	fleets_sent = 0
 	attacks_launched = 0
 	knows_keep = false
 	field_ids.clear()
@@ -337,6 +349,7 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_BASE * float(skill()["economy"]) * float(profile()["economy"]), tier()))
 	repair_fort()
 	planner.on_day()
+	_maybe_send_fleet()
 	if days >= next_attack_day:
 		if knows_keep or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
 			if _worth_attacking():
@@ -346,6 +359,26 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1 \
 			and days >= FIRST_SCOUT_DAY and not knows_keep and _scouts_alive() < MAX_SCOUTS:
 		send_scouts()
+
+
+## Builds a shipyard (from its own stock) and sends a fleet against your harbour now and then.
+func _maybe_send_fleet() -> void:
+	if not naval_launch.is_valid() or days < FLEET_FIRST_DAY or days < fleet_next_day:
+		return
+	var navy: float = float(profile().get("navy", 1.0))
+	if not shipyard:
+		if float(base.stock.get("wood", 0.0)) < YARD_WOOD or float(base.stock.get("stone", 0.0)) < YARD_STONE:
+			return
+		base.stock["wood"] = float(base.stock["wood"]) - YARD_WOOD
+		base.stock["stone"] = float(base.stock["stone"]) - YARD_STONE
+		shipyard = true
+	var points: float = minf(strength * 0.6 * minf(navy, 2.0), 18.0)
+	var spent: float = float(naval_launch.call(index, ai_level, profile(), points))
+	var wait: float = float(attack_interval()) * (1.2 if navy > 1.5 else 2.0)
+	if spent > 0.0:
+		strength = maxf(0.0, strength - spent)
+		fleets_sent += 1
+	fleet_next_day = days + maxi(6, int(round(wait / minf(navy, 2.0)))) if spent > 0.0 else days + 3
 
 
 ## Strength points an attack could spend now.
@@ -513,7 +546,7 @@ func serialize() -> Dictionary:
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
 		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep, "scouts": scout_ids.duplicate(), "field": field_ids.duplicate(),
 		"army": army_ids.duplicate(), "army_start": army_start, "retreating": retreating,
-		"ai_level": ai_level, "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
+		"ai_level": ai_level, "yard": shipyard, "fleet_next": fleet_next_day, "fleets": fleets_sent, "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
 	}
 
 
@@ -542,6 +575,9 @@ func restore(state: Dictionary) -> void:
 			army_ids.append(int(saved_id))
 	army_start = int(state.get("army_start", army_ids.size()))
 	retreating = bool(state.get("retreating", false))
+	shipyard = bool(state.get("yard", false))
+	fleet_next_day = int(state.get("fleet_next", 0))
+	fleets_sent = int(state.get("fleets", 0))
 	ai_level = clampi(int(state.get("ai_level", AiProfile.level_for_legacy(difficulty))), 0, AiProfile.level_count() - 1)
 	personality_id = String(state.get("personality", AiProfile.default_for_slot(index)))
 	planner.set_profile(ai_level, personality_id)

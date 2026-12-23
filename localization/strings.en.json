@@ -944,6 +944,24 @@
     "personality.expansionist": "Expansionist",
     "personality.tactical": "Tactical",
     "personality.opportunist": "Opportunist",
-    "personality.siege_master": "Siege Master"
+    "personality.siege_master": "Siege Master",
+    "menu.mode": "Game mode",
+    "mode.custom": "Custom Skirmish",
+    "mode.survival": "Survival",
+    "mode.conquest": "Conquest",
+    "mode.koth": "King of the Hill",
+    "mode.fortress": "Fortress Defense",
+    "mode.economic": "Economic Victory",
+    "mode.naval": "Naval Conquest",
+    "mode.free": "Free Building",
+    "mode.desc.custom": "Choose the opponent, number of lords, skill, personality, map and starting resources yourself.",
+    "mode.desc.survival": "Endless, growing raids. Hold out for 60 days.",
+    "mode.desc.conquest": "Two rival lords. Destroy both strongholds.",
+    "mode.desc.koth": "Hold the marked hill with your soldiers for 15 days; rival warbands keep coming for it.",
+    "mode.desc.fortress": "A rich start, early frequent waves. Repel 12 waves.",
+    "mode.desc.economic": "No enemies. Reach 50 villagers, 400 gold and a working market.",
+    "mode.desc.naval": "Rival fleets raid your harbour. Build docks and war galleys and sink 10 enemy ships.",
+    "mode.desc.free": "A sandbox: no enemies, no defeat, plenty of resources.",
+    "personality.naval": "Naval"
   }
 }

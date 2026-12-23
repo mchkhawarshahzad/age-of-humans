@@ -2202,7 +2202,43 @@ func ship_heel(yaw: float, kind: String) -> float:
 
 ## Ships moored at docks. Fishing boats put out to sea while their dock has a crew;
 ## trade cogs vanish over the horizon on a voyage.
+var mode_system: ModeSystem = null
+var _hill_marker: Node3D = null
+
+
+## King of the Hill: a tall banner and a ring the size of the zone mark the hill.
+func _sync_hill() -> void:
+	var active: bool = mode_system != null and is_finite(mode_system.hill.x)
+	if not active:
+		if _hill_marker != null:
+			_hill_marker.queue_free()
+			_hill_marker = null
+		return
+	if _hill_marker == null:
+		_hill_marker = Node3D.new()
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = ModeSystem.HILL_RADIUS * S - 0.15
+		torus.outer_radius = ModeSystem.HILL_RADIUS * S
+		ring.mesh = torus
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color("#ffd24a")
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.no_depth_test = true  # stays visible over hills and fog
+		ring.material_override = material
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.position.y = 0.2
+		_hill_marker.add_child(ring)
+		var pole_st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(pole_st, Vector3(0, 3.5, 0), Vector3(0.12, 7.0, 0.12), Color("#3a2a1a"))
+		_hill_marker.add_child(Models3D.mesh_instance(LowPoly.finish(pole_st)))
+		_hill_marker.add_child(Models3D.make_flag(Vector3(0.0, 6.6, 0.06), 2.2, 1.4, Color("#e0b030")))
+		add_child(_hill_marker)
+	_hill_marker.position = Vector3(mode_system.hill.x * S, 0.0, mode_system.hill.y * S)
+
+
 func _sync_ships(delta: float) -> void:
+	_sync_hill()
 	if ship_system == null:
 		return
 	var seen: Dictionary = {}
@@ -2292,6 +2328,8 @@ func _sync_ships(delta: float) -> void:
 				pmodel = Node3D.new()
 			var pholder := Node3D.new()
 			pholder.add_child(pmodel)
+			if pirate.has("kind"):
+				pholder.scale = Vector3.ONE * float((NavalAi.KINDS[String(pirate["kind"])] as Dictionary)["scale"])
 			# A tall black pennant with a red band marks it as a raider.
 			var flag_st: SurfaceTool = LowPoly.begin()
 			LowPoly.box(flag_st, Vector3(0, 3.0, 0), Vector3(0.08, 3.4, 0.08), Color("#2a1c12"))

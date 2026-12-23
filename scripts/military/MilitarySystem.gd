@@ -156,6 +156,8 @@ const ELITE_KILLS: int = 8
 var rally_points: Dictionary = {}
 var enemies: Dictionary = {}
 ## Seconds of simulated time (enemy groups wait at their staging points until a clock time).
+## King of the Hill: raiders gather on this point instead of marching on the keep.
+var hill: Vector2 = Vector2(INF, INF)
 var clock: float = 0.0
 var orders: Dictionary = {}
 var _soldier_cooldowns: Dictionary = {}
@@ -1105,7 +1107,8 @@ func _tick_enemies(step: float) -> void:
 				elif clock >= raider.hold_until:
 					raider.approach = Vector2(INF, INF)
 				continue
-		var goal: Vector2 = keep_position
+		var holding: bool = is_finite(hill.x) and not wolf and (raider.kind == "raider" or raider.kind == "raider_archer")
+		var goal: Vector2 = hill if holding else keep_position
 		if victim_id >= 0:
 			goal = population_manager.get_villager_node(victim_id).global_position
 		# With nobody to fight, raiders burn the outlying farms and woodcutters they pass; raiders sent
@@ -1145,6 +1148,8 @@ func _tick_enemies(step: float) -> void:
 				else:
 					damage_villager(victim_id, hit)
 			continue
+		if holding and victim_id < 0 and target_farm == null and to_goal.length() <= 100.0:
+			continue  # holding the hill
 		if to_goal.length() > attack_range:
 			var advance: Vector2 = to_goal.normalized() * speed * step
 			var blocker: BuildingInstance = _blocker_on_route(raider.position, advance)

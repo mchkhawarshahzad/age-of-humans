@@ -65,6 +65,7 @@ var population_manager: PopulationManager = null
 ## "state": "gather"|"sail"|"return", "clock": float}
 var ferries: Array[Dictionary] = []
 var rival_probe: Callable = Callable()
+var naval := NavalAi.new()
 var _water_astar: AStarGrid2D = null
 var _pirate_serial: int = 0
 var _rng := RandomNumberGenerator.new()
@@ -81,12 +82,14 @@ func setup(buildings: BuildingManager, resources: ResourceManager, world: WorldM
 	building_manager = buildings
 	resource_manager = resources
 	world_manager = world
+	naval.setup(self)
 
 
 func reset() -> void:
 	ferries.clear()
 	_water_astar = null
 	pirates.clear()
+	naval.reset()
 	selected = Vector2i(-1, -1)
 	seen_positions.clear()
 	_cooldowns.clear()
@@ -193,10 +196,10 @@ func on_day_passed(day: int, _season_id: String, _year: int) -> void:
 				if resource_manager.credit("gold", gift, "visitor:%d:%d" % [day, Time.get_ticks_usec()], "foreign traders"):
 					EventBus.notify("Foreign merchants put in at your harbour and buy your goods: +%d gold." % gift, GameEnums.NotificationKind.SUCCESS)
 				break
-	var lords: int = int(rival_probe.call()) if rival_probe.is_valid() else 0
-	if day >= PIRATE_FIRST_DAY and pirates.is_empty() and _rng.randf() < PIRATE_CHANCE * float(1 + lords):
-		# Rival lords send their own raiding ships on top of the pirates.
-		var fleet: int = clampi(1 + (day - PIRATE_FIRST_DAY) / 30 + lords, 1, 4)
+	naval.on_day()
+	# Pirates are independent of the rival lords, whose fleets come from their own strength.
+	if day >= PIRATE_FIRST_DAY and pirates.is_empty() and _rng.randf() < PIRATE_CHANCE:
+		var fleet: int = clampi(1 + (day - PIRATE_FIRST_DAY) / 30, 1, 4)
 		for i: int in range(fleet):
 			launch_pirates(-1, float(i) * 90.0)
 	for dock_id: Variant in ships.keys().duplicate():
@@ -300,8 +303,14 @@ func serialize() -> Dictionary:
 	var out_pirates: Array = []
 	for pirate: Dictionary in pirates:
 		var at: Vector2 = pirate["pos"]
-		out_pirates.append({"id": pirate["id"], "x": at.x, "y": at.y, "hp": pirate["hp"], "dock": pirate["dock"]})
-	return {"ships": out_ships, "building": out_building, "pirates": out_pirates}
+		var saved_pirate: Dictionary = {"id": pirate["id"], "x": at.x, "y": at.y, "hp": pirate["hp"], "dock": pirate["dock"]}
+		if pirate.has("fleet"):
+			saved_pirate["kind"] = pirate["kind"]
+			saved_pirate["fleet"] = pirate["fleet"]
+			saved_pirate["max"] = pirate.get("max", pirate["hp"])
+			saved_pirate["lane"] = pirate.get("lane", 0.0)
+		out_pirates.append(saved_pirate)
+	return {"ships": out_ships, "building": out_building, "pirates": out_pirates, "naval": naval.serialize()}
 
 
 func restore(state: Dictionary) -> void:
@@ -331,7 +340,15 @@ func restore(state: Dictionary) -> void:
 		for entry: Variant in raw_pirates:
 			if typeof(entry) == TYPE_DICTIONARY:
 				_pirate_serial = maxi(_pirate_serial, int((entry as Dictionary).get("id", 0)))
-				pirates.append({"id": int(entry.get("id", 0)), "pos": Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0))), "hp": float(entry.get("hp", PIRATE_HEALTH)), "dock": int(entry.get("dock", -1))})
+				var revived: Dictionary = {"id": int(entry.get("id", 0)), "pos": Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0))), "hp": float(entry.get("hp", PIRATE_HEALTH)), "dock": int(entry.get("dock", -1))}
+				if (entry as Dictionary).has("fleet") and NavalAi.KINDS.has(String(entry.get("kind", ""))):
+					revived["kind"] = String(entry["kind"])
+					revived["fleet"] = int(entry["fleet"])
+					revived["max"] = float(entry.get("max", revived["hp"]))
+					revived["lane"] = float(entry.get("lane", 0.0))
+				pirates.append(revived)
+	if typeof(state.get("naval", null)) == TYPE_DICTIONARY:
+		naval.restore(state["naval"] as Dictionary)
 	var raw_building: Variant = state.get("building", {})
 	if typeof(raw_building) == TYPE_DICTIONARY:
 		for key: Variant in (raw_building as Dictionary).keys():
@@ -495,6 +512,14 @@ func _move_pirates(step: float) -> void:
 				if cooldown <= 0.0 and position_of(int(dock_key), index).distance_to(pirate["pos"]) <= GALLEY_RANGE:
 					_cooldowns[key] = GALLEY_COOLDOWN
 					pirate["hp"] = float(pirate["hp"]) - GALLEY_DAMAGE * (1.0 + (research.bonus("ranged_damage") if research != null else 0.0))
+		if pirate.has("fleet"):
+			# An enemy fleet: its own AI moves and fires it; here it only sinks.
+			if float(pirate["hp"]) <= 0.0:
+				pirates.erase(pirate)
+				naval.sunk += 1
+				if resource_manager.credit("gold", 15, "naval_sunk:%d:%d" % [int(pirate["id"]), Time.get_ticks_usec()], "enemy ship bounty"):
+					EventBus.notify("An enemy ship is sunk! +15 gold.", GameEnums.NotificationKind.SUCCESS)
+			continue
 		_pirate_fire(pirate, step)
 		if float(pirate["hp"]) <= 0.0:
 			pirates.erase(pirate)
@@ -555,6 +580,7 @@ func health_of(ship: Dictionary) -> float:
 
 func _move_and_fire(step: float) -> void:
 	_run_ferries(step)
+	naval.tick(step)
 	_move_pirates(step)
 	for dock_key: Variant in ships.keys():
 		var dock_id: int = int(dock_key)

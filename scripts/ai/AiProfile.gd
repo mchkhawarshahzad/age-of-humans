@@ -67,6 +67,10 @@ const PERSONALITIES: Array[Dictionary] = [
 		"interval": 1.3, "army": 1.2, "scout": 1.2, "repair": 1.5, "towers": 4, "barracks": 3, "sally": 0.9,
 		"aggression": 1.15, "flank": 0.2, "siege": 2.0, "economy": 1.0, "retreat": 0.05, "focus": "walls",
 		"weights": {"heavy": 3, "shield": 2, "crossbow": 2, "spearman": 1, "swordsman": 1}},
+	{"id": "naval", "label": "Naval", "desc": "Fleets that bombard the coast and land marines.",
+		"interval": 1.1, "army": 0.9, "scout": 1.0, "repair": 1.0, "towers": 2, "barracks": 2, "sally": 0.5,
+		"aggression": 1.0, "flank": 0.6, "siege": 0.0, "economy": 1.0, "retreat": 0.15, "focus": "economy", "navy": 2.5,
+		"weights": {"archer": 3, "crossbow": 2, "spearman": 2, "militia": 1, "swordsman": 1}},
 ]
 
 ## The personality each lord slot had before personalities were selectable.

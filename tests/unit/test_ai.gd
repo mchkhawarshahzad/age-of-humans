@@ -72,7 +72,7 @@ func _test_roles(a: TestAssertions, session: GameSession) -> void:
 func _test_profiles(a: TestAssertions) -> void:
 	a.section("AI: skill levels and personalities")
 	a.equal(AiProfile.level_count(), 6, "six skill levels")
-	a.equal(AiProfile.PERSONALITIES.size(), 8, "eight personalities")
+	a.equal(AiProfile.PERSONALITIES.size(), 9, "nine personalities")
 	var previous_counter: float = -1.0
 	var smarter: bool = true
 	for index: int in range(AiProfile.level_count()):

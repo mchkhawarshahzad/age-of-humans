@@ -25,6 +25,10 @@ var _clothing: OptionButton = null
 var _seed_edit: LineEdit = null
 var _opponent: OptionButton = null
 var _lords: OptionButton = null
+var _mode: OptionButton = null
+var _mode_text: Label = null
+var _opponent_row: Control = null
+var _lords_row: Control = null
 var _map_type: OptionButton = null
 var _personality: OptionButton = null
 var _resources: OptionButton = null
@@ -302,6 +306,23 @@ func _plate(parent: Control, text: String, glyph: String, callback: Callable, en
 
 func _build_skirmish() -> void:
 	_header(_t("menu.skirmish", "Skirmish"))
+	var mode_row := HBoxContainer.new()
+	var mode_label := Label.new()
+	mode_label.text = _t("menu.mode", "Game mode")
+	mode_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mode_row.add_child(mode_label)
+	_mode = OptionButton.new()
+	_mode.theme = _theme
+	for mode_id: String in ModeSystem.IDS:
+		_mode.add_item(_t("mode." + mode_id, ModeSystem.label_of(mode_id)))
+	_mode.item_selected.connect(_on_mode_selected)
+	mode_row.add_child(_mode)
+	_column.add_child(mode_row)
+	_mode_text = Label.new()
+	_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mode_text.custom_minimum_size = Vector2(420, 0)
+	_mode_text.text = _t("mode.desc.custom", ModeSystem.description_of(ModeSystem.CUSTOM))
+	_column.add_child(_mode_text)
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = _t("menu.difficulty", "Enemy skill")
@@ -352,6 +373,7 @@ func _build_skirmish() -> void:
 	_opponent.add_item(_t("menu.opponent.none", "Peaceful (no enemies)"))
 	opponent_row.add_child(_opponent)
 	_column.add_child(opponent_row)
+	_opponent_row = opponent_row
 	var map_row := HBoxContainer.new()
 	var map_label := Label.new()
 	map_label.text = _t("menu.map_type", "Map type")
@@ -376,6 +398,7 @@ func _build_skirmish() -> void:
 		_lords.add_item(str(i))
 	lords_row.add_child(_lords)
 	_column.add_child(lords_row)
+	_lords_row = lords_row
 	var resources_row := HBoxContainer.new()
 	var resources_label := Label.new()
 	resources_label.text = _t("menu.resources", "Starting resources")
@@ -521,6 +544,15 @@ func _on_start_skirmish() -> void:
 		loading.queue_free()
 
 
+## Modes other than Custom fix the opponent; hide the options that no longer apply.
+func _on_mode_selected(index: int) -> void:
+	var id: String = ModeSystem.IDS[index]
+	_mode_text.text = _t("mode.desc." + id, ModeSystem.description_of(id))
+	var custom: bool = id == ModeSystem.CUSTOM
+	_opponent_row.visible = custom
+	_lords_row.visible = custom or id == ModeSystem.CONQUEST or id == ModeSystem.KOTH or id == ModeSystem.NAVAL
+
+
 func _start_skirmish_now() -> void:
 	var seed_value: int = int(Time.get_unix_time_from_system())
 	var typed: String = _seed_edit.text.strip_edges() if _seed_edit != null else ""
@@ -536,6 +568,14 @@ func _start_skirmish_now() -> void:
 		session.player_color = _clothing.selected
 	if session != null and _map_type != null:
 		session.next_map_type = MapTypes.IDS[_map_type.selected]
+	var mode_id: String = ModeSystem.IDS[_mode.selected] if _mode != null else ModeSystem.CUSTOM
+	if mode_id != ModeSystem.CUSTOM:
+		var chosen_lords: int = (_lords.selected + 1) if _lords != null else 2
+		if session.start_mode(mode_id, seed_value, level, chosen_lords, skill, personality, _resources.selected if _resources != null else 1):
+			close()
+		else:
+			_was_paused = true
+		return
 	var versus_ai: bool = _opponent != null and _opponent.selected == 1
 	var wealth: int = _resources.selected if _resources != null else 1
 	if _opponent != null and _opponent.selected == 2:

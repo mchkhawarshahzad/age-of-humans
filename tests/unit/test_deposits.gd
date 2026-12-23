@@ -972,6 +972,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	sb.siege_ready.append("catapult")
 	sb.siege_ready.append("ram")
 	sl.days = 0
+	sl.strength = 6.0
 	var siege_earlier: int = 0
 	for enemy_e: Variant in session.military_system.enemies.values():
 		if (enemy_e as Raider).is_siege():
