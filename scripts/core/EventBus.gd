@@ -43,6 +43,7 @@ signal command_advance_age()
 signal command_show_tutorial()
 signal command_toggle_research
 signal command_toggle_trade
+signal command_toggle_diplomacy
 signal command_trade(resource_id, selling)
 signal research_completed(tech_id)
 signal command_train_villager

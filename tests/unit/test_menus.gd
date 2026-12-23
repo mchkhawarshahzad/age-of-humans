@@ -44,9 +44,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# Key bindings
 	KeyBindings.reset_all()
 	a.check(KeyBindings.resolve(KEY_H) == KEY_H, "default keys are unchanged")
-	a.check(KeyBindings.rebind("help", KEY_N) == "", "help can move to N")
-	a.check(KeyBindings.resolve(KEY_N) == KEY_H and KeyBindings.resolve(KEY_H) == -1, "N now acts as help and H does nothing")
-	a.check(KeyBindings.rebind("research", KEY_N) != "", "a key in use cannot be given twice")
+	a.check(KeyBindings.rebind("help", KEY_COMMA) == "", "help can move to comma")
+	a.check(KeyBindings.resolve(KEY_COMMA) == KEY_H and KeyBindings.resolve(KEY_H) == -1, "comma now acts as help and H does nothing")
+	a.check(KeyBindings.rebind("research", KEY_COMMA) != "", "a key in use cannot be given twice")
 	a.check(KeyBindings.rebind("research", KEY_W) != "", "reserved keys are refused")
 	KeyBindings.reset_all()
 	a.check(KeyBindings.resolve(KEY_H) == KEY_H, "keys reset to default")

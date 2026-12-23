@@ -84,6 +84,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			EventBus.command_toggle_research.emit()
 		KEY_B:
 			EventBus.command_toggle_trade.emit()
+		KEY_N:
+			EventBus.command_toggle_diplomacy.emit()
 		KEY_ESCAPE:
 			EventBus.command_cancel.emit()
 		KEY_SPACE:

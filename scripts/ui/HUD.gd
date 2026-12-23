@@ -37,6 +37,8 @@ var wall_toggle_button: Button = null
 var slot_button: Button = null
 var save_dialog: SaveLoadDialog = null
 var settings_dialog: SettingsDialog = null
+var choice_dialog: ChoiceDialog = null
+var diplomacy_dialog: DiplomacyDialog = null
 var tutorial_dialog: TutorialDialog = null
 var alarm_overlay: AlarmOverlay = null
 var current_speed: float = 1.0
@@ -841,12 +843,27 @@ func _build_ui() -> void:
 	_bind_localized(settings_button, "hud.session.settings", "Settings")
 	settings_button.pressed.connect(Callable(self, "_open_settings"))
 	menu_column.add_child(settings_button)
+	var diplomacy_button := Button.new()
+	diplomacy_button.name = "DiplomacyButton"
+	diplomacy_button.text = "Diplomacy (N)"
+	diplomacy_button.theme = theme
+	diplomacy_button.focus_mode = Control.FOCUS_NONE
+	diplomacy_button.pressed.connect(func() -> void:
+		menu_panel.visible = false
+		EventBus.command_toggle_diplomacy.emit())
+	menu_column.add_child(diplomacy_button)
 	save_dialog = SaveLoadDialog.new()
 	save_dialog.setup_dialog(theme)
 	root.add_child(save_dialog)
 	settings_dialog = SettingsDialog.new()
 	settings_dialog.setup_dialog(self, theme)
 	root.add_child(settings_dialog)
+	choice_dialog = ChoiceDialog.new()
+	choice_dialog.setup_dialog(theme)
+	root.add_child(choice_dialog)
+	diplomacy_dialog = DiplomacyDialog.new()
+	diplomacy_dialog.setup_dialog(theme)
+	root.add_child(diplomacy_dialog)
 	tutorial_dialog = TutorialDialog.new()
 	tutorial_dialog.setup_dialog(theme, localization)
 	root.add_child(tutorial_dialog)
@@ -2141,6 +2158,13 @@ func _on_ending_continue() -> void:
 
 func _connect_signals() -> void:
 	EventBus.command_toggle_trade.connect(_toggle_trade)
+	EventBus.command_toggle_diplomacy.connect(func() -> void:
+		if diplomacy_dialog == null:
+			return
+		if diplomacy_dialog.visible:
+			diplomacy_dialog.close_modal()
+		else:
+			diplomacy_dialog.open_modal())
 	EventBus.command_toggle_research.connect(_toggle_research)
 	EventBus.command_toggle_help.connect(_toggle_help)
 	EventBus.command_open_save_dialog.connect(_open_save_dialog)

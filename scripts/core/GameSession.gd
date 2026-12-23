@@ -84,6 +84,7 @@ var family_system: FamilySystem = null
 var ship_system: ShipSystem = null
 var mode_system := ModeSystem.new()
 var diplomacy := DiplomacySystem.new()
+var decisions := DecisionEvents.new()
 var _demolish_refund: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
@@ -666,6 +667,7 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(ending_system.on_day_passed)
 	EventBus.day_passed.connect(mode_system.on_day_passed)
 	EventBus.day_passed.connect(diplomacy.on_day_passed)
+	EventBus.day_passed.connect(decisions.on_day_passed)
 	EventBus.day_passed.connect(research_system.on_day_passed)
 	EventBus.command_research.connect(_on_research_command)
 	EventBus.command_advance_age.connect(_on_advance_age_command)
@@ -693,6 +695,14 @@ func _connect_signals() -> void:
 	ship_system.rival_probe = func() -> int: return rival_council.active_count() if rival_council != null else 0
 	diplomacy.setup(rival_council, military_system, resource_manager, ship_system)
 	rival_council.diplomacy = diplomacy
+	decisions.setup(resource_manager, population_manager, military_system, random_events)
+	decisions.enabled = DisplayServer.get_name() != "headless"
+	decisions.present_callback = func(request: Dictionary) -> void:
+		if hud != null and hud.choice_dialog != null:
+			hud.choice_dialog.present(request)
+	bind_offer_callback()
+	if hud != null and hud.diplomacy_dialog != null:
+		hud.diplomacy_dialog.bind(diplomacy)
 	mode_system.setup(raid_system, ending_system, military_system, population_manager, resource_manager, building_manager, ship_system)
 	population_manager.ferry_hook = Callable(ship_system, "try_ferry")
 	ship_system.projectiles = projectile_system
@@ -827,6 +837,7 @@ func start_new_game(seed_value: int) -> bool:
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	rival_council.reset()
 	diplomacy.reset()
+	decisions.reset()
 	training_queue.reset()
 	campaign.active = -1
 	research_system.reset()
@@ -1102,6 +1113,21 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	else:
 		EventBus.notify("%d rival lords have built strongholds across the map. Destroy them all to win." % sites.size(), GameEnums.NotificationKind.WARNING)
 	return true
+
+
+## Lords' offers and demands are put to you in the choice dialog.
+func bind_offer_callback() -> void:
+	diplomacy.offer_callback = func(offer: Dictionary) -> void:
+		if hud == null or hud.choice_dialog == null:
+			return
+		var accept_label: String = "Accept"
+		var decline_label: String = "Decline"
+		if String(offer["kind"]) == "tribute":
+			accept_label = "Pay the tribute"
+			decline_label = "Refuse"
+		hud.choice_dialog.present({"title": offer["title"], "body": offer["body"], "default": 1,
+			"options": [{"label": accept_label, "tip": ""}, {"label": decline_label, "tip": ""}],
+			"on_choice": func(choice: int) -> void: diplomacy.answer(int(offer["id"]), choice == 0)})
 
 
 ## Starts a game in one of the `ModeSystem` modes. Returns false if the map could not be made.
@@ -2096,7 +2122,7 @@ func serialize() -> Dictionary:
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"fog": fog.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful, "mode": mode_system.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful, "mode": mode_system.serialize(), "decisions": decisions.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -2247,6 +2273,8 @@ func restore_state(state: Dictionary) -> bool:
 			raid_system.enabled = not rival_lord.active and config.get_bool("raids.enabled", true)
 		if campaign.active >= 0:
 			ending_system.rival_mode = true
+		if typeof(events_state.get("decisions", null)) == TYPE_DICTIONARY:
+			decisions.restore(events_state["decisions"] as Dictionary)
 		if typeof(events_state.get("mode", null)) == TYPE_DICTIONARY:
 			mode_system.restore(events_state["mode"] as Dictionary)
 		else:

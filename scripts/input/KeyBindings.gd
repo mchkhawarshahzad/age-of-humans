@@ -18,6 +18,7 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": "help", "label": "Help", "key": KEY_H},
 	{"id": "research", "label": "Research", "key": KEY_T},
 	{"id": "trade", "label": "Trade", "key": KEY_B},
+	{"id": "diplomacy", "label": "Diplomacy", "key": KEY_N},
 	{"id": "pause", "label": "Pause", "key": KEY_P},
 	{"id": "speed_normal", "label": "Normal speed", "key": KEY_F1},
 	{"id": "speed_fast", "label": "Fast speed", "key": KEY_F2},
