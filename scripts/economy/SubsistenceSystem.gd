@@ -107,5 +107,5 @@ func on_day_passed(day: int, season_id: String, year: int) -> void:
 	if shortage > 0:
 		population_manager.call("apply_food_shortage", shortage, _shortage_health_loss)
 		EventBus.notify(
-			"Food shortage: %d ration(s) missing." % shortage, GameEnums.NotificationKind.WARNING
+			Tx.t("Food shortage: %d ration(s) missing.") % shortage, GameEnums.NotificationKind.WARNING
 		)

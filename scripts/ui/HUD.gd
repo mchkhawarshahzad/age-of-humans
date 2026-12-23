@@ -1326,7 +1326,7 @@ func _on_locale_selected(index: int) -> void:
 		if set_locale(code) and not GameSettings.preferences.set_locale(code):
 			EventBus.notify(
 				localization.translate(
-					"hud.language.save_failed", "Language preference could not be saved."
+					"hud.language.save_failed", Tx.t("Language preference could not be saved.")
 				),
 				GameEnums.NotificationKind.WARNING
 			)

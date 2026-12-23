@@ -272,7 +272,7 @@ func _apply_mood_effects(day: int) -> void:
 		for id: int in population_manager.get_idle_ids():
 			if population_manager.remove_villager(id):
 				EventBus.notify(
-					"A villager left the settlement. Raise popularity!",
+					Tx.t("A villager left the settlement. Raise popularity!"),
 					GameEnums.NotificationKind.WARNING
 				)
 				return

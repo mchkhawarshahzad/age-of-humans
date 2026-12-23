@@ -77,7 +77,7 @@ func setup(
 	commander.setup(military_system, planner)
 	commander.keep_survivors = true
 	commander.group_retreated.connect(func(_sector: int, sent: int, left: int) -> void:
-		EventBus.notify("The raiders fall back (%d of %d left) and may return from another side." % [left, sent], GameEnums.NotificationKind.SUCCESS))
+		EventBus.notify(Tx.t("The raiders fall back (%d of %d left) and may return from another side.") % [left, sent], GameEnums.NotificationKind.SUCCESS))
 	reset()
 
 
@@ -143,13 +143,13 @@ func on_day_passed(_day: int, season_id: String, _year: int) -> void:
 	_pillage_notice_cooldown = maxi(0, _pillage_notice_cooldown - 1)
 	if _days == next_raid_day - warning_days and warning_days > 0:
 		var defenders: int = military_system.get_soldier_ids().size()
-		var hint: String = "" if defenders > 0 else " Raiders kill villagers and loot the keep. Build a barracks, train soldiers and raise walls and towers!"
+		var hint: String = "" if defenders > 0 else Tx.t(" Raiders kill villagers and loot the keep. Build a barracks, train soldiers and raise walls and towers!")
 		# Their scouts look the settlement over; the wave is planned from what they saw.
 		_pending = make_plan(wave + 1)
 		last_plan = String(_pending.get("reason", ""))
 		_send_scout()
 		EventBus.notify(
-			"Scouts report a raiding party approaching from the %s (wave %d).%s" % [_compass_of(_pending), wave + 1, hint],
+			Tx.t("Scouts report a raiding party approaching from the %s (wave %d).%s") % [_compass_of(_pending), wave + 1, hint],
 			GameEnums.NotificationKind.WARNING
 		)
 	if _days >= next_raid_day:
@@ -168,7 +168,7 @@ func _maybe_wolf_pack(season_id: String) -> void:
 	var pack: Array[int] = military_system.spawn_wolves(count, rng.randf() * TAU)
 	if not pack.is_empty():
 		EventBus.notify(
-			"Wolves are prowling near the settlement (%d)! Keep your villagers close." % pack.size(),
+			Tx.t("Wolves are prowling near the settlement (%d)! Keep your villagers close.") % pack.size(),
 			GameEnums.NotificationKind.WARNING
 		)
 
@@ -179,11 +179,11 @@ const COMPASS: Array[String] = ["east", "south-east", "south", "south-west", "we
 func _compass_of(plan: Dictionary) -> String:
 	var groups: Array = plan.get("groups", []) as Array
 	if groups.is_empty():
-		return "unknown side"
+		return Tx.t("unknown side")
 	var names: Array[String] = []
 	for group: Dictionary in groups:
-		names.append(COMPASS[int(group["sector"]) % COMPASS.size()])
-	return " and ".join(names)
+		names.append(Tx.compass(COMPASS[int(group["sector"]) % COMPASS.size()]))
+	return Tx.t(" and ").join(names)
 
 
 ## The troops a wave can field: early waves are rabble, later ones bring what a warband could afford.
@@ -246,9 +246,9 @@ func launch_wave() -> Array[int]:
 	if not spawned.is_empty() and military_system.get_enemy(spawned[0]) != null:
 		military_system.enemies_spotted.emit("raiders", military_system.get_enemy(spawned[0]).position)
 	var groups: int = (plan["groups"] as Array).size()
-	var extra: String = "" if groups < 2 else " in %d groups" % groups
+	var extra: String = "" if groups < 2 else Tx.t(" in %d groups") % groups
 	EventBus.notify(
-		"Wave %d: %d raiders attack the settlement%s from the %s!" % [wave, spawned.size(), extra, _compass_of(plan)],
+		Tx.t("Wave %d: %d raiders attack the settlement%s from the %s!") % [wave, spawned.size(), extra, _compass_of(plan)],
 		GameEnums.NotificationKind.ERROR
 	)
 	return spawned
@@ -309,7 +309,7 @@ func _check_wave_over() -> void:
 		var bounty: int = bounty_for_wave(wave)
 		resource_manager.credit("gold", bounty, "raid_bounty:%d:%d" % [wave, Time.get_ticks_usec()])
 		EventBus.notify(
-			"Wave %d repelled! The crown pays a bounty of %d gold." % [wave, bounty],
+			Tx.t("Wave %d repelled! The crown pays a bounty of %d gold.") % [wave, bounty],
 			GameEnums.NotificationKind.SUCCESS
 		)
 
@@ -319,7 +319,7 @@ func _on_pillaged(resource_id: String, amount: int) -> void:
 		return
 	_pillage_notice_cooldown = 2
 	EventBus.notify(
-		"Raiders are looting the keep: %d %s stolen!" % [amount, resource_id],
+		Tx.t("Raiders are looting the keep: %d %s stolen!") % [amount, Tx.k("resource." + resource_id, resource_id).to_lower()],
 		GameEnums.NotificationKind.ERROR
 	)
 

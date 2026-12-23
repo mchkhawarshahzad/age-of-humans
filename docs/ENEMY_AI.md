@@ -37,7 +37,7 @@
 
 ## Not done (honest list)
 
-No new animation work: no dedicated battle animations beyond the existing hit effects and rout dust, and the enemy ships still use the scaled viking boat. Camp sites are chosen near the planner's weakest sector without checking whether the place is attractive on the map. Spanish covers the diplomacy window, decision events, treaty/offer messages, naval and rival-lord notifications and morale alerts (inline `Tx.t("English text")` keys `t:<English text>` in `localization/strings.*.json`); other notifications that were already English before this work remain English. Cavalry has no horse model. Role tint/scale, the camp model and the age tint were only checked in screenshots, not judged for balance or art quality.
+No new animation work: no dedicated battle animations beyond the existing hit effects and rout dust, and the enemy ships still use the scaled viking boat. Camp sites are chosen near the planner's weakest sector without checking whether the place is attractive on the map. Spanish covers the diplomacy window, decision events, treaty/offer messages, naval and rival-lord notifications and morale alerts (inline `Tx.t("English text")` keys `t:<English text>` in `localization/strings.*.json`); the older notifications and failure reasons (economy, construction, ships, raids, family, training, save/load, seasons and so on) now use the same mechanism. Still English: advisor lines, objective texts, tutorial/tooltips outside the catalogs, and any message built from non-literal strings. Cavalry has no horse model. Role tint/scale, the camp model and the age tint were only checked in screenshots, not judged for balance or art quality.
 
 ## Verification
 

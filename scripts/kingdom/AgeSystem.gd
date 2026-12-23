@@ -91,16 +91,16 @@ func can_advance() -> bool:
 
 func advance() -> Dictionary:
 	if is_last():
-		return {"ok": false, "reason": "You have reached the final age."}
+		return {"ok": false, "reason": Tx.t("You have reached the final age.")}
 	if not can_advance():
-		return {"ok": false, "reason": "The requirements for the next age are not met."}
+		return {"ok": false, "reason": Tx.t("The requirements for the next age are not met.")}
 	var cost: Dictionary = AGES[index + 1]["cost"]
 	if not cost.is_empty():
 		var transaction := ResourceTransaction.create("age:%d:%d" % [index + 1, Time.get_ticks_usec()], "Advance to the next age")
 		for resource_id: Variant in cost.keys():
 			transaction.add_debit(String(resource_id), int(cost[resource_id]))
 		if not bool(resource_manager.try_apply(transaction).get("ok", false)):
-			return {"ok": false, "reason": "Not enough resources."}
+			return {"ok": false, "reason": Tx.t("Not enough resources.")}
 	index += 1
 	age_advanced.emit(index)
 	return {"ok": true, "reason": ""}

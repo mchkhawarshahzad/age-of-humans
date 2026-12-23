@@ -257,19 +257,19 @@ func get_soldier_capacity() -> int:
 func train(barracks_id: int, villager_id: int) -> Dictionary:
 	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
 	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
-		return {"ok": false, "reason": "A finished barracks is needed to train soldiers."}
+		return {"ok": false, "reason": Tx.t("A finished barracks is needed to train soldiers.")}
 	var data: VillagerData = population_manager.get_villager_data(villager_id)
 	if data == null:
-		return {"ok": false, "reason": "Villager not found."}
+		return {"ok": false, "reason": Tx.t("Villager not found.")}
 	if data.profession_id == SOLDIER_PROFESSION:
-		return {"ok": false, "reason": "Already a soldier."}
+		return {"ok": false, "reason": Tx.t("Already a soldier.")}
 	if workplace_system != null and workplace_system.get_assignment(villager_id) >= 0:
-		return {"ok": false, "reason": "Villager has a workplace. Unassign first."}
+		return {"ok": false, "reason": Tx.t("Villager has a workplace. Unassign first.")}
 	if get_soldier_ids().size() >= get_soldier_capacity():
-		return {"ok": false, "reason": "Barracks are full. Build another barracks."}
+		return {"ok": false, "reason": Tx.t("Barracks are full. Build another barracks.")}
 	var cost: int = int((ARCHER_COST if recruit_archers else TRAIN_COST)["wood"])
 	if not resource_manager.debit("wood", cost, "train:%d" % villager_id):
-		return {"ok": false, "reason": "Training costs %d wood." % cost}
+		return {"ok": false, "reason": Tx.t("Training costs %d wood.") % cost}
 	population_manager.cancel_tasks([villager_id])
 	population_manager.assign_workplace(villager_id, -1, SOLDIER_PROFESSION)
 	if recruit_archers:
@@ -328,14 +328,14 @@ static func unit_cost(archer: bool) -> int:
 func train_new(barracks_id: int, archer: bool) -> Dictionary:
 	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
 	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
-		return {"ok": false, "reason": "A finished barracks is needed to train soldiers."}
+		return {"ok": false, "reason": Tx.t("A finished barracks is needed to train soldiers.")}
 	if get_soldier_ids().size() >= get_soldier_capacity():
-		return {"ok": false, "reason": "Barracks are full. Build another barracks."}
+		return {"ok": false, "reason": Tx.t("Barracks are full. Build another barracks.")}
 	if population_manager.get_population_count() >= building_manager.get_total_housing_capacity():
-		return {"ok": false, "reason": "No free housing. Build more houses."}
+		return {"ok": false, "reason": Tx.t("No free housing. Build more houses.")}
 	var cost: int = unit_cost(archer)
 	if not resource_manager.debit("wood", cost, "train_new:%d" % Time.get_ticks_usec()):
-		return {"ok": false, "reason": "Training costs %d wood." % cost}
+		return {"ok": false, "reason": Tx.t("Training costs %d wood.") % cost}
 	var definition: BuildingDefinition = building_manager.get_definition(barracks.definition_id)
 	var footprint: Vector2i = barracks.get_footprint(definition)
 	var door_cell := Vector2i(barracks.origin.x + footprint.x / 2, barracks.origin.y + footprint.y + 1)
@@ -343,7 +343,7 @@ func train_new(barracks_id: int, archer: bool) -> Dictionary:
 	var id: int = population_manager.create_villager(barracks.id, spawn)
 	if id <= 0:
 		resource_manager.credit("wood", cost, "train_new_refund")
-		return {"ok": false, "reason": "Could not place the soldier."}
+		return {"ok": false, "reason": Tx.t("Could not place the soldier.")}
 	population_manager.assign_workplace(id, -1, SOLDIER_PROFESSION)
 	if archer:
 		archers[id] = true
@@ -359,7 +359,7 @@ func train_new(barracks_id: int, archer: bool) -> Dictionary:
 func train_from_idle(barracks_id: int, archer: bool) -> Dictionary:
 	var idle: Array[int] = population_manager.get_idle_ids()
 	if idle.is_empty():
-		return {"ok": false, "reason": "No idle villager to train. Free one up first."}
+		return {"ok": false, "reason": Tx.t("No idle villager to train. Free one up first.")}
 	var previous: bool = recruit_archers
 	recruit_archers = archer
 	var result: Dictionary = train(barracks_id, idle[0])
@@ -713,7 +713,7 @@ func _credit_kill(soldier_id: int) -> void:
 	if after > before:
 		var data: VillagerData = population_manager.get_villager_data(soldier_id)
 		var who: String = data.villager_name if data != null else "A soldier"
-		EventBus.notify("%s is promoted to %s!" % [who, "elite" if after == 2 else "veteran"], GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%s is promoted to %s!") % [who, Tx.t("elite") if after == 2 else Tx.t("veteran")], GameEnums.NotificationKind.SUCCESS)
 
 
 ## Removes an enemy without a death (it walked home): no corpse, no kill event.
@@ -1775,13 +1775,13 @@ func damage_building(building_id: int, amount: float) -> void:
 		if amount > 0.0 and now - _last_attack_alert > 20000:
 			_last_attack_alert = now
 			var hit: BuildingDefinition = building_manager.get_definition(instance.definition_id)
-			EventBus.notify("%s is under attack!" % (hit.display_name if hit != null else instance.definition_id), GameEnums.NotificationKind.WARNING)
+			EventBus.notify(Tx.t("%s is under attack!") % (Tx.building(hit.id, hit.display_name) if hit != null else instance.definition_id), GameEnums.NotificationKind.WARNING)
 		return
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
-	var label: String = definition.display_name if definition != null else instance.definition_id
+	var label: String = Tx.building(definition.id, definition.display_name) if definition != null else instance.definition_id
 	building_manager.remove_building(building_id)
 	building_breached.emit(building_id)
-	EventBus.notify("%s destroyed by raiders!" % label, GameEnums.NotificationKind.ERROR)
+	EventBus.notify(Tx.t("%s destroyed by raiders!") % label, GameEnums.NotificationKind.ERROR)
 
 
 func _leave_corpse(world_position: Vector2, tint: Color) -> void:
@@ -1836,7 +1836,7 @@ func _assault_keep() -> void:
 		var now: int = Time.get_ticks_msec()
 		if now - _last_attack_alert > 20000:
 			_last_attack_alert = now
-			EventBus.notify("The keep is under attack!", GameEnums.NotificationKind.WARNING)
+			EventBus.notify(Tx.t("The keep is under attack!"), GameEnums.NotificationKind.WARNING)
 		if instance.health <= 0.0 and not _keep_fallen:
 			_keep_fallen = true
 			keep_fallen.emit()

@@ -9,7 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var resources: ResourceManager = session.resource_manager
 	a.check(research != null and research.technologies.size() >= 25, "the technology tree is loaded")
 	a.check(not bool(research.can_start("iron_tools")["ok"]), "research needs a Technology Center")
-	a.check(String(research.can_start("iron_tools")["reason"]).contains("Technology Center"), "the reason names the Technology Center")
+	a.check((String(research.can_start("iron_tools")["reason"]).contains("Technology Center") or String(research.can_start("iron_tools")["reason"]).contains("centro tecnológico")), "the reason names the Technology Center")
 	var center: BuildingInstance = _place(session, "tech_center")
 	a.check(center != null and session.has_technology_center(), "a finished Technology Center allows research")
 	a.check(not bool(research.can_start("steel_weapons")["ok"]), "a technology needs its prerequisite")

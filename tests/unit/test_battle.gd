@@ -382,6 +382,11 @@ func _test_spanish(a: TestAssertions, session: GameSession) -> void:
 	var joined: String = " | ".join(texts)
 	a.check(joined.contains("Regalar") and joined.contains("Proponer") and joined.contains("Exigir tributo"), "the diplomacy window is in Spanish: %s" % joined)
 	a.check(joined.contains("guerra"), "including the treaty state")
+	a.equal(Tx.t("The keep is under attack!"), "¡El castillo está bajo ataque!", "older notifications are translated too")
+	a.equal(Tx.t("Wave %d repelled! The crown pays a bounty of %d gold.") % [3, 40], "¡Oleada 3 rechazada! La corona paga una recompensa de 40 de oro.", "with numbers")
+	a.equal(Tx.compass("south-east"), "sureste", "compass words")
+	a.equal(Tx.building("barracks", "Barracks"), String(repo.translate("building.barracks", "Barracks")), "building names come from the catalog")
+	a.equal(Tx.t("Formation: %s.") % Tx.t("Wedge"), "Formación: Cuña.", "names inside messages")
 	var decisions: DecisionEvents = session.decisions
 	var info: Dictionary = decisions.describe("merchant", {"wood": 80, "price": 50})
 	a.equal(info["title"], "La oferta de un mercader", "decision titles are translated")

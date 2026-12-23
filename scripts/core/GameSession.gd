@@ -160,7 +160,7 @@ func _offer_granary() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	EventBus.notify(
-		"Place a Granary near the keep. Workers carry food, wood and stone to storage.",
+		Tx.t("Place a Granary near the keep. Workers carry food, wood and stone to storage."),
 		GameEnums.NotificationKind.INFO
 	)
 
@@ -318,12 +318,12 @@ func _build_systems() -> void:
 		work_area_system.pending_kind = area_kind
 		work_area_system.moving_id = -1
 		selection_controller.set_tool(GameEnums.Tool.AREA)
-		EventBus.notify("Click the map to mark a %s area. Mouse wheel changes its size; right-click cancels." % String(WorkAreaSystem.KINDS[area_kind]["name"]).to_lower(), GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Click the map to mark a %s area. Mouse wheel changes its size; right-click cancels.") % Tx.t(String(WorkAreaSystem.KINDS[area_kind]["name"])).to_lower(), GameEnums.NotificationKind.INFO))
 	EventBus.command_area_move.connect(func(area_id: Variant) -> void:
 		work_area_system.moving_id = int(area_id)
 		work_area_system.pending_kind = ""
 		selection_controller.set_tool(GameEnums.Tool.AREA)
-		EventBus.notify("Click the map to move the area.", GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Click the map to move the area."), GameEnums.NotificationKind.INFO))
 	banner_system = BannerSystem.new()
 	banner_system.name = "BannerSystem"
 	add_child(banner_system)
@@ -335,7 +335,7 @@ func _build_systems() -> void:
 		banner_design = BannerSystem.sanitize(design as Dictionary)
 		view3d.banner_design_preview = banner_design
 		selection_controller.set_tool(GameEnums.Tool.BANNER)
-		EventBus.notify("Click to plant the banner; click beside a building to fix it to that building. R turns it, right-click stops.", GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Click to plant the banner; click beside a building to fix it to that building. R turns it, right-click stops."), GameEnums.NotificationKind.INFO))
 	workplace_system.hauling = hauling_system
 	hauling_system.workplace_system = workplace_system
 	construction_manager.workplace_system = workplace_system
@@ -488,11 +488,11 @@ func _build_systems() -> void:
 		view3d.inspect_deposit(cell)
 		var node: ResourceNode = world_manager.get_stone_node(cell) if cell.x >= 0 else null
 		if node != null:
-			var label: String = {"stone": "Stone", "iron": "Iron ore", "gold": "Gold"}.get(node.resource_id, "Deposit")
-			EventBus.notify("%s deposit: %d / %d left." % [label, node.amount, node.initial_amount], GameEnums.NotificationKind.INFO))
+			var label: String = Tx.t({"stone": "Stone", "iron": "Iron ore", "gold": "Gold"}.get(node.resource_id, "Deposit"))
+			EventBus.notify(Tx.t("%s deposit: %d / %d left.") % [label, node.amount, node.initial_amount], GameEnums.NotificationKind.INFO))
 	world_manager.deposit_worked_out.connect(func(ore: String) -> void:
-		var ore_name: String = {"stone": "stone", "iron": "iron", "gold": "gold"}.get(ore, ore)
-		EventBus.notify("A %s deposit has been worked out." % ore_name, GameEnums.NotificationKind.WARNING))
+		var ore_name: String = Tx.k("resource." + ore, ore).to_lower()
+		EventBus.notify(Tx.t("A %s deposit has been worked out.") % ore_name, GameEnums.NotificationKind.WARNING))
 	view3d.projectile_system = projectile_system
 	sfx = SfxPlayer.new()
 	sfx.name = "Sfx"
@@ -559,7 +559,7 @@ func _connect_signals() -> void:
 		for point: Variant in points:
 			route.append(point as Vector2)
 		if military_system.order_patrol(ids, route) > 0:
-			EventBus.notify("Patrol started (%d waypoints). Soldiers engage per their stance." % route.size(), GameEnums.NotificationKind.INFO))
+			EventBus.notify(Tx.t("Patrol started (%d waypoints). Soldiers engage per their stance.") % route.size(), GameEnums.NotificationKind.INFO))
 	EventBus.command_attack_move.connect(func(ids: Array, destination: Vector2) -> void:
 		military_system.order_attack_move(ids, destination))
 	EventBus.command_garrison_selected.connect(_on_garrison_selected)
@@ -588,18 +588,18 @@ func _connect_signals() -> void:
 	EventBus.command_rally_set.connect(_on_rally_set)
 	EventBus.command_gate_mode.connect(func(building_id: int, mode: int) -> void:
 		if defense_system.set_gate_mode(building_id, mode):
-			EventBus.notify(["Gate set to automatic.", "Gate held open (it still shuts when raiders come).", "Gate held closed."][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
+			EventBus.notify([Tx.t("Gate set to automatic."), Tx.t("Gate held open (it still shuts when raiders come)."), Tx.t("Gate held closed.")][clampi(mode, 0, 2)], GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_select_idle.connect(_on_select_idle)
 	EventBus.command_cycle_formation.connect(func() -> void:
 		population_manager.formation = Formation.next(population_manager.formation)
-		EventBus.notify("Formation: %s." % Formation.NAMES[population_manager.formation], GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Formation: %s.") % Tx.t(Formation.NAMES[population_manager.formation]), GameEnums.NotificationKind.INFO))
 	EventBus.command_toggle_auto_bell.connect(func() -> void:
 		auto_bell = not auto_bell
 		EventBus.notify("Lookouts: ON. The bell rings itself when enemies come close." if auto_bell else "Lookouts: OFF.", GameEnums.NotificationKind.INFO))
 	EventBus.command_soldier_target.connect(func(delta: int) -> void:
 		soldier_target = clampi(soldier_target + delta, 0, 60)
-		EventBus.notify("Soldier target: %d." % soldier_target if soldier_target > 0 else "Soldier target: off.", GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Soldier target: %d.") % soldier_target if soldier_target > 0 else "Soldier target: off.", GameEnums.NotificationKind.INFO))
 	EventBus.command_open_main_menu.connect(func() -> void:
 		if main_menu != null:
 			hud.menu_button.button_pressed = false
@@ -618,7 +618,7 @@ func _connect_signals() -> void:
 	EventBus.command_camera_bookmark.connect(_on_camera_bookmark)
 	EventBus.command_cycle_difficulty.connect(func() -> void:
 		raid_system.set_difficulty((raid_system.difficulty + 1) % RaidSystem.DIFFICULTY_NAMES.size())
-		EventBus.notify("Raid difficulty: %s." % RaidSystem.DIFFICULTY_NAMES[raid_system.difficulty], GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Raid difficulty: %s.") % Tx.t(RaidSystem.DIFFICULTY_NAMES[raid_system.difficulty]), GameEnums.NotificationKind.INFO))
 	season_manager.season_changed.connect(_on_season_notice)
 	population_manager.population_changed.connect(func(_count: int) -> void: _check_campaign_goal())
 	military_system.enemy_killed.connect(func(_id: int) -> void:
@@ -643,7 +643,7 @@ func _connect_signals() -> void:
 	EventBus.command_repair_all.connect(func() -> void:
 		var result: Dictionary = defense_system.repair_all()
 		if int(result["repaired"]) > 0:
-			EventBus.notify("Repaired %d building(s) for %d stone." % [int(result["repaired"]), int(result["stone"])], GameEnums.NotificationKind.SUCCESS)
+			EventBus.notify(Tx.t("Repaired %d building(s) for %d stone.") % [int(result["repaired"]), int(result["stone"])], GameEnums.NotificationKind.SUCCESS)
 		elif int(result["skipped"]) > 0:
 			EventBus.notify("Not enough stone to repair.", GameEnums.NotificationKind.WARNING)
 		else:
@@ -653,7 +653,7 @@ func _connect_signals() -> void:
 		EventBus.notify("Auto-pause on enemy sighting: ON." if alert_pause else "Auto-pause on enemy sighting: OFF.", GameEnums.NotificationKind.INFO))
 	EventBus.command_auto_staff.connect(func() -> void:
 		var placed: int = workplace_system.auto_staff()
-		EventBus.notify("%d idle villager(s) sent to empty workplaces." % placed if placed > 0 else "No idle villagers or no workplace needs staff.", GameEnums.NotificationKind.SUCCESS if placed > 0 else GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("%d idle villager(s) sent to empty workplaces.") % placed if placed > 0 else Tx.t("No idle villagers or no workplace needs staff."), GameEnums.NotificationKind.SUCCESS if placed > 0 else GameEnums.NotificationKind.INFO))
 	EventBus.day_passed.connect(growth_system.on_day_passed)
 	family_system = FamilySystem.new()
 	family_system.setup(config, population_manager, growth_system, building_manager, resource_manager)
@@ -726,7 +726,7 @@ func _connect_signals() -> void:
 		hud.refresh())
 	EventBus.command_ship_recall.connect(func() -> void:
 		if ship_system.recall(ship_system.selected.x, ship_system.selected.y):
-			EventBus.notify("The ship sails back to its berth.", GameEnums.NotificationKind.INFO)
+			EventBus.notify(Tx.t("The ship sails back to its berth."), GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	workplace_system.ships = ship_system
 	view3d.ship_system = ship_system
@@ -753,10 +753,10 @@ func _connect_signals() -> void:
 	EventBus.command_set_graphics.connect(func(level: int) -> void:
 		GameSettings.preferences.set_value(GraphicsQuality.PREFERENCE_KEY, float(level))
 		view3d.apply_quality(level)
-		EventBus.notify("Graphics: %s." % GraphicsQuality.name_of(level), GameEnums.NotificationKind.INFO))
+		EventBus.notify(Tx.t("Graphics: %s.") % Tx.t(GraphicsQuality.name_of(level)), GameEnums.NotificationKind.INFO))
 	EventBus.command_post_man_all.connect(func(definition_id: String) -> void:
 		var sent: int = post_system.man_all(definition_id)
-		EventBus.notify("%d soldier(s) sent to their posts." % sent if sent > 0 else "No free soldiers or free posts.", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("%d soldier(s) sent to their posts.") % sent if sent > 0 else Tx.t("No free soldiers or free posts."), GameEnums.NotificationKind.INFO)
 		hud.refresh())
 	EventBus.command_post_release.connect(func(building_id: int) -> void:
 		post_system.stand_down(building_id, -1)
@@ -995,13 +995,13 @@ func _on_wheel_area(direction: int, screen_position: Vector2) -> bool:
 
 func _on_set_stance(stance: int) -> void:
 	military_system.set_stance(selection_controller.get_selected_villager_ids(), stance)
-	EventBus.notify("Stance: %s." % SoldierOrders.NAMES[clampi(stance, 0, SoldierOrders.NAMES.size() - 1)], GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("Stance: %s.") % Tx.t(SoldierOrders.NAMES[clampi(stance, 0, SoldierOrders.NAMES.size() - 1)]), GameEnums.NotificationKind.INFO)
 	hud.refresh()
 
 
 func _on_set_formation(kind: int) -> void:
 	population_manager.formation = clampi(kind, 0, Formation.NAMES.size() - 1)
-	EventBus.notify("Formation: %s." % Formation.NAMES[population_manager.formation], GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("Formation: %s.") % Tx.t(Formation.NAMES[population_manager.formation]), GameEnums.NotificationKind.INFO)
 	hud.refresh()
 
 
@@ -1012,7 +1012,7 @@ func _on_garrison_selected() -> void:
 	var centre: Vector2 = military_system.centre_of_ids(ids)
 	var building_id: int = garrison_system.nearest_shelter(centre)
 	if building_id < 0 or garrison_system.send_to(ids, building_id) <= 0:
-		EventBus.notify("No building with room to garrison in.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("No building with room to garrison in."), GameEnums.NotificationKind.WARNING)
 
 
 func _on_ungarrison_selected() -> void:
@@ -1027,7 +1027,7 @@ func _on_ungarrison_selected() -> void:
 				released += garrison_system.release(inside)
 				break
 	if released == 0:
-		EventBus.notify("Nobody to ungarrison.", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Nobody to ungarrison."), GameEnums.NotificationKind.INFO)
 
 
 func _on_stop() -> void:
@@ -1051,7 +1051,7 @@ func _on_assign_builders() -> void:
 		building_id, selection_controller.get_selected_villager_ids()
 	)
 	if assigned > 0:
-		EventBus.notify("%d builder(s) assigned." % assigned, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%d builder(s) assigned.") % assigned, GameEnums.NotificationKind.SUCCESS)
 	else:
 		EventBus.notify("No builders could be assigned.", GameEnums.NotificationKind.WARNING)
 
@@ -1112,7 +1112,7 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	if sites.size() == 1:
 		EventBus.notify(_loc("msg.rival_start", "A rival lord has built a stronghold to the {direction}. Destroy it to win, and hold off his armies.", {"direction": _compass_name(sites[0] - keep)}), GameEnums.NotificationKind.WARNING)
 	else:
-		EventBus.notify("%d rival lords have built strongholds across the map. Destroy them all to win." % sites.size(), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("%d rival lords have built strongholds across the map. Destroy them all to win.") % sites.size(), GameEnums.NotificationKind.WARNING)
 	return true
 
 
@@ -1156,7 +1156,7 @@ func start_mode(id: String, seed_value: int, level: int, lord_count: int, skill_
 			ok = start_rival_game(seed_value, level, maxi(2, lord_count), skill_level, "naval" if personality == "" else personality)
 			if ok:
 				mode_system.begin(id)
-				EventBus.notify("Rival fleets will raid your shore. Build a dock, a shipyard and war galleys.", GameEnums.NotificationKind.WARNING)
+				EventBus.notify(Tx.t("Rival fleets will raid your shore. Build a dock, a shipyard and war galleys."), GameEnums.NotificationKind.WARNING)
 		ModeSystem.ECONOMIC, ModeSystem.FREE:
 			ok = start_peaceful_game(seed_value)
 			if ok:
@@ -1253,7 +1253,7 @@ func _check_campaign_goal() -> void:
 	if campaign.goal_met(snapshot):
 		var title: String = String(campaign.scenario(campaign.active)["title"])
 		var next_index: int = campaign.complete_active()
-		EventBus.notify("Scenario complete: %s!%s" % [title, " The next scenario is unlocked." if next_index >= 0 else " You finished the campaign!"], GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("Scenario complete: %s!%s") % [title, Tx.t(" The next scenario is unlocked.") if next_index >= 0 else Tx.t(" You finished the campaign!")], GameEnums.NotificationKind.SUCCESS)
 		ending_system.declare_victory()
 
 
@@ -1275,7 +1275,7 @@ func _on_season_notice(season_id: String, year: int, _day: int) -> void:
 	match season_id:
 		"spring":
 			if year > 1:
-				EventBus.notify("Year %d begins. The village now holds %d villagers (%d raiders defeated, %d villagers lost)." % [year, population_manager.get_population_count(), enemies_defeated, villagers_lost], GameEnums.NotificationKind.INFO)
+				EventBus.notify(Tx.t("Year %d begins. The village now holds %d villagers (%d raiders defeated, %d villagers lost).") % [year, population_manager.get_population_count(), enemies_defeated, villagers_lost], GameEnums.NotificationKind.INFO)
 			else:
 				EventBus.notify("Spring has come. Plant crops and gather wood.", GameEnums.NotificationKind.INFO)
 		"summer":
@@ -1285,7 +1285,7 @@ func _on_season_notice(season_id: String, year: int, _day: int) -> void:
 			popularity_system.changed.emit()
 			EventBus.notify("Harvest season! Villagers are cheerful (+5 popularity).", GameEnums.NotificationKind.SUCCESS)
 		"winter":
-			EventBus.notify("Winter is here: %d food and %d wood in store. Keep the fires burning." % [resource_manager.get_ration_total(), resource_manager.get_quantity("wood")], GameEnums.NotificationKind.WARNING)
+			EventBus.notify(Tx.t("Winter is here: %d food and %d wood in store. Keep the fires burning.") % [resource_manager.get_ration_total(), resource_manager.get_quantity("wood")], GameEnums.NotificationKind.WARNING)
 
 
 ## A well-loved, well-fed village with spare beds attracts a settler every
@@ -1310,12 +1310,12 @@ func _record_and_warn() -> void:
 	if pop > 0 and stats_history.falling("food", 3) and rations < pop * 6:
 		var left: int = stats_history.days_until_empty("food", 3)
 		if left >= 0 and left <= 10:
-			EventBus.notify("Food will run out in about %d days at this rate!" % left, GameEnums.NotificationKind.ERROR)
+			EventBus.notify(Tx.t("Food will run out in about %d days at this rate!") % left, GameEnums.NotificationKind.ERROR)
 		else:
 			EventBus.notify("Food has fallen for three days in a row. Build farms or bakeries!", GameEnums.NotificationKind.WARNING)
 	var worn: int = worn_defences()
 	if worn > 0 and not auto_repair:
-		EventBus.notify("%d defence(s) are badly damaged. Press Z to repair." % worn, GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("%d defence(s) are badly damaged. Press Z to repair.") % worn, GameEnums.NotificationKind.WARNING)
 
 
 ## Finished walls, gates and towers below 40% health.
@@ -1338,7 +1338,7 @@ func recall_soldiers() -> int:
 		return 0
 	military_system.clear_orders(soldiers)
 	population_manager.command_move(soldiers, military_system.get_keep_position() + Vector2(0, 90))
-	EventBus.notify("%d soldiers fall back to the keep." % soldiers.size(), GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("%d soldiers fall back to the keep.") % soldiers.size(), GameEnums.NotificationKind.INFO)
 	return soldiers.size()
 
 
@@ -1355,9 +1355,9 @@ func assault_rival() -> int:
 	diplomacy.on_player_aggression(target.index)
 	var ordered: int = military_system.order_attack(soldiers, target.fort_id)
 	if target.lone:
-		EventBus.notify("%d soldiers march on the rival fortress!" % ordered, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%d soldiers march on the rival fortress!") % ordered, GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify("%d soldiers march on %s's stronghold!" % [ordered, target.lord_name()], GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%d soldiers march on %s's stronghold!") % [ordered, target.lord_name()], GameEnums.NotificationKind.SUCCESS)
 	return ordered
 
 
@@ -1498,7 +1498,7 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 		if peaceful and not mode_system.is_special() and int(promoted["rank"]) >= SettlementRank.TITLES.size() - 1:
 			EventBus.notify("Your peaceful city is complete. You win!", GameEnums.NotificationKind.SUCCESS)
 			ending_system.declare_victory()
-		EventBus.notify("Your settlement is now a %s! The crown grants %d gold." % [String(promoted["title"]).to_lower(), int(promoted["gold"])], GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("Your settlement is now a %s! The crown grants %d gold.") % [Tx.t(String(promoted["title"])).to_lower(), int(promoted["gold"])], GameEnums.NotificationKind.SUCCESS)
 	if not _stock_yesterday.is_empty():
 		var delta_text: String = "Since yesterday: wood %+d, stone %+d, gold %+d." % [
 			resource_manager.get_quantity("wood") - int(_stock_yesterday["wood"]),
@@ -1511,7 +1511,7 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 		"gold": resource_manager.get_quantity("gold")}
 	var recruited: int = auto_recruit()
 	if recruited > 0:
-		EventBus.notify("Barracks trained %d soldier(s) (target %d)." % [recruited, soldier_target], GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("Barracks trained %d soldier(s) (target %d).") % [recruited, soldier_target], GameEnums.NotificationKind.SUCCESS)
 	_check_campaign_goal()
 	hud.refresh_goals()
 	if achievements != null:
@@ -1520,7 +1520,7 @@ func _on_day_passed_autosave(day: int, _season: Variant, _year: Variant) -> void
 	if auto_repair and defense_system != null:
 		var fixed: Dictionary = defense_system.repair_all(AUTO_REPAIR_RESERVE)
 		if int(fixed["repaired"]) > 0:
-			EventBus.notify("Repaired %d building(s) for %d stone." % [int(fixed["repaired"]), int(fixed["stone"])], GameEnums.NotificationKind.SUCCESS)
+			EventBus.notify(Tx.t("Repaired %d building(s) for %d stone.") % [int(fixed["repaired"]), int(fixed["stone"])], GameEnums.NotificationKind.SUCCESS)
 	if random_events != null and welcomes_settlers(calendar_manager.clock.total_days):
 		var arrival: String = random_events.trigger("wanderer", calendar_manager.clock.total_days)
 		if not arrival.is_empty():
@@ -1561,13 +1561,13 @@ func _on_advance_age_command() -> void:
 
 
 func _on_age_advanced(index: int) -> void:
-	EventBus.notify("Your settlement enters the %s! New buildings and technologies are unlocked." % age_system.name_of(index), GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify(Tx.t("Your settlement enters the %s! New buildings and technologies are unlocked.") % age_system.name_of(index), GameEnums.NotificationKind.SUCCESS)
 	_age_hint_shown = -1
 	sfx.play("fanfare")
 	EventBus.age_celebrated.emit(index)
 	var upgraded: int = building_manager.apply_age_upgrades(index - 1)
 	if upgraded > 0:
-		EventBus.notify("%d buildings were rebuilt in better materials." % upgraded, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%d buildings were rebuilt in better materials.") % upgraded, GameEnums.NotificationKind.SUCCESS)
 		sfx.play("thud")
 	hud.refresh_build_buttons()
 
@@ -1577,7 +1577,7 @@ func _hint_next_age() -> void:
 	if age_system.is_last() or _age_hint_shown == age_system.current() or not age_system.can_advance():
 		return
 	_age_hint_shown = age_system.current()
-	EventBus.notify("Your settlement is ready to advance to the %s. Open the Technology window (T) to advance." % age_system.name_of(age_system.current() + 1), GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("Your settlement is ready to advance to the %s. Open the Technology window (T) to advance.") % age_system.name_of(age_system.current() + 1), GameEnums.NotificationKind.INFO)
 
 
 ## True while a finished Technology Center stands (research needs one).
@@ -1677,7 +1677,7 @@ func _assign_workers_to(building_id: int, ids: Array[int]) -> int:
 		elif first_reason.is_empty():
 			first_reason = String(result.get("reason", ""))
 	if assigned > 0:
-		EventBus.notify("%d worker(s) assigned." % assigned, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%d worker(s) assigned.") % assigned, GameEnums.NotificationKind.SUCCESS)
 	else:
 		EventBus.notify("No villagers could be assigned." + ("" if first_reason.is_empty() else " " + first_reason), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
@@ -1694,7 +1694,7 @@ func _on_smart_command(world_position: Vector2) -> String:
 	if enemy_id >= 0:
 		var attackers: int = military_system.order_attack(ids, enemy_id)
 		if attackers > 0:
-			EventBus.notify("%d soldier(s) attack." % attackers, GameEnums.NotificationKind.INFO)
+			EventBus.notify(Tx.t("%d soldier(s) attack.") % attackers, GameEnums.NotificationKind.INFO)
 			return SmartCommand.ATTACK
 		EventBus.notify("Only soldiers can attack.", GameEnums.NotificationKind.WARNING)
 		return ""
@@ -1716,14 +1716,14 @@ func _on_smart_command(world_position: Vector2) -> String:
 			var builders: int = construction_manager.assign_builders_to_building(building_id, recruits)
 			if builders > 0:
 				EventBus.notify(
-					"%d builder(s) assigned." % builders, GameEnums.NotificationKind.SUCCESS
+					Tx.t("%d builder(s) assigned.") % builders, GameEnums.NotificationKind.SUCCESS
 				)
 			else:
 				EventBus.notify("No builders could be assigned.", GameEnums.NotificationKind.WARNING)
 		SmartCommand.GARRISON:
 			var inside: int = garrison_system.send_to(ids, building_id)
 			if inside > 0:
-				EventBus.notify("%d villager(s) take shelter." % inside, GameEnums.NotificationKind.INFO)
+				EventBus.notify(Tx.t("%d villager(s) take shelter.") % inside, GameEnums.NotificationKind.INFO)
 			else:
 				EventBus.notify("No room inside, or only soldiers selected.", GameEnums.NotificationKind.WARNING)
 		SmartCommand.WORK:
@@ -1747,7 +1747,7 @@ func _train_soldiers(barracks_id: int, ids: Array[int]) -> int:
 		else:
 			last_reason = String(result.get("reason", ""))
 	if trained > 0:
-		EventBus.notify("%d soldier(s) trained." % trained, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%d soldier(s) trained.") % trained, GameEnums.NotificationKind.SUCCESS)
 	elif not last_reason.is_empty():
 		EventBus.notify(last_reason, GameEnums.NotificationKind.WARNING)
 	return trained
@@ -1766,10 +1766,10 @@ func _on_demolish_many(building_ids: Array) -> int:
 		if _demolish(int(building_id), true):
 			removed += 1
 	if removed > 0:
-		EventBus.notify("%d building(s) demolished.%s" % [removed, _refund_text(_demolish_refund)], GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("%d building(s) demolished.%s") % [removed, _refund_text(_demolish_refund)], GameEnums.NotificationKind.INFO)
 		hud.refresh()
 	elif not building_ids.is_empty():
-		EventBus.notify("Nothing to demolish there (the keep cannot be removed).", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Nothing to demolish there (the keep cannot be removed)."), GameEnums.NotificationKind.WARNING)
 	return removed
 
 
@@ -1798,7 +1798,7 @@ func _demolish(building_id: int, quiet: bool) -> bool:
 	selection_controller.deselect_building()
 	construction_manager.reconcile_assignments()
 	if not quiet:
-		EventBus.notify("Building demolished.%s" % _refund_text(credited), GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Building demolished.%s") % _refund_text(credited), GameEnums.NotificationKind.INFO)
 		hud.refresh()
 	return true
 
@@ -1814,9 +1814,9 @@ func _refund_text(amounts: Dictionary) -> String:
 func _on_upgrade_defense(definition_id: String) -> void:
 	var result: Dictionary = defense_system.upgrade(definition_id)
 	if bool(result.get("ok", false)):
-		var name_text: String = building_manager.get_definition(definition_id).display_name
+		var name_text: String = Tx.building(definition_id, building_manager.get_definition(definition_id).display_name)
 		EventBus.notify(
-			"All %s upgraded to level %d." % [name_text, defense_system.level_of(definition_id)],
+			Tx.t("All %s upgraded to level %d.") % [name_text, defense_system.level_of(definition_id)],
 			GameEnums.NotificationKind.SUCCESS
 		)
 	else:
@@ -1851,9 +1851,9 @@ func _on_hunt_animal(animal_id: Variant) -> void:
 			best_distance = distance
 			best_id = instance.id
 	if best_id >= 0 and wildlife.mark_for_hunt(best_id, int(animal_id)):
-		EventBus.notify("A hunting lodge will take this animal.", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("A hunting lodge will take this animal."), GameEnums.NotificationKind.INFO)
 	else:
-		EventBus.notify("No hunting lodge can take this animal now.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("No hunting lodge can take this animal now."), GameEnums.NotificationKind.WARNING)
 
 
 func _on_repair(building_id: int) -> void:
@@ -1873,7 +1873,7 @@ func _on_train_villager() -> bool:
 			keep = instance
 			break
 	if keep == null:
-		EventBus.notify("A keep is needed to train villagers.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("A keep is needed to train villagers."), GameEnums.NotificationKind.WARNING)
 		return false
 	var check: Dictionary = growth_system.can_train()
 	if not bool(check.get("ok", false)):
@@ -1881,13 +1881,13 @@ func _on_train_villager() -> bool:
 		return false
 	var pending: int = training_queue.queued_at(keep.id)
 	if resource_manager.get_ration_total() < growth_system.train_food_cost * (pending + 1):
-		EventBus.notify("Training a villager costs %d food." % growth_system.train_food_cost, GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Training a villager costs %d food.") % growth_system.train_food_cost, GameEnums.NotificationKind.WARNING)
 		return false
 	if growth_system.get_free_housing() <= pending:
-		EventBus.notify("No free housing. Build more houses.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("No free housing. Build more houses."), GameEnums.NotificationKind.WARNING)
 		return false
 	if not training_queue.enqueue("villager", keep.id):
-		EventBus.notify("The training queue is full.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("The training queue is full."), GameEnums.NotificationKind.WARNING)
 		return false
 	hud.refresh()
 	return true
@@ -1902,28 +1902,28 @@ func _on_train_villagers(count: int) -> void:
 func _on_train_soldier(building_id: int, archer: bool) -> void:
 	var barracks: BuildingInstance = building_manager.get_instance(building_id)
 	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
-		EventBus.notify("A finished barracks is needed to train soldiers.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("A finished barracks is needed to train soldiers."), GameEnums.NotificationKind.WARNING)
 		return
 	var pending: int = training_queue.queued_at(building_id)
 	if population_manager.get_population_count() + pending >= building_manager.get_total_housing_capacity():
-		EventBus.notify("No free housing. Build more houses.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("No free housing. Build more houses."), GameEnums.NotificationKind.WARNING)
 		return
 	if military_system.get_soldier_ids().size() + pending >= military_system.get_soldier_capacity():
-		EventBus.notify("Barracks are full. Build another barracks.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Barracks are full. Build another barracks."), GameEnums.NotificationKind.WARNING)
 		return
 	var unit_cost: int = int((MilitarySystem.ARCHER_COST if archer else MilitarySystem.TRAIN_COST)["wood"])
 	if resource_manager.get_quantity("wood") < unit_cost * (pending + 1):
-		EventBus.notify("Training costs %d wood." % unit_cost, GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Training costs %d wood.") % unit_cost, GameEnums.NotificationKind.WARNING)
 		return
 	if not training_queue.enqueue("archer" if archer else "spearman", building_id):
-		EventBus.notify("The training queue is full.", GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("The training queue is full."), GameEnums.NotificationKind.WARNING)
 		return
 	hud.refresh()
 
 
 func _on_cancel_training(building_id: int, index: int) -> void:
 	if training_queue.cancel_job(building_id, index):
-		EventBus.notify("Training cancelled.", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Training cancelled."), GameEnums.NotificationKind.INFO)
 		hud.refresh()
 
 
@@ -1942,9 +1942,9 @@ func _finish_training(job: Dictionary) -> Dictionary:
 
 func _on_training_done(job: Dictionary, result: Dictionary) -> void:
 	if bool(result.get("ok", false)):
-		EventBus.notify("Villager trained." if String(job["kind"]) == "villager" else "Soldier trained.", GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("Villager trained.") if String(job["kind"]) == "villager" else "Soldier trained.", GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify(String(result.get("reason", "Training failed.")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(String(result.get("reason", Tx.t("Training failed."))), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 
@@ -1959,7 +1959,7 @@ func training_text(building_id: int) -> String:
 func _on_rally_set(building_id: int, world_position: Vector2) -> void:
 	if world_position.x < 0.0:
 		military_system.clear_rally(building_id)
-		EventBus.notify("Rally point removed.", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Rally point removed."), GameEnums.NotificationKind.INFO)
 		hud.refresh()
 		return
 	var source: BuildingInstance = building_manager.get_instance(building_id)
@@ -1970,7 +1970,7 @@ func _on_rally_set(building_id: int, world_position: Vector2) -> void:
 				targets.append(other.id)
 	for target: int in targets:
 		military_system.set_rally(target, world_position)
-	EventBus.notify("Rally point set%s." % (" for %d buildings" % targets.size() if targets.size() > 1 else ""), GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify(Tx.t("Rally point set%s.") % (Tx.t(" for %d buildings") % targets.size() if targets.size() > 1 else ""), GameEnums.NotificationKind.SUCCESS)
 	hud.refresh()
 
 
@@ -1997,11 +1997,11 @@ func _on_camera_bookmark(slot: int, save: bool) -> void:
 		return
 	if save:
 		camera_bookmarks[slot] = camera_controller.position
-		EventBus.notify("View %d saved." % (slot + 1), GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("View %d saved.") % (slot + 1), GameEnums.NotificationKind.INFO)
 	elif camera_bookmarks[slot].is_finite():
 		camera_controller.center_on(camera_bookmarks[slot])
 	else:
-		EventBus.notify("No view saved in slot %d (Shift+F%d saves one)." % [slot + 1, slot + 6], GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("No view saved in slot %d (Shift+F%d saves one).") % [slot + 1, slot + 6], GameEnums.NotificationKind.INFO)
 
 
 func _on_select_idle() -> int:
@@ -2070,7 +2070,7 @@ func _on_unassign_workers(building_id: int) -> void:
 	for villager_id: int in targets:
 		if workplace_system.unassign(villager_id):
 			removed += 1
-	EventBus.notify("%d worker(s) unassigned." % removed, GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("%d worker(s) unassigned.") % removed, GameEnums.NotificationKind.INFO)
 	hud.refresh()
 
 

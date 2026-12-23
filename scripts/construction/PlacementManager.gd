@@ -236,12 +236,12 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 			placed += 1
 			workers = []
 	if placed == 0:
-		var message: String = "Not enough resources for %s." % _line_noun(true) if stopped_for_cost else "Cannot build a %s here." % _line_noun(false)
+		var message: String = Tx.t("Not enough resources for %s.") % _line_noun(true) if stopped_for_cost else Tx.t("Cannot build a %s here.") % _line_noun(false)
 		EventBus.notify(message, GameEnums.NotificationKind.WARNING)
 	elif stopped_for_cost:
-		EventBus.notify("Placed %d %s segments; out of materials." % [placed, _line_noun(false)], GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Placed %d %s segments; out of materials.") % [placed, _line_noun(false)], GameEnums.NotificationKind.WARNING)
 	elif placed > 1:
-		EventBus.notify("Placed %d %s segments." % [placed, _line_noun(false)], GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Placed %d %s segments.") % [placed, _line_noun(false)], GameEnums.NotificationKind.INFO)
 	if repeat_mode:
 		_validate()
 		_update_preview()
@@ -252,7 +252,7 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 
 
 func _line_noun(plural: bool) -> String:
-	var noun: String = "moat" if active_definition_id == "moat" else "wall"
+	var noun: String = Tx.t("moat") if active_definition_id == "moat" else Tx.t("wall")
 	return noun + ("s" if plural else "")
 
 

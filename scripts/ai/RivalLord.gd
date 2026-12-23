@@ -442,9 +442,9 @@ func _build_camp() -> bool:
 	var direction: String = ""
 	var offset: Vector2 = site - map.keep
 	if absf(offset.x) > absf(offset.y):
-		direction = "east" if offset.x > 0.0 else "west"
+		direction = Tx.compass("east" if offset.x > 0.0 else "west")
 	else:
-		direction = "south" if offset.y > 0.0 else "north"
+		direction = Tx.compass("south" if offset.y > 0.0 else "north")
 	EventBus.notify(Tx.t("%s pitches a camp to the %s of your keep. Destroy it before it fills with soldiers!") % [_who(), direction], GameEnums.NotificationKind.WARNING)
 	return true
 

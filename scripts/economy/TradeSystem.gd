@@ -40,29 +40,29 @@ func sell_price(resource_id: String) -> int:
 
 func buy(resource_id: String) -> Dictionary:
 	if not has_market():
-		return {"ok": false, "reason": "Build a Market to trade."}
+		return {"ok": false, "reason": Tx.t("Build a Market to trade.")}
 	if not prices.has(resource_id):
-		return {"ok": false, "reason": "That cannot be traded."}
+		return {"ok": false, "reason": Tx.t("That cannot be traded.")}
 	var transaction := ResourceTransaction.create("trade:buy:%s:%d" % [resource_id, Time.get_ticks_usec()], "Trade")
 	transaction.add_debit("gold", buy_price(resource_id))
 	transaction.add_credit(resource_id, lot_size)
 	if not resource_manager.can_afford({"gold": buy_price(resource_id)}):
-		return {"ok": false, "reason": "Not enough gold."}
+		return {"ok": false, "reason": Tx.t("Not enough gold.")}
 	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
-		return {"ok": false, "reason": "Storage is full."}
+		return {"ok": false, "reason": Tx.t("Storage is full.")}
 	return {"ok": true, "reason": ""}
 
 
 func sell(resource_id: String) -> Dictionary:
 	if not has_market():
-		return {"ok": false, "reason": "Build a Market to trade."}
+		return {"ok": false, "reason": Tx.t("Build a Market to trade.")}
 	if not prices.has(resource_id):
-		return {"ok": false, "reason": "That cannot be traded."}
+		return {"ok": false, "reason": Tx.t("That cannot be traded.")}
 	if not resource_manager.can_afford({resource_id: lot_size}):
-		return {"ok": false, "reason": "Not enough goods to sell."}
+		return {"ok": false, "reason": Tx.t("Not enough goods to sell.")}
 	var transaction := ResourceTransaction.create("trade:sell:%s:%d" % [resource_id, Time.get_ticks_usec()], "Trade")
 	transaction.add_debit(resource_id, lot_size)
 	transaction.add_credit("gold", sell_price(resource_id))
 	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
-		return {"ok": false, "reason": "Could not complete the sale."}
+		return {"ok": false, "reason": Tx.t("Could not complete the sale.")}
 	return {"ok": true, "reason": ""}

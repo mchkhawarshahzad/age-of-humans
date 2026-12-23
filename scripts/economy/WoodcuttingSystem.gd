@@ -100,7 +100,7 @@ func _deliver_one_load(cell: Vector2i, task: VillagerTask) -> bool:
 	if not resource_manager.credit("wood", harvested, source_id, "Woodcutting"):
 		world_manager.refund_tree(cell, harvested, previous_harvest_count)
 		EventBus.notify(
-			"Wood delivery rejected by inventory validation.", GameEnums.NotificationKind.ERROR
+			Tx.t("Wood delivery rejected by inventory validation."), GameEnums.NotificationKind.ERROR
 		)
 		return false
 	EventBus.resource_gained.emit("wood", harvested, "Woodcutting")

@@ -94,7 +94,7 @@ func place_building(
 		if candidate != null and candidate.workplace_id < 0 and candidate.profession_id != "soldier":
 			free_workers.append(int(value))
 	assign_builders_to_building(instance.id, free_workers)
-	EventBus.notify("%s site placed." % definition.display_name, GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("%s site placed.") % Tx.building(definition.id, definition.display_name), GameEnums.NotificationKind.INFO)
 	return {"ok": true, "instance_id": instance.id, "error": ""}
 
 
@@ -158,7 +158,7 @@ func on_simulation_tick(step: float) -> void:
 				var completed_workers: Array[int] = []
 				building_manager.assign_workers(instance.id, completed_workers)
 				EventBus.notify(
-					"%s completed." % definition.display_name, GameEnums.NotificationKind.SUCCESS
+					Tx.t("%s completed.") % Tx.building(definition.id, definition.display_name), GameEnums.NotificationKind.SUCCESS
 				)
 
 

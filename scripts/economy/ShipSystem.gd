@@ -145,15 +145,15 @@ func has_market() -> bool:
 ## Returns {"ok", "reason"}. Pays up front and starts a build.
 func order(dock_id: int, kind: String) -> Dictionary:
 	if not TYPES.has(kind):
-		return {"ok": false, "reason": "Unknown ship."}
+		return {"ok": false, "reason": Tx.t("Unknown ship.")}
 	if not is_dock(dock_id):
-		return {"ok": false, "reason": "Ships are built at a finished dock."}
+		return {"ok": false, "reason": Tx.t("Ships are built at a finished dock.")}
 	if NEEDS_SHIPYARD.has(kind) and not has_shipyard():
-		return {"ok": false, "reason": "Build a Shipyard first."}
+		return {"ok": false, "reason": Tx.t("Build a Shipyard first.")}
 	if building.has(dock_id):
-		return {"ok": false, "reason": "The shipwrights are already busy at this dock."}
+		return {"ok": false, "reason": Tx.t("The shipwrights are already busy at this dock.")}
 	if count_at(dock_id) >= MAX_SHIPS:
-		return {"ok": false, "reason": "This dock has room for %d ships." % MAX_SHIPS}
+		return {"ok": false, "reason": Tx.t("This dock has room for %d ships.") % MAX_SHIPS}
 	var costs: Dictionary = TYPES[kind]["costs"]
 	if not resource_manager.can_afford(costs):
 		return {"ok": false, "reason": resource_manager.shortfall_text(costs)}
@@ -184,7 +184,7 @@ func on_simulation_tick(step: float) -> void:
 			list.append({"kind": String(entry["kind"]), "away": 0})
 			ships[dock_id] = list
 			building.erase(dock_id)
-			EventBus.notify("A %s was launched." % String(TYPES[String(entry["kind"])]["name"]).to_lower(), GameEnums.NotificationKind.SUCCESS)
+			EventBus.notify(Tx.t("A %s was launched.") % Tx.t(String(TYPES[String(entry["kind"])]["name"])).to_lower(), GameEnums.NotificationKind.SUCCESS)
 			ship_launched.emit(int(dock_id), String(entry["kind"]))
 
 
@@ -194,7 +194,7 @@ func on_day_passed(day: int, _season_id: String, _year: int) -> void:
 			if is_dock(int(dock_key)):
 				var gift: int = VISITOR_GOLD
 				if resource_manager.credit("gold", gift, "visitor:%d:%d" % [day, Time.get_ticks_usec()], "foreign traders"):
-					EventBus.notify("Foreign merchants put in at your harbour and buy your goods: +%d gold." % gift, GameEnums.NotificationKind.SUCCESS)
+					EventBus.notify(Tx.t("Foreign merchants put in at your harbour and buy your goods: +%d gold.") % gift, GameEnums.NotificationKind.SUCCESS)
 				break
 	naval.on_day()
 	# Pirates are independent of the rival lords, whose fleets come from their own strength.
@@ -224,7 +224,7 @@ func _return_cog(dock_id: int) -> void:
 	if research != null:
 		gold = int(round(float(gold) * (1.0 + research.bonus("trade_sell"))))
 	if resource_manager.credit("gold", gold, "voyage:%d:%d" % [dock_id, Time.get_ticks_usec()], "trade voyage"):
-		EventBus.notify("A trade cog returned with %d gold." % gold, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("A trade cog returned with %d gold.") % gold, GameEnums.NotificationKind.SUCCESS)
 		cog_returned.emit(dock_id, gold)
 
 
@@ -409,18 +409,18 @@ func has_selection() -> bool:
 func order_move(dock_id: int, index: int, target: Vector2) -> Dictionary:
 	var ship: Dictionary = ship_at_index(dock_id, index)
 	if ship.is_empty():
-		return {"ok": false, "reason": "No such ship."}
+		return {"ok": false, "reason": Tx.t("No such ship.")}
 	if int(ship["away"]) > 0:
-		return {"ok": false, "reason": "That ship is on a voyage."}
+		return {"ok": false, "reason": Tx.t("That ship is on a voyage.")}
 	var grid: GridManager = world_manager.grid
 	var cell: Vector2i = grid.world_to_cell(target)
 	if not grid.is_inside(cell) or not _is_water(cell):
-		return {"ok": false, "reason": "Ships can only sail on open water."}
+		return {"ok": false, "reason": Tx.t("Ships can only sail on open water.")}
 	if not ship.has("pos"):
 		ship["pos"] = position_of(dock_id, index)
 	var route: Array[Vector2] = water_path(ship["pos"], grid.cell_to_world(cell))
 	if route.is_empty():
-		return {"ok": false, "reason": "There is no sea route there."}
+		return {"ok": false, "reason": Tx.t("There is no sea route there.")}
 	ship["route"] = route
 	ship["goal"] = grid.cell_to_world(cell)
 	ship["ordered"] = true
@@ -494,7 +494,7 @@ func launch_pirates(dock_id: int = -1, extra_distance: float = 0.0) -> bool:
 	_pirate_serial += 1
 	pirates.append({"id": _pirate_serial, "pos": start, "hp": PIRATE_HEALTH, "dock": dock_id})
 	var lords_now: int = int(rival_probe.call()) if rival_probe.is_valid() else 0
-	EventBus.notify("A rival lord's raiding ships close on the harbour! Man your war galleys." if lords_now > 0 else "Pirate sails on the horizon! Man your war galleys.", GameEnums.NotificationKind.ERROR)
+	EventBus.notify(Tx.t("A rival lord's raiding ships close on the harbour! Man your war galleys.") if lords_now > 0 else Tx.t("Pirate sails on the horizon! Man your war galleys."), GameEnums.NotificationKind.ERROR)
 	return true
 
 
@@ -518,13 +518,13 @@ func _move_pirates(step: float) -> void:
 				pirates.erase(pirate)
 				naval.sunk += 1
 				if resource_manager.credit("gold", 15, "naval_sunk:%d:%d" % [int(pirate["id"]), Time.get_ticks_usec()], "enemy ship bounty"):
-					EventBus.notify("An enemy ship is sunk! +15 gold.", GameEnums.NotificationKind.SUCCESS)
+					EventBus.notify(Tx.t("An enemy ship is sunk! +15 gold."), GameEnums.NotificationKind.SUCCESS)
 			continue
 		_pirate_fire(pirate, step)
 		if float(pirate["hp"]) <= 0.0:
 			pirates.erase(pirate)
 			if resource_manager.credit("gold", PIRATE_BOUNTY, "pirate:%d:%d" % [int(pirate["id"]), Time.get_ticks_usec()], "pirate bounty"):
-				EventBus.notify("The pirate ship is sunk! +%d gold." % PIRATE_BOUNTY, GameEnums.NotificationKind.SUCCESS)
+				EventBus.notify(Tx.t("The pirate ship is sunk! +%d gold.") % PIRATE_BOUNTY, GameEnums.NotificationKind.SUCCESS)
 			continue
 		var route: Dictionary = route_for(int(pirate["dock"]))
 		if route.is_empty() or not is_dock(int(pirate["dock"])):
@@ -537,7 +537,7 @@ func _move_pirates(step: float) -> void:
 			pirates.erase(pirate)
 			if military != null:
 				military.spawn_raid_from(landing, PIRATE_CREW, to_dock.angle() + PI)
-			EventBus.notify("Pirates have landed at the dock!", GameEnums.NotificationKind.ERROR)
+			EventBus.notify(Tx.t("Pirates have landed at the dock!"), GameEnums.NotificationKind.ERROR)
 		else:
 			pirate["pos"] = here + to_dock.normalized() * minf(PIRATE_SPEED * step, to_dock.length())
 
@@ -571,7 +571,7 @@ func _pirate_fire(pirate: Dictionary, step: float) -> void:
 		if selected == best:
 			selected = Vector2i(-1, -1)
 		seen_positions.clear()
-		EventBus.notify("A %s was sunk by pirates!" % name, GameEnums.NotificationKind.ERROR)
+		EventBus.notify(Tx.t("A %s was sunk by pirates!") % Tx.t(name).to_lower(), GameEnums.NotificationKind.ERROR)
 
 
 func health_of(ship: Dictionary) -> float:
@@ -682,7 +682,7 @@ func try_ferry(ids: Array, destination: Vector2) -> bool:
 	ferries.append({"ship": best, "dock": best_dock, "ids": crew, "dest": destination, "land": grid.cell_to_world(land_cell),
 		"water": grid.cell_to_world(landing_water), "state": "gather", "clock": 0.0})
 	population_manager.command_move(crew, _dock_door(best_dock), true)
-	EventBus.notify("%d villager(s) head for the dock to be ferried across." % crew.size(), GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("%d villager(s) head for the dock to be ferried across.") % crew.size(), GameEnums.NotificationKind.INFO)
 	return true
 
 
@@ -736,7 +736,7 @@ func _run_ferries(step: float) -> void:
 						if node != null:
 							node.global_position = (job["land"] as Vector2) + Vector2(float(k % 3) - 1.0, float(k / 3)) * 14.0
 					population_manager.command_move(job["ids"], job["dest"], true)
-					EventBus.notify("The ferry has landed.", GameEnums.NotificationKind.SUCCESS)
+					EventBus.notify(Tx.t("The ferry has landed."), GameEnums.NotificationKind.SUCCESS)
 					recall(dock_id, index)
 					ferries.erase(job)
 
@@ -756,4 +756,4 @@ func _abort_ferry(job: Dictionary) -> void:
 		var node: Villager = population_manager.get_villager_node(int(id))
 		if node != null:
 			node.global_position = population_manager.navigation.get_nearest_walkable_world(node.global_position)
-	EventBus.notify("The ferry could not complete its crossing.", GameEnums.NotificationKind.WARNING)
+	EventBus.notify(Tx.t("The ferry could not complete its crossing."), GameEnums.NotificationKind.WARNING)

@@ -57,11 +57,11 @@ func set_tool(new_tool: int) -> void:
 	tool = clampi(new_tool, GameEnums.Tool.SELECT, GameEnums.Tool.BANNER)
 	if tool == GameEnums.Tool.PATROL:
 		patrol_points.clear()
-		EventBus.notify("Patrol: click each waypoint, then right-click to start (Esc cancels).", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Patrol: click each waypoint, then right-click to start (Esc cancels)."), GameEnums.NotificationKind.INFO)
 	elif tool == GameEnums.Tool.ATTACK_MOVE:
-		EventBus.notify("Attack-move: click where the soldiers should advance, fighting on the way.", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Attack-move: click where the soldiers should advance, fighting on the way."), GameEnums.NotificationKind.INFO)
 	if tool == GameEnums.Tool.DEMOLISH:
-		EventBus.notify("Demolish tool: click a building or drag over several to remove them (right-click or Esc to stop).", GameEnums.NotificationKind.INFO)
+		EventBus.notify(Tx.t("Demolish tool: click a building or drag over several to remove them (right-click or Esc to stop)."), GameEnums.NotificationKind.INFO)
 	if tool != GameEnums.Tool.BUILD:
 		placement_manager.cancel()
 	EventBus.tool_changed.emit(tool)

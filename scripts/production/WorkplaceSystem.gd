@@ -290,7 +290,7 @@ func _missing_inputs(definition: WorkplaceDefinition, building_id: int = -1) -> 
 		missing.append("deposit")
 		if not _exhausted_told.has(building_id):
 			_exhausted_told[building_id] = true
-			EventBus.notify("%s has run out of rock to work. Build a new one near a fresh deposit." % definition.display_name, GameEnums.NotificationKind.WARNING)
+			EventBus.notify(Tx.t("%s has run out of rock to work. Build a new one near a fresh deposit.") % Tx.building(definition.id, definition.display_name), GameEnums.NotificationKind.WARNING)
 	for resource_id: Variant in definition.inputs.keys():
 		if resource_manager.get_quantity(String(resource_id)) < int(definition.inputs[resource_id]):
 			missing.append(String(resource_id))
@@ -468,25 +468,25 @@ func free_slots(building_id: int) -> int:
 func assign(building_id: int, villager_id: int) -> Dictionary:
 	var workplace: Dictionary = get_workplace(building_id)
 	if workplace.is_empty():
-		return {"ok": false, "reason": "No completed workplace at this building."}
+		return {"ok": false, "reason": Tx.t("No completed workplace at this building.")}
 	var definition: WorkplaceDefinition = get_definition(String(workplace.get("definition_id", "")))
 	if definition == null or population_manager == null:
-		return {"ok": false, "reason": "Workplace is unavailable."}
+		return {"ok": false, "reason": Tx.t("Workplace is unavailable.")}
 	if not population_manager.has_villager(villager_id):
-		return {"ok": false, "reason": "Villager not found."}
+		return {"ok": false, "reason": Tx.t("Villager not found.")}
 	var worker: VillagerData = population_manager.get_villager_data(villager_id)
 	if worker != null and worker.life_stage == GameEnums.LifeStage.CHILD:
-		return {"ok": false, "reason": "Children are too young to work."}
+		return {"ok": false, "reason": Tx.t("Children are too young to work.")}
 	if worker != null and worker.life_stage == GameEnums.LifeStage.ELDER:
-		return {"ok": false, "reason": "Elders have retired from work."}
+		return {"ok": false, "reason": Tx.t("Elders have retired from work.")}
 	if get_assignment(villager_id) >= 0:
-		return {"ok": false, "reason": "Villager already has a workplace."}
+		return {"ok": false, "reason": Tx.t("Villager already has a workplace.")}
 	var workers: Array = workplace.get("workers", [])
 	if workers.size() >= definition.max_workers:
-		return {"ok": false, "reason": "Workplace is at capacity."}
+		return {"ok": false, "reason": Tx.t("Workplace is at capacity.")}
 	population_manager.cancel_tasks([villager_id])
 	if not population_manager.assign_workplace(villager_id, building_id, definition.profession_id):
-		return {"ok": false, "reason": "Could not assign villager."}
+		return {"ok": false, "reason": Tx.t("Could not assign villager.")}
 	workers.append(villager_id)
 	workplace["workers"] = workers
 	assignments[str(villager_id)] = building_id

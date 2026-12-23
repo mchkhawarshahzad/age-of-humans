@@ -105,9 +105,9 @@ func _age_everyone() -> void:
 		apply_life_stage(data)
 		if was != data.life_stage:
 			if data.life_stage == GameEnums.LifeStage.ADULT:
-				EventBus.notify("%s has grown up and can now work." % data.villager_name, GameEnums.NotificationKind.SUCCESS)
+				EventBus.notify(Tx.t("%s has grown up and can now work.") % data.villager_name, GameEnums.NotificationKind.SUCCESS)
 			elif data.life_stage == GameEnums.LifeStage.ELDER:
-				EventBus.notify("%s has grown old and retired." % data.villager_name, GameEnums.NotificationKind.INFO)
+				EventBus.notify(Tx.t("%s has grown old and retired.") % data.villager_name, GameEnums.NotificationKind.INFO)
 	for data: VillagerData in _all():
 		if data.life_stage == GameEnums.LifeStage.ELDER:
 			var chance: float = death_chance + death_step * float(maxi(0, data.age - _old_age))
@@ -149,7 +149,7 @@ func _die_of_age(data: VillagerData) -> void:
 	var spouse: VillagerData = population.get_villager_data(data.spouse_id)
 	if spouse != null:
 		spouse.spouse_id = -1
-	EventBus.notify("%s died peacefully of old age." % data.villager_name, GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("%s died peacefully of old age.") % data.villager_name, GameEnums.NotificationKind.INFO)
 	if military != null:
 		military.die_naturally(id)
 	else:
@@ -202,7 +202,7 @@ func marry(a: VillagerData, b: VillagerData) -> void:
 	b.home_id = a.home_id
 	a.birth_cooldown = maxi(a.birth_cooldown, 6)
 	b.birth_cooldown = a.birth_cooldown
-	EventBus.notify("%s and %s were married." % [a.villager_name, b.villager_name], GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify(Tx.t("%s and %s were married.") % [a.villager_name, b.villager_name], GameEnums.NotificationKind.SUCCESS)
 	EventBus.villager_state_changed.emit(a.id)
 	EventBus.villager_state_changed.emit(b.id)
 	couple_married.emit(a.id, b.id)
@@ -253,7 +253,7 @@ func _give_birth(a: VillagerData, b: VillagerData) -> int:
 	apply_life_stage(child)
 	a.birth_cooldown = birth_interval_days
 	b.birth_cooldown = birth_interval_days
-	EventBus.notify("%s and %s had a child, %s." % [a.villager_name, b.villager_name, child.villager_name], GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify(Tx.t("%s and %s had a child, %s.") % [a.villager_name, b.villager_name, child.villager_name], GameEnums.NotificationKind.SUCCESS)
 	child_born.emit(id, a.id, b.id)
 	return id
 

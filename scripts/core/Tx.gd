@@ -8,6 +8,21 @@ extends RefCounted
 static var repo: LocalizationRepository = null
 
 
+## A catalog entry by its own key (falls back to `fallback`).
+static func k(key: String, fallback: String) -> String:
+	return repo.translate(key, fallback) if repo != null else fallback
+
+
+## A building's display name in the current language.
+static func building(definition_id: String, fallback: String) -> String:
+	return k("building." + definition_id, fallback)
+
+
+## "south-east" -> "sureste".
+static func compass(word: String) -> String:
+	return k("compass." + word, word)
+
+
 static func t(text: String) -> String:
 	if repo == null or text.is_empty():
 		return text

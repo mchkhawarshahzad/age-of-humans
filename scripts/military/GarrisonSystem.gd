@@ -173,7 +173,7 @@ func ring_bell() -> void:
 		else:
 			EventBus.notify("The bell rings: villagers take shelter.", GameEnums.NotificationKind.WARNING)
 			if left_out > 0:
-				EventBus.notify("%d villager(s) found no room in any shelter." % left_out, GameEnums.NotificationKind.WARNING)
+				EventBus.notify(Tx.t("%d villager(s) found no room in any shelter.") % left_out, GameEnums.NotificationKind.WARNING)
 	else:
 		release_all()
 		EventBus.notify("The bell rings again: villagers return to work.", GameEnums.NotificationKind.INFO)

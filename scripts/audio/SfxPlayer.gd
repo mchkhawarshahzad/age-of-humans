@@ -276,4 +276,4 @@ func _unhandled_input(event: InputEvent) -> void:
 				music_player.stop()
 			else:
 				music_player.play()
-			EventBus.notify("Sound off." if muted else "Sound on.", GameEnums.NotificationKind.INFO)
+			EventBus.notify("Sound off." if muted else Tx.t("Sound on."), GameEnums.NotificationKind.INFO)

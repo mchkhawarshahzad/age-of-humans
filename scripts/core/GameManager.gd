@@ -30,7 +30,7 @@ func start_new_game(seed_value: int = -1) -> bool:
 	if ok:
 		current_seed = seed_value
 		EventBus.notify(
-			"New settlement founded. Seed: %d" % seed_value, GameEnums.NotificationKind.SUCCESS
+			Tx.t("New settlement founded. Seed: %d") % seed_value, GameEnums.NotificationKind.SUCCESS
 		)
 	return ok
 
@@ -44,7 +44,7 @@ func save_game() -> bool:
 	if bool(result.get("ok", false)):
 		EventBus.notify("Game saved.", GameEnums.NotificationKind.SUCCESS)
 		return true
-	EventBus.notify(String(result.get("error", "Save failed.")), GameEnums.NotificationKind.ERROR)
+	EventBus.notify(String(result.get("error", Tx.t("Save failed."))), GameEnums.NotificationKind.ERROR)
 	return false
 
 
@@ -63,7 +63,7 @@ func load_game() -> bool:
 	var result: Dictionary = SaveManager.load_state()
 	if not bool(result.get("ok", false)):
 		EventBus.notify(
-			String(result.get("error", "Load failed.")), GameEnums.NotificationKind.ERROR
+			String(result.get("error", Tx.t("Load failed."))), GameEnums.NotificationKind.ERROR
 		)
 		return false
 	if session == null or not session.has_method("restore_state"):
@@ -73,7 +73,7 @@ func load_game() -> bool:
 	var ok: bool = bool(session.call("restore_state", state))
 	if not ok:
 		EventBus.notify(
-			"Save could not be applied to the active session.", GameEnums.NotificationKind.ERROR
+			Tx.t("Save could not be applied to the active session."), GameEnums.NotificationKind.ERROR
 		)
 		return false
 	current_seed = int(state.get("map_seed", current_seed))

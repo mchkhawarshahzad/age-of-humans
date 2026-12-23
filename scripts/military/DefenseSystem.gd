@@ -88,10 +88,10 @@ func upgrade_cost(definition_id: String) -> Dictionary:
 ## Upgrades every wall, gate or tower at once. Returns {"ok", "reason"}.
 func upgrade(definition_id: String) -> Dictionary:
 	if not levels.has(definition_id):
-		return {"ok": false, "reason": "That cannot be upgraded."}
+		return {"ok": false, "reason": Tx.t("That cannot be upgraded.")}
 	var cost: Dictionary = upgrade_cost(definition_id)
 	if cost.is_empty():
-		return {"ok": false, "reason": "Already at the highest level."}
+		return {"ok": false, "reason": Tx.t("Already at the highest level.")}
 	var transaction := ResourceTransaction.create("upgrade:%s:%d" % [definition_id, Time.get_ticks_usec()], "Upgrade " + definition_id)
 	for resource_id: Variant in cost.keys():
 		transaction.add_debit(String(resource_id), int(cost[resource_id]))
@@ -139,7 +139,7 @@ var _gate_linger: Dictionary = {}
 func convert_to_gates(wall_id: int, _include_neighbour: bool = true) -> Dictionary:
 	var wall: BuildingInstance = building_manager.get_instance(wall_id)
 	if wall == null or wall.definition_id != "wall" or not wall.is_complete():
-		return {"ok": false, "reason": "Select a finished wall segment."}
+		return {"ok": false, "reason": Tx.t("Select a finished wall segment.")}
 	var axis: int = _wall_axis(wall.origin)
 	var step: Vector2i = Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
 	var gate_def: BuildingDefinition = building_manager.get_definition("gate")
@@ -182,7 +182,7 @@ func convert_to_gates(wall_id: int, _include_neighbour: bool = true) -> Dictiona
 		if gate != null:
 			return {"ok": true, "reason": "", "count": 1, "id": gate.id}
 		_restore_walls(removed)
-	return {"ok": false, "reason": "A gate needs four clear tiles in a row along the wall."}
+	return {"ok": false, "reason": Tx.t("A gate needs four clear tiles in a row along the wall.")}
 
 
 func _restore_walls(removed: Array[Dictionary]) -> void:
@@ -358,11 +358,11 @@ func repair_all(reserve: int = 0) -> Dictionary:
 func repair(building_id: int) -> Dictionary:
 	var instance: BuildingInstance = building_manager.get_instance(building_id)
 	if instance == null or not instance.is_complete():
-		return {"ok": false, "reason": "Nothing to repair."}
+		return {"ok": false, "reason": Tx.t("Nothing to repair.")}
 	var cost: int = repair_cost(instance)
 	if cost <= 0:
-		return {"ok": false, "reason": "Already in good repair."}
+		return {"ok": false, "reason": Tx.t("Already in good repair.")}
 	if not resource_manager.debit("stone", cost, "repair:%d:%d" % [building_id, Time.get_ticks_usec()]):
-		return {"ok": false, "reason": "Repairs cost %d stone." % cost}
+		return {"ok": false, "reason": Tx.t("Repairs cost %d stone.") % cost}
 	instance.health = building_manager.max_health_of(instance.definition_id)
 	return {"ok": true, "reason": ""}

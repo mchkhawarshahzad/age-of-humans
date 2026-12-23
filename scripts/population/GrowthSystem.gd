@@ -49,11 +49,11 @@ func get_free_housing() -> int:
 ## Returns {"ok": bool, "reason": String}.
 func can_train() -> Dictionary:
 	if _find_keep() == null:
-		return {"ok": false, "reason": "A keep is needed to train villagers."}
+		return {"ok": false, "reason": Tx.t("A keep is needed to train villagers.")}
 	if get_free_housing() <= 0:
-		return {"ok": false, "reason": "No free housing. Build more houses."}
+		return {"ok": false, "reason": Tx.t("No free housing. Build more houses.")}
 	if resource_manager.get_ration_total() < train_food_cost:
-		return {"ok": false, "reason": "Training a villager costs %d food." % train_food_cost}
+		return {"ok": false, "reason": Tx.t("Training a villager costs %d food.") % train_food_cost}
 	return {"ok": true, "reason": ""}
 
 
@@ -62,7 +62,7 @@ func train_villager() -> Dictionary:
 	if not bool(check["ok"]):
 		return check
 	if not resource_manager.debit_rations(train_food_cost, "train_villager:%d" % Time.get_ticks_usec()):
-		return {"ok": false, "reason": "Training a villager costs %d food." % train_food_cost}
+		return {"ok": false, "reason": Tx.t("Training a villager costs %d food.") % train_food_cost}
 	var id: int = _spawn_at_keep()
 	return {"ok": id > 0, "reason": "" if id > 0 else "Could not place the villager.", "id": id}
 

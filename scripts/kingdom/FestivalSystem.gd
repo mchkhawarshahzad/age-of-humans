@@ -28,11 +28,11 @@ func days_until_ready(day: int) -> int:
 func hold(day: int) -> Dictionary:
 	var wait: int = days_until_ready(day)
 	if wait > 0:
-		return {"ok": false, "reason": "The villagers are still tired from the last festival (%d days)." % wait}
+		return {"ok": false, "reason": Tx.t("The villagers are still tired from the last festival (%d days).") % wait}
 	if resource_manager.get_quantity("gold") < COST_GOLD:
-		return {"ok": false, "reason": "A festival costs %d gold." % COST_GOLD}
+		return {"ok": false, "reason": Tx.t("A festival costs %d gold.") % COST_GOLD}
 	if not resource_manager.debit("gold", COST_GOLD, "festival:%d" % day, "Festival"):
-		return {"ok": false, "reason": "A festival costs %d gold." % COST_GOLD}
+		return {"ok": false, "reason": Tx.t("A festival costs %d gold.") % COST_GOLD}
 	popularity_system.popularity = clampf(popularity_system.popularity + POPULARITY_BONUS, 0.0, 100.0)
 	population_manager.apply_housing_morale(MORALE_BONUS)
 	last_festival_day = day

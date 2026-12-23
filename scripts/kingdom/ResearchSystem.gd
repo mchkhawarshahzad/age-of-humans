@@ -63,17 +63,17 @@ func is_unlocked(id: String) -> bool:
 func can_start(id: String) -> Dictionary:
 	var tech: Dictionary = get_tech(id)
 	if tech.is_empty():
-		return {"ok": false, "reason": "Unknown technology."}
+		return {"ok": false, "reason": Tx.t("Unknown technology.")}
 	if is_done(id):
-		return {"ok": false, "reason": "Already researched."}
+		return {"ok": false, "reason": Tx.t("Already researched.")}
 	if age_check.is_valid() and int(tech.get("min_age", 0)) > int(age_check.call()):
-		return {"ok": false, "reason": "Your settlement has not reached the age for this technology."}
+		return {"ok": false, "reason": Tx.t("Your settlement has not reached the age for this technology.")}
 	if center_check.is_valid() and not bool(center_check.call()):
-		return {"ok": false, "reason": "Build a Technology Center to research."}
+		return {"ok": false, "reason": Tx.t("Build a Technology Center to research.")}
 	if current_id != "":
-		return {"ok": false, "reason": "Another technology is being researched."}
+		return {"ok": false, "reason": Tx.t("Another technology is being researched.")}
 	if not is_unlocked(id):
-		return {"ok": false, "reason": "Research its prerequisite first."}
+		return {"ok": false, "reason": Tx.t("Research its prerequisite first.")}
 	if not resource_manager.can_afford(tech.get("cost", {})):
 		return {"ok": false, "reason": resource_manager.shortfall_text(tech.get("cost", {}))}
 	return {"ok": true, "reason": ""}
@@ -89,7 +89,7 @@ func start(id: String) -> Dictionary:
 	for resource_id: Variant in cost.keys():
 		transaction.add_debit(String(resource_id), int(cost[resource_id]))
 	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
-		return {"ok": false, "reason": "Not enough resources."}
+		return {"ok": false, "reason": Tx.t("Not enough resources.")}
 	current_id = id
 	days_done = 0
 	return {"ok": true, "reason": ""}
