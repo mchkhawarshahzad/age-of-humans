@@ -3142,11 +3142,14 @@ func _sync_enemies(delta: float) -> void:
 			var fighter: String = "raider"
 			if raider.kind == "raider_archer" or raider.kind == "wall_archer":
 				fighter = "archer"
-			elif raider.kind == "defender":
+			elif raider.kind == "defender" or ["shield", "heavy", "spearman"].has(raider.role):
 				fighter = "soldier"
 			rig = Models3D.build_person("builder" if raider.kind == "peasant" else ("merchant" if raider.kind == "caravan" else fighter), int(id))
 			if raider.kind != "peasant" and raider.kind != "caravan":
-				Models3D.tint_team(rig["root"] as Node3D, Color(1.0, 0.62, 0.55))
+				var role_look: Dictionary = UnitRoles.stats(raider.role) if raider.role != "" else {}
+				# The role shows in size and colour: big steel-grey heavies, golden riders, pale shield men.
+				Models3D.tint_team(rig["root"] as Node3D, role_look.get("tint", Color(1.0, 0.62, 0.55)) as Color)
+				(rig["root"] as Node3D).scale *= float(role_look.get("scale", 1.0))
 			rig["profession"] = fighter
 			rig["phase"] = 0.0
 			rig["yaw"] = 0.0

@@ -75,7 +75,7 @@ func choose_sectors(map: DefenceMap, origin: Vector2, count: int, rng: RandomNum
 	var scores: Array[float] = []
 	var spread: float = maxf(1.0, map.total() / float(DefenceMap.SECTORS))
 	for sector: int in range(DefenceMap.SECTORS):
-		var seen: float = map.defence[sector] * (1.0 + heat[sector])
+		var seen: float = map.defence[sector] + heat[sector] * (spread + 2.0) * 1.5
 		seen += rng.randf_range(-1.0, 1.0) * spread * (1.0 - recon) * 2.0
 		# A road that is a bit shorter is a bit better; opportunists also like soft economic targets.
 		var angle_to_origin: float = absf(angle_difference(DefenceMap.angle_of(sector), (origin - map.keep).angle()))

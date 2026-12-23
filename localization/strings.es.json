@@ -104,7 +104,7 @@
     "menu.resume": "Volver al juego",
     "menu.quit": "Salir",
     "menu.skirmish": "Escaramuza",
-    "menu.difficulty": "Dificultad de incursiones",
+    "menu.difficulty": "Habilidad del enemigo",
     "menu.difficulty.0": "Fácil",
     "menu.difficulty.1": "Normal",
     "menu.difficulty.2": "Difícil",
@@ -927,6 +927,23 @@
     "hud.areas.assign_tip": "Enviar a los aldeanos seleccionados a trabajar aquí",
     "hud.areas.assigned": "{n} aldeanos enviados al área",
     "hud.areas.free": "Liberar",
-    "hud.areas.free_tip": "Devolver a los trabajadores de esta área a la hoguera"
+    "hud.areas.free_tip": "Devolver a los trabajadores de esta área a la hoguera",
+    "menu.level.0": "Muy fácil",
+    "menu.level.1": "Fácil",
+    "menu.level.2": "Normal",
+    "menu.level.3": "Difícil",
+    "menu.level.4": "Experto",
+    "menu.level.5": "Pesadilla",
+    "menu.level.tip": "Los niveles altos exploran, contrarrestan tu ejército, flanquean, se retiran y se reagrupan; no solo golpean más fuerte.",
+    "menu.personality": "Personalidad del rival",
+    "menu.personality.random": "Aleatoria (según la semilla)",
+    "personality.aggressive": "Agresivo",
+    "personality.defensive": "Defensivo",
+    "personality.economic": "Económico",
+    "personality.balanced": "Equilibrado",
+    "personality.expansionist": "Expansionista",
+    "personality.tactical": "Táctico",
+    "personality.opportunist": "Oportunista",
+    "personality.siege_master": "Maestro de asedio"
   }
 }

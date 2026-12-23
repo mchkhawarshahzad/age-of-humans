@@ -268,6 +268,7 @@ func _regroup_attack(group: Dictionary, day: int) -> void:
 		group["sector"] = sectors[0]
 	group["start"] = alive.size()
 	group["stage"] = _passable_near(map.keep + Vector2.from_angle(DefenceMap.angle_of(int(group["sector"]))) * AttackPlanner.STAGE_RADIUS, group["origin"] as Vector2)
+	group["state"] = "stage"
 	group["release"] = military.clock + 6.0
 	group["recorded"] = false
 	_send_to_stage(group)

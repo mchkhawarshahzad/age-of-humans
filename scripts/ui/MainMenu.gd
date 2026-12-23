@@ -26,6 +26,7 @@ var _seed_edit: LineEdit = null
 var _opponent: OptionButton = null
 var _lords: OptionButton = null
 var _map_type: OptionButton = null
+var _personality: OptionButton = null
 var _resources: OptionButton = null
 
 
@@ -303,16 +304,30 @@ func _build_skirmish() -> void:
 	_header(_t("menu.skirmish", "Skirmish"))
 	var row := HBoxContainer.new()
 	var label := Label.new()
-	label.text = _t("menu.difficulty", "Raid difficulty")
+	label.text = _t("menu.difficulty", "Enemy skill")
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	_difficulty = OptionButton.new()
 	_difficulty.theme = _theme
-	for i: int in range(RaidSystem.DIFFICULTY_NAMES.size()):
-		_difficulty.add_item(_t("menu.difficulty." + str(i), RaidSystem.DIFFICULTY_NAMES[i]))
-	_difficulty.select(1)
+	for i: int in range(AiProfile.level_count()):
+		_difficulty.add_item(_t("menu.level." + str(i), AiProfile.level_name(i)))
+	_difficulty.select(2)
+	_difficulty.tooltip_text = _t("menu.level.tip", "Higher levels scout, counter your army, flank, retreat and regroup; they do not just hit harder.")
 	row.add_child(_difficulty)
 	_column.add_child(row)
+	var personality_row := HBoxContainer.new()
+	var personality_label := Label.new()
+	personality_label.text = _t("menu.personality", "Rival personality")
+	personality_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	personality_row.add_child(personality_label)
+	_personality = OptionButton.new()
+	_personality.theme = _theme
+	_personality.add_item(_t("menu.personality.random", "Random (by map seed)"))
+	for entry: Dictionary in AiProfile.PERSONALITIES:
+		_personality.add_item(_t("personality." + String(entry["id"]), String(entry["label"])))
+	_personality.select(0)
+	personality_row.add_child(_personality)
+	_column.add_child(personality_row)
 	var colour_row := HBoxContainer.new()
 	var colour_label := Label.new()
 	colour_label.text = _t("menu.clothing", "Clothing colour")
@@ -511,7 +526,11 @@ func _start_skirmish_now() -> void:
 	var typed: String = _seed_edit.text.strip_edges() if _seed_edit != null else ""
 	if typed.is_valid_int():
 		seed_value = absi(int(typed))
-	var level: int = _difficulty.selected if _difficulty != null else 1
+	var skill: int = _difficulty.selected if _difficulty != null else 2
+	var level: int = AiProfile.legacy_for_level(skill)
+	var personality: String = ""
+	if _personality != null and _personality.selected > 0:
+		personality = String(AiProfile.PERSONALITIES[_personality.selected - 1]["id"])
 	_was_paused = false
 	if session != null and _clothing != null:
 		session.player_color = _clothing.selected
@@ -527,7 +546,7 @@ func _start_skirmish_now() -> void:
 			_was_paused = true
 		return
 	if versus_ai:
-		if session.start_rival_game(seed_value, level, (_lords.selected + 1) if _lords != null else 1):
+		if session.start_rival_game(seed_value, level, (_lords.selected + 1) if _lords != null else 1, skill, personality):
 			session.apply_start_resources(wealth)
 			close()
 		else:
@@ -535,6 +554,7 @@ func _start_skirmish_now() -> void:
 		return
 	if GameManager.start_new_game(seed_value):
 		session.raid_system.set_difficulty(level)
+		session.raid_system.set_ai_level(skill)
 		session.apply_start_resources(wealth)
 		if session.has_method("_offer_granary"):
 			session._offer_granary()

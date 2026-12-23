@@ -104,7 +104,7 @@
     "menu.resume": "Back to Game",
     "menu.quit": "Quit",
     "menu.skirmish": "Skirmish",
-    "menu.difficulty": "Raid difficulty",
+    "menu.difficulty": "Enemy skill",
     "menu.difficulty.0": "Easy",
     "menu.difficulty.1": "Normal",
     "menu.difficulty.2": "Hard",
@@ -927,6 +927,23 @@
     "hud.areas.assign_tip": "Send the selected villagers to work here",
     "hud.areas.assigned": "{n} villagers sent to the area",
     "hud.areas.free": "Free",
-    "hud.areas.free_tip": "Send this area's workers back to the fire"
+    "hud.areas.free_tip": "Send this area's workers back to the fire",
+    "menu.level.0": "Very Easy",
+    "menu.level.1": "Easy",
+    "menu.level.2": "Normal",
+    "menu.level.3": "Hard",
+    "menu.level.4": "Expert",
+    "menu.level.5": "Nightmare",
+    "menu.level.tip": "Higher levels scout, counter your army, flank, retreat and regroup; they do not just hit harder.",
+    "menu.personality": "Rival personality",
+    "menu.personality.random": "Random (by map seed)",
+    "personality.aggressive": "Aggressive",
+    "personality.defensive": "Defensive",
+    "personality.economic": "Economic",
+    "personality.balanced": "Balanced",
+    "personality.expansionist": "Expansionist",
+    "personality.tactical": "Tactical",
+    "personality.opportunist": "Opportunist",
+    "personality.siege_master": "Siege Master"
   }
 }
