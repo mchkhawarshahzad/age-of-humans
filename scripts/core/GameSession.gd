@@ -83,6 +83,7 @@ var post_system: PostSystem = null
 var family_system: FamilySystem = null
 var ship_system: ShipSystem = null
 var mode_system := ModeSystem.new()
+var diplomacy := DiplomacySystem.new()
 var _demolish_refund: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 ## When on, the game pauses the moment villagers spot enemies (toggle: Y).
@@ -664,6 +665,7 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(raid_system.on_day_passed)
 	EventBus.day_passed.connect(ending_system.on_day_passed)
 	EventBus.day_passed.connect(mode_system.on_day_passed)
+	EventBus.day_passed.connect(diplomacy.on_day_passed)
 	EventBus.day_passed.connect(research_system.on_day_passed)
 	EventBus.command_research.connect(_on_research_command)
 	EventBus.command_advance_age.connect(_on_advance_age_command)
@@ -689,6 +691,8 @@ func _connect_signals() -> void:
 	ship_system.military = military_system
 	ship_system.population_manager = population_manager
 	ship_system.rival_probe = func() -> int: return rival_council.active_count() if rival_council != null else 0
+	diplomacy.setup(rival_council, military_system, resource_manager, ship_system)
+	rival_council.diplomacy = diplomacy
 	mode_system.setup(raid_system, ending_system, military_system, population_manager, resource_manager, building_manager, ship_system)
 	population_manager.ferry_hook = Callable(ship_system, "try_ferry")
 	ship_system.projectiles = projectile_system
@@ -822,6 +826,7 @@ func start_new_game(seed_value: int) -> bool:
 	peaceful = false
 	raid_system.enabled = config.get_bool("raids.enabled", true)
 	rival_council.reset()
+	diplomacy.reset()
 	training_queue.reset()
 	campaign.active = -1
 	research_system.reset()
@@ -1090,6 +1095,7 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 		sites.append(corners[i])
 	if not rival_council.start(sites, level, skill_level, personality, seed_value):
 		return false
+	diplomacy.begin()
 	raid_system.enabled = false
 	if sites.size() == 1:
 		EventBus.notify(_loc("msg.rival_start", "A rival lord has built a stronghold to the {direction}. Destroy it to win, and hold off his armies.", {"direction": _compass_name(sites[0] - keep)}), GameEnums.NotificationKind.WARNING)
@@ -1319,6 +1325,7 @@ func assault_rival() -> int:
 	if soldiers.is_empty():
 		EventBus.notify("Train soldiers first: you have none to send.", GameEnums.NotificationKind.WARNING)
 		return 0
+	diplomacy.on_player_aggression(target.index)
 	var ordered: int = military_system.order_attack(soldiers, target.fort_id)
 	if target.lone:
 		EventBus.notify("%d soldiers march on the rival fortress!" % ordered, GameEnums.NotificationKind.SUCCESS)

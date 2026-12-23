@@ -36,6 +36,10 @@ var next_attack_day: int = 0
 ## Naval war: set by the council; called with (lord index, skill level, personality, points) and
 ## returns the points spent (0 when no fleet could sail).
 var naval_launch: Callable = Callable()
+## Set by the council: returns true while a treaty forbids this lord to attack you.
+var peace_probe: Callable = Callable()
+## Called with (lord index, weariness) when an army of this lord was beaten.
+var loss_callback: Callable = Callable()
 var shipyard: bool = false
 var fleet_next_day: int = 0
 var fleets_sent: int = 0
@@ -103,6 +107,9 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	commander.on_home = Callable(self, "_unit_home")
 	commander.group_retreated.connect(func(_sector: int, sent: int, left: int) -> void:
 		EventBus.notify("%s's battered army falls back (%d of %d left)!" % [("The rival" if lone else lord_name()), left, sent], GameEnums.NotificationKind.SUCCESS))
+	commander.group_ended.connect(func(_sector: int, sent: int, left: int) -> void:
+		if sent >= 3 and loss_callback.is_valid():
+			loss_callback.call(index, clampf(1.0 - float(left) / float(sent), 0.0, 1.0) * 1.6))
 	base.sally_started.connect(func() -> void:
 		EventBus.notify(("Rival defenders sally out of the gate!" if lone else lord_name() + "'s defenders sally out of the gate!"), GameEnums.NotificationKind.ERROR))
 	base.expanded.connect(func(_level: int) -> void:
@@ -363,7 +370,7 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 
 ## Builds a shipyard (from its own stock) and sends a fleet against your harbour now and then.
 func _maybe_send_fleet() -> void:
-	if not naval_launch.is_valid() or days < FLEET_FIRST_DAY or days < fleet_next_day:
+	if not naval_launch.is_valid() or days < FLEET_FIRST_DAY or days < fleet_next_day or at_peace():
 		return
 	var navy: float = float(profile().get("navy", 1.0))
 	if not shipyard:
@@ -388,7 +395,19 @@ func attack_points() -> float:
 
 ## The decision to march: enough force for what it has learned of your defences (or it has waited long
 ## enough), and not while another army of its own is still out (except at Expert and above).
+func at_peace() -> bool:
+	return peace_probe.is_valid() and bool(peace_probe.call(index))
+
+
+## A treaty: armies and ships in the field turn for home.
+func recall_forces() -> void:
+	commander.recall_all()
+	next_attack_day = maxi(next_attack_day, days + 3)
+
+
 func _worth_attacking() -> bool:
+	if at_peace():
+		return false
 	if commander.is_active() and ai_level < 4:
 		return false
 	var waited: int = days - next_attack_day

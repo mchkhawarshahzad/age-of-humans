@@ -12,6 +12,7 @@ const BORDER_RAID_EVERY_DAYS: int = 14
 const BORDER_RAID_FROM_DAY: int = 20
 
 var lords: Array[RivalLord] = []
+var diplomacy: DiplomacySystem = null
 var military_system: MilitarySystem = null
 var ending_system: EndingSystem = null
 var days: int = 0
@@ -40,6 +41,10 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 		lord.setup(military, ending)
 		lord.index = i
 		lord.fallen_callback = _on_lord_fallen
+		lord.peace_probe = func(lord_index: int) -> bool: return diplomacy != null and diplomacy.blocks_attacks(lord_index)
+		lord.loss_callback = func(lord_index: int, amount: float) -> void:
+			if diplomacy != null:
+				diplomacy.note_losses(lord_index, amount)
 		lords.append(lord)
 
 
@@ -142,12 +147,18 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	days += 1
 	if days % JOINT_EVERY_DAYS == 0:
 		joint_offensive()
-	if days >= BORDER_RAID_FROM_DAY and days % BORDER_RAID_EVERY_DAYS == 0:
+	var every: int = BORDER_RAID_EVERY_DAYS if (diplomacy == null or diplomacy.lord_wars.is_empty()) else BORDER_RAID_EVERY_DAYS / 2
+	if days >= BORDER_RAID_FROM_DAY and days % every == 0:
 		border_raid()
 
 
 ## Allied lords pool what they have explored: every living lord's map gains the others'.
 ## Returns how many cells were newly learned in total.
+## Two lords that you set against each other neither trade nor share maps nor join attacks.
+func _feud(a: int, b: int) -> bool:
+	return diplomacy != null and diplomacy.lords_at_war(a, b)
+
+
 func share_maps() -> int:
 	var living: Array[RivalLord] = []
 	for lord: RivalLord in lords:
@@ -159,7 +170,7 @@ func share_maps() -> int:
 	for receiver: RivalLord in living:
 		var before_known: bool = receiver.knows_keep
 		for giver: RivalLord in living:
-			if giver != receiver:
+			if giver != receiver and not _feud(giver.index, receiver.index):
 				learned += receiver.intel.merge_explored(giver.intel)
 		receiver.check_keep_known()
 		if receiver.knows_keep and not before_known:
@@ -186,7 +197,7 @@ func trade_resources() -> int:
 				continue
 			var best: RivalLord = null
 			for giver: RivalLord in living:
-				if giver == needy:
+				if giver == needy or _feud(giver.index, needy.index):
 					continue
 				if float(giver.base.stock[resource]) > TRADE_SURPLUS_ABOVE and (best == null or float(giver.base.stock[resource]) > float(best.base.stock[resource])):
 					best = giver
@@ -255,8 +266,11 @@ func border_raid() -> bool:
 			raider_lord = lord
 	if raider_lord == null:
 		return false
+	var feuding: bool = diplomacy != null and not diplomacy.lord_wars.is_empty()
 	for lord: RivalLord in lords:
 		if lord == raider_lord or not lord.fort_alive():
+			continue
+		if feuding and not _feud(raider_lord.index, lord.index):
 			continue
 		var targets: Array[int] = lord.outlying_ids()
 		if targets.is_empty():
@@ -270,7 +284,7 @@ func border_raid() -> bool:
 func joint_offensive() -> int:
 	var launched: int = 0
 	for lord: RivalLord in lords:
-		if lord.fort_alive() and lord.strength >= 3.0:
+		if lord.fort_alive() and lord.strength >= 3.0 and not lord.at_peace():
 			lord.launch_attack()
 			launched += 1
 	if launched >= 2:
@@ -292,7 +306,7 @@ func serialize() -> Dictionary:
 	var list: Array = []
 	for lord: RivalLord in lords:
 		list.append(lord.serialize())
-	return {"lords": list, "days": days, "joint": joint_offensives, "caravans": caravans.duplicate(true)}
+	return {"lords": list, "days": days, "joint": joint_offensives, "caravans": caravans.duplicate(true), "diplomacy": diplomacy.serialize() if diplomacy != null else {}}
 
 
 func restore(state: Dictionary) -> void:
@@ -302,6 +316,11 @@ func restore(state: Dictionary) -> void:
 		for i: int in range(mini((list as Array).size(), lords.size())):
 			if typeof((list as Array)[i]) == TYPE_DICTIONARY:
 				lords[i].restore((list as Array)[i])
+	if diplomacy != null:
+		if typeof(state.get("diplomacy", null)) == TYPE_DICTIONARY and not (state["diplomacy"] as Dictionary).is_empty():
+			diplomacy.restore(state["diplomacy"] as Dictionary)
+		else:
+			diplomacy.begin()
 	days = int(state.get("days", 0))
 	joint_offensives = int(state.get("joint", 0))
 	var saved_caravans: Variant = state.get("caravans", [])

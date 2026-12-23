@@ -220,6 +220,24 @@ func _maybe_retreat(group: Dictionary, day: int) -> void:
 		group["recorded"] = true
 
 
+## A treaty was signed: every group turns for home and is dismissed there, never regrouping.
+func recall_all() -> int:
+	var recalled: int = 0
+	for group: Dictionary in groups:
+		if String(group["state"]) == "done":
+			continue
+		group["state"] = "retreat"
+		group["recall"] = true
+		group["recorded"] = true
+		for id: int in group["ids"]:
+			var unit: Raider = military.get_enemy(id)
+			if unit != null:
+				unit.approach = Vector2(INF, INF)
+				unit.scout_goal = group["origin"] as Vector2
+				recalled += 1
+	return recalled
+
+
 func _walk_home(group: Dictionary, day: int) -> void:
 	var origin: Vector2 = group["origin"] as Vector2
 	var home: Array[int] = []
@@ -229,7 +247,7 @@ func _walk_home(group: Dictionary, day: int) -> void:
 			home.append(id)
 	if home.is_empty():
 		return
-	if keep_survivors and planner != null and bool(planner.skill()["regroup"]) and int(group["tries"]) < MAX_TRIES:
+	if keep_survivors and not bool(group.get("recall", false)) and planner != null and bool(planner.skill()["regroup"]) and int(group["tries"]) < MAX_TRIES:
 		if (group["ids"] as Array[int]).size() == home.size() or home.size() >= 2:
 			# Wait together at the edge of the map, then try again from another side.
 			group["state"] = "regroup"
@@ -290,7 +308,7 @@ func serialize() -> Dictionary:
 		saved.append({
 			"ids": (group["ids"] as Array[int]).duplicate(), "start": int(group["start"]), "sector": int(group["sector"]),
 			"sx": stage.x, "sy": stage.y, "ox": origin.x, "oy": origin.y, "state": String(group["state"]), "focus": String(group["focus"]),
-			"release": maxf(0.0, float(group["release"]) - military.clock), "until": maxf(0.0, float(group["until"]) - military.clock), "tries": int(group["tries"]),
+			"release": maxf(0.0, float(group["release"]) - military.clock), "until": maxf(0.0, float(group["until"]) - military.clock), "tries": int(group["tries"]), "recall": bool(group.get("recall", false)),
 		})
 	return {"groups": saved}
 
@@ -314,5 +332,5 @@ func restore(state: Dictionary) -> void:
 			"ids": ids, "start": maxi(ids.size(), int(entry.get("start", ids.size()))), "sector": int(entry.get("sector", 0)),
 			"stage": Vector2(float(entry.get("sx", 0.0)), float(entry.get("sy", 0.0))), "origin": Vector2(float(entry.get("ox", 0.0)), float(entry.get("oy", 0.0))),
 			"state": String(entry.get("state", "assault")), "focus": String(entry.get("focus", "keep")),
-			"release": military.clock + float(entry.get("release", 0.0)), "until": military.clock + float(entry.get("until", 0.0)), "tries": int(entry.get("tries", 0)),
+			"release": military.clock + float(entry.get("release", 0.0)), "until": military.clock + float(entry.get("until", 0.0)), "tries": int(entry.get("tries", 0)), "recall": bool(entry.get("recall", false)),
 		})

@@ -159,6 +159,13 @@ func launch(lord: int, level: int, personality: Dictionary, points: float) -> fl
 	return spent
 
 
+## A treaty: this lord's fleets sail home.
+func recall_lord(lord: int) -> void:
+	for fleet: Dictionary in fleets:
+		if int(fleet["lord"]) == lord:
+			fleet["state"] = "retreat"
+
+
 func on_day() -> void:
 	for key: Variant in heat.keys():
 		heat[key] = float(heat[key]) * 0.93
