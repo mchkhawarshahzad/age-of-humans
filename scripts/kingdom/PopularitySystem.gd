@@ -192,14 +192,14 @@ func dues_gold_per_day() -> float:
 
 func get_mood_text() -> String:
 	if popularity >= 75.0:
-		return "Cheerful"
+		return Tx.t("Cheerful")
 	if popularity >= WELCOME_ABOVE:
-		return "Content"
+		return Tx.t("Content")
 	if popularity >= 40.0:
-		return "Uneasy"
+		return Tx.t("Uneasy")
 	if popularity >= LEAVE_BELOW:
-		return "Unhappy"
-	return "Furious"
+		return Tx.t("Unhappy")
+	return Tx.t("Furious")
 
 
 func on_day_passed(day: int, season_id: String, _year: int) -> void:

@@ -79,6 +79,9 @@ class CatalogTests(unittest.TestCase):
                 used.add(match.group(1).replace('\\"', '"').replace("\\n", "\n"))
         for match in re.finditer(r'"text": "(Milestone[^"]+)"', (scripts / "kingdom/AchievementSystem.gd").read_text(encoding="utf-8")):
             used.add(match.group(1))
+        for match in re.finditer(r'"label": "([^"]+)"', (scripts / "input/KeyBindings.gd").read_text(encoding="utf-8")):
+            used.add(match.group(1))
+        used |= {"None", "Half", "Normal", "Double", "Low", "High", "Extreme"}
         used |= {"war", "ceasefire", "peace", "alliance", "eager", "open", "reluctant"}
         for locale in ("en", "es"):
             entries = json.loads((ROOT / f"strings.{locale}.json").read_text(encoding="utf-8"))["strings"]

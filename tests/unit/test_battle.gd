@@ -387,6 +387,9 @@ func _test_spanish(a: TestAssertions, session: GameSession) -> void:
 	a.equal(Tx.compass("south-east"), "sureste", "compass words")
 	a.equal(Tx.building("barracks", "Barracks"), String(repo.translate("building.barracks", "Barracks")), "building names come from the catalog")
 	a.equal(Tx.t("Formation: %s.") % Tx.t("Wedge"), "Formación: Cuña.", "names inside messages")
+	a.equal(Tx.t("Save"), "Guardar", "dialog buttons")
+	a.equal(Tx.t(KeyBindings.label_of("pause")), "Pausa", "key binding names")
+	a.equal(Tx.t("Cheerful"), "Alegres", "mood words")
 	var goals: Array[Dictionary] = session.mode_system.goal_lines() if session.mode_system != null else []
 	session.start_mode("economic", 31, 1, 1, 2, "", 1)
 	goals = session.mode_system.goal_lines()

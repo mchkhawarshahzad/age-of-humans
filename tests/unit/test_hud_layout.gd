@@ -155,6 +155,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"granary", granary_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
 		)
 		test_buildings.append(granary.id)
+		hud.localization.set_locale("en")
 		hud._on_selection_changed([], granary.id)
 		await session.get_tree().process_frame
 		a.check(hud.granary_stock_label.visible and hud.info_panel.is_ancestor_of(hud.granary_stock_label), "granary stock shows in the info pane")

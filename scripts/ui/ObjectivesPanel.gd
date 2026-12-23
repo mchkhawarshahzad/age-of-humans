@@ -50,7 +50,7 @@ func _init() -> void:
 	column.add_child(header)
 	title_label = Label.new()
 	title_label.name = "ObjectivesTitle"
-	title_label.text = "Objectives"
+	title_label.text = Tx.t("Objectives")
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.add_theme_font_size_override("font_size", 17)
 	title_label.add_theme_font_override("font", ThemeFactory.serif_font())

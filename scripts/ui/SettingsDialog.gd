@@ -47,7 +47,7 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 		graphics_selector.add_item(label)
 	graphics_selector.select(GraphicsQuality.saved_level())
 	graphics_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_graphics.emit(index))
-	_row(body, "Quality", graphics_selector)
+	_row(body, Tx.t("Quality"), graphics_selector)
 	_heading(body, "Game")
 	speed_selector = OptionButton.new()
 	speed_selector.name = "SpeedSelector"
@@ -55,11 +55,11 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	for label: String in SPEED_NAMES:
 		speed_selector.add_item(label)
 	speed_selector.item_selected.connect(func(index: int) -> void: EventBus.command_speed_selected.emit(SPEEDS[index]))
-	_row(body, "Game speed", speed_selector)
+	_row(body, Tx.t("Game speed"), speed_selector)
 	wall_toggle = CheckButton.new()
 	wall_toggle.name = "WallRepeatToggle"
 	wall_toggle.theme = theme
-	wall_toggle.text = "Keep placing wall segments"
+	wall_toggle.text = Tx.t("Keep placing wall segments")
 	wall_toggle.focus_mode = Control.FOCUS_NONE
 	wall_toggle.toggled.connect(func(on: bool) -> void: hud.call("_on_wall_toggled", on))
 	body.add_child(wall_toggle)
@@ -69,14 +69,14 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	name_edit.max_length = 24
 	name_edit.text = String(GameSettings.preferences.get_value("player_name", "Lord"))
 	name_edit.text_changed.connect(func(text: String) -> void: GameSettings.preferences.set_value("player_name", text.strip_edges()))
-	_row(body, "Player name", name_edit)
+	_row(body, Tx.t("Player name"), name_edit)
 	color_selector = OptionButton.new()
 	color_selector.name = "PlayerColorSelector"
 	color_selector.theme = theme
 	for entry: Dictionary in Models3D.PLAYER_COLORS:
 		color_selector.add_item(String(entry["name"]))
 	color_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_player_color.emit(index))
-	_row(body, "Player colour", color_selector)
+	_row(body, Tx.t("Player colour"), color_selector)
 	cursor_selector = OptionButton.new()
 	cursor_selector.name = "CursorSelector"
 	cursor_selector.theme = theme
@@ -85,7 +85,7 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	cursor_selector.item_selected.connect(func(index: int) -> void:
 		GameSettings.preferences.set_value(CursorStyles.PREFERENCE, CursorStyles.STYLES[index])
 		CursorStyles.apply(CursorStyles.STYLES[index]))
-	_row(body, "Mouse cursor", cursor_selector)
+	_row(body, Tx.t("Mouse cursor"), cursor_selector)
 	_heading(body, "Game controls (click a key, then press the new one)")
 	_key_message = Label.new()
 	_key_message.add_theme_font_size_override("font_size", 12)
@@ -103,14 +103,14 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 		button.pressed.connect(_on_key_button.bind(id))
 		key_buttons[id] = button
 		_row(keys_box, Tx.t(String(action["label"])), button)
-	var reset := make_button("Reset keys to default")
+	var reset := make_button(Tx.t("Reset keys to default"))
 	reset.name = "ResetKeys"
 	reset.pressed.connect(func() -> void:
 		KeyBindings.reset_all()
 		_waiting_for = ""
 		refresh())
 	body.add_child(reset)
-	var close := make_button("Close")
+	var close := make_button(Tx.t("Close"))
 	close.name = "SettingsClose"
 	close.pressed.connect(close_modal)
 	content.add_child(close)
@@ -156,12 +156,12 @@ func refresh() -> void:
 	color_selector.select(int(hud.get("player_color_index")))
 	for id: String in key_buttons.keys():
 		var button: Button = key_buttons[id] as Button
-		button.text = "Press a key…" if _waiting_for == id else OS.get_keycode_string(KeyBindings.key_of(id))
+		button.text = Tx.t("Press a key…") if _waiting_for == id else OS.get_keycode_string(KeyBindings.key_of(id))
 
 
 func _on_key_button(id: String) -> void:
 	_waiting_for = id
-	_key_message.text = "Press the new key for “%s” (Escape cancels)." % KeyBindings.label_of(id)
+	_key_message.text = Tx.t("Press the new key for “%s” (Escape cancels).") % Tx.t(KeyBindings.label_of(id))
 	refresh()
 
 

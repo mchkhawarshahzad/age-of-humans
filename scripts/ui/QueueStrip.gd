@@ -147,7 +147,7 @@ func refresh() -> void:
 		seconds.text = "%ds" % int(ceil(left)) if active else ""
 		bar.visible = true
 		bar.value = 1.0 - left / total if active else 0.0
-		slot.tooltip_text = "%s: %s\\nClick to cancel." % [
+		slot.tooltip_text = Tx.t("%s: %s\nClick to cancel.") % [
 			label_for(kind),
 			("%d s left" % int(ceil(left))) if active else ("waiting, %d s to train" % int(ceil(total)))
 		]

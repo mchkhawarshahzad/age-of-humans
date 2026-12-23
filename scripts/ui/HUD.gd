@@ -604,7 +604,7 @@ func _build_ui() -> void:
 	demolish_button.custom_minimum_size = Vector2(36, 36)
 	demolish_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	demolish_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	demolish_button.tooltip_text = "Demolish tool: click buildings (or drag over several) to tear them down.\nRight-click to put the tool away."
+	demolish_button.tooltip_text = Tx.t("Demolish tool: click buildings (or drag over several) to tear them down.\nRight-click to put the tool away.")
 	demolish_button.toggled.connect(func(on: bool) -> void:
 		EventBus.command_tool_selected.emit(GameEnums.Tool.DEMOLISH if on else GameEnums.Tool.SELECT))
 	info_panel.add_child(demolish_button)
@@ -726,8 +726,8 @@ func _build_ui() -> void:
 	# Idle villagers (top corner) and popularity (bottom corner) sit on the minimap.
 	idle_button = _make_button("", theme, false)
 	idle_button.name = "IdleButton"
-	idle_button.text = "Idle: 0"
-	idle_button.tooltip_text = "Select the next idle villager"
+	idle_button.text = Tx.t("Idle: 0")
+	idle_button.tooltip_text = Tx.t("Select the next idle villager")
 	idle_button.add_theme_font_size_override("font_size", 12)
 	idle_button.custom_minimum_size = Vector2(0, 24)
 	idle_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -741,8 +741,8 @@ func _build_ui() -> void:
 	minimap_buttons.add_child(idle_button)
 	popularity_button = _make_button("", theme, true)
 	popularity_button.name = "PopularityButton"
-	popularity_button.text = "Popularity: 50"
-	popularity_button.tooltip_text = "Mood of your people"
+	popularity_button.text = Tx.t("Popularity: 50")
+	popularity_button.tooltip_text = Tx.t("Mood of your people")
 	popularity_button.add_theme_font_size_override("font_size", 12)
 	popularity_button.custom_minimum_size = Vector2(0, 24)
 	popularity_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -941,7 +941,7 @@ func _build_ui() -> void:
 	card_header.add_theme_constant_override("separation", 6)
 	card_column.add_child(card_header)
 	var commands_title := Label.new()
-	commands_title.text = "COMMANDS"
+	commands_title.text = Tx.t("COMMANDS")
 	commands_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	commands_title.add_theme_font_size_override("font_size", 12)
 	commands_title.add_theme_color_override("font_color", ThemeFactory.GOLD)
@@ -1078,7 +1078,7 @@ func _build_ui() -> void:
 	rally_clear_button.name = "RallyClearButton"
 	rally_clear_button.theme = theme
 	rally_clear_button.visible = false
-	rally_clear_button.text = "Remove rally"
+	rally_clear_button.text = Tx.t("Remove rally")
 	rally_clear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rally_clear_button.pressed.connect(func() -> void: EventBus.command_rally_set.emit(_selected_building_id, Vector2(-1, -1)))
 	card_buttons.add_child(rally_clear_button)
@@ -1133,8 +1133,8 @@ func _build_ui() -> void:
 	ship_recall_button = Button.new()
 	ship_recall_button.name = "ShipRecall"
 	ship_recall_button.theme = theme
-	ship_recall_button.text = "Recall ship"
-	ship_recall_button.tooltip_text = "Send the selected ship back to its berth."
+	ship_recall_button.text = Tx.t("Recall ship")
+	ship_recall_button.tooltip_text = Tx.t("Send the selected ship back to its berth.")
 	ship_recall_button.pressed.connect(func() -> void: EventBus.command_ship_recall.emit())
 	card_column.add_child(ship_recall_button)
 	post_box = HBoxContainer.new()
@@ -1255,7 +1255,7 @@ func _build_ui() -> void:
 	placement_row.add_child(placement_status_label)
 	var rotate_button := Button.new()
 	rotate_button.focus_mode = Control.FOCUS_NONE
-	rotate_button.tooltip_text = "Turn the building a quarter turn (R)"
+	rotate_button.tooltip_text = Tx.t("Turn the building a quarter turn (R)")
 	_bind_localized(rotate_button, "hud.placement.rotate", "Rotate [R]")
 	rotate_button.pressed.connect(func() -> void: EventBus.command_rotate_building.emit())
 	placement_row.add_child(rotate_button)
@@ -2318,7 +2318,7 @@ func _update_rates() -> void:
 	var idle_rate: Label = top_rates.get("population", null) as Label
 	if idle_rate != null and population_manager != null:
 		var idle: int = population_manager.get_idle_ids().size()
-		idle_rate.text = "%d idle" % idle if idle > 0 else "all working"
+		idle_rate.text = Tx.t("%d idle") % idle if idle > 0 else Tx.t("all working")
 		idle_rate.add_theme_color_override("font_color", Color("#e6b45c") if idle > 0 else Color("#9d927a"))
 
 
@@ -2637,7 +2637,7 @@ func _update_building_panel_content() -> void:
 	if int(info["state"]) == GameEnums.BuildingState.COMPLETE:
 		building_info_label.text = state_text
 	else:
-		building_info_label.text = "%s: %d%%\nBuilders: %d" % [
+		building_info_label.text = Tx.t("%s: %d%%\nBuilders: %d") % [
 			state_text, int(float(info["progress"]) * 100.0), (info["workers"] as Array).size()
 		]
 	building_info_label.text += _daily_life_building_text(shown_instance)
@@ -2771,9 +2771,9 @@ func _granary_stock_text(stored: int, capacity: int) -> String:
 		_food_history.pop_front()
 	var past: Dictionary = _food_history[0]
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("Food stored: %d / %d" % [stored, capacity] if capacity >= 0 else "Food stored: %d" % stored)
+	lines.append(Tx.t("Food stored: %d / %d") % [stored, capacity] if capacity >= 0 else Tx.t("Food stored: %d") % stored)
 	var change: int = stored - int(past["stored"])
-	lines.append("Recently: %s" % _trend_text(change))
+	lines.append(Tx.t("Recently: %s") % _trend_text(change))
 	for resource_id: String in ResourceManager.RATION_ORDER:
 		var quantity: int = int(totals[resource_id])
 		var before: int = int((past["totals"] as Dictionary).get(resource_id, quantity))
@@ -2787,7 +2787,7 @@ func _trend_text(change: int) -> String:
 		return "▲ +%d" % change
 	if change < 0:
 		return "▼ %d" % change
-	return "– steady"
+	return Tx.t("– steady")
 
 
 func _on_food_toggle(resource_id: String) -> void:
@@ -2803,27 +2803,27 @@ func _update_card_sections() -> void:
 		var capacity: int = resource_manager.get_group_capacity("food")
 		var stored: int = resource_manager.get_group_total("food")
 		granary_stock_label.text = _granary_stock_text(stored, capacity)
-		ration_label.text = "Rations: %s" % PopularitySystem.RATION_NAMES[popularity_system.ration_level]
+		ration_label.text = Tx.t("Rations: %s") % Tx.t(PopularitySystem.RATION_NAMES[popularity_system.ration_level])
 		for resource_id: String in food_rows.keys():
 			var entry: Dictionary = food_rows[resource_id]
 			var eating: bool = popularity_system.is_food_enabled(resource_id)
-			(entry["label"] as Label).text = "%s  x%d  (%d ration%s each)" % [
-				String(FOOD_NAMES.get(resource_id, resource_id.capitalize())),
+			var ration_value: int = int(ResourceManager.RATION_VALUES.get(resource_id, 1))
+			(entry["label"] as Label).text = (Tx.t("%s  x%d  (%d ration each)") if ration_value == 1 else Tx.t("%s  x%d  (%d rations each)")) % [
+				Tx.k("resource." + resource_id, String(FOOD_NAMES.get(resource_id, resource_id.capitalize()))),
 				resource_manager.get_quantity(resource_id),
-				int(ResourceManager.RATION_VALUES.get(resource_id, 1)),
-				"" if int(ResourceManager.RATION_VALUES.get(resource_id, 1)) == 1 else "s",
+				ration_value,
 			]
 			(entry["label"] as Label).add_theme_color_override(
 				"font_color", ThemeFactory.INK if eating else Color("#8a8070")
 			)
-			(entry["button"] as Button).text = "Eating" if eating else "Stopped"
+			(entry["button"] as Button).text = Tx.t("Eating") if eating else Tx.t("Stopped")
 	if keep_box.visible:
 		var lines: PackedStringArray = PackedStringArray()
-		lines.append("Population mood: %s (%d)" % [popularity_system.get_mood_text(), roundi(popularity_system.popularity)])
-		lines.append("Tax income: %.1f gold/day" % popularity_system.get_tax_gold_per_day())
-		lines.append("Taxes affect mood by %+d." % roundi(PopularitySystem.TAX_EFFECTS[popularity_system.tax_level]))
+		lines.append(Tx.t("Population mood: %s (%d)") % [popularity_system.get_mood_text(), roundi(popularity_system.popularity)])
+		lines.append(Tx.t("Tax income: %.1f gold/day") % popularity_system.get_tax_gold_per_day())
+		lines.append(Tx.t("Taxes affect mood by %+d.") % roundi(PopularitySystem.TAX_EFFECTS[popularity_system.tax_level]))
 		keep_info_label.text = "\n".join(lines)
-		tax_label.text = "Taxes: %s" % PopularitySystem.TAX_NAMES[popularity_system.tax_level]
+		tax_label.text = Tx.t("Taxes: %s") % Tx.t(PopularitySystem.TAX_NAMES[popularity_system.tax_level])
 
 
 func _on_popularity_toggled(open: bool) -> void:
@@ -2846,7 +2846,7 @@ func _update_kingdom_panel() -> void:
 		return
 	_update_card_sections()
 	var value: int = roundi(popularity_system.popularity)
-	popularity_button.text = "Popularity: %d" % value
+	popularity_button.text = Tx.t("Popularity: %d") % value
 	var tint: Color = Color("#e08a7a") if value < 30 else (Color("#e8d27a") if value < 60 else Color("#9ed07a"))
 	popularity_button.add_theme_color_override("font_color", tint)
 	if kingdom_panel == null or not kingdom_panel.visible:
@@ -2861,7 +2861,7 @@ func _update_kingdom_panel() -> void:
 		var amount: float = float(parts[key])
 		if not is_zero_approx(amount):
 			lines.append("%s %+d" % [String(key).capitalize(), roundi(amount)])
-	lines.append("Tax income: %.1f gold/day" % popularity_system.get_tax_gold_per_day())
+	lines.append(Tx.t("Tax income: %.1f gold/day") % popularity_system.get_tax_gold_per_day())
 	kingdom_label.text = "\n".join(lines)
 
 
@@ -3097,8 +3097,7 @@ func _update_building_card() -> void:
 	if gate_mode_box.visible:
 		for mode_index: int in range(gate_mode_buttons.size()):
 			gate_mode_buttons[mode_index].disabled = instance.gate_mode == mode_index
-		var state_text: String = "open" if instance.gate_open else "closed"
-		building_hint_label.text += "\nThe gate is %s." % state_text
+		building_hint_label.text += Tx.t("\nThe gate is open.") if instance.gate_open else Tx.t("\nThe gate is closed.")
 	if defense_system != null and instance.is_complete() and defense_system.levels.has(instance.definition_id):
 		var upgrade_cost: Dictionary = defense_system.upgrade_cost(instance.definition_id)
 		upgrade_button.visible = true
@@ -3122,8 +3121,8 @@ func _update_building_card() -> void:
 		_set_command_text(repair_button, "%d stone" % repair_stone, "Repair this building (%d stone)" % repair_stone)
 	granary_box.visible = instance.definition_id == "granary" and instance.is_complete()
 	keep_box.visible = instance.definition_id == "keep" and instance.is_complete()
-	gate_button.tooltip_text = "Turn this wall into a 4-tile gate"
-	gate_pair_button.tooltip_text = "Turn this wall and its neighbour into a 2-wide gate"
+	gate_button.tooltip_text = Tx.t("Turn this wall into a 4-tile gate")
+	gate_pair_button.tooltip_text = Tx.t("Turn this wall and its neighbour into a 2-wide gate")
 	_update_card_sections()
 	_update_workers_label(instance)
 	building_card.visible = true
@@ -3207,9 +3206,9 @@ func _update_workers_label(instance: BuildingInstance) -> void:
 		worker_ids = workplace_system.get_workplace_info(instance.id).get("workers", [])
 	if worker_ids.is_empty():
 		building_workers_label.visible = instance.state == GameEnums.BuildingState.UNDER_CONSTRUCTION or workplace_system != null and not workplace_system.get_workplace_info(instance.id).is_empty()
-		building_workers_label.text = "Nobody is working here." if building_workers_label.visible else ""
+		building_workers_label.text = Tx.t("Nobody is working here.") if building_workers_label.visible else ""
 		return
-	lines.append("Workers:")
+	lines.append(Tx.t("Workers:"))
 	for id: Variant in worker_ids:
 		var info: Dictionary = population_manager.get_villager_info(int(id))
 		if info.is_empty():
@@ -3432,7 +3431,7 @@ func _update_workplace_panel() -> void:
 	)
 	var environment: float = float(info.get("environment_rate", 1.0))
 	if absf(environment - 1.0) > 0.01:
-		workplace_info_label.text += "\nGround & weather: ×%.2f" % environment
+		workplace_info_label.text += Tx.t("\nGround & weather: ×%.2f") % environment
 
 
 func _format_hour(hour: float) -> String:
