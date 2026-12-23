@@ -178,20 +178,20 @@ func mood(index: int, kind: String) -> String:
 ## Why a proposal cannot even be made, or "".
 func blocker(index: int, kind: String) -> String:
 	if not is_lord_live(index):
-		return "Their stronghold has fallen."
+		return Tx.t("Their stronghold has fallen.")
 	if int(_cooldown.get(index, 0)) > day:
-		return "They will not talk again so soon."
+		return Tx.t("They will not talk again so soon.")
 	var status: String = status_of(index)
 	match kind:
 		CEASEFIRE:
 			if status != WAR:
-				return "Already at %s." % status
+				return Tx.t("Already at %s.") % Tx.t(status)
 		PEACE:
 			if status != CEASEFIRE:
-				return "Needs a ceasefire first."
+				return Tx.t("Needs a ceasefire first.")
 		ALLIANCE:
 			if status != PEACE:
-				return "Needs a peace treaty first."
+				return Tx.t("Needs a peace treaty first.")
 	return ""
 
 
@@ -203,11 +203,11 @@ func propose(index: int, kind: String) -> Dictionary:
 	if margin(index, kind) >= 0.0:
 		_sign(index, kind)
 		attitude[index] = clampf(attitude_of(index) + 8.0, -100.0, 100.0)
-		return {"ok": true, "message": "%s accepts a %s." % [lord.lord_name(), kind]}
+		return {"ok": true, "message": Tx.t("%s accepts a %s.") % [lord.lord_name(), Tx.t(kind)]}
 	attitude[index] = clampf(attitude_of(index) - 3.0, -100.0, 100.0)
 	_cooldown[index] = day + COOLDOWN_DAYS
-	_say("%s rejects your offer of a %s." % [lord.lord_name(), kind], GameEnums.NotificationKind.WARNING)
-	return {"ok": false, "message": "%s rejects your offer." % lord.lord_name()}
+	_say(Tx.t("%s rejects your offer of a %s.") % [lord.lord_name(), Tx.t(kind)], GameEnums.NotificationKind.WARNING)
+	return {"ok": false, "message": Tx.t("%s rejects your offer.") % lord.lord_name()}
 
 
 func _sign(index: int, kind: String) -> void:
@@ -220,32 +220,32 @@ func _sign(index: int, kind: String) -> void:
 	lord.recall_forces()
 	if ship_system != null:
 		ship_system.naval.recall_lord(index)
-	_say("%s: %s signed." % [lord.lord_name(), kind.capitalize()], GameEnums.NotificationKind.SUCCESS)
+	_say(Tx.t("%s: %s signed.") % [lord.lord_name(), Tx.t(kind).capitalize()], GameEnums.NotificationKind.SUCCESS)
 
 
 func gift(index: int, gold: int = GIFT_STEP) -> Dictionary:
 	if not is_lord_live(index):
-		return {"ok": false, "message": "Their stronghold has fallen."}
+		return {"ok": false, "message": Tx.t("Their stronghold has fallen.")}
 	if not resource_manager.debit("gold", gold, "gift:%d:%d:%d" % [index, day, Time.get_ticks_usec()]):
-		return {"ok": false, "message": "Not enough gold."}
+		return {"ok": false, "message": Tx.t("Not enough gold.")}
 	var lord: RivalLord = _lord(index)
 	var worth: float = float(gold) / 6.0 * (1.3 if lord.personality_id == "economic" else 1.0)
 	attitude[index] = clampf(attitude_of(index) + worth, -100.0, 100.0)
 	lord.strength += float(gold) / 40.0
-	_say("%s is pleased with your gift of %d gold." % [lord.lord_name(), gold])
-	return {"ok": true, "message": "Gift sent (+%d attitude)." % int(worth)}
+	_say(Tx.t("%s is pleased with your gift of %d gold.") % [lord.lord_name(), gold])
+	return {"ok": true, "message": Tx.t("Gift sent (+%d attitude).") % int(worth)}
 
 
 ## A strong player can squeeze goods out of a lord at war.
 func demand_tribute(index: int) -> Dictionary:
 	if not is_lord_live(index):
-		return {"ok": false, "message": "Their stronghold has fallen."}
+		return {"ok": false, "message": Tx.t("Their stronghold has fallen.")}
 	if not at_war(index):
-		return {"ok": false, "message": "Only a lord at war pays tribute."}
+		return {"ok": false, "message": Tx.t("Only a lord at war pays tribute.")}
 	var lord: RivalLord = _lord(index)
 	if power_ratio(index) < 1.5:
 		attitude[index] = clampf(attitude_of(index) - 12.0, -100.0, 100.0)
-		return {"ok": false, "message": "%s laughs at the demand." % lord.lord_name()}
+		return {"ok": false, "message": Tx.t("%s laughs at the demand.") % lord.lord_name()}
 	var wood: float = minf(60.0, float(lord.base.stock["wood"]) * 0.3)
 	var stone: float = minf(30.0, float(lord.base.stock["stone"]) * 0.3)
 	lord.base.stock["wood"] = float(lord.base.stock["wood"]) - wood
@@ -254,13 +254,13 @@ func demand_tribute(index: int) -> Dictionary:
 	resource_manager.credit("stone", int(stone), "tribute:%d:%d:%d" % [index, day, Time.get_ticks_usec()])
 	attitude[index] = clampf(attitude_of(index) - 10.0, -100.0, 100.0)
 	tribute_collected += 1
-	_say("%s pays tribute: %d wood and %d stone." % [lord.lord_name(), int(wood), int(stone)], GameEnums.NotificationKind.SUCCESS)
-	return {"ok": true, "message": "Tribute paid."}
+	_say(Tx.t("%s pays tribute: %d wood and %d stone.") % [lord.lord_name(), int(wood), int(stone)], GameEnums.NotificationKind.SUCCESS)
+	return {"ok": true, "message": Tx.t("Tribute paid.")}
 
 
 func declare_war(index: int) -> Dictionary:
 	if not is_lord_live(index) or at_war(index):
-		return {"ok": false, "message": "Already at war."}
+		return {"ok": false, "message": Tx.t("Already at war.")}
 	var was: String = status_of(index)
 	treaties[index] = {"status": WAR, "until": -1}
 	treaties_broken += 1
@@ -268,8 +268,8 @@ func declare_war(index: int) -> Dictionary:
 	for other: RivalLord in council.lords:
 		if other.index != index and other.started:
 			attitude[other.index] = clampf(attitude_of(other.index) - 8.0, -100.0, 100.0)
-	_say("You declare war on %s, breaking the %s. The other lords take note." % [_lord(index).lord_name(), was], GameEnums.NotificationKind.WARNING)
-	return {"ok": true, "message": "War."}
+	_say(Tx.t("You declare war on %s, breaking the %s. The other lords take note.") % [_lord(index).lord_name(), Tx.t(was)], GameEnums.NotificationKind.WARNING)
+	return {"ok": true, "message": Tx.t("War.")}
 
 
 ## Called when your troops attack a lord that you have a treaty with.
@@ -281,14 +281,14 @@ func on_player_aggression(index: int) -> void:
 ## Pay a lord to fall out with another one; they stop trading and sharing maps and raid each other.
 func incite(a: int, b: int) -> Dictionary:
 	if a == b or not is_lord_live(a) or not is_lord_live(b):
-		return {"ok": false, "message": "Both lords must be alive."}
+		return {"ok": false, "message": Tx.t("Both lords must be alive.")}
 	if lords_at_war(a, b):
-		return {"ok": false, "message": "They are already at war."}
+		return {"ok": false, "message": Tx.t("They are already at war.")}
 	if not resource_manager.debit("gold", INCITE_COST, "incite:%d:%d:%d" % [a, day, Time.get_ticks_usec()]):
-		return {"ok": false, "message": "Not enough gold."}
+		return {"ok": false, "message": Tx.t("Not enough gold.")}
 	lord_wars[_pair(a, b)] = day + INCITE_DAYS
-	_say("%s and %s are now at war with each other!" % [_lord(a).lord_name(), _lord(b).lord_name()], GameEnums.NotificationKind.SUCCESS)
-	return {"ok": true, "message": "Your gold sowed distrust."}
+	_say(Tx.t("%s and %s are now at war with each other!") % [_lord(a).lord_name(), _lord(b).lord_name()], GameEnums.NotificationKind.SUCCESS)
+	return {"ok": true, "message": Tx.t("Your gold sowed distrust.")}
 
 
 ## The army a lord lost or the stronghold it saw hurt makes it readier to talk.
@@ -328,11 +328,11 @@ func _expire(index: int) -> void:
 	var lord: RivalLord = _lord(index)
 	var status: String = status_of(index)
 	if attitude_of(index) >= 5.0 and status == CEASEFIRE:
-		_offer(index, "renew", "%s offers to extend the ceasefire" % lord.lord_name(), "The ceasefire is about to end. %s would rather keep the peace for another %d days." % [lord.lord_name(), int(DURATION[CEASEFIRE])])
+		_offer(index, "renew", Tx.t("%s offers to extend the ceasefire") % lord.lord_name(), Tx.t("The ceasefire is about to end. %s would rather keep the peace for another %d days.") % [lord.lord_name(), int(DURATION[CEASEFIRE])])
 		(treaties[index] as Dictionary)["until"] = day + OFFER_DAYS
 		return
 	treaties[index] = {"status": WAR, "until": -1}
-	_say("The %s with %s has ended. You are at war again." % [status, lord.lord_name()], GameEnums.NotificationKind.WARNING)
+	_say(Tx.t("The %s with %s has ended. You are at war again.") % [Tx.t(status), lord.lord_name()], GameEnums.NotificationKind.WARNING)
 
 
 ## Lords act on their own: sue for peace when worn out, demand tribute when strong, break
@@ -345,15 +345,15 @@ func _lord_initiative(lord: RivalLord) -> void:
 	var ratio: float = power_ratio(i)
 	if status == WAR:
 		if float(weariness.get(i, 0.0)) >= 1.5 and attitude_of(i) > -45.0:
-			_offer(i, CEASEFIRE, "%s asks for a ceasefire" % lord.lord_name(), "Weary of war, %s proposes a ceasefire of %d days." % [lord.lord_name(), int(DURATION[CEASEFIRE])])
+			_offer(i, CEASEFIRE, Tx.t("%s asks for a ceasefire") % lord.lord_name(), Tx.t("Weary of war, %s proposes a ceasefire of %d days.") % [lord.lord_name(), int(DURATION[CEASEFIRE])])
 		elif ratio <= 0.6 and ["aggressive", "opportunist", "siege_master", "expansionist"].has(lord.personality_id) and lord.days > 12:
-			_offer(i, "tribute", "%s demands tribute" % lord.lord_name(), "\"Pay %d gold and I will hold my armies for 15 days. Refuse, and they march at once.\"" % _tribute_amount(lord))
+			_offer(i, "tribute", Tx.t("%s demands tribute") % lord.lord_name(), Tx.t("\"Pay %d gold and I will hold my armies for 15 days. Refuse, and they march at once.\"") % _tribute_amount(lord))
 	elif status != ALLIANCE and ratio <= 0.35 and lord.personality_id == "opportunist" and lord.days > 25 and day > 20:
 		treaties[i] = {"status": WAR, "until": -1}
 		treaties_broken += 1
 		attitude[i] = clampf(attitude_of(i) - 25.0, -100.0, 100.0)
 		lord.next_attack_day = mini(lord.next_attack_day, lord.days + 1)
-		_say("%s breaks the %s: it thinks you are weak!" % [lord.lord_name(), status], GameEnums.NotificationKind.ERROR)
+		_say(Tx.t("%s breaks the %s: it thinks you are weak!") % [lord.lord_name(), Tx.t(status)], GameEnums.NotificationKind.ERROR)
 
 
 func _tribute_amount(lord: RivalLord) -> int:
@@ -395,14 +395,14 @@ func answer(offer_id: int, accept: bool) -> String:
 		CEASEFIRE:
 			if accept and at_war(index):
 				_sign(index, CEASEFIRE)
-				return "Ceasefire."
+				return Tx.t("Ceasefire.")
 			attitude[index] = clampf(attitude_of(index) - 2.0, -100.0, 100.0)
 		"renew":
 			if accept:
 				_sign(index, CEASEFIRE)
-				return "Ceasefire extended."
+				return Tx.t("Ceasefire extended.")
 			treaties[index] = {"status": WAR, "until": -1}
-			_say("%s ends the ceasefire." % lord.lord_name(), GameEnums.NotificationKind.WARNING)
+			_say(Tx.t("%s ends the ceasefire.") % lord.lord_name(), GameEnums.NotificationKind.WARNING)
 		"tribute":
 			var amount: int = _tribute_amount(lord)
 			if accept and resource_manager.debit("gold", amount, "tribute_paid:%d:%d:%d" % [index, day, Time.get_ticks_usec()]):
@@ -412,20 +412,20 @@ func answer(offer_id: int, accept: bool) -> String:
 				treaties[index] = {"status": CEASEFIRE, "until": day + 15}
 				treaties_signed += 1
 				lord.recall_forces()
-				_say("You pay %s %d gold; its armies stand down for 15 days." % [lord.lord_name(), amount], GameEnums.NotificationKind.INFO)
-				return "Paid."
+				_say(Tx.t("You pay %s %d gold; its armies stand down for 15 days.") % [lord.lord_name(), amount], GameEnums.NotificationKind.INFO)
+				return Tx.t("Paid.")
 			attitude[index] = clampf(attitude_of(index) - 5.0, -100.0, 100.0)
 			lord.next_attack_day = mini(lord.next_attack_day, lord.days + 2)
-			_say("%s will not forget the insult: its army is coming." % lord.lord_name(), GameEnums.NotificationKind.WARNING)
-	return "Declined."
+			_say(Tx.t("%s will not forget the insult: its army is coming.") % lord.lord_name(), GameEnums.NotificationKind.WARNING)
+	return Tx.t("Declined.")
 
 
 func status_text(index: int) -> String:
 	var info: Dictionary = treaties.get(index, {"status": WAR, "until": -1})
 	var status: String = String(info["status"])
 	if int(info["until"]) >= 0:
-		return "%s (%d days left)" % [status, maxi(0, int(info["until"]) - day)]
-	return status
+		return Tx.t("%s (%d days left)") % [Tx.t(status), maxi(0, int(info["until"]) - day)]
+	return Tx.t(status)
 
 
 func serialize() -> Dictionary:

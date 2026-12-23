@@ -174,7 +174,7 @@ func share_maps() -> int:
 				learned += receiver.intel.merge_explored(giver.intel)
 		receiver.check_keep_known()
 		if receiver.knows_keep and not before_known:
-			EventBus.notify("%s learns where your keep lies from the other lords." % receiver.lord_name(), GameEnums.NotificationKind.WARNING)
+			EventBus.notify(Tx.t("%s learns where your keep lies from the other lords.") % receiver.lord_name(), GameEnums.NotificationKind.WARNING)
 	maps_shared += 1
 	return learned
 
@@ -216,7 +216,7 @@ func trade_resources() -> int:
 			caravans.append({"id": id, "to": needy.index, "resource": resource, "amount": amount})
 			shipments += 1
 			trades += 1
-			EventBus.notify("%s sends a caravan with %d %s to %s." % [best.lord_name(), int(amount), resource, needy.lord_name()], GameEnums.NotificationKind.INFO)
+			EventBus.notify(Tx.t("%s sends a caravan with %d %s to %s.") % [best.lord_name(), int(amount), resource, needy.lord_name()], GameEnums.NotificationKind.INFO)
 	return shipments
 
 
@@ -245,7 +245,7 @@ func _on_caravan_arrived(enemy_id: int) -> void:
 			var resource: String = String(entry["resource"])
 			receiver.base.stock[resource] = float(receiver.base.stock[resource]) + float(entry["amount"]) * (1.0 - TRADE_TOLL)
 			caravans_delivered += 1
-			EventBus.notify("A caravan reaches %s with %d %s." % [receiver.lord_name(), int(float(entry["amount"]) * (1.0 - TRADE_TOLL)), resource], GameEnums.NotificationKind.INFO)
+			EventBus.notify(Tx.t("A caravan reaches %s with %d %s.") % [receiver.lord_name(), int(float(entry["amount"]) * (1.0 - TRADE_TOLL)), resource], GameEnums.NotificationKind.INFO)
 		return
 
 
@@ -254,7 +254,7 @@ func _on_caravan_killed(enemy_id: int) -> void:
 		if int(caravans[i]["id"]) == enemy_id:
 			caravans.remove_at(i)
 			caravans_lost += 1
-			EventBus.notify("A rival caravan was destroyed - its cargo is lost!", GameEnums.NotificationKind.SUCCESS)
+			EventBus.notify(Tx.t("A rival caravan was destroyed - its cargo is lost!"), GameEnums.NotificationKind.SUCCESS)
 			return
 
 
@@ -289,17 +289,17 @@ func joint_offensive() -> int:
 			launched += 1
 	if launched >= 2:
 		joint_offensives += 1
-		EventBus.notify("The rival lords join forces for a joint offensive!", GameEnums.NotificationKind.ERROR)
+		EventBus.notify(Tx.t("The rival lords join forces for a joint offensive!"), GameEnums.NotificationKind.ERROR)
 	return launched
 
 
 func _on_lord_fallen(lord: RivalLord) -> void:
 	if not any_active():
-		EventBus.notify("The rival stronghold has fallen! You have won the skirmish.", GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("The rival stronghold has fallen! You have won the skirmish."), GameEnums.NotificationKind.SUCCESS)
 		ending_system.declare_victory()
 		return
-	EventBus.notify("%s's stronghold has fallen!" % lord.lord_name(), GameEnums.NotificationKind.SUCCESS)
-	EventBus.notify("Rival strongholds remaining: %d" % active_count(), GameEnums.NotificationKind.INFO)
+	EventBus.notify(Tx.t("%s's stronghold has fallen!") % lord.lord_name(), GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify(Tx.t("Rival strongholds remaining: %d") % active_count(), GameEnums.NotificationKind.INFO)
 
 
 func serialize() -> Dictionary:

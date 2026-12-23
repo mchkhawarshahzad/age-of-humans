@@ -1121,11 +1121,11 @@ func bind_offer_callback() -> void:
 	diplomacy.offer_callback = func(offer: Dictionary) -> void:
 		if hud == null or hud.choice_dialog == null:
 			return
-		var accept_label: String = "Accept"
-		var decline_label: String = "Decline"
+		var accept_label: String = Tx.t("Accept")
+		var decline_label: String = Tx.t("Decline")
 		if String(offer["kind"]) == "tribute":
-			accept_label = "Pay the tribute"
-			decline_label = "Refuse"
+			accept_label = Tx.t("Pay the tribute")
+			decline_label = Tx.t("Refuse")
 		hud.choice_dialog.present({"title": offer["title"], "body": offer["body"], "default": 1,
 			"options": [{"label": accept_label, "tip": ""}, {"label": decline_label, "tip": ""}],
 			"on_choice": func(choice: int) -> void: diplomacy.answer(int(offer["id"]), choice == 0)})

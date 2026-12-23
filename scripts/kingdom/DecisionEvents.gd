@@ -91,7 +91,7 @@ func _present() -> void:
 	if pending.is_empty() or not present_callback.is_valid():
 		return
 	var info: Dictionary = describe(String(pending["id"]), pending["params"] as Dictionary)
-	present_callback.call({"title": info["title"], "body": "%s\n\n(No answer in %d days counts as: %s)" % [info["body"], EXPIRY_DAYS, (info["options"] as Array)[int(info["default"])]["label"]],
+	present_callback.call({"title": info["title"], "body": Tx.t("%s\n\n(No answer in %d days counts as: %s)") % [info["body"], EXPIRY_DAYS, (info["options"] as Array)[int(info["default"])]["label"]],
 		"options": info["options"], "default": info["default"], "on_choice": Callable(self, "choose")})
 
 
@@ -100,36 +100,36 @@ func describe(id: String, p: Dictionary) -> Dictionary:
 	match id:
 		"refugees":
 			var n: int = int(p["count"])
-			return {"title": "Refugees at the gate", "body": "%d refugees, driven from their burnt farm, beg to stay. They are hungry and have nothing." % n, "default": 2, "options": [
-				{"label": "Take them in (%d food)" % (n * 8), "tip": "They become villagers."},
-				{"label": "Take the strong ones as soldiers (%d food, %d gold)" % [n * 8, n * 5], "tip": "Half of them train as soldiers."},
-				{"label": "Turn them away", "tip": "Nothing happens."}]}
+			return {"title": Tx.t("Refugees at the gate"), "body": Tx.t("%d refugees, driven from their burnt farm, beg to stay. They are hungry and have nothing.") % n, "default": 2, "options": [
+				{"label": Tx.t("Take them in (%d food)") % (n * 8), "tip": Tx.t("They become villagers.")},
+				{"label": Tx.t("Take the strong ones as soldiers (%d food, %d gold)") % [n * 8, n * 5], "tip": Tx.t("Half of them train as soldiers.")},
+				{"label": Tx.t("Turn them away"), "tip": Tx.t("Nothing happens.")}]}
 		"merchant":
-			return {"title": "A merchant's offer", "body": "A wagon halts at your gate. The merchant offers %d wood for %d gold." % [int(p["wood"]), int(p["price"])], "default": 2, "options": [
-				{"label": "Buy (%d gold)" % int(p["price"]), "tip": "A fair price."},
-				{"label": "Haggle", "tip": "Half the time he halves the price; otherwise he leaves in a huff."},
-				{"label": "Decline", "tip": "Nothing happens."}]}
+			return {"title": Tx.t("A merchant's offer"), "body": Tx.t("A wagon halts at your gate. The merchant offers %d wood for %d gold.") % [int(p["wood"]), int(p["price"])], "default": 2, "options": [
+				{"label": Tx.t("Buy (%d gold)") % int(p["price"]), "tip": Tx.t("A fair price.")},
+				{"label": Tx.t("Haggle"), "tip": Tx.t("Half the time he halves the price; otherwise he leaves in a huff.")},
+				{"label": Tx.t("Decline"), "tip": Tx.t("Nothing happens.")}]}
 		"bandits":
-			return {"title": "Bandits demand tribute", "body": "A band of outlaws sends word: %d gold, or they burn your outlying farms." % int(p["gold"]), "default": 1, "options": [
-				{"label": "Pay %d gold" % int(p["gold"]), "tip": "They go away, for now."},
-				{"label": "Refuse", "tip": "%d bandits attack." % int(p["raiders"])},
-				{"label": "Bribe their captain (%d gold)" % (int(p["gold"]) / 2), "tip": "Works two times in three; if not, they attack anyway."}]}
+			return {"title": Tx.t("Bandits demand tribute"), "body": Tx.t("A band of outlaws sends word: %d gold, or they burn your outlying farms.") % int(p["gold"]), "default": 1, "options": [
+				{"label": Tx.t("Pay %d gold") % int(p["gold"]), "tip": Tx.t("They go away, for now.")},
+				{"label": Tx.t("Refuse"), "tip": Tx.t("%d bandits attack.") % int(p["raiders"])},
+				{"label": Tx.t("Bribe their captain (%d gold)") % (int(p["gold"]) / 2), "tip": Tx.t("Works two times in three; if not, they attack anyway.")}]}
 		"fever_rumour":
-			return {"title": "Fever in the lanes", "body": "Villagers whisper that a fever has come with the last travellers. The healer asks how to proceed.", "default": 1, "options": [
-				{"label": "Quarantine the sick (30 food, 20 wood)", "tip": "No one dies."},
-				{"label": "Do nothing", "tip": "The fever may spread."}]}
+			return {"title": Tx.t("Fever in the lanes"), "body": Tx.t("Villagers whisper that a fever has come with the last travellers. The healer asks how to proceed."), "default": 1, "options": [
+				{"label": Tx.t("Quarantine the sick (30 food, 20 wood)"), "tip": Tx.t("No one dies.")},
+				{"label": Tx.t("Do nothing"), "tip": Tx.t("The fever may spread.")}]}
 		"feast":
-			return {"title": "The villagers ask for a feast", "body": "A good season, they say, deserves a feast. It would cost %d food and %d gold." % [int(p["food"]), int(p["gold"])], "default": 1, "options": [
-				{"label": "Hold the feast", "tip": "Starts a festival: people are happier."},
-				{"label": "Not now", "tip": "Nothing happens."}]}
+			return {"title": Tx.t("The villagers ask for a feast"), "body": Tx.t("A good season, they say, deserves a feast. It would cost %d food and %d gold.") % [int(p["food"]), int(p["gold"])], "default": 1, "options": [
+				{"label": Tx.t("Hold the feast"), "tip": Tx.t("Starts a festival: people are happier.")},
+				{"label": Tx.t("Not now"), "tip": Tx.t("Nothing happens.")}]}
 		"veteran":
-			return {"title": "A veteran asks to serve", "body": "A scarred soldier, late of the king's army, offers his sword for a fee of %d gold." % int(p["fee"]), "default": 1, "options": [
-				{"label": "Hire him (%d gold)" % int(p["fee"]), "tip": "He joins as a soldier."},
-				{"label": "Send him on his way", "tip": "Nothing happens."}]}
+			return {"title": Tx.t("A veteran asks to serve"), "body": Tx.t("A scarred soldier, late of the king's army, offers his sword for a fee of %d gold.") % int(p["fee"]), "default": 1, "options": [
+				{"label": Tx.t("Hire him (%d gold)") % int(p["fee"]), "tip": Tx.t("He joins as a soldier.")},
+				{"label": Tx.t("Send him on his way"), "tip": Tx.t("Nothing happens.")}]}
 		"expedition":
-			return {"title": "An old map", "body": "A pedlar sells a map to a lost cache. An expedition would cost %d gold and might bring back %d." % [int(p["cost"]), int(p["prize"])], "default": 1, "options": [
-				{"label": "Fund the expedition (%d gold)" % int(p["cost"]), "tip": "About one chance in two."},
-				{"label": "Ignore it", "tip": "Nothing happens."}]}
+			return {"title": Tx.t("An old map"), "body": Tx.t("A pedlar sells a map to a lost cache. An expedition would cost %d gold and might bring back %d.") % [int(p["cost"]), int(p["prize"])], "default": 1, "options": [
+				{"label": Tx.t("Fund the expedition (%d gold)") % int(p["cost"]), "tip": Tx.t("About one chance in two.")},
+				{"label": Tx.t("Ignore it"), "tip": Tx.t("Nothing happens.")}]}
 	return {"title": "", "body": "", "default": 0, "options": []}
 
 
@@ -142,7 +142,7 @@ func choose(index: int) -> String:
 	pending = {}
 	answered += 1
 	var result: String = _apply(id, index, p)
-	history.append("Day %d: %s" % [day, result])
+	history.append(Tx.t("Day %d: %s") % [day, result])
 	if history.size() > 12:
 		history = history.slice(history.size() - 12)
 	if result != "":
@@ -176,53 +176,53 @@ func _apply(id: String, index: int, p: Dictionary) -> String:
 			var n: int = int(p["count"])
 			if index == 0 and _spend("food", n * 8):
 				_newcomers(n, 0)
-				return "%d refugees join your settlement." % n
+				return Tx.t("%d refugees join your settlement.") % n
 			if index == 1 and _spend("food", n * 8) and _spend("gold", n * 5):
 				_newcomers(n, n / 2)
-				return "%d refugees settle; %d of them take up arms." % [n, n / 2]
-			return "The refugees move on."
+				return Tx.t("%d refugees settle; %d of them take up arms.") % [n, n / 2]
+			return Tx.t("The refugees move on.")
 		"merchant":
 			if index == 0 and _spend("gold", int(p["price"])):
 				_gain("wood", int(p["wood"]))
-				return "You buy %d wood." % int(p["wood"])
+				return Tx.t("You buy %d wood.") % int(p["wood"])
 			if index == 1:
 				if rng.randf() < 0.5 and _spend("gold", int(p["price"]) / 2):
 					_gain("wood", int(p["wood"]))
-					return "The merchant gives way: %d wood for half the price." % int(p["wood"])
-				return "The merchant storms off."
-			return "The wagon rolls on."
+					return Tx.t("The merchant gives way: %d wood for half the price.") % int(p["wood"])
+				return Tx.t("The merchant storms off.")
+			return Tx.t("The wagon rolls on.")
 		"bandits":
 			if index == 0 and _spend("gold", int(p["gold"])):
-				return "The bandits take their gold and vanish."
+				return Tx.t("The bandits take their gold and vanish.")
 			if index == 2 and _spend("gold", int(p["gold"]) / 2):
 				if rng.randf() < 0.67:
-					return "The captain pockets the bribe and leads his men away."
+					return Tx.t("The captain pockets the bribe and leads his men away.")
 				_bandit_raid(int(p["raiders"]))
-				return "The captain takes your gold and attacks anyway!"
+				return Tx.t("The captain takes your gold and attacks anyway!")
 			_bandit_raid(int(p["raiders"]))
-			return "The bandits attack!"
+			return Tx.t("The bandits attack!")
 		"fever_rumour":
 			if index == 0 and _spend("food", 30) and _spend("wood", 20):
-				return "The sick are kept apart; the fever dies out."
+				return Tx.t("The sick are kept apart; the fever dies out.")
 			random_events.trigger("fever", day)
-			return "The fever spreads through the village."
+			return Tx.t("The fever spreads through the village.")
 		"feast":
 			if index == 0 and _spend("food", int(p["food"])) and _spend("gold", int(p["gold"])):
 				EventBus.command_hold_festival.emit()
-				return "The villagers feast."
-			return "The villagers grumble."
+				return Tx.t("The villagers feast.")
+			return Tx.t("The villagers grumble.")
 		"veteran":
 			if index == 0 and _spend("gold", int(p["fee"])):
 				_newcomers(1, 1)
-				return "The veteran joins your soldiers."
-			return "The veteran leaves."
+				return Tx.t("The veteran joins your soldiers.")
+			return Tx.t("The veteran leaves.")
 		"expedition":
 			if index == 0 and _spend("gold", int(p["cost"])):
 				if rng.randf() < 0.5:
 					_gain("gold", int(p["prize"]))
-					return "The expedition returns with %d gold!" % int(p["prize"])
-				return "The expedition finds nothing and returns."
-			return "You ignore the map."
+					return Tx.t("The expedition returns with %d gold!") % int(p["prize"])
+				return Tx.t("The expedition finds nothing and returns.")
+			return Tx.t("You ignore the map.")
 	return ""
 
 

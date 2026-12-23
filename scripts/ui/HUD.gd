@@ -242,6 +242,7 @@ func _ready() -> void:
 	)
 	if localization.strings.is_empty():
 		localization.set_locale(GameSettings.get_string("localization.fallback_locale", "en"))
+	Tx.repo = localization
 	_build_ui()
 	_connect_signals()
 	root.resized.connect(_fit_top_bar)
@@ -845,7 +846,7 @@ func _build_ui() -> void:
 	menu_column.add_child(settings_button)
 	var diplomacy_button := Button.new()
 	diplomacy_button.name = "DiplomacyButton"
-	diplomacy_button.text = "Diplomacy (N)"
+	diplomacy_button.text = Tx.t("Diplomacy") + " (N)"
 	diplomacy_button.theme = theme
 	diplomacy_button.focus_mode = Control.FOCUS_NONE
 	diplomacy_button.pressed.connect(func() -> void:

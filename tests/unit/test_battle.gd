@@ -8,7 +8,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_formations(a)
 	_test_morale(a, session)
 	await _test_commander(a, session)
+	_test_player_morale(a, session)
 	_test_camps(a, session)
+	_test_spanish(a, session)
 	_test_age_and_sound(a, session)
 
 
@@ -283,4 +285,117 @@ func _test_age_and_sound(a: TestAssertions, session: GameSession) -> void:
 		var stream: AudioStreamWAV = SfxBank.get_stream(name)
 		a.check(stream != null and stream.data.size() > 2000, "the %s sound is made" % name)
 	a.check(SfxPlayer.MIN_GAP.has("fanfare") and SfxPlayer.MIN_GAP.has("gong") and SfxPlayer.MIN_GAP.has("cannon"), "new sounds are rate limited")
+	session.start_new_game(1)
+
+
+func _make_soldier(session: GameSession, at: Vector2) -> int:
+	var id: int = session.population_manager.create_villager(-1, at)
+	session.population_manager.get_villager_data(id).profession_id = "soldier"
+	return id
+
+
+func _test_player_morale(a: TestAssertions, session: GameSession) -> void:
+	a.section("Player soldier morale")
+	session.start_new_game(71)
+	var military: MilitarySystem = session.military_system
+	military.clear()
+	var keep: Vector2 = military.get_keep_position()
+	var field: Vector2 = keep + Vector2(900, 0)
+	var lone: int = _make_soldier(session, field)
+	a.approx(military.soldier_morale_of(lone), 1.0, 0.001, "fresh soldiers are steady")
+	for i: int in range(6):
+		military.spawn_role(field + Vector2(60.0 + 12.0 * float(i), 0), UnitRoles.SPEARMAN)
+	for _i: int in range(4):
+		military._update_soldier_morale(1.0)
+	a.check(military.soldier_morale_of(lone) < 0.9, "a lone soldier among six raiders loses heart (%.2f)" % military.soldier_morale_of(lone))
+	for _i: int in range(12):
+		military._update_soldier_morale(1.0)
+	a.check(military.is_soldier_routed(lone), "and breaks")
+	a.check(military.soldier_routs >= 1, "the rout is counted")
+	# A routed soldier does not fight.
+	var hit_before: float = military.get_enemy_count()
+	military.clock += 0.0
+	var attacks: Array[int] = [0]
+	military.attack_performed.connect(func(kind: String, _i: Variant, _t: Variant) -> void:
+		if kind == "soldier":
+			attacks[0] += 1)
+	for _i: int in range(20):
+		military._tick_soldiers(0.25)
+	a.equal(attacks[0], 0, "a routed soldier does not attack")
+	# He rallies afterwards.
+	for key: Variant in military.enemies.keys().duplicate():
+		military.dismiss_enemy(int(key))
+	military.clock += MilitarySystem.SOLDIER_ROUT_SECONDS + 1.0
+	military._update_soldier_morale(1.0)
+	a.check(not military.is_soldier_routed(lone) and military.soldier_morale_of(lone) >= MilitarySystem.SOLDIER_RALLY - 0.01, "after the scare he rallies")
+	a.check(hit_before >= 0.0, "ok")
+	# Friends dying shake the rest; home ground is steadier.
+	var near: int = _make_soldier(session, field + Vector2(30, 0))
+	var victim: int = _make_soldier(session, field + Vector2(50, 0))
+	var home_a: int = _make_soldier(session, keep + Vector2(100, 0))
+	var home_b: int = _make_soldier(session, keep + Vector2(120, 0))
+	military.soldier_morale.clear()
+	military.kill_villager(victim)
+	a.check(military.soldier_morale_of(near) < 1.0, "a fallen comrade shakes those beside him")
+	military.kill_villager(home_b)
+	var away_loss: float = 1.0 - military.soldier_morale_of(near)
+	var home_loss: float = 1.0 - military.soldier_morale_of(home_a)
+	a.check(home_loss > 0.0 and home_loss < away_loss, "but soldiers at home are steadier (%.2f vs %.2f)" % [home_loss, away_loss])
+	# Quiet times restore nerve.
+	military.soldier_morale[near] = 0.5
+	for _i: int in range(30):
+		military._update_soldier_morale(1.0)
+	a.check(military.soldier_morale_of(near) > 0.9, "with no enemies, nerve returns")
+	# Saved and restored.
+	military.soldier_morale[near] = 0.42
+	military.soldier_routed_until[home_a] = military.clock + 5.0
+	var state: Dictionary = military.serialize()
+	military.clear()
+	military.restore(state)
+	a.check(absf(military.soldier_morale_of(near) - 0.42) < 0.01, "morale survives a save")
+	a.check(military.is_soldier_routed(home_a), "so does a rout in progress")
+	military.clear()
+
+
+func _test_spanish(a: TestAssertions, session: GameSession) -> void:
+	a.section("Spanish translations")
+	var repo: LocalizationRepository = session.hud.localization
+	var original: String = repo.get_locale()
+	a.check(Tx.repo == repo, "messages use the HUD's catalog")
+	a.equal(Tx.t("Accept"), "Accept", "English by default")
+	a.check(repo.set_locale("es"), "Spanish loads")
+	a.equal(Tx.t("Accept"), "Aceptar", "a button")
+	a.equal(Tx.t("%d refugees join your settlement.") % 4, "4 refugiados se unen a tu asentamiento.", "a message with a number")
+	a.equal(Tx.t("A text nobody translated"), "A text nobody translated", "unknown text stays as written")
+	session.start_rival_game(4801, 1, 2, 3, "")
+	var dip: DiplomacySystem = session.diplomacy
+	session.resource_manager.credit("gold", 300, "es0:%d" % Time.get_ticks_usec())
+	var message: String = String(dip.gift(0)["message"])
+	a.check(message.begins_with("Regalo enviado"), "diplomacy messages come out in Spanish (%s)" % message)
+	var window: DiplomacyDialog = session.hud.diplomacy_dialog
+	window.refresh()
+	var texts: Array[String] = []
+	for node: Node in window.rows_box.find_children("*", "Button", true, false):
+		texts.append((node as Button).text)
+	for node: Node in window.rows_box.find_children("*", "Label", true, false):
+		texts.append((node as Label).text)
+	var joined: String = " | ".join(texts)
+	a.check(joined.contains("Regalar") and joined.contains("Proponer") and joined.contains("Exigir tributo"), "the diplomacy window is in Spanish: %s" % joined)
+	a.check(joined.contains("guerra"), "including the treaty state")
+	var decisions: DecisionEvents = session.decisions
+	var info: Dictionary = decisions.describe("merchant", {"wood": 80, "price": 50})
+	a.equal(info["title"], "La oferta de un mercader", "decision titles are translated")
+	a.check(String((info["options"] as Array)[0]["label"]).begins_with("Comprar"), "and their options")
+	var shown: Array[String] = []
+	var token: Callable = func(text: Variant, _k: Variant) -> void: shown.append(String(text))
+	EventBus.notification.connect(token)
+	session.military_system.soldier_morale[1] = 0.0
+	decisions.enabled = true
+	decisions.trigger("veteran")
+	decisions.choose(1)
+	EventBus.notification.disconnect(token)
+	a.check(shown.size() > 0 and shown[0] == "El veterano se va.", "outcomes are translated")
+	decisions.enabled = false
+	repo.set_locale(original)
+	a.equal(Tx.t("Accept"), "Accept", "and English returns")
 	session.start_new_game(1)

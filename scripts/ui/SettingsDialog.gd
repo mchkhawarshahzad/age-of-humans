@@ -102,7 +102,7 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 		button.custom_minimum_size = Vector2(130, 26)
 		button.pressed.connect(_on_key_button.bind(id))
 		key_buttons[id] = button
-		_row(keys_box, String(action["label"]), button)
+		_row(keys_box, Tx.t(String(action["label"])), button)
 	var reset := make_button("Reset keys to default")
 	reset.name = "ResetKeys"
 	reset.pressed.connect(func() -> void:

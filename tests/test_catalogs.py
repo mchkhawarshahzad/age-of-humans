@@ -55,6 +55,24 @@ class CatalogTests(unittest.TestCase):
                 self.assertIsInstance(spanish["strings"][key], str)
                 self.assertEqual(placeholders(value), placeholders(spanish["strings"][key]))
 
+    def test_every_inline_translated_message_is_in_both_catalogs(self):
+        """`Tx.t("English text")` looks up the key `t:English text`; none may be missing."""
+        scripts = ROOT.parent / "scripts"
+        literal = re.compile(r'Tx\.t\("((?:[^"\\\n]|\\.)*)"\)')
+        used = set()
+        for path in scripts.rglob("*.gd"):
+            for match in literal.finditer(path.read_text(encoding="utf-8")):
+                used.add(match.group(1).replace('\\"', '"').replace("\\n", "\n"))
+        used |= {"war", "ceasefire", "peace", "alliance", "eager", "open", "reluctant"}
+        for locale in ("en", "es"):
+            entries = json.loads((ROOT / f"strings.{locale}.json").read_text(encoding="utf-8"))["strings"]
+            for text in sorted(used):
+                with self.subTest(locale=locale, text=text):
+                    self.assertIn("t:" + text, entries)
+        spanish = json.loads((ROOT / "strings.es.json").read_text(encoding="utf-8"))["strings"]
+        untranslated = [t for t in used if spanish["t:" + t] == t and len(t) > 12]
+        self.assertEqual(untranslated, [])
+
 
 if __name__ == "__main__":
     unittest.main()

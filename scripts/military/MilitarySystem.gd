@@ -109,6 +109,17 @@ const RALLY_MORALE: float = 0.5
 const MORALE_RECOVERY: float = 0.015
 const OUTNUMBERED_HIT: float = 0.03
 var routs: int = 0
+## Your own soldiers: nerve 0..1 (missing = steady) and the clock time until which one is running.
+const SOLDIER_DEATH_HIT: float = 0.14
+const SOLDIER_OUTNUMBER_HIT: float = 0.06
+const SOLDIER_WOUND_HIT: float = 0.04
+const SOLDIER_RALLY: float = 0.55
+const SOLDIER_ROUT_SECONDS: float = 8.0
+## Soldiers this close to the keep fight for home and are much steadier.
+const HOME_GROUND: float = 320.0
+var soldier_morale: Dictionary = {}
+var soldier_routed_until: Dictionary = {}
+var soldier_routs: int = 0
 var _morale_clock: float = 0.0
 const PEASANT_RUN_FACTOR: float = 1.7
 const DEFENDER_HEALTH: float = 90.0
@@ -602,6 +613,9 @@ func clear() -> void:
 	orders.clear()
 	archers.clear()
 	soldier_kills.clear()
+	soldier_morale.clear()
+	soldier_routed_until.clear()
+	soldier_routs = 0
 	rally_points.clear()
 	_soldier_cooldowns.clear()
 	_enemy_cooldowns.clear()
@@ -757,6 +771,7 @@ func _update_morale(step: float) -> void:
 		return
 	var span: float = _morale_clock
 	_morale_clock = 0.0
+	_update_soldier_morale(span)
 	var soldier_points: Array[Vector2] = []
 	for id: int in get_soldier_ids():
 		var node: Node2D = population_manager.get_villager_node(id)
@@ -789,6 +804,90 @@ func _update_morale(step: float) -> void:
 			unit.morale = minf(1.0, unit.morale + MORALE_RECOVERY * span)
 		if unit.morale <= ROUT_AT:
 			_rout(unit)
+
+
+func soldier_morale_of(villager_id: int) -> float:
+	return float(soldier_morale.get(villager_id, 1.0))
+
+
+func is_soldier_routed(villager_id: int) -> bool:
+	return clock < float(soldier_routed_until.get(villager_id, 0.0))
+
+
+## A soldier fell: friends nearby are shaken (less so at home).
+func _shake_soldiers(at: Vector2) -> void:
+	var keep: Vector2 = _get_keep_position()
+	for id: int in get_soldier_ids():
+		var node: Villager = population_manager.get_villager_node(id)
+		if node == null or node.global_position.distance_to(at) > MORALE_RADIUS:
+			continue
+		var steady: float = 2.0 if node.global_position.distance_to(keep) <= HOME_GROUND else 1.0
+		soldier_morale[id] = maxf(0.0, soldier_morale_of(id) - SOLDIER_DEATH_HIT / steady)
+
+
+## Once a second: soldiers outnumbered by raiders, or badly hurt, lose heart; those under the line
+## run for the keep, then rally. Soldiers standing guard on a post never break.
+func _update_soldier_morale(span: float) -> void:
+	var keep: Vector2 = _get_keep_position()
+	var foes: Array[Vector2] = []
+	for key: Variant in enemies.keys():
+		var enemy: Raider = enemies[key] as Raider
+		if enemy != null and (enemy.kind == "raider" or enemy.kind == "raider_archer" or enemy.kind == "wolf" or enemy.is_siege()):
+			foes.append(enemy.position)
+	var friends: Dictionary = {}
+	for id: int in get_soldier_ids():
+		var node: Villager = population_manager.get_villager_node(id)
+		if node != null:
+			friends[id] = node.global_position
+	var routed_now: int = 0
+	for id: int in friends.keys():
+		if post_system != null and post_system.is_posted(id):
+			continue
+		if is_soldier_routed(id):
+			continue
+		var at: Vector2 = friends[id]
+		var data: VillagerData = population_manager.get_villager_data(id)
+		if float(soldier_routed_until.get(id, 0.0)) > 0.0:
+			soldier_routed_until.erase(id)
+			soldier_morale[id] = SOLDIER_RALLY
+		var home: float = 2.0 if at.distance_to(keep) <= HOME_GROUND else 1.0
+		var near_foes: int = 0
+		for point: Vector2 in foes:
+			if point.distance_to(at) <= 220.0:
+				near_foes += 1
+		var near_friends: int = 0
+		for other: Vector2 in friends.values():
+			if other.distance_to(at) <= 220.0:
+				near_friends += 1
+		var morale: float = soldier_morale_of(id)
+		var drain: float = 0.0
+		if near_foes > 2 * near_friends:
+			drain += SOLDIER_OUTNUMBER_HIT
+		if data != null and data.health < 30.0 and near_foes > 0:
+			drain += SOLDIER_WOUND_HIT
+		if drain > 0.0:
+			morale = maxf(0.0, morale - drain * span / home)
+		else:
+			morale = minf(1.0, morale + MORALE_RECOVERY * 2.0 * span)
+		soldier_morale[id] = morale
+		if morale <= ROUT_AT:
+			_rout_soldier(id, keep)
+			routed_now += 1
+	if routed_now > 0:
+		EventBus.notify(Tx.t("Your soldiers are breaking and fleeing!"), GameEnums.NotificationKind.WARNING)
+
+
+func _rout_soldier(id: int, keep: Vector2) -> void:
+	soldier_routed_until[id] = clock + SOLDIER_ROUT_SECONDS
+	orders.erase(id)
+	_chase_destinations.erase(id)
+	_resume_orders.erase(id)
+	soldier_orders.leave_routes([id])
+	_issue_move([id], keep + Vector2(0, 90))
+	soldier_routs += 1
+	var node: Villager = population_manager.get_villager_node(id)
+	if node != null:
+		unit_routed.emit(node.global_position)
 
 
 func _rout(unit: Raider) -> void:
@@ -831,6 +930,12 @@ func die_naturally(villager_id: int) -> void:
 func kill_villager(villager_id: int) -> void:
 	if not population_manager.has_villager(villager_id):
 		return
+	if is_soldier(villager_id):
+		var down: Villager = population_manager.get_villager_node(villager_id)
+		if down != null:
+			_shake_soldiers(down.global_position)
+	soldier_morale.erase(villager_id)
+	soldier_routed_until.erase(villager_id)
 	soldier_orders.forget(villager_id)
 	orders.erase(villager_id)
 	archers.erase(villager_id)
@@ -858,6 +963,8 @@ func _tick_soldiers(step: float) -> void:
 		if data == null or node == null:
 			continue
 		if post_system != null and post_system.is_posted(villager_id):
+			continue
+		if is_soldier_routed(villager_id):
 			continue
 		var archer: bool = is_archer(villager_id)
 		var reach: float = ARCHER_RANGE if archer else SOLDIER_RANGE
@@ -1823,6 +1930,22 @@ func _clamp_to_world(point: Vector2) -> Vector2:
 # --- Persistence -----------------------------------------------------------
 
 
+func _pack_ids(source: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: Variant in source.keys():
+		out[str(key)] = float(source[key])
+	return out
+
+
+func _pack_rout() -> Dictionary:
+	var out: Dictionary = {}
+	for key: Variant in soldier_routed_until.keys():
+		var left: float = float(soldier_routed_until[key]) - clock
+		if left > 0.0:
+			out[str(key)] = left
+	return out
+
+
 func serialize() -> Dictionary:
 	var saved: Array = []
 	for id: Variant in enemies.keys():
@@ -1848,11 +1971,20 @@ func serialize() -> Dictionary:
 	var kills: Dictionary = {}
 	for soldier_id: Variant in soldier_kills.keys():
 		kills[str(soldier_id)] = int(soldier_kills[soldier_id])
-	return {"enemies": saved, "archers": archer_ids, "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation}
+	return {"enemies": saved, "archers": archer_ids, "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation, "smor": _pack_ids(soldier_morale), "srout": _pack_rout(), "sroutn": soldier_routs}
 
 
 func restore(state: Dictionary) -> bool:
 	clear()
+	var saved_morale: Variant = state.get("smor", {})
+	if typeof(saved_morale) == TYPE_DICTIONARY:
+		for key: Variant in (saved_morale as Dictionary).keys():
+			soldier_morale[int(key)] = clampf(float((saved_morale as Dictionary)[key]), 0.0, 1.0)
+	var saved_rout: Variant = state.get("srout", {})
+	if typeof(saved_rout) == TYPE_DICTIONARY:
+		for key: Variant in (saved_rout as Dictionary).keys():
+			soldier_routed_until[int(key)] = clock + float((saved_rout as Dictionary)[key])
+	soldier_routs = int(state.get("sroutn", 0))
 	var saved_rally: Variant = state.get("rally", {})
 	if typeof(saved_rally) == TYPE_DICTIONARY:
 		for key: Variant in (saved_rally as Dictionary).keys():

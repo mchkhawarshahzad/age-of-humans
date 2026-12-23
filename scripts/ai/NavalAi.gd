@@ -158,7 +158,7 @@ func launch(lord: int, level: int, personality: Dictionary, points: float) -> fl
 	fleet["points"] = spent
 	fleets.append(fleet)
 	launched += 1
-	EventBus.notify("Enemy ships (%d) are sailing for your harbour!" % kinds.size(), GameEnums.NotificationKind.ERROR)
+	EventBus.notify(Tx.t("Enemy ships (%d) are sailing for your harbour!") % kinds.size(), GameEnums.NotificationKind.ERROR)
 	return spent
 
 
@@ -304,7 +304,7 @@ func _fire(ship: Dictionary, step: float) -> void:
 			ships.seen_positions.clear()
 			if ships.selected == best:
 				ships.selected = Vector2i(-1, -1)
-			EventBus.notify("One of your ships was sunk by the enemy fleet!", GameEnums.NotificationKind.ERROR)
+			EventBus.notify(Tx.t("One of your ships was sunk by the enemy fleet!"), GameEnums.NotificationKind.ERROR)
 		return
 	# The shore.
 	var mark: BuildingInstance = null
@@ -349,7 +349,7 @@ func _towers_shoot(members: Array[Dictionary], step: float) -> void:
 			ships.pirates.erase(ship)
 			sunk += 1
 			if ships.resource_manager.credit("gold", 15, "naval_sunk:%d:%d" % [int(ship["id"]), Time.get_ticks_usec()], "enemy ship bounty"):
-				EventBus.notify("%s sunk! +15 gold." % String((KINDS[String(ship["kind"])] as Dictionary)["name"]), GameEnums.NotificationKind.SUCCESS)
+				EventBus.notify(Tx.t("%s sunk! +15 gold.") % String((KINDS[String(ship["kind"])] as Dictionary)["name"]), GameEnums.NotificationKind.SUCCESS)
 
 
 func _check_retreat(fleet: Dictionary, members: Array[Dictionary]) -> void:
@@ -366,7 +366,7 @@ func _check_retreat(fleet: Dictionary, members: Array[Dictionary]) -> void:
 		hp_max += float(ship.get("max", ship["hp"]))
 	if int(fleet["start"]) >= 2 and (float(alive) <= float(fleet["start"]) * (float(fleet["retreat"]) - 0.25) + 0.001 or hp_now <= hp_max * float(fleet["retreat"]) * 0.6):
 		fleet["state"] = "retreat"
-		EventBus.notify("The enemy fleet breaks off and sails away!", GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("The enemy fleet breaks off and sails away!"), GameEnums.NotificationKind.SUCCESS)
 
 
 func _unload(fleet: Dictionary, ship: Dictionary, berth: Vector2) -> void:
@@ -384,7 +384,7 @@ func _unload(fleet: Dictionary, ship: Dictionary, berth: Vector2) -> void:
 		if id > 0:
 			made += 1
 	landed_marines += made
-	EventBus.notify("Enemy marines (%d) have landed at your harbour!" % made, GameEnums.NotificationKind.ERROR)
+	EventBus.notify(Tx.t("Enemy marines (%d) have landed at your harbour!") % made, GameEnums.NotificationKind.ERROR)
 
 
 func _end(fleet: Dictionary, escaped: bool) -> void:

@@ -120,14 +120,14 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	commander.setup(military, planner)
 	commander.on_home = Callable(self, "_unit_home")
 	commander.group_retreated.connect(func(_sector: int, sent: int, left: int) -> void:
-		EventBus.notify("%s's battered army falls back (%d of %d left)!" % [("The rival" if lone else lord_name()), left, sent], GameEnums.NotificationKind.SUCCESS))
+		EventBus.notify(Tx.t("%s: the battered army falls back (%d of %d left)!") % [_who(), left, sent], GameEnums.NotificationKind.SUCCESS))
 	commander.group_ended.connect(func(_sector: int, sent: int, left: int) -> void:
 		if sent >= 3 and loss_callback.is_valid():
 			loss_callback.call(index, clampf(1.0 - float(left) / float(sent), 0.0, 1.0) * 1.6))
 	base.sally_started.connect(func() -> void:
-		EventBus.notify(("Rival defenders sally out of the gate!" if lone else lord_name() + "'s defenders sally out of the gate!"), GameEnums.NotificationKind.ERROR))
+		EventBus.notify(Tx.t("%s: defenders sally out of the gate!") % _who(), GameEnums.NotificationKind.ERROR))
 	base.expanded.connect(func(_level: int) -> void:
-		EventBus.notify((lord_name() + " is expanding its settlement."), GameEnums.NotificationKind.WARNING))
+		EventBus.notify(Tx.t("%s is expanding its settlement.") % lord_name(), GameEnums.NotificationKind.WARNING))
 
 
 ## Callable(position) -> bool telling whether a building fits at a world position.
@@ -388,6 +388,11 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 
 
 ## Builds a shipyard (from its own stock) and sends a fleet against your harbour now and then.
+## How messages name this lord: "The rival" in a single-rival game.
+func _who() -> String:
+	return Tx.t("The rival") if lone else lord_name()
+
+
 func camp_alive() -> bool:
 	return camp_id >= 0 and military_system.get_enemy(camp_id) != null
 
@@ -401,7 +406,7 @@ func _camp_day() -> void:
 			military_system.dismiss_enemy(camp_id)
 			camp_id = -1
 			camp_next_day = days + 8
-			EventBus.notify("%s breaks up its camp." % ("The rival" if lone else lord_name()), GameEnums.NotificationKind.INFO)
+			EventBus.notify(Tx.t("%s breaks up its camp.") % _who(), GameEnums.NotificationKind.INFO)
 			return
 		if days % CAMP_REINFORCE_EVERY == 0 and camp_reinforced < CAMP_MAX_REINFORCEMENTS * (camps_built):
 			_reinforce_from_camp()
@@ -440,7 +445,7 @@ func _build_camp() -> bool:
 		direction = "east" if offset.x > 0.0 else "west"
 	else:
 		direction = "south" if offset.y > 0.0 else "north"
-	EventBus.notify("%s pitches a camp to the %s of your keep. Destroy it before it fills with soldiers!" % [("A rival lord" if lone else lord_name()), direction], GameEnums.NotificationKind.WARNING)
+	EventBus.notify(Tx.t("%s pitches a camp to the %s of your keep. Destroy it before it fills with soldiers!") % [_who(), direction], GameEnums.NotificationKind.WARNING)
 	return true
 
 
@@ -543,7 +548,7 @@ func send_scouts() -> Array[int]:
 	_toughen(spawned)
 	field_ids.append_array(spawned)
 	scout_ids.append_array(spawned)
-	EventBus.notify("Rival scouts have been seen approaching." if lone else "%s's scouts have been seen approaching." % lord_name(), GameEnums.NotificationKind.WARNING)
+	EventBus.notify(Tx.t("%s: scouts have been seen approaching.") % _who(), GameEnums.NotificationKind.WARNING)
 	return spawned
 
 
@@ -575,10 +580,10 @@ func launch_attack() -> Array[int]:
 	_spend_soldiers(spawned.size(), AttackPlanner.power_of(plan["composition"] as Dictionary))
 	next_attack_day = days + attack_interval()
 	if not siege.is_empty():
-		EventBus.notify("%s siege weapons roll out with the army!" % ("Rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.ERROR)
+		EventBus.notify(Tx.t("%s: siege weapons roll out with the army!") % _who(), GameEnums.NotificationKind.ERROR)
 	var groups: int = (plan["groups"] as Array).size()
 	var extra: String = "" if groups < 2 else " in %d groups from different sides" % groups
-	EventBus.notify(("The rival lord sends an army of %d against you%s!" if lone else lord_name() + " sends an army of %d against you%s!") % [spawned.size(), extra], GameEnums.NotificationKind.ERROR)
+	EventBus.notify(Tx.t("%s sends an army of %d against you%s!") % [_who(), spawned.size(), extra], GameEnums.NotificationKind.ERROR)
 	return spawned
 
 
@@ -615,7 +620,7 @@ func launch_border_raid(targets: Array[int], victim_name: String) -> Array[int]:
 			unit.strike_from = fort_position
 	_spend_soldiers(count)
 	border_raids += 1
-	EventBus.notify("%s's raiders are burning %s's outlying farms!" % [lord_name(), victim_name], GameEnums.NotificationKind.WARNING)
+	EventBus.notify(Tx.t("%s: raiders are burning the outlying farms of %s!") % [lord_name(), victim_name], GameEnums.NotificationKind.WARNING)
 	return spawned
 
 
@@ -636,7 +641,7 @@ func _on_enemy_killed(enemy_id: int) -> void:
 	if camp_id >= 0 and enemy_id == camp_id:
 		camp_id = -1
 		camp_next_day = days + 10
-		EventBus.notify("%s camp was destroyed!" % ("The rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%s: the camp was destroyed!") % _who(), GameEnums.NotificationKind.SUCCESS)
 		return
 	if active and base.is_peasant(enemy_id):
 		base.on_peasant_killed(enemy_id)
@@ -648,7 +653,7 @@ func _on_enemy_killed(enemy_id: int) -> void:
 		if type == "gatev":
 			type = "gate"
 		var owner_name: String = "The rival" if lone else lord_name()
-		EventBus.notify("%s's %s was destroyed!" % [owner_name, type] if not lone else "A rival %s was destroyed!" % type, GameEnums.NotificationKind.SUCCESS)
+		EventBus.notify(Tx.t("%s: %s destroyed!") % [owner_name, type] if not lone else Tx.t("A rival %s was destroyed!") % type, GameEnums.NotificationKind.SUCCESS)
 		return
 	if not active or enemy_id != fort_id:
 		return
@@ -657,7 +662,7 @@ func _on_enemy_killed(enemy_id: int) -> void:
 	if fallen_callback.is_valid():
 		fallen_callback.call(self)
 		return
-	EventBus.notify("The rival stronghold has fallen! You have won the skirmish.", GameEnums.NotificationKind.SUCCESS)
+	EventBus.notify(Tx.t("The rival stronghold has fallen! You have won the skirmish."), GameEnums.NotificationKind.SUCCESS)
 	ending_system.declare_victory()
 
 
