@@ -178,6 +178,9 @@ func bind(
 	if not military_system.attack_performed.is_connected(_on_attack):
 		military_system.attack_performed.connect(_on_attack)
 		military_system.enemy_killed.connect(func(enemy_id: int) -> void: _dying["e:%d" % enemy_id] = true)
+		military_system.unit_routed.connect(func(at: Vector2) -> void:
+			if _effects != null and visible:
+				_effects.burst("dust", Vector3(at.x * S, 0.4, at.y * S), 1.6))
 		military_system.villager_killed.connect(func(villager_id: int) -> void: _dying["p:%d" % villager_id] = true)
 
 

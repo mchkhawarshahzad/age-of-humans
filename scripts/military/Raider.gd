@@ -16,6 +16,13 @@ var approach: Vector2 = Vector2(INF, INF)
 var hold_until: float = 0.0
 ## What the unit goes for: "keep" (default), "workers", "economy".
 var focus: String = "keep"
+## Nerve, 0..1. Falls when comrades die nearby or the unit is outnumbered; below ROUT_AT it runs.
+var morale: float = 1.0
+## How well the unit holds its nerve (heavy troops and well-led armies are steadier).
+var resolve: float = 1.0
+## Military clock time until which the unit is fleeing, and where to.
+var routed_until: float = 0.0
+var rout_goal: Vector2 = Vector2(INF, INF)
 ## 0..1 for a rival structure still being built (1 = finished).
 var build_progress: float = 1.0
 ## Strength multiplier for rival towers (grows with the lord's tier).

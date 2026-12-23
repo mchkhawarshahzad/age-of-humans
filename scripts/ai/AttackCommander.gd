@@ -14,6 +14,7 @@ const STAGE_TIMEOUT: float = 70.0
 const REGROUP_SECONDS: float = 40.0
 const MAX_TRIES: int = 2
 const MIN_RETREAT_ARMY: int = 4
+const LEADER_LOSS_HIT: float = 0.2
 
 var military: MilitarySystem = null
 var planner: AttackPlanner = null
@@ -94,7 +95,7 @@ func launch(plan: Dictionary, origin: Vector2, toughen: Callable = Callable()) -
 		stage = _passable_near(stage, group_origin)
 		farthest = maxf(farthest, group_origin.distance_to(stage))
 		made.append({"ids": ids, "start": ids.size(), "sector": int(entry["sector"]), "stage": stage, "origin": group_origin,
-				"state": "stage", "focus": String(entry["focus"]), "release": 0.0, "until": 0.0, "tries": 0})
+				"state": "stage", "focus": String(entry["focus"]), "release": 0.0, "until": 0.0, "tries": 0, "leader": _pick_leader(ids)})
 		spawned.append_array(ids)
 	# Everyone waits at their staging point until the slowest group could have arrived.
 	var travel: float = farthest / maxf(20.0, slowest) + 4.0
@@ -108,17 +109,78 @@ func launch(plan: Dictionary, origin: Vector2, toughen: Callable = Callable()) -
 	return spawned
 
 
+## The formation an army stands in while it waits: wedges for hard hitters, squares for cautious lords.
+func formation_style() -> String:
+	if planner == null:
+		return ArmyFormation.LINE
+	match String(planner.personality["id"]):
+		"aggressive", "opportunist", "expansionist":
+			return ArmyFormation.WEDGE
+		"defensive", "siege_master":
+			return ArmyFormation.BOX
+	return ArmyFormation.LINE
+
+
 func _send_to_stage(group: Dictionary) -> void:
 	group["state"] = "stage"
 	group["until"] = military.clock + STAGE_TIMEOUT
+	var members: Array[int] = []
+	var roles: Array[String] = []
+	for id: int in group["ids"]:
+		var present: Raider = military.get_enemy(id)
+		if present != null:
+			members.append(id)
+			roles.append(present.role if present.role != "" else UnitRoles.default_role(present.kind))
+	var places: Array[Vector2] = ArmyFormation.offsets(roles, formation_style())
+	var facing: float = (military.get_keep_position() - (group["stage"] as Vector2)).angle() + PI * 0.5
+	for n: int in range(members.size()):
+		var unit: Raider = military.get_enemy(members[n])
+		unit.scout_goal = Vector2(INF, INF)
+		unit.approach = (group["stage"] as Vector2) + places[n].rotated(facing)
+		unit.hold_until = float(group["release"])
+		unit.focus = String(group["focus"])
 	for id: int in group["ids"]:
 		var unit: Raider = military.get_enemy(id)
 		if unit == null:
 			continue
 		unit.scout_goal = Vector2(INF, INF)
-		unit.approach = group["stage"] as Vector2
+		if not is_finite(unit.approach.x):
+			unit.approach = group["stage"] as Vector2
 		unit.hold_until = float(group["release"])
 		unit.focus = String(group["focus"])
+
+
+## The sturdiest unit leads. Its fall shakes the whole group; better-led (higher level) armies hold firmer.
+func _pick_leader(ids: Array[int], discipline_applies: bool = true) -> int:
+	var best: int = -1
+	var best_health: float = -1.0
+	var discipline: float = 0.9 + 0.06 * float(planner.level) if planner != null else 1.0
+	for id: int in ids:
+		var unit: Raider = military.get_enemy(id)
+		if unit == null:
+			continue
+		if discipline_applies:
+			unit.resolve *= discipline
+		if unit.max_health > best_health:
+			best_health = unit.max_health
+			best = id
+	return best
+
+
+func _check_leader(group: Dictionary) -> void:
+	var leader: int = int(group.get("leader", -1))
+	if leader < 0 or military.get_enemy(leader) != null:
+		return
+	var ids: Array[int] = group["ids"]
+	_prune(group)
+	group["leader"] = _pick_leader(group["ids"] as Array[int], false) if not (group["ids"] as Array[int]).is_empty() else -1
+	for id: int in group["ids"]:
+		var unit: Raider = military.get_enemy(id)
+		if unit != null:
+			unit.morale = maxf(0.0, unit.morale - LEADER_LOSS_HIT / maxf(0.3, unit.resolve))
+	last_event = "leader_lost"
+	if ids.is_empty():
+		return
 
 
 ## A staging point on walkable ground: step toward `origin` until one is found.
@@ -151,6 +213,7 @@ func on_tick(step: float, day: int) -> void:
 	_think_clock = 0.0
 	var remaining: Array[Dictionary] = []
 	for group: Dictionary in groups:
+		_check_leader(group)
 		_prune(group)
 		var alive: int = (group["ids"] as Array[int]).size()
 		if alive == 0:
@@ -308,7 +371,7 @@ func serialize() -> Dictionary:
 		saved.append({
 			"ids": (group["ids"] as Array[int]).duplicate(), "start": int(group["start"]), "sector": int(group["sector"]),
 			"sx": stage.x, "sy": stage.y, "ox": origin.x, "oy": origin.y, "state": String(group["state"]), "focus": String(group["focus"]),
-			"release": maxf(0.0, float(group["release"]) - military.clock), "until": maxf(0.0, float(group["until"]) - military.clock), "tries": int(group["tries"]), "recall": bool(group.get("recall", false)),
+			"release": maxf(0.0, float(group["release"]) - military.clock), "until": maxf(0.0, float(group["until"]) - military.clock), "tries": int(group["tries"]), "recall": bool(group.get("recall", false)), "leader": int(group.get("leader", -1)),
 		})
 	return {"groups": saved}
 
@@ -332,5 +395,5 @@ func restore(state: Dictionary) -> void:
 			"ids": ids, "start": maxi(ids.size(), int(entry.get("start", ids.size()))), "sector": int(entry.get("sector", 0)),
 			"stage": Vector2(float(entry.get("sx", 0.0)), float(entry.get("sy", 0.0))), "origin": Vector2(float(entry.get("ox", 0.0)), float(entry.get("oy", 0.0))),
 			"state": String(entry.get("state", "assault")), "focus": String(entry.get("focus", "keep")),
-			"release": military.clock + float(entry.get("release", 0.0)), "until": military.clock + float(entry.get("until", 0.0)), "tries": int(entry.get("tries", 0)), "recall": bool(entry.get("recall", false)),
+			"release": military.clock + float(entry.get("release", 0.0)), "until": military.clock + float(entry.get("until", 0.0)), "tries": int(entry.get("tries", 0)), "recall": bool(entry.get("recall", false)), "leader": int(entry.get("leader", ids[0])),
 		})

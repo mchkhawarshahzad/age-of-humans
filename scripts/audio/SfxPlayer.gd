@@ -158,6 +158,10 @@ func connect_game(military: MilitarySystem, projectiles: ProjectileSystem) -> vo
 			return
 		for sound: String in fight_sounds(kind, randf()):
 			play(sound, near_db))
+	military.unit_routed.connect(func(at: Variant) -> void:
+		var rout_db: float = distance_db(at)
+		if rout_db > SILENT_DB:
+			play("cry", rout_db))
 	military.enemy_killed.connect(func(_id: Variant) -> void:
 		var near_db: float = distance_db(military.last_death_position)
 		if near_db > SILENT_DB:

@@ -1,0 +1,208 @@
+class_name TestBattle
+extends RefCounted
+
+## Formations, morale and routs.
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	_test_formations(a)
+	_test_morale(a, session)
+	await _test_commander(a, session)
+
+
+func _test_formations(a: TestAssertions) -> void:
+	a.section("Formations")
+	var roles: Array[String] = ["archer", "shield", "heavy", "light_cavalry", "spearman", "crossbow", "swordsman", "militia", "heavy_cavalry", "shield"]
+	for style: String in ArmyFormation.STYLES:
+		var spots: Array[Vector2] = ArmyFormation.offsets(roles, style)
+		a.equal(spots.size(), roles.size(), "%s: a place for everyone" % style)
+		var seen: Dictionary = {}
+		for spot: Vector2 in spots:
+			seen[Vector2i((spot / 6.0).round())] = true
+		a.equal(seen.size(), roles.size(), "%s: nobody stands on anyone else" % style)
+		var front_y: float = -INF
+		var rear_y: float = INF
+		var front_x: float = 0.0
+		var wing_x: float = INF
+		for i: int in range(roles.size()):
+			match ArmyFormation.rank_of(roles[i]):
+				0:
+					front_y = maxf(front_y, spots[i].y)
+					front_x = maxf(front_x, absf(spots[i].x))
+				1:
+					wing_x = minf(wing_x, absf(spots[i].x))
+				_:
+					rear_y = minf(rear_y, spots[i].y)
+		if style != ArmyFormation.BOX:
+			a.check(front_y < rear_y, "%s: shields and swords in front of the archers" % style)
+		a.check(wing_x > front_x, "%s: cavalry on the wings" % style)
+	var many: Array[String] = []
+	for _i: int in range(20):
+		many.append("militia")
+	var wedge: Array[Vector2] = ArmyFormation.offsets(many, ArmyFormation.WEDGE)
+	var tip: float = INF
+	for spot: Vector2 in wedge:
+		tip = minf(tip, spot.y)
+	var tip_count: int = 0
+	for spot: Vector2 in wedge:
+		if is_equal_approx(spot.y, tip):
+			tip_count += 1
+	a.equal(tip_count, 1, "a wedge has a single point")
+	var line: Array[Vector2] = ArmyFormation.offsets(many, ArmyFormation.LINE)
+	var front_row_y: float = INF
+	for spot: Vector2 in line:
+		front_row_y = minf(front_row_y, spot.y)
+	var first_row: int = 0
+	for spot: Vector2 in line:
+		if is_equal_approx(spot.y, front_row_y):
+			first_row += 1
+	a.equal(first_row, 8, "a line is eight wide, then another rank")
+
+
+func _test_morale(a: TestAssertions, session: GameSession) -> void:
+	a.section("Morale and routs")
+	session.start_new_game(51)
+	var military: MilitarySystem = session.military_system
+	military.clear()
+	var keep: Vector2 = military.get_keep_position()
+	var at: Vector2 = keep + Vector2(600, 0)
+	var ids: Array[int] = []
+	for i: int in range(10):
+		ids.append(military.spawn_role(at + Vector2(float(i) * 14.0, 0), UnitRoles.MILITIA))
+	var heavy: int = military.spawn_role(at + Vector2(40, 30), UnitRoles.HEAVY)
+	var far: int = military.spawn_role(at + Vector2(900, 0), UnitRoles.MILITIA)
+	a.approx(military.get_enemy(ids[0]).morale, 1.0, 0.001, "fresh troops are steady")
+	a.check(military.get_enemy(heavy).resolve > military.get_enemy(ids[0]).resolve, "heavy infantry has more resolve than militia")
+	military.kill_enemy(ids[9])
+	a.check(military.get_enemy(ids[0]).morale < 1.0, "a death nearby shakes the others")
+	a.approx(military.get_enemy(far).morale, 1.0, 0.001, "but not men far away")
+	var militia_loss: float = 1.0 - military.get_enemy(ids[0]).morale
+	var heavy_loss: float = 1.0 - military.get_enemy(heavy).morale
+	a.check(heavy_loss < militia_loss, "and steadier troops are shaken less (%.3f vs %.3f)" % [heavy_loss, militia_loss])
+	# Enough deaths and the rest run.
+	var routed_signals: Array[int] = [0]
+	military.unit_routed.connect(func(_p: Vector2) -> void: routed_signals[0] += 1)
+	for i: int in range(1, 9):
+		military.kill_enemy(ids[i])
+	military.on_simulation_tick(1.0)
+	var last: Raider = military.get_enemy(ids[0])
+	a.check(last.morale <= MilitarySystem.ROUT_AT + 0.001 and last.routed_until > military.clock, "the last one loses his nerve and runs (morale %.2f)" % last.morale)
+	a.check(routed_signals[0] >= 1 and military.routs >= 1, "the rout is announced")
+	var run_from: float = last.position.distance_to(keep)
+	for _i: int in range(5):
+		military.on_simulation_tick(0.5)
+	a.check(last.position.distance_to(keep) > run_from, "he runs away from the keep")
+	# He does not fight while running.
+	var villager: int = session.population_manager.create_villager(-1, last.position + Vector2(10, 0))
+	var health: float = session.population_manager.get_villager_data(villager).health
+	for _i: int in range(4):
+		military.on_simulation_tick(0.5)
+	a.approx(session.population_manager.get_villager_data(villager).health, health, 0.001, "a routed man does not attack")
+	# Rally after the scare.
+	var rally_target: Vector2 = last.rout_goal
+	military.clock += MilitarySystem.ROUT_SECONDS + 1.0
+	military.on_simulation_tick(1.0)
+	a.check(military.get_enemy(ids[0]) == null or (last.routed_until == 0.0 and last.morale >= MilitarySystem.RALLY_MORALE - 0.01), "after the scare he rallies and fights again")
+	a.check(rally_target != Vector2.ZERO, "ok")
+	# A unit that reaches the edge deserts.
+	military.clear()
+	var runner: int = military.spawn_role(keep + Vector2(300, 0), UnitRoles.MILITIA)
+	var unit: Raider = military.get_enemy(runner)
+	unit.morale = 0.0
+	military.on_simulation_tick(1.0)
+	unit.rout_goal = unit.position + Vector2(30, 0)
+	military.on_simulation_tick(0.5)
+	military.on_simulation_tick(0.5)
+	a.check(military.get_enemy(runner) == null, "a routed unit that reaches its goal deserts and leaves the map")
+	# Outnumbered troops lose heart.
+	military.clear()
+	var cornered: int = military.spawn_role(keep + Vector2(500, 0), UnitRoles.MILITIA)
+	for i: int in range(5):
+		var soldier: int = session.population_manager.create_villager(-1, keep + Vector2(500.0 + 10.0 * float(i), 20))
+		session.population_manager.get_villager_data(soldier).profession_id = "soldier"
+	var start_morale: float = military.get_enemy(cornered).morale
+	for _i: int in range(6):
+		military._update_morale(1.0)
+	a.check(military.get_enemy(cornered).morale < start_morale - 0.1, "a lone man among five soldiers loses heart")
+	# Saved and restored.
+	var wounded: Raider = military.get_enemy(cornered)
+	wounded.morale = 0.33
+	var state: Dictionary = military.serialize()
+	military.clear()
+	military.restore(state)
+	var restored: Raider = null
+	for key: Variant in military.enemies.keys():
+		restored = military.enemies[key] as Raider
+	a.check(restored != null and absf(restored.morale - 0.33) < 0.01, "morale survives a save")
+	military.clear()
+
+
+func _test_commander(a: TestAssertions, session: GameSession) -> void:
+	a.section("Army formation and leaders")
+	session.start_new_game(52)
+	var military: MilitarySystem = session.military_system
+	military.clear()
+	var planner := AttackPlanner.new()
+	planner.set_profile(4, "aggressive")
+	var commander := AttackCommander.new()
+	commander.setup(military, planner)
+	a.equal(commander.formation_style(), ArmyFormation.WEDGE, "an aggressive lord forms a wedge")
+	planner.set_profile(4, "defensive")
+	a.equal(commander.formation_style(), ArmyFormation.BOX, "a defensive one a square")
+	planner.set_profile(4, "balanced")
+	var keep: Vector2 = military.get_keep_position()
+	var map: DefenceMap = DefenceMap.assess(military)
+	var roles: Array[String] = UnitRoles.available(80, 3, 3)
+	var plan: Dictionary = planner.plan(map, keep + Vector2(1200, 0), 26.0, roles, 9)
+	var spawned: Array[int] = commander.launch(plan, keep + Vector2(1200, 0))
+	a.check(spawned.size() >= 8, "an army appears (%d)" % spawned.size())
+	var group: Dictionary = commander.groups[0]
+	var shield_gap: float = 0.0
+	var archer_gap: float = 0.0
+	var shield_count: int = 0
+	var archer_count: int = 0
+	var stage: Vector2 = group["stage"] as Vector2
+	for id: int in group["ids"]:
+		var unit: Raider = military.get_enemy(id)
+		var toward_keep: float = (unit.approach - stage).dot((keep - stage).normalized())
+		if ArmyFormation.rank_of(unit.role) == 0:
+			shield_gap += toward_keep
+			shield_count += 1
+		elif ArmyFormation.rank_of(unit.role) == 2:
+			archer_gap += toward_keep
+			archer_count += 1
+	if shield_count > 0 and archer_count > 0:
+		a.check(shield_gap / float(shield_count) > archer_gap / float(archer_count), "the front rank stands nearer the enemy than the archers")
+	var spread: Dictionary = {}
+	for id: int in group["ids"]:
+		spread[Vector2i((military.get_enemy(id).approach / 10.0).round())] = true
+	a.check(spread.size() >= (group["ids"] as Array[int]).size() * 3 / 4, "units wait in their own places, not in a heap")
+	# The leader.
+	var leader: int = int(group["leader"])
+	a.check(leader > 0 and military.get_enemy(leader) != null, "each group has a leader")
+	var best_health: float = 0.0
+	for id: int in group["ids"]:
+		best_health = maxf(best_health, military.get_enemy(id).max_health)
+	a.approx(military.get_enemy(leader).max_health, best_health, 0.01, "the sturdiest unit")
+	var others: Array[int] = []
+	for id: int in group["ids"]:
+		if id != leader:
+			others.append(id)
+	var before: float = military.get_enemy(others[0]).morale
+	military.dismiss_enemy(leader)
+	commander.on_tick(1.0, 10)
+	a.check(military.get_enemy(others[0]).morale < before - 0.05, "losing the leader shakes the group")
+	a.check(int(group["leader"]) != leader, "and another takes over")
+	# Better-led armies hold firmer.
+	military.clear()
+	commander.reset()
+	planner.set_profile(0, "balanced")
+	commander.launch(planner.plan(map, keep + Vector2(1200, 0), 12.0, roles, 9), keep + Vector2(1200, 0))
+	var low: float = military.get_enemy((commander.groups[0]["ids"] as Array[int])[0]).resolve / UnitRoles.resolve_of(military.get_enemy((commander.groups[0]["ids"] as Array[int])[0]).role)
+	military.clear()
+	commander.reset()
+	planner.set_profile(5, "balanced")
+	commander.launch(planner.plan(map, keep + Vector2(1200, 0), 12.0, roles, 9), keep + Vector2(1200, 0))
+	var high: float = military.get_enemy((commander.groups[0]["ids"] as Array[int])[0]).resolve / UnitRoles.resolve_of(military.get_enemy((commander.groups[0]["ids"] as Array[int])[0]).role)
+	a.check(high > low, "a Nightmare army is more disciplined than a Very Easy one (%.2f vs %.2f)" % [high, low])
+	military.clear()

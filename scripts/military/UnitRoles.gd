@@ -57,6 +57,14 @@ const DEALS: Dictionary = {
 }
 
 
+## How steady each role is under fire (1 = ordinary).
+const RESOLVE: Dictionary = {"militia": 0.8, "spearman": 1.0, "swordsman": 1.1, "archer": 0.9, "crossbow": 0.95, "shield": 1.2, "heavy": 1.4, "light_cavalry": 1.0, "heavy_cavalry": 1.3}
+
+
+static func resolve_of(role: String) -> float:
+	return float(RESOLVE.get(role, 1.0))
+
+
 static func stats(role: String) -> Dictionary:
 	return STATS.get(role, STATS[MILITIA]) as Dictionary
 

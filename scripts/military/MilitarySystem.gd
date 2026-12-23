@@ -22,6 +22,8 @@ signal keep_fallen()
 ## A rival caravan reached the place it was sent to (its `home`).
 signal caravan_arrived(enemy_id)
 signal attack_performed(attacker_kind, attacker_id, target_position)
+## A unit lost its nerve and runs.
+signal unit_routed(position)
 
 ## Where the latest kill happened (read by sound code in the kill signal handlers).
 var last_death_position: Vector2 = Vector2.INF
@@ -98,6 +100,16 @@ const PEASANT_WORK_SECONDS: float = 6.0
 const PEASANT_REPAIR_RATE: float = 8.0
 const PEASANT_FLEE_RANGE: float = 170.0
 const PEASANT_FLEE_SECONDS: float = 5.0
+## Morale: each death hits the comrades within MORALE_RADIUS; below ROUT_AT a unit runs for ROUT_SECONDS.
+const MORALE_RADIUS: float = 170.0
+const MORALE_DEATH_HIT: float = 0.08
+const ROUT_AT: float = 0.3
+const ROUT_SECONDS: float = 9.0
+const RALLY_MORALE: float = 0.5
+const MORALE_RECOVERY: float = 0.015
+const OUTNUMBERED_HIT: float = 0.03
+var routs: int = 0
+var _morale_clock: float = 0.0
 const PEASANT_RUN_FACTOR: float = 1.7
 const DEFENDER_HEALTH: float = 90.0
 const DEFENDER_DAMAGE: float = 7.0
@@ -444,6 +456,7 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	raider.kind = kind
 	if role != "" or kind == "raider" or kind == "raider_archer":
 		raider.role = role if role != "" else UnitRoles.default_role(kind)
+		raider.resolve = UnitRoles.resolve_of(raider.role)
 	raider.home = world_position
 	if kind == "peasant":
 		raider.depot = world_position
@@ -707,6 +720,8 @@ func kill_enemy(enemy_id: int) -> void:
 		return
 	last_death_position = raider.position
 	last_death_structure = raider.is_structure()
+	if not last_death_structure and (raider.kind == "raider" or raider.kind == "raider_archer"):
+		_shake_morale(raider.position)
 	if not last_death_structure:
 		_leave_corpse(raider.position, Color("#7a2f2a"))
 	enemies.erase(enemy_id)
@@ -722,6 +737,69 @@ func kill_enemy(enemy_id: int) -> void:
 	if is_instance_valid(raider):
 		raider.queue_free()
 	enemy_killed.emit(enemy_id)
+
+
+## A comrade fell: everyone near him is shaken, less so if they are steady troops.
+func _shake_morale(at: Vector2, amount: float = MORALE_DEATH_HIT) -> void:
+	for key: Variant in enemies.keys():
+		var other: Raider = enemies[key] as Raider
+		if other == null or not (other.kind == "raider" or other.kind == "raider_archer"):
+			continue
+		if other.position.distance_to(at) <= MORALE_RADIUS:
+			other.morale = maxf(0.0, other.morale - amount / maxf(0.3, other.resolve))
+
+
+## Once a second: nerve returns slowly, but a unit surrounded by soldiers loses it; those under the
+## line run for the edge of the map.
+func _update_morale(step: float) -> void:
+	_morale_clock += step
+	if _morale_clock < 1.0:
+		return
+	var span: float = _morale_clock
+	_morale_clock = 0.0
+	var soldier_points: Array[Vector2] = []
+	for id: int in get_soldier_ids():
+		var node: Node2D = population_manager.get_villager_node(id)
+		if node != null:
+			soldier_points.append(node.global_position)
+	for key: Variant in enemies.keys().duplicate():
+		var unit: Raider = enemies[key] as Raider
+		if unit == null or not (unit.kind == "raider" or unit.kind == "raider_archer"):
+			continue
+		if clock < unit.routed_until:
+			continue
+		if unit.routed_until > 0.0:
+			# The scare is over: the unit rallies and comes back.
+			unit.routed_until = 0.0
+			unit.rout_goal = Vector2(INF, INF)
+			unit.morale = RALLY_MORALE
+		var foes: int = 0
+		for point: Vector2 in soldier_points:
+			if point.distance_to(unit.position) <= 220.0:
+				foes += 1
+		var friends: int = 0
+		if foes > 0:
+			for other_key: Variant in enemies.keys():
+				var other: Raider = enemies[other_key] as Raider
+				if other != null and (other.kind == "raider" or other.kind == "raider_archer") and other.position.distance_to(unit.position) <= 220.0:
+					friends += 1
+		if foes > 2 * friends + 1:
+			unit.morale = maxf(0.0, unit.morale - OUTNUMBERED_HIT * span / maxf(0.3, unit.resolve))
+		else:
+			unit.morale = minf(1.0, unit.morale + MORALE_RECOVERY * span)
+		if unit.morale <= ROUT_AT:
+			_rout(unit)
+
+
+func _rout(unit: Raider) -> void:
+	var away: Vector2 = (unit.position - _get_keep_position())
+	if away.length() < 1.0:
+		away = Vector2.RIGHT
+	unit.rout_goal = _clamp_to_world(unit.position + away.normalized() * 900.0)
+	unit.routed_until = clock + ROUT_SECONDS
+	unit.approach = Vector2(INF, INF)
+	routs += 1
+	unit_routed.emit(unit.position)
 
 
 func damage_villager(villager_id: int, amount: float) -> void:
@@ -1053,6 +1131,7 @@ func _tick_enemies(step: float) -> void:
 	var keep_position: Vector2 = _get_keep_position()
 	_outlying_age += step
 	_economy_age += step
+	_update_morale(step)
 	for enemy_id: int in enemies.keys():
 		var raider: Raider = get_enemy(enemy_id)
 		if raider == null:
@@ -1083,6 +1162,12 @@ func _tick_enemies(step: float) -> void:
 			_walk_toward(raider, raider.scout_goal, RAIDER_SPEED * SCOUT_SPEED_FACTOR, step)
 			continue
 		if raider.is_structure():
+			continue
+		if clock < raider.routed_until:
+			# Running for the edge of the map; one that gets there deserts.
+			_walk_toward(raider, raider.rout_goal, RAIDER_SPEED * 1.3, step)
+			if raider.position.distance_to(raider.rout_goal) < 40.0:
+				dismiss_enemy(enemy_id)
 			continue
 		var wolf: bool = raider.kind == "wolf"
 		var role: String = raider.role if raider.role != "" else UnitRoles.default_role(raider.kind)
@@ -1750,7 +1835,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
-					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y if is_finite(raider.scout_goal.y) else -1.0, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y, "role": raider.role, "apx": raider.approach.x if is_finite(raider.approach.x) else -1.0, "apy": raider.approach.y if is_finite(raider.approach.x) else -1.0, "hold": maxf(0.0, raider.hold_until - clock), "focus": raider.focus,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y if is_finite(raider.scout_goal.y) else -1.0, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y, "role": raider.role, "apx": raider.approach.x if is_finite(raider.approach.x) else -1.0, "apy": raider.approach.y if is_finite(raider.approach.x) else -1.0, "hold": maxf(0.0, raider.hold_until - clock), "focus": raider.focus, "mor": raider.morale, "res": raider.resolve, "rout": maxf(0.0, raider.routed_until - clock), "rgx": raider.rout_goal.x if is_finite(raider.rout_goal.x) else -1.0, "rgy": raider.rout_goal.y if is_finite(raider.rout_goal.x) else -1.0,
 				}
 			)
 	var archer_ids: Array = []
@@ -1800,6 +1885,11 @@ func restore(state: Dictionary) -> bool:
 		var restored: Raider = get_enemy(restored_id)
 		if restored != null:
 			restored.focus = String(entry.get("focus", "keep"))
+			restored.morale = clampf(float(entry.get("mor", 1.0)), 0.0, 1.0)
+			restored.resolve = float(entry.get("res", restored.resolve))
+			if float(entry.get("rout", 0.0)) > 0.0:
+				restored.routed_until = clock + float(entry["rout"])
+				restored.rout_goal = Vector2(float(entry.get("rgx", 0.0)), float(entry.get("rgy", 0.0)))
 			restored.hold_until = clock + float(entry.get("hold", 0.0))
 			if float(entry.get("apx", -1.0)) >= 0.0:
 				restored.approach = Vector2(float(entry["apx"]), float(entry.get("apy", 0.0)))
