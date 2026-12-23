@@ -184,6 +184,10 @@ func _check_leader(group: Dictionary) -> void:
 
 
 ## A staging point on walkable ground: step toward `origin` until one is found.
+func passable_near(point: Vector2, origin: Vector2) -> Vector2:
+	return _passable_near(point, origin)
+
+
 func _passable_near(point: Vector2, origin: Vector2) -> Vector2:
 	var bounds: Rect2 = military.grid.world_bounds()
 	var candidate := Vector2(clampf(point.x, bounds.position.x + 48.0, bounds.end.x - 48.0), clampf(point.y, bounds.position.y + 48.0, bounds.end.y - 48.0))

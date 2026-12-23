@@ -41,6 +41,20 @@ var peace_probe: Callable = Callable()
 ## Called with (lord index, weariness) when an army of this lord was beaten.
 var loss_callback: Callable = Callable()
 var shipyard: bool = false
+## A forward camp: raiders gather and set out from it, and it sends out a trickle of reinforcements.
+var camp_id: int = -1
+var camp_pos: Vector2 = Vector2.ZERO
+var camp_until: int = 0
+var camp_next_day: int = 0
+var camps_built: int = 0
+var camp_reinforced: int = 0
+const CAMP_FIRST_DAY: int = 22
+const CAMP_DAYS: int = 10
+const CAMP_COST: float = 4.0
+const CAMP_MIN_STRENGTH: float = 8.0
+const CAMP_REINFORCE_EVERY: int = 2
+const CAMP_MAX_REINFORCEMENTS: int = 6
+const CAMP_PERSONALITIES: Array[String] = ["aggressive", "expansionist", "tactical", "siege_master", "opportunist"]
 var fleet_next_day: int = 0
 var fleets_sent: int = 0
 const FLEET_FIRST_DAY: int = 18
@@ -134,6 +148,10 @@ func reset() -> void:
 	days = 0
 	next_attack_day = 0
 	shipyard = false
+	camp_id = -1
+	camps_built = 0
+	camp_reinforced = 0
+	camp_next_day = 0
 	fleet_next_day = 0
 	fleets_sent = 0
 	attacks_launched = 0
@@ -357,6 +375,7 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 	repair_fort()
 	planner.on_day()
 	_maybe_send_fleet()
+	_camp_day()
 	if days >= next_attack_day:
 		if knows_keep or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
 			if _worth_attacking():
@@ -369,6 +388,83 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 
 
 ## Builds a shipyard (from its own stock) and sends a fleet against your harbour now and then.
+func camp_alive() -> bool:
+	return camp_id >= 0 and military_system.get_enemy(camp_id) != null
+
+
+## Sets up, feeds and packs up the forward camp.
+func _camp_day() -> void:
+	if camp_id >= 0 and not camp_alive():
+		camp_id = -1
+	if camp_alive():
+		if days >= camp_until or at_peace():
+			military_system.dismiss_enemy(camp_id)
+			camp_id = -1
+			camp_next_day = days + 8
+			EventBus.notify("%s breaks up its camp." % ("The rival" if lone else lord_name()), GameEnums.NotificationKind.INFO)
+			return
+		if days % CAMP_REINFORCE_EVERY == 0 and camp_reinforced < CAMP_MAX_REINFORCEMENTS * (camps_built):
+			_reinforce_from_camp()
+		return
+	if ai_level < 2 or days < CAMP_FIRST_DAY or days < camp_next_day or strength < CAMP_MIN_STRENGTH or at_peace() or not knows_keep:
+		return
+	if not (CAMP_PERSONALITIES.has(personality_id) or ai_level >= 4):
+		return
+	_build_camp()
+
+
+func _build_camp() -> bool:
+	var map: DefenceMap = DefenceMap.assess(military_system)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = days * 977 + index * 31
+	var sectors: Array[int] = planner.choose_sectors(map, fort_position, 1, rng)
+	if sectors.is_empty():
+		return false
+	var wanted: Vector2 = map.keep + Vector2.from_angle(DefenceMap.angle_of(sectors[0])) * AttackPlanner.STAGE_RADIUS * 1.3
+	var site: Vector2 = commander.passable_near(wanted, fort_position)
+	var id: int = military_system.spawn_structure("camp", site)
+	if id < 0:
+		return false
+	camp_id = id
+	camp_pos = site
+	camp_until = days + CAMP_DAYS
+	camps_built += 1
+	camp_next_day = days + CAMP_DAYS + 12
+	strength = maxf(0.0, strength - CAMP_COST)
+	camp_reinforced = (camps_built - 1) * CAMP_MAX_REINFORCEMENTS
+	var direction: String = ""
+	var offset: Vector2 = site - map.keep
+	if absf(offset.x) > absf(offset.y):
+		direction = "east" if offset.x > 0.0 else "west"
+	else:
+		direction = "south" if offset.y > 0.0 else "north"
+	EventBus.notify("%s pitches a camp to the %s of your keep. Destroy it before it fills with soldiers!" % [("A rival lord" if lone else lord_name()), direction], GameEnums.NotificationKind.WARNING)
+	return true
+
+
+func _reinforce_from_camp() -> void:
+	var available: Array[String] = UnitRoles.available(days, tier(), base.count_of("barracks"))
+	if available.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = days * 1237 + index
+	var map: DefenceMap = DefenceMap.assess(military_system)
+	var weights: Dictionary = planner.role_weights(map, available)
+	var picks: Array[String] = []
+	for role: String in available:
+		if UnitRoles.cost_of(role) <= strength and float(weights.get(role, 0.0)) > 0.0:
+			picks.append(role)
+	if picks.is_empty():
+		return
+	var role: String = picks[rng.randi() % picks.size()]
+	var id: int = military_system.spawn_role(camp_pos + Vector2.from_angle(rng.randf() * TAU) * 60.0, role)
+	if id > 0:
+		strength = maxf(0.0, strength - UnitRoles.cost_of(role))
+		camp_reinforced += 1
+		field_ids.append(id)
+		_toughen([id])
+
+
 func _maybe_send_fleet() -> void:
 	if not naval_launch.is_valid() or days < FLEET_FIRST_DAY or days < fleet_next_day or at_peace():
 		return
@@ -456,7 +552,7 @@ func launch_attack() -> Array[int]:
 	if points < 1.0:
 		return []
 	var map: DefenceMap = DefenceMap.assess(military_system)
-	var origin: Vector2 = base.exit_point(fort_position)
+	var origin: Vector2 = camp_pos if camp_alive() else base.exit_point(fort_position)
 	var barracks: int = base.count_of("barracks")
 	var available: Array[String] = UnitRoles.available(days, tier(), barracks)
 	if ai_level < 2:
@@ -535,6 +631,11 @@ func _launch_siege(direction: float) -> Array[int]:
 
 
 func _on_enemy_killed(enemy_id: int) -> void:
+	if camp_id >= 0 and enemy_id == camp_id:
+		camp_id = -1
+		camp_next_day = days + 10
+		EventBus.notify("%s camp was destroyed!" % ("The rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.SUCCESS)
+		return
 	if active and base.is_peasant(enemy_id):
 		base.on_peasant_killed(enemy_id)
 		return
@@ -565,7 +666,7 @@ func serialize() -> Dictionary:
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
 		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep, "scouts": scout_ids.duplicate(), "field": field_ids.duplicate(),
 		"army": army_ids.duplicate(), "army_start": army_start, "retreating": retreating,
-		"ai_level": ai_level, "yard": shipyard, "fleet_next": fleet_next_day, "fleets": fleets_sent, "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
+		"ai_level": ai_level, "yard": shipyard, "camp": camp_id, "cx": camp_pos.x, "cy": camp_pos.y, "camp_until": camp_until, "camp_next": camp_next_day, "camps": camps_built, "camp_men": camp_reinforced, "fleet_next": fleet_next_day, "fleets": fleets_sent, "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
 	}
 
 
@@ -595,6 +696,12 @@ func restore(state: Dictionary) -> void:
 	army_start = int(state.get("army_start", army_ids.size()))
 	retreating = bool(state.get("retreating", false))
 	shipyard = bool(state.get("yard", false))
+	camp_id = int(state.get("camp", -1))
+	camp_pos = Vector2(float(state.get("cx", 0.0)), float(state.get("cy", 0.0)))
+	camp_until = int(state.get("camp_until", 0))
+	camp_next_day = int(state.get("camp_next", 0))
+	camps_built = int(state.get("camps", 0))
+	camp_reinforced = int(state.get("camp_men", 0))
 	fleet_next_day = int(state.get("fleet_next", 0))
 	fleets_sent = int(state.get("fleets", 0))
 	ai_level = clampi(int(state.get("ai_level", AiProfile.level_for_legacy(difficulty))), 0, AiProfile.level_count() - 1)

@@ -1900,7 +1900,36 @@ static func build_siege(kind: String) -> Dictionary:
 
 
 ## A rival lord's base building: the usual model for its type with a red banner.
+## A raiders' camp: three tents round a fire, a stake fence and a red pennant.
+static func _build_camp() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "RivalStructure_camp"
+	var st: SurfaceTool = LowPoly.begin()
+	var cloth: Array[Color] = [Color("#a58a5c"), Color("#8e7a52"), Color("#b39a6a")]
+	for n: int in range(3):
+		var angle: float = TAU * float(n) / 3.0 + 0.4
+		var spot := Vector3(cos(angle) * 2.0, 0.0, sin(angle) * 2.0)
+		LowPoly.cone(st, spot, 1.35, 2.0, 5, cloth[n])
+		LowPoly.box(st, spot + Vector3(0, 0.55, 0), Vector3(0.5, 1.1, 0.12), Color("#3a2a1a"), Transform3D(Basis(Vector3.UP, angle + 1.2), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0, 0.0, 0), 0.5, 0.18, 7, Color("#4a4540"))
+	LowPoly.cone(st, Vector3(0, 0.15, 0), 0.32, 0.6, 5, Color("#e07a2a"))
+	for n: int in range(12):
+		var angle: float = TAU * float(n) / 12.0
+		LowPoly.box(st, Vector3(cos(angle) * 3.5, 0.45, sin(angle) * 3.5), Vector3(0.12, 0.9, 0.12), Color("#5a4228"))
+	LowPoly.box(st, Vector3(0.0, 2.2, 0.0), Vector3(0.1, 4.4, 0.1), Color("#3a2a20"))
+	flag(Vector3(0.05, 4.0, 0.0), 1.3, 0.9, Color("#a02a24"))
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	flush_flags(root)
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": null}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 5.0), true)
+	return rig
+
+
 static func build_rival_structure(type: String) -> Dictionary:
+	if type == "camp":
+		return _build_camp()
 	var cells: Vector2i = Vector2i(2, 2)
 	if ["farm", "quarry", "barracks"].has(type):
 		cells = Vector2i(3, 3)

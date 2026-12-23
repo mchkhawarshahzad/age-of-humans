@@ -8,6 +8,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_formations(a)
 	_test_morale(a, session)
 	await _test_commander(a, session)
+	_test_camps(a, session)
 
 
 func _test_formations(a: TestAssertions) -> void:
@@ -206,3 +207,56 @@ func _test_commander(a: TestAssertions, session: GameSession) -> void:
 	var high: float = military.get_enemy((commander.groups[0]["ids"] as Array[int])[0]).resolve / UnitRoles.resolve_of(military.get_enemy((commander.groups[0]["ids"] as Array[int])[0]).role)
 	a.check(high > low, "a Nightmare army is more disciplined than a Very Easy one (%.2f vs %.2f)" % [high, low])
 	military.clear()
+
+
+func _test_camps(a: TestAssertions, session: GameSession) -> void:
+	a.section("Raider camps")
+	session.start_rival_game(4701, 1, 1, 4, "tactical")
+	var lord: RivalLord = session.rival_lord
+	var military: MilitarySystem = session.military_system
+	lord.base.structures.append({"id": -1, "type": "barracks", "x": lord.fort_position.x, "y": lord.fort_position.y, "left": 0, "total": 4})
+	lord.knows_keep = true
+	lord.days = 30
+	lord.strength = 6.0
+	a.check(not lord.camp_alive(), "no camp at first")
+	lord._camp_day()
+	a.check(not lord.camp_alive(), "a lord short of strength does not pitch one")
+	lord.strength = 24.0
+	var before: float = lord.strength
+	lord._camp_day()
+	a.check(lord.camp_alive(), "a strong lord pitches a camp")
+	a.approx(lord.strength, before - RivalLord.CAMP_COST, 0.01, "which costs strength")
+	var camp: Raider = military.get_enemy(lord.camp_id)
+	a.check(camp != null and camp.kind == "r_camp" and camp.is_structure(), "it is a structure on the map you can attack")
+	a.check(camp.position.distance_to(military.get_keep_position()) < 1200.0 and camp.position.distance_to(lord.fort_position) > 300.0, "near your keep, far from its fortress (%.0f px from your keep)" % camp.position.distance_to(military.get_keep_position()))
+	a.check(Raider.structure_health("r_camp") > 100.0, "it has health")
+	# It sends reinforcements while it stands.
+	var men_before: int = military.get_enemy_count()
+	lord.days = 32
+	lord._camp_day()
+	a.check(military.get_enemy_count() > men_before, "it sends out reinforcements")
+	a.check(lord.strength < before - RivalLord.CAMP_COST, "paid for out of strength")
+	# Attacks set out from the camp.
+	lord.strength = 30.0
+	lord.base.soldiers = 25
+	lord.next_attack_day = 0
+	var army: Array[int] = lord.launch_attack()
+	a.check(army.size() > 0, "an army sets out")
+	var near_camp: int = 0
+	for id: int in army:
+		if military.get_enemy(id).position.distance_to(lord.camp_pos) < 200.0:
+			near_camp += 1
+	a.check(near_camp >= army.size() * 3 / 4, "from the camp, not the fortress (%d of %d)" % [near_camp, army.size()])
+	# It packs up after a time, and you can destroy it.
+	var state: Dictionary = session.serialize()
+	lord.days = lord.camp_until
+	lord._camp_day()
+	a.check(not lord.camp_alive() and military.get_enemy(camp.id) == null, "a camp is broken up after its days")
+	session.start_new_game(1)
+	a.check(session.restore_state(SaveSerializer.pack(state)), "a save with a camp loads")
+	var restored: RivalLord = session.rival_lord
+	a.check(restored.camp_alive() and restored.camp_pos.distance_to(camp.position) < 1.0, "the camp survives a save")
+	military.damage_enemy(restored.camp_id, 100000.0)
+	a.check(not restored.camp_alive(), "destroying it removes it")
+	a.check(restored.camp_next_day > restored.days, "and it will not rebuild at once")
+	session.start_new_game(1)

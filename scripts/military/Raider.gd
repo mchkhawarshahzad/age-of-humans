@@ -58,9 +58,9 @@ var strike_from: Vector2 = Vector2.ZERO
 var repair_target: int = -1
 
 ## Rival base buildings are enemies of kind "r_<type>"; they never move.
-const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0}
+const STRUCTURE_HEALTH: Dictionary = {"wall": 200.0, "wallv": 200.0, "gate": 320.0, "gatev": 320.0, "house": 140.0, "woodcutter": 120.0, "farm": 100.0, "quarry": 160.0, "barracks": 340.0, "tower": 380.0, "siege": 300.0, "camp": 220.0}
 ## Side length in pixels, for drawing and for hit testing.
-const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 72.0, "quarry": 72.0, "barracks": 76.0, "tower": 52.0, "siege": 76.0}
+const STRUCTURE_SIZE: Dictionary = {"house": 56.0, "woodcutter": 56.0, "farm": 72.0, "quarry": 72.0, "barracks": 76.0, "tower": 52.0, "siege": 76.0, "camp": 80.0}
 const STRUCTURE_COLOURS: Dictionary = {
 	"house": Color("#b79a6b"), "woodcutter": Color("#8a6a3f"), "farm": Color("#a9b24a"),
 	"quarry": Color("#8c8f94"), "barracks": Color("#7a4a3a"), "tower": Color("#7f7a74"), "siege": Color("#5a4636"),
