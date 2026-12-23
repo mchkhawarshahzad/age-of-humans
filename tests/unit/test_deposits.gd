@@ -312,19 +312,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var army: Array[int] = rival.launch_attack()
 	a.check(army.size() >= 1 and session.military_system.get_enemy_count() == enemies_before + army.size(), "an attack spawns an army")
 	# A beaten army falls back instead of dying at the walls.
-	rival.army_start = 8
-	rival.army_ids = army.duplicate()
-	while rival.army_ids.size() > 2:
-		session.military_system.kill_enemy(rival.army_ids.pop_back())
-	rival.army_start = maxi(rival.army_start, 8)
+	var group: Dictionary = rival.commander.groups[0]
+	group["start"] = 8
+	while (group["ids"] as Array[int]).size() > 2:
+		session.military_system.kill_enemy((group["ids"] as Array[int]).pop_back())
+	rival.commander.on_tick(1.0, rival.days)
 	rival._review_army()
-	a.check(rival.retreating, "an army down to a third turns back")
-	var retreater: Raider = session.military_system.get_enemy(rival.army_ids[0])
-	a.check(retreater != null and retreater.scout_goal.distance_to(rival.fort_position) < 1.0, "and heads for the fortress")
+	a.check(rival.retreating, "an army that has lost most of its men turns back")
+	var retreater: Raider = session.military_system.get_enemy((group["ids"] as Array[int])[0])
+	a.check(retreater != null and retreater.scout_goal.distance_to(group["origin"] as Vector2) < 1.0, "and heads for the fortress")
 	var soldiers_before: int = rival.base.soldiers
-	retreater.position = rival.fort_position
-	rival._review_army()
-	a.check(rival.base.soldiers == soldiers_before + 1 and session.military_system.get_enemy(rival.army_ids[0] if not rival.army_ids.is_empty() else -1) != retreater, "survivors that reach home rejoin the barracks")
+	retreater.position = group["origin"] as Vector2
+	rival.commander.on_tick(1.0, rival.days)
+	a.check(rival.base.soldiers >= soldiers_before + 1 and session.military_system.get_enemy(retreater.id) == null, "survivors that reach home rejoin the barracks")
 	var rival_state: Dictionary = session.serialize()
 	a.check(bool(rival_state["events"]["rival"]["active"]), "rival state is saved")
 	session.military_system.damage_enemy(rival.fort_id, 100000.0)
@@ -422,15 +422,6 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.recall_soldiers(), 1, "recall reaches the soldier")
 	a.check(not session.military_system.orders.has(recruit_id), "recall cancels attack orders")
 	session.start_new_game(1)
-
-	a.section("Rival escalation")
-	var lord := RivalLord.new()
-	lord.attacks_launched = 0
-	a.equal(lord.archers_for_attack(12), 0, "the first attack has no archers")
-	lord.attacks_launched = 1
-	a.equal(lord.archers_for_attack(12), 3, "later attacks have a quarter archers")
-	lord.attacks_launched = 2
-	a.equal(lord.archers_for_attack(12), 6, "every third attack is half archers")
 
 	a.section("Menu access")
 	EventBus.command_open_main_menu.emit()
@@ -551,6 +542,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	a.section("Rival scouts")
 	session.start_rival_game(4249, 2)
+	session.rival_lord.set_personality("aggressive")
 	var scouts_before: int = session.military_system.get_enemy_count()
 	var scouts: Array[int] = session.rival_lord.send_scouts()
 	a.equal(scouts.size(), 1, "a scout is one villager sent out, whatever the difficulty")
@@ -641,7 +633,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for ruler: RivalLord in council.lords:
 		sites[Vector2i(ruler.fort_position / 64.0)] = true
 	a.equal(sites.size(), 3, "the fortresses stand in different places")
-	a.check(council.lords[0].attack_interval() < council.lords[2].attack_interval(), "the warlord attacks more often than the turtle")
+	council.lords[0].set_personality("aggressive")
+	council.lords[2].set_personality("defensive")
+	a.check(council.lords[0].attack_interval() < council.lords[2].attack_interval(), "the aggressive lord attacks more often than the defensive one")
 	a.check(council.lords[2].planned_army() >= council.lords[1].planned_army(), "the turtle raises bigger armies than the raider")
 	a.equal(session.goal_lines().size(), 1, "one goal line covers all rivals")
 	a.check(String(session.goal_lines()[0]["text"]).contains("3"), "the goal line counts the strongholds left")

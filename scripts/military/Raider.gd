@@ -9,6 +9,13 @@ var health: float = 60.0
 var max_health: float = 60.0
 ## "raider" (human) or "wolf" (winter pack animal).
 var kind: String = "raider"
+## Fighting role (see UnitRoles): decides health, damage, range, speed and counters. "" = plain militia/archer.
+var role: String = ""
+## Where the unit first walks to (a staging or flanking point) and until when it waits there (military clock).
+var approach: Vector2 = Vector2(INF, INF)
+var hold_until: float = 0.0
+## What the unit goes for: "keep" (default), "workers", "economy".
+var focus: String = "keep"
 ## 0..1 for a rival structure still being built (1 = finished).
 var build_progress: float = 1.0
 ## Strength multiplier for rival towers (grows with the lord's tier).

@@ -7,7 +7,10 @@ extends RefCounted
 
 const FORT_RANGE_FROM_KEEP: float = 1900.0
 const ATTACK_INTERVAL_DAYS: Array[int] = [14, 11, 8]
-const INCOME_PER_DAY: Array[float] = [0.6, 0.9, 1.3]
+## Base income points a day; the skill level and personality scale it.
+const INCOME_BASE: float = 0.9
+## Strength points one attack may spend at most (about MAX_ARMY average soldiers).
+const MAX_POINTS: float = 32.0
 const MAX_ARMY: int = 20
 ## A new lord has only its household guard; armies come from barracks and levies.
 const START_STRENGTH: float = 0.0
@@ -56,6 +59,15 @@ const FIRST_SCOUT_DAY: int = 4
 const SIGHT_UNIT: int = 8
 const SIGHT_SITE: int = 6
 var difficulty: int = 1
+## Skill level (AiProfile.LEVEL_NAMES) and personality id: how it thinks and what it likes.
+var ai_level: int = 2
+var personality_id: String = "balanced"
+## Picks sides, troops and timing from what it knows of your defences, and remembers the outcome.
+var planner := AttackPlanner.new()
+## Runs the attack groups once they are out (staging, retreat, regroup).
+var commander := AttackCommander.new()
+## Seconds-based decision text of the last attack, for the status panel.
+var last_plan: String = ""
 ## Which of the council's lords this is (0..2); picks name and personality.
 var index: int = 0
 ## True when this lord is the only opponent (messages stay name-less).
@@ -68,14 +80,6 @@ var base := RivalBase.new()
 const LEVY_PER_DAY: float = 0.0
 
 const NAMES: Array[String] = ["Lord Aldric", "Lady Maren", "Lord Corvin"]
-## Personalities: attack rhythm, army size, scouting and repair multipliers.
-## Aldric is a warlord (frequent big attacks), Maren a raider (many small
-## probes), Corvin a turtle (rare, huge armies, fast repairs).
-const PERSONALITIES: Array[Dictionary] = [
-	{"label": "warlord", "interval": 0.85, "army": 1.15, "scout": 1.0, "repair": 1.0, "towers": 2, "barracks": 3, "sally": 0.5},
-	{"label": "raider", "interval": 0.9, "army": 0.8, "scout": 0.5, "repair": 1.0, "towers": 1, "barracks": 2, "sally": 0.4},
-	{"label": "turtle", "interval": 1.3, "army": 1.5, "scout": 2.0, "repair": 2.0, "towers": 5, "barracks": 2, "sally": 1.3},
-]
 ## Every 25 days the lord's troops get tougher (best 3 tiers: +20% health each).
 const TIER_DAYS: int = 25
 const MAX_TIER: int = 3
@@ -86,6 +90,10 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 	ending_system = ending
 	military_system.enemy_killed.connect(_on_enemy_killed)
 	base.military_system = military
+	commander.setup(military, planner)
+	commander.on_home = Callable(self, "_unit_home")
+	commander.group_retreated.connect(func(_sector: int, sent: int, left: int) -> void:
+		EventBus.notify("%s's battered army falls back (%d of %d left)!" % [("The rival" if lone else lord_name()), left, sent], GameEnums.NotificationKind.SUCCESS))
 	base.sally_started.connect(func() -> void:
 		EventBus.notify(("Rival defenders sally out of the gate!" if lone else lord_name() + "'s defenders sally out of the gate!"), GameEnums.NotificationKind.ERROR))
 	base.expanded.connect(func(_level: int) -> void:
@@ -115,6 +123,9 @@ func reset() -> void:
 	army_ids.clear()
 	army_start = 0
 	retreating = false
+	last_plan = ""
+	planner.reset()
+	commander.reset()
 	scout_ids.clear()
 	intel.render = false
 	intel.reset()
@@ -122,11 +133,15 @@ func reset() -> void:
 
 
 ## Founds the rival fortress at `position`. Returns false when it could not be placed.
-func start(position: Vector2, level: int, lord_index: int = 0, only_lord: bool = true) -> bool:
+func start(position: Vector2, level: int, lord_index: int = 0, only_lord: bool = true, skill_level: int = -1, personality: String = "") -> bool:
 	reset()
 	index = clampi(lord_index, 0, NAMES.size() - 1)
 	lone = only_lord
 	difficulty = clampi(level, 0, ATTACK_INTERVAL_DAYS.size() - 1)
+	ai_level = skill_level if skill_level >= 0 else AiProfile.level_for_legacy(difficulty)
+	ai_level = clampi(ai_level, 0, AiProfile.level_count() - 1)
+	personality_id = personality if personality != "" else AiProfile.default_for_slot(index)
+	planner.set_profile(ai_level, personality_id)
 	fort_position = position
 	fort_id = military_system.spawn_fort(position)
 	if fort_id < 0:
@@ -145,12 +160,31 @@ func lord_name() -> String:
 
 
 func profile() -> Dictionary:
-	return PERSONALITIES[index]
+	return AiProfile.personality(personality_id)
+
+
+func set_personality(id: String) -> void:
+	personality_id = id
+	planner.set_profile(ai_level, id)
+
+
+func skill() -> Dictionary:
+	return AiProfile.level(ai_level)
+
+
+func personality_label() -> String:
+	return String(profile()["label"])
+
+
+## Used by the commander when a retreating soldier walks back into the fortress.
+func _unit_home(unit: Raider) -> void:
+	base.soldiers += 1
+	strength += UnitRoles.cost_of(unit.role if unit.role != "" else UnitRoles.default_role(unit.kind))
 
 
 ## Days between attacks for this lord's personality (never under 5).
 func attack_interval() -> int:
-	return maxi(5, int(round(float(ATTACK_INTERVAL_DAYS[difficulty]) * float(profile()["interval"]))))
+	return maxi(5, int(round(11.0 * float(skill()["interval"]) * float(profile()["interval"]))))
 
 
 func tier() -> int:
@@ -175,6 +209,7 @@ var _tick_clock: float = 0.0
 func on_tick(step: float) -> void:
 	if not active or not fort_alive():
 		return
+	commander.on_tick(step, days)
 	_tick_clock += step
 	if _tick_clock < 1.0:
 		return
@@ -210,8 +245,8 @@ func _explore() -> void:
 
 
 ## Men who march away are gone from the barracks (they are not free to replace).
-func _spend_soldiers(count: int) -> void:
-	strength = maxf(0.0, strength - float(count))
+func _spend_soldiers(count: int, points: float = -1.0) -> void:
+	strength = maxf(0.0, strength - (float(count) if points < 0.0 else points))
 	base.soldiers = maxi(0, base.soldiers - count)
 
 
@@ -299,17 +334,35 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 		return
 	days += 1
 	strength += LEVY_PER_DAY
-	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_PER_DAY[difficulty], tier()))
+	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_BASE * float(skill()["economy"]) * float(profile()["economy"]), tier()))
 	repair_fort()
+	planner.on_day()
 	if days >= next_attack_day:
 		if knows_keep or days >= next_attack_day + SEARCH_PATIENCE_DAYS:
-			if planned_army() >= MIN_ARMY or (days >= next_attack_day + SEARCH_PATIENCE_DAYS and planned_army() >= 1):
+			if _worth_attacking():
 				launch_attack()
 		elif not _scouts_out():
 			send_scouts()
 	elif days % maxi(2, int(round(float(SCOUT_EVERY_DAYS) * float(profile()["scout"])))) == 0 and days < next_attack_day - 1 \
 			and days >= FIRST_SCOUT_DAY and not knows_keep and _scouts_alive() < MAX_SCOUTS:
 		send_scouts()
+
+
+## Strength points an attack could spend now.
+func attack_points() -> float:
+	return minf(strength * minf(1.5, float(profile()["army"])), MAX_POINTS)
+
+
+## The decision to march: enough force for what it has learned of your defences (or it has waited long
+## enough), and not while another army of its own is still out (except at Expert and above).
+func _worth_attacking() -> bool:
+	if commander.is_active() and ai_level < 4:
+		return false
+	var waited: int = days - next_attack_day
+	if not knows_keep:
+		return waited >= SEARCH_PATIENCE_DAYS and planned_army() >= 1
+	var map: DefenceMap = DefenceMap.assess(military_system)
+	return planner.ready(attack_points(), map, float(MIN_ARMY), waited, military_system.get_enemy_count() > 0)
 
 
 ## Health of the fortress as 0..1 (0 when it is gone).
@@ -344,66 +397,45 @@ func send_scouts() -> Array[int]:
 	return spawned
 
 
-## Archers in an attack of `count`: none at first, a quarter later, and half
-## in every third attack (the rival's elite assaults).
-func archers_for_attack(count: int) -> int:
-	if attacks_launched < 1:
-		return 0
-	return count / 2 if attacks_launched % 3 == 2 else count / 4
-
-
-## Sends an army from the fortress toward the player's keep. Returns the ids.
+## Sends an army from the fortress toward the player's keep. The planner picks the side and the
+## troops from what the lord knows of your defences. Returns the ids.
 func launch_attack() -> Array[int]:
-	var count: int = planned_army()
-	if count <= 0:
+	var points: float = attack_points()
+	if points < 1.0:
 		return []
-	var archers: int = archers_for_attack(count)
-	var toward_keep: Vector2 = (military_system.get_keep_position() - fort_position).normalized()
-	var spawned: Array[int] = military_system.spawn_raid_from(base.exit_point(fort_position), count, toward_keep.angle(), archers)
-	_toughen(spawned)
+	var map: DefenceMap = DefenceMap.assess(military_system)
+	var origin: Vector2 = base.exit_point(fort_position)
+	var barracks: int = base.count_of("barracks")
+	var available: Array[String] = UnitRoles.available(days, tier(), barracks)
+	if ai_level < 2:
+		# The gentle levels field the basic troops only.
+		available = available.filter(func(role: String) -> bool: return [UnitRoles.MILITIA, UnitRoles.ARCHER, UnitRoles.SPEARMAN].has(role))
+	var plan: Dictionary = planner.plan(map, origin, points, available, days * 131 + attacks_launched * 17 + index * 7 + 1)
+	var spawned: Array[int] = commander.launch(plan, origin, Callable(self, "_toughen"))
+	if spawned.is_empty():
+		return []
+	last_plan = String(plan["reason"])
 	field_ids.append_array(spawned)
-	army_ids = spawned.duplicate()
+	army_ids = commander.all_ids()
 	army_start = spawned.size()
 	retreating = false
-	var siege: Array[int] = _launch_siege(toward_keep.angle())
+	var toward: float = (military_system.get_keep_position() - fort_position).angle()
+	var siege: Array[int] = _launch_siege(toward)
 	attacks_launched += 1
-	_spend_soldiers(count)
+	_spend_soldiers(spawned.size(), AttackPlanner.power_of(plan["composition"] as Dictionary))
 	next_attack_day = days + attack_interval()
 	if not siege.is_empty():
 		EventBus.notify("%s siege weapons roll out with the army!" % ("Rival" if lone else lord_name() + "'s"), GameEnums.NotificationKind.ERROR)
-	EventBus.notify(("The rival lord sends an army of %d against you!" if lone else lord_name() + " sends an army of %d against you!") % spawned.size(), GameEnums.NotificationKind.ERROR)
+	var groups: int = (plan["groups"] as Array).size()
+	var extra: String = "" if groups < 2 else " in %d groups from different sides" % groups
+	EventBus.notify(("The rival lord sends an army of %d against you%s!" if lone else lord_name() + " sends an army of %d against you%s!") % [spawned.size(), extra], GameEnums.NotificationKind.ERROR)
 	return spawned
 
 
-## A sensible lord does not feed a beaten army to your walls: when fewer than a third of
-## the attackers are left, the survivors fall back to the fortress and rejoin the barracks.
+## Keeps the compatibility fields in step with the commander (retreating, who is out).
 func _review_army() -> void:
-	if army_ids.is_empty():
-		return
-	var alive: Array[int] = []
-	for id: int in army_ids:
-		if military_system.get_enemy(id) != null:
-			alive.append(id)
-	army_ids = alive
-	if alive.is_empty():
-		retreating = false
-		return
-	if not retreating:
-		if army_start >= RETREAT_MIN_ARMY and float(alive.size()) <= float(army_start) * RETREAT_FRACTION:
-			retreating = true
-			for id: int in alive:
-				military_system.get_enemy(id).scout_goal = fort_position
-			EventBus.notify("%s's battered army falls back!" % ("The rival" if lone else lord_name()), GameEnums.NotificationKind.SUCCESS)
-		return
-	for id: int in alive:
-		var unit: Raider = military_system.get_enemy(id)
-		if unit.position.distance_to(fort_position) < 70.0:
-			military_system.dismiss_enemy(id)
-			base.soldiers += 1
-			strength += 1.0
-			army_ids.erase(id)
-	if army_ids.is_empty():
-		retreating = false
+	army_ids = commander.all_ids()
+	retreating = commander.any_retreating()
 
 
 ## Ids of this lord's finished farms and woodcutters standing outside its palisade.
@@ -481,6 +513,7 @@ func serialize() -> Dictionary:
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
 		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep, "scouts": scout_ids.duplicate(), "field": field_ids.duplicate(),
 		"army": army_ids.duplicate(), "army_start": army_start, "retreating": retreating,
+		"ai_level": ai_level, "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
 	}
 
 
@@ -509,6 +542,14 @@ func restore(state: Dictionary) -> void:
 			army_ids.append(int(saved_id))
 	army_start = int(state.get("army_start", army_ids.size()))
 	retreating = bool(state.get("retreating", false))
+	ai_level = clampi(int(state.get("ai_level", AiProfile.level_for_legacy(difficulty))), 0, AiProfile.level_count() - 1)
+	personality_id = String(state.get("personality", AiProfile.default_for_slot(index)))
+	planner.set_profile(ai_level, personality_id)
+	if typeof(state.get("planner", null)) == TYPE_DICTIONARY:
+		planner.restore(state["planner"] as Dictionary)
+	last_plan = String(state.get("plan", ""))
+	if typeof(state.get("commander", null)) == TYPE_DICTIONARY:
+		commander.restore(state["commander"] as Dictionary)
 	var saved_intel: Variant = state.get("intel", null)
 	if typeof(saved_intel) == TYPE_DICTIONARY and military_system != null and military_system.grid != null:
 		intel.setup(military_system.grid.size, military_system.grid.cell_size)

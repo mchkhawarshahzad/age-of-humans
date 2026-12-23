@@ -62,12 +62,16 @@ func reset() -> void:
 
 
 ## Founds one fortress per site (at most MAX_LORDS). False if the first fails.
-func start(sites: Array[Vector2], level: int) -> bool:
+func start(sites: Array[Vector2], level: int, skill_level: int = -1, first_personality: String = "", seed_value: int = 0) -> bool:
 	reset()
 	var count: int = clampi(sites.size(), 1, MAX_LORDS)
 	var founded: int = 0
+	var taken: Array[String] = []
 	for i: int in range(count):
-		if lords[i].start(sites[i], level, i, count == 1):
+		# Every match has its own cast: personalities come from the map seed unless one is chosen.
+		var personality: String = first_personality if (i == 0 and first_personality != "") else AiProfile.pick_for(seed_value, i, taken)
+		taken.append(personality)
+		if lords[i].start(sites[i], level, i, count == 1, skill_level, personality):
 			founded += 1
 	for lord: RivalLord in lords:
 		lord.lone = founded <= 1

@@ -866,6 +866,7 @@ func _on_simulation_tick(step: float) -> void:
 	training_queue.speed = 1.0 + research_system.bonus("train_speed")
 	training_queue.on_simulation_tick(step)
 	rival_council.on_tick(step)
+	raid_system.on_tick(step)
 	if fog.tick(step, _fog_sources):
 		military_system.apply_fog()
 	hud.refresh()
@@ -1065,10 +1066,11 @@ func apply_start_resources(level: int) -> void:
 
 ## Skirmish against a computer-controlled rival lord: its fortress stands in the
 ## far corner of the map, raid waves are off, and destroying the fortress wins.
-func start_rival_game(seed_value: int, level: int, lord_count: int = 1) -> bool:
+func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_level: int = -1, personality: String = "") -> bool:
 	if not GameManager.start_new_game(seed_value):
 		return false
 	raid_system.set_difficulty(level)
+	raid_system.set_ai_level(skill_level if skill_level >= 0 else AiProfile.level_for_legacy(level))
 	var keep: Vector2 = military_system.get_keep_position()
 	var bounds: Rect2 = grid.world_bounds()
 	# Map corners, the farthest from the keep first: each lord takes one.
@@ -1080,7 +1082,7 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1) -> bool:
 	var sites: Array[Vector2] = []
 	for i: int in range(clampi(lord_count, 1, RivalCouncil.MAX_LORDS)):
 		sites.append(corners[i])
-	if not rival_council.start(sites, level):
+	if not rival_council.start(sites, level, skill_level, personality, seed_value):
 		return false
 	raid_system.enabled = false
 	if sites.size() == 1:
@@ -1312,8 +1314,8 @@ func rival_status_lines() -> Array[String]:
 				"health": int(lord.fort_health_ratio() * 100.0),
 				"direction": _compass_name(lord.fort_position - keep)}))
 		else:
-			lines.append("%s (%s, tier %d): next attack in %d days with about %d fighters. Stronghold (%d%% health): %s." % [
-				lord.lord_name(), lord.profile()["label"], lord.tier(), lord.days_until_attack(), lord.planned_army(),
+			lines.append("%s (%s, %s, tier %d): next attack in %d days with about %d fighters. Stronghold (%d%% health): %s." % [
+				lord.lord_name(), lord.profile()["label"], AiProfile.level_name(lord.ai_level), lord.tier(), lord.days_until_attack(), lord.planned_army(),
 				int(lord.fort_health_ratio() * 100.0), _compass_name(lord.fort_position - keep)])
 	return lines
 

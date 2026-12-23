@@ -155,6 +155,8 @@ const ELITE_KILLS: int = 8
 ## Where new recruits and villagers gather, per building id (world position).
 var rally_points: Dictionary = {}
 var enemies: Dictionary = {}
+## Seconds of simulated time (enemy groups wait at their staging points until a clock time).
+var clock: float = 0.0
 var orders: Dictionary = {}
 var _soldier_cooldowns: Dictionary = {}
 var _villager_cooldowns: Dictionary = {}
@@ -431,13 +433,15 @@ func get_enemy_at(world_position: Vector2, radius: float = 18.0) -> int:
 	return best_id
 
 
-func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = -1.0, kind: String = "raider") -> int:
+func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = -1.0, kind: String = "raider", role: String = "") -> int:
 	if units_layer == null:
 		return -1
 	var raider := Raider.new()
 	raider.id = forced_id if forced_id > 0 else id_generator.next_id()
 	id_generator.observe(raider.id)
 	raider.kind = kind
+	if role != "" or kind == "raider" or kind == "raider_archer":
+		raider.role = role if role != "" else UnitRoles.default_role(kind)
 	raider.home = world_position
 	if kind == "peasant":
 		raider.depot = world_position
@@ -446,6 +450,8 @@ func spawn_raider(world_position: Vector2, forced_id: int = -1, health: float = 
 	elif kind == "wall_archer":
 		raider.self_modulate = Color("#b9d89f")
 	var full: float = _full_health(kind)
+	if raider.role != "":
+		full = float(UnitRoles.stats(raider.role)["health"])
 	raider.max_health = full
 	raider.health = full if health <= 0.0 else minf(health, full)
 	raider.name = "Raider_%d" % raider.id
@@ -472,6 +478,11 @@ func _full_health(kind: String) -> float:
 		"wolf": return WOLF_HEALTH
 		"raider_archer": return RAIDER_ARCHER_HEALTH
 	return RAIDER_HEALTH
+
+
+## A fighter of a given role (see UnitRoles) at `world_position`.
+func spawn_role(world_position: Vector2, role: String) -> int:
+	return spawn_raider(world_position, -1, -1.0, UnitRoles.kind_for(role), role)
 
 
 ## The rival lord's stationary fortress (an enemy with a lot of health).
@@ -592,6 +603,7 @@ func clear() -> void:
 func on_simulation_tick(step: float) -> void:
 	if population_manager == null or step <= 0.0:
 		return
+	clock += step
 	_tick_soldiers(step)
 	_tick_routes(step)
 	_tick_villager_defence(step)
@@ -614,10 +626,16 @@ func _check_close_alert() -> void:
 			return
 
 
-func damage_enemy(enemy_id: int, amount: float, attacker_id: int = -1) -> void:
+func damage_enemy(enemy_id: int, amount: float, attacker_id: int = -1, attacker_class: String = "") -> void:
 	var raider: Raider = get_enemy(enemy_id)
 	if raider == null:
 		return
+	if raider.role != "":
+		# The counter system: spears are good against horses, shields and armour blunt arrows.
+		var hit_class: String = attacker_class
+		if hit_class == "":
+			hit_class = ("ranged" if is_archer(attacker_id) else "spear") if attacker_id >= 0 else "ranged"
+		amount *= UnitRoles.taken_factor(raider.role, hit_class)
 	# Towers (no attacker) and arrows glance off a battering ram's hide.
 	raider.take_damage(amount * (RAM_RANGED_FACTOR if raider.kind == "ram" and attacker_id < 0 else 1.0))
 	if raider.is_dead():
@@ -1024,7 +1042,7 @@ func _tick_villager_defence(step: float) -> void:
 			continue
 		_villager_cooldowns[id] = VILLAGER_COOLDOWN
 		attack_performed.emit("villager", id, raider.position)
-		damage_enemy(target_id, float(VILLAGER_WEAPON_DAMAGE.get(node.data.profession_id, VILLAGER_DEFAULT_DAMAGE)) * _research_bonus("melee_damage"))
+		damage_enemy(target_id, float(VILLAGER_WEAPON_DAMAGE.get(node.data.profession_id, VILLAGER_DEFAULT_DAMAGE)) * _research_bonus("melee_damage"), -1, "infantry")
 
 
 func _tick_enemies(step: float) -> void:
@@ -1032,6 +1050,7 @@ func _tick_enemies(step: float) -> void:
 		return
 	var keep_position: Vector2 = _get_keep_position()
 	_outlying_age += step
+	_economy_age += step
 	for enemy_id: int in enemies.keys():
 		var raider: Raider = get_enemy(enemy_id)
 		if raider == null:
@@ -1064,28 +1083,43 @@ func _tick_enemies(step: float) -> void:
 		if raider.is_structure():
 			continue
 		var wolf: bool = raider.kind == "wolf"
+		var role: String = raider.role if raider.role != "" else UnitRoles.default_role(raider.kind)
+		var role_stats: Dictionary = UnitRoles.stats(role)
 		var shooter: bool = raider.kind == "raider_archer"
-		var attack_range: float = WOLF_RANGE if wolf else (RAIDER_ARCHER_RANGE if shooter else RAIDER_RANGE)
-		var attack_cooldown: float = WOLF_COOLDOWN if wolf else (RAIDER_ARCHER_COOLDOWN if shooter else RAIDER_COOLDOWN)
-		var attack_damage: float = WOLF_DAMAGE if wolf else (RAIDER_ARCHER_DAMAGE if shooter else RAIDER_DAMAGE)
-		var speed: float = (WOLF_SPEED if wolf else RAIDER_SPEED) * moat_factor_at(raider.position)
+		var attack_range: float = WOLF_RANGE if wolf else float(role_stats["range"])
+		var attack_cooldown: float = WOLF_COOLDOWN if wolf else float(role_stats["cooldown"])
+		var attack_damage: float = WOLF_DAMAGE if wolf else float(role_stats["damage"])
+		var speed: float = (WOLF_SPEED if wolf else float(role_stats["speed"])) * moat_factor_at(raider.position)
 		var cooldown: float = maxf(0.0, float(_enemy_cooldowns.get(enemy_id, 0.0)) - step)
 		_enemy_cooldowns[enemy_id] = cooldown
-		var victim_id: int = _nearest_villager(raider.position, WOLF_AGGRO_RANGE if wolf else RAIDER_AGGRO_RANGE)
+		var aggro: float = WOLF_AGGRO_RANGE if wolf else RAIDER_AGGRO_RANGE * (2.2 if raider.focus == "workers" else 1.0)
+		var victim_id: int = _nearest_villager(raider.position, aggro)
+		if is_finite(raider.approach.x) and not wolf:
+			# Marching to a staging or flanking point: a unit that meets someone fights; the rest
+			# walk to the point and wait there until the group moves out together.
+			if victim_id >= 0 and raider.position.distance_to(population_manager.get_villager_node(victim_id).global_position) <= RAIDER_AGGRO_RANGE:
+				raider.approach = Vector2(INF, INF)
+			else:
+				if raider.position.distance_to(raider.approach) > 70.0:
+					_walk_toward(raider, raider.approach, speed, step)
+				elif clock >= raider.hold_until:
+					raider.approach = Vector2(INF, INF)
+				continue
 		var goal: Vector2 = keep_position
 		if victim_id >= 0:
 			goal = population_manager.get_villager_node(victim_id).global_position
-		# With nobody to fight, raiders burn the outlying farms and woodcutters they pass.
+		# With nobody to fight, raiders burn the outlying farms and woodcutters they pass; raiders sent
+		# after the economy go for the nearest farm, store or workshop wherever it is.
 		var target_farm: BuildingInstance = null
 		if victim_id < 0 and not wolf:
-			target_farm = _outlying_target(raider.position)
+			target_farm = _economy_target(raider.position) if raider.focus == "economy" else _outlying_target(raider.position)
 			if target_farm != null:
 				goal = _building_centre(target_farm)
 				if raider.position.distance_to(goal) <= OUTLYING_REACH:
 					if cooldown <= 0.0:
 						_enemy_cooldowns[enemy_id] = RAIDER_COOLDOWN
 						attack_performed.emit("raider", enemy_id, goal)
-						damage_building(target_farm.id, SIEGE_DAMAGE)
+						damage_building(target_farm.id, SIEGE_DAMAGE * maxf(1.0, attack_damage / RAIDER_DAMAGE * 0.6))
 					continue
 		if shooter and victim_id < 0 and projectiles != null:
 			# Archers never walk up to the walls: they stop at bow range and shoot whatever
@@ -1098,17 +1132,18 @@ func _tick_enemies(step: float) -> void:
 					if cooldown <= 0.0:
 						_enemy_cooldowns[enemy_id] = attack_cooldown
 						attack_performed.emit("raider", enemy_id, mark_centre)
-						projectiles.fire(raider.position, "building", mark.id, RAIDER_ARCHER_BUILDING_DAMAGE)
+						projectiles.fire(raider.position, "building", mark.id, RAIDER_ARCHER_BUILDING_DAMAGE * attack_damage / RAIDER_ARCHER_DAMAGE)
 					continue
 		var to_goal: Vector2 = goal - raider.position
 		if victim_id >= 0 and to_goal.length() <= attack_range:
 			if cooldown <= 0.0:
 				_enemy_cooldowns[enemy_id] = attack_cooldown
 				attack_performed.emit("raider", enemy_id, goal)
+				var hit: float = attack_damage * UnitRoles.attack_factor(role, _victim_class(victim_id))
 				if shooter and projectiles != null:
-					projectiles.fire(raider.position, "villager", victim_id, attack_damage)
+					projectiles.fire(raider.position, "villager", victim_id, hit)
 				else:
-					damage_villager(victim_id, attack_damage)
+					damage_villager(victim_id, hit)
 			continue
 		if to_goal.length() > attack_range:
 			var advance: Vector2 = to_goal.normalized() * speed * step
@@ -1209,6 +1244,43 @@ func _outlying_target(origin: Vector2) -> BuildingInstance:
 	var best: BuildingInstance = null
 	var best_distance: float = OUTLYING_AGGRO
 	for instance: BuildingInstance in outlying_buildings():
+		if building_manager.get_instance(instance.id) == null:
+			continue
+		var distance: float = _building_centre(instance).distance_to(origin)
+		if distance < best_distance:
+			best_distance = distance
+			best = instance
+	return best
+
+
+## What a villager counts as in the counter system: archer, spear (any other soldier) or civilian.
+func _victim_class(villager_id: int) -> String:
+	if not is_soldier(villager_id):
+		return "civilian"
+	return "ranged" if is_archer(villager_id) else "spear"
+
+
+var _economy_cache: Array[BuildingInstance] = []
+var _economy_age: float = 99.0
+
+
+## Finished farms, stores and workshops anywhere (refreshed about once a second).
+func economy_buildings() -> Array[BuildingInstance]:
+	if _economy_age < 1.0:
+		return _economy_cache
+	_economy_age = 0.0
+	_economy_cache = []
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.is_complete() and DefenceMap.ECONOMY.has(instance.definition_id):
+			_economy_cache.append(instance)
+	return _economy_cache
+
+
+## The nearest economic building to `origin` (the whole map), or null.
+func _economy_target(origin: Vector2) -> BuildingInstance:
+	var best: BuildingInstance = null
+	var best_distance: float = INF
+	for instance: BuildingInstance in economy_buildings():
 		if building_manager.get_instance(instance.id) == null:
 			continue
 		var distance: float = _building_centre(instance).distance_to(origin)
@@ -1673,7 +1745,7 @@ func serialize() -> Dictionary:
 					"y": raider.position.y,
 					"health": raider.health,
 					"kind": raider.kind,
-					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y if is_finite(raider.scout_goal.y) else -1.0, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y,
+					"hx": raider.home.x, "hy": raider.home.y, "wall": raider.on_wall, "ph": raider.perch, "sk": raider.strike_ids, "scx": raider.scout_goal.x if is_finite(raider.scout_goal.x) else -1.0, "scy": raider.scout_goal.y if is_finite(raider.scout_goal.y) else -1.0, "sfx": raider.strike_from.x, "sfy": raider.strike_from.y, "role": raider.role, "apx": raider.approach.x if is_finite(raider.approach.x) else -1.0, "apy": raider.approach.y if is_finite(raider.approach.x) else -1.0, "hold": maxf(0.0, raider.hold_until - clock), "focus": raider.focus,
 				}
 			)
 	var archer_ids: Array = []
@@ -1719,8 +1791,13 @@ func restore(state: Dictionary) -> bool:
 		var position := Vector2(float(entry.get("x", 0.0)), float(entry.get("y", 0.0)))
 		if not is_finite(position.x) or not is_finite(position.y):
 			continue
-		var restored_id: int = spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)), String(entry.get("kind", "raider")))
+		var restored_id: int = spawn_raider(position, int(entry.get("id", -1)), float(entry.get("health", RAIDER_HEALTH)), String(entry.get("kind", "raider")), String(entry.get("role", "")))
 		var restored: Raider = get_enemy(restored_id)
+		if restored != null:
+			restored.focus = String(entry.get("focus", "keep"))
+			restored.hold_until = clock + float(entry.get("hold", 0.0))
+			if float(entry.get("apx", -1.0)) >= 0.0:
+				restored.approach = Vector2(float(entry["apx"]), float(entry.get("apy", 0.0)))
 		if restored != null and entry.has("hx"):
 			restored.home = Vector2(float(entry["hx"]), float(entry["hy"]))
 			restored.on_wall = bool(entry.get("wall", false))
