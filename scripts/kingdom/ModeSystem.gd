@@ -182,27 +182,27 @@ func goal_lines() -> Array[Dictionary]:
 	match mode:
 		SURVIVAL:
 			var total: int = int(DEFS["survival"]["days"])
-			lines.append({"text": "Survive the raids: day %d of %d (wave %d)" % [days_in_mode, total, raid_system.wave], "done": days_in_mode >= total})
+			lines.append({"text": Tx.t("Survive the raids: day %d of %d (wave %d)") % [days_in_mode, total, raid_system.wave], "done": days_in_mode >= total})
 		KOTH:
 			var counts: Vector2i = hill_counts()
 			var total_hold: int = int(DEFS["koth"]["days"])
-			lines.append({"text": "Hold the hill: %d of %d days (you %d, enemy %d on it)" % [held, total_hold, counts.x, counts.y], "done": held >= total_hold})
-			lines.append({"text": "Keep %d or more soldiers on the hill and clear the enemy from it" % HILL_MIN_SOLDIERS, "done": counts.x >= HILL_MIN_SOLDIERS and counts.y == 0})
+			lines.append({"text": Tx.t("Hold the hill: %d of %d days (you %d, enemy %d on it)") % [held, total_hold, counts.x, counts.y], "done": held >= total_hold})
+			lines.append({"text": Tx.t("Keep %d or more soldiers on the hill and clear the enemy from it") % HILL_MIN_SOLDIERS, "done": counts.x >= HILL_MIN_SOLDIERS and counts.y == 0})
 		FORTRESS:
 			var goal: int = int(DEFS["fortress"]["waves"])
-			lines.append({"text": "Repel the waves: %d of %d" % [mini(raid_system.wave, goal), goal], "done": raid_system.wave >= goal})
+			lines.append({"text": Tx.t("Repel the waves: %d of %d") % [mini(raid_system.wave, goal), goal], "done": raid_system.wave >= goal})
 		ECONOMIC:
 			var pop: int = population_manager.get_population_count()
-			lines.append({"text": "Grow to %d villagers (%d)" % [int(DEFS["economic"]["population"]), pop], "done": pop >= int(DEFS["economic"]["population"])})
-			lines.append({"text": "Hold %d gold (%d)" % [int(DEFS["economic"]["gold"]), resource_manager.get_quantity("gold")], "done": resource_manager.get_quantity("gold") >= int(DEFS["economic"]["gold"])})
-			lines.append({"text": "Build a market", "done": _market_built()})
+			lines.append({"text": Tx.t("Grow to %d villagers (%d)") % [int(DEFS["economic"]["population"]), pop], "done": pop >= int(DEFS["economic"]["population"])})
+			lines.append({"text": Tx.t("Hold %d gold (%d)") % [int(DEFS["economic"]["gold"]), resource_manager.get_quantity("gold")], "done": resource_manager.get_quantity("gold") >= int(DEFS["economic"]["gold"])})
+			lines.append({"text": Tx.t("Build a market"), "done": _market_built()})
 		NAVAL:
 			var sunk: int = ship_system.naval.sunk if ship_system != null else 0
 			var need: int = int(DEFS["naval"]["sink"])
-			lines.append({"text": "Sink enemy ships: %d of %d" % [mini(sunk, need), need], "done": sunk >= need})
-			lines.append({"text": "Build a dock and war galleys to guard your harbour", "done": ship_system != null and ship_system.has_shipyard()})
+			lines.append({"text": Tx.t("Sink enemy ships: %d of %d") % [mini(sunk, need), need], "done": sunk >= need})
+			lines.append({"text": Tx.t("Build a dock and war galleys to guard your harbour"), "done": ship_system != null and ship_system.has_shipyard()})
 		FREE:
-			lines.append({"text": "Free building: no enemies, no defeat", "done": false})
+			lines.append({"text": Tx.t("Free building: no enemies, no defeat"), "done": false})
 	return lines
 
 

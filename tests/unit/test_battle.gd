@@ -387,6 +387,14 @@ func _test_spanish(a: TestAssertions, session: GameSession) -> void:
 	a.equal(Tx.compass("south-east"), "sureste", "compass words")
 	a.equal(Tx.building("barracks", "Barracks"), String(repo.translate("building.barracks", "Barracks")), "building names come from the catalog")
 	a.equal(Tx.t("Formation: %s.") % Tx.t("Wedge"), "Formación: Cuña.", "names inside messages")
+	var goals: Array[Dictionary] = session.mode_system.goal_lines() if session.mode_system != null else []
+	session.start_mode("economic", 31, 1, 1, 2, "", 1)
+	goals = session.mode_system.goal_lines()
+	a.check(goals.size() >= 3 and String(goals[0]["text"]).begins_with("Crece hasta"), "mode objectives are in Spanish: %s" % String(goals[0]["text"]))
+	a.equal(Tx.t("Milestone: ten raiders defeated."), "Hito: diez asaltantes derrotados.", "milestones")
+	var rows: Array[Dictionary] = session.age_system.requirements()
+	a.check(rows.size() > 0 and String(rows[0]["text"]).contains("aldeanos"), "age requirements are in Spanish: %s" % String(rows[0]["text"]))
+	a.check(SfxPlayer.is_celebration("Hito: diez asaltantes derrotados."), "and still get their fanfare")
 	var decisions: DecisionEvents = session.decisions
 	var info: Dictionary = decisions.describe("merchant", {"wood": 80, "price": 50})
 	a.equal(info["title"], "La oferta de un mercader", "decision titles are translated")

@@ -63,20 +63,20 @@ func requirements() -> Array[Dictionary]:
 	var next_age: Dictionary = AGES[index + 1]
 	var people: int = population_manager.get_population_count() if population_manager != null else 0
 	var needed_people: int = int(next_age["population"])
-	rows.append({"text": "%d villagers (%d)" % [needed_people, people], "met": people >= needed_people})
+	rows.append({"text": Tx.t("%d villagers (%d)") % [needed_people, people], "met": people >= needed_people})
 	var buildings: Dictionary = next_age["buildings"]
 	for id: Variant in buildings.keys():
 		var have: int = building_manager.complete_count(String(id))
 		var need: int = int(buildings[id])
-		var label: String = building_manager.get_definition(String(id)).display_name if building_manager.get_definition(String(id)) != null else String(id)
-		rows.append({"text": "%d x %s (%d)" % [need, label, have], "met": have >= need})
+		var label: String = Tx.building(String(id), building_manager.get_definition(String(id)).display_name) if building_manager.get_definition(String(id)) != null else String(id)
+		rows.append({"text": Tx.t("%d x %s (%d)") % [need, label, have], "met": have >= need})
 	var needed_techs: int = int(next_age["techs"])
 	if needed_techs > 0:
 		var done: int = research.completed.size()
-		rows.append({"text": "%d technologies (%d)" % [needed_techs, done], "met": done >= needed_techs})
+		rows.append({"text": Tx.t("%d technologies (%d)") % [needed_techs, done], "met": done >= needed_techs})
 	var cost: Dictionary = next_age["cost"]
 	if not cost.is_empty():
-		rows.append({"text": "Pay %s" % _cost_text(cost), "met": resource_manager.can_afford(cost)})
+		rows.append({"text": Tx.t("Pay %s") % _cost_text(cost), "met": resource_manager.can_afford(cost)})
 	return rows
 
 
@@ -117,5 +117,5 @@ func restore(state: Dictionary) -> void:
 static func _cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for resource_id: Variant in cost.keys():
-		parts.append("%d %s" % [int(cost[resource_id]), String(resource_id)])
+		parts.append("%d %s" % [int(cost[resource_id]), Tx.k("resource." + String(resource_id), String(resource_id)).to_lower()])
 	return ", ".join(parts)

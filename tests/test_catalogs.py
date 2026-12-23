@@ -63,6 +63,8 @@ class CatalogTests(unittest.TestCase):
         for path in scripts.rglob("*.gd"):
             for match in literal.finditer(path.read_text(encoding="utf-8")):
                 used.add(match.group(1).replace('\\"', '"').replace("\\n", "\n"))
+        for match in re.finditer(r'"text": "(Milestone[^"]+)"', (scripts / "kingdom/AchievementSystem.gd").read_text(encoding="utf-8")):
+            used.add(match.group(1))
         used |= {"war", "ceasefire", "peace", "alliance", "eager", "open", "reluctant"}
         for locale in ("en", "es"):
             entries = json.loads((ROOT / f"strings.{locale}.json").read_text(encoding="utf-8"))["strings"]

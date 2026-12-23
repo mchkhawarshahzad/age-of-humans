@@ -45,10 +45,10 @@ func evaluate(snapshot: Dictionary) -> Array[String]:
 			continue
 		unlocked[id] = true
 		var reward: int = int(milestone["reward"])
-		var text: String = String(milestone["text"])
+		var text: String = Tx.t(String(milestone["text"]))
 		if reward > 0 and resource_manager != null:
 			resource_manager.credit("gold", reward, "milestone:" + id, "Milestone")
-			text += " +%d gold." % reward
+			text += Tx.t(" +%d gold.") % reward
 		messages.append(text)
 	return messages
 

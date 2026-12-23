@@ -243,7 +243,7 @@ func _on_notification(text: Variant, kind: Variant) -> void:
 
 ## Milestones, rank-ups, scenario wins and festivals get a short fanfare.
 static func is_celebration(text: String) -> bool:
-	for prefix: String in ["Milestone", "Your settlement is now", "Scenario complete", "The villagers celebrate", "The rival stronghold has fallen"]:
+	for prefix: String in ["Milestone", "Your settlement is now", "Scenario complete", "The villagers celebrate", "The rival stronghold has fallen", "Hito:", "¡Tu asentamiento alcanza", "¡Escenario completado", "¡Los aldeanos celebran", "¡La fortaleza rival ha caído"]:
 		if text.begins_with(prefix):
 			return true
 	return false

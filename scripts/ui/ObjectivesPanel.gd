@@ -66,7 +66,7 @@ func _init() -> void:
 	toggle_button.text = "-"
 	toggle_button.focus_mode = Control.FOCUS_NONE
 	toggle_button.custom_minimum_size = Vector2(24, 22)
-	toggle_button.tooltip_text = "Collapse or expand the objectives"
+	toggle_button.tooltip_text = Tx.t("Collapse or expand the objectives")
 	ThemeFactory.style_tile_button(toggle_button)
 	toggle_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	toggle_button.pressed.connect(_on_toggle)

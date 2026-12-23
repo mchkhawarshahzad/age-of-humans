@@ -1167,7 +1167,7 @@ func start_mode(id: String, seed_value: int, level: int, lord_count: int, skill_
 		if id == ModeSystem.FORTRESS or id == ModeSystem.FREE:
 			wealth = 2
 		apply_start_resources(wealth)
-		EventBus.notify("%s: %s" % [ModeSystem.label_of(id), ModeSystem.description_of(id)], GameEnums.NotificationKind.INFO)
+		EventBus.notify("%s: %s" % [Tx.k("mode." + id, ModeSystem.label_of(id)), Tx.k("mode.desc." + id, ModeSystem.description_of(id))], GameEnums.NotificationKind.INFO)
 	return ok
 
 
