@@ -2339,6 +2339,7 @@ func _sync_ships(delta: float) -> void:
 			var pholder := Node3D.new()
 			pholder.add_child(pmodel)
 			if pirate.has("kind"):
+				Models3D.dress_raider_ship(pholder, String(pirate["kind"]))
 				pholder.scale = Vector3.ONE * float((NavalAi.KINDS[String(pirate["kind"])] as Dictionary)["scale"])
 			# A tall black pennant with a red band marks it as a raider.
 			var flag_st: SurfaceTool = LowPoly.begin()

@@ -1966,6 +1966,32 @@ static func build_rival_structure(type: String) -> Dictionary:
 
 ## Puts a rider on a low-poly horse: the person is lifted onto the saddle, the horse's legs hang from
 ## pivots (`rig["horse_legs"]`) so the view can gallop them, and the rider's legs straddle the back.
+## Dresses a raider boat so the three naval kinds read apart: a galley bristles with oars and red
+## shields along both sides, a transport carries crates under canvas, a sloop is bare with a small
+## dark sail. Geometry is added to `holder` (the boat's length runs along z, about 4 units).
+static func dress_raider_ship(holder: Node3D, kind: String) -> void:
+	var st: SurfaceTool = LowPoly.begin()
+	match kind:
+		"galley":
+			for i: int in range(6):
+				var z: float = -1.1 + float(i) * 0.44
+				for side: float in [-1.0, 1.0]:
+					LowPoly.box(st, Vector3(side * 0.42, 0.5, z), Vector3(0.05, 0.3, 0.3), Color("#8a2a24") if i % 2 == 0 else Color("#e0d8c0"))
+					LowPoly.box(st, Vector3(side * 0.7, 0.28, z), Vector3(0.6, 0.04, 0.05), Color("#5a4a30"), _roll(Vector3(side * 0.7, 0.28, z), side * 0.5))
+		"transport":
+			for i: int in range(3):
+				LowPoly.box(st, Vector3(-0.12 + float(i % 2) * 0.24, 0.5, -0.7 + float(i) * 0.6), Vector3(0.42, 0.4, 0.42), Color("#7a5632"))
+			LowPoly.box(st, Vector3(0, 0.78, -0.1), Vector3(0.5, 0.16, 0.9), Color("#d8cdb0"))
+		_:
+			pass
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+
+
+static func _roll(center: Vector3, angle: float) -> Transform3D:
+	var basis := Basis(Vector3(0, 0, 1), angle)
+	return Transform3D(basis, center - basis * center)
+
+
 static func _tilt(center: Vector3, angle: float) -> Transform3D:
 	var basis := Basis(Vector3.RIGHT, angle)
 	return Transform3D(basis, center - basis * center)

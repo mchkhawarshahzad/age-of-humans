@@ -393,6 +393,11 @@ func _test_spanish(a: TestAssertions, session: GameSession) -> void:
 	a.equal((rider["horse_legs"] as Array).size(), 4, "a mounted rider has a horse with four legs")
 	a.check(bool(rider["mounted"]) and (rider["root"] as Node3D).get_node_or_null("Horse") != null, "the horse is part of the rider rig")
 	(rider["root"] as Node3D).free()
+	for ship_kind: String in NavalAi.KINDS.keys():
+		var hull := Node3D.new()
+		Models3D.dress_raider_ship(hull, ship_kind)
+		a.equal(hull.get_child_count(), 1, "raider %s ship dressing adds one mesh" % ship_kind)
+		hull.free()
 	a.equal(Tx.t("Save"), "Guardar", "dialog buttons")
 	a.equal(Tx.t(KeyBindings.label_of("pause")), "Pausa", "key binding names")
 	a.equal(Tx.t("Cheerful"), "Alegres", "mood words")
