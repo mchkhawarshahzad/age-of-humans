@@ -64,6 +64,25 @@ static func style_tile_button(button: Button) -> void:
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
+## Round icon button (a gold-ringed disc) used for the construction category row.
+static func style_round_button(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", _round_style(Color("#2a1f14"), Color("#7a5e28"), 1))
+	button.add_theme_stylebox_override("hover", _round_style(Color("#3a2c1b"), Color("#c9a24a"), 2))
+	button.add_theme_stylebox_override("pressed", _round_style(Color("#5a4220"), Color("#f0d27a"), 2))
+	button.add_theme_stylebox_override("hover_pressed", _round_style(Color("#6a4e26"), Color("#f0d27a"), 2))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+static func _round_style(fill: Color, ring: Color, width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = ring
+	style.set_border_width_all(width)
+	style.set_corner_radius_all(32)
+	style.set_content_margin_all(2)
+	return style
+
+
 static func _frame_style(dark: bool) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = _frame_texture(dark)

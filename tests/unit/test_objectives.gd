@@ -229,7 +229,7 @@ func run_layout_polish(a: TestAssertions, session: GameSession) -> void:
 		a.check(not button.tooltip_text.is_empty(), "tab %s names itself in its tooltip" % String(tab[0]))
 	var full_names: PackedStringArray = PackedStringArray()
 	for tab: Array in BuildCategories.TABS:
-		full_names.append((hud.build_tab_buttons[String(tab[0])] as Button).text)
+		full_names.append(String((hud.build_tab_buttons[String(tab[0])] as Button).get_meta("tab_name", "")))
 	a.check(full_names.has("Residential"), "Residential tab shows its name")
 
 

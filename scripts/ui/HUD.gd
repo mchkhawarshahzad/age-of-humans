@@ -447,7 +447,7 @@ func _build_ui() -> void:
 	bell_button.name = "BellButton"
 	bell_button.name = "BellButton"
 	ThemeFactory.style_tile_button(bell_button)
-	bell_button.custom_minimum_size = Vector2(28, 28)
+	bell_button.custom_minimum_size = Vector2(22, 22)
 	bell_button.tooltip_text = localization.translate("hud.bell.tooltip", "Village bell: everyone takes shelter in the nearest keep or tower. Ring again to go back to work.")
 	var bell_icon := BellIcon.new()
 	bell_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -463,18 +463,18 @@ func _build_ui() -> void:
 		bell_style.bg_color = Color("#1d140b") if state == "normal" else Color("#33240f")
 		bell_style.border_color = Color("#d8b45c")
 		bell_style.set_border_width_all(2)
-		bell_style.set_corner_radius_all(14)
+		bell_style.set_corner_radius_all(11)
 		bell_button.add_theme_stylebox_override(state, bell_style)
 	side_column.add_child(bell_button)
 	for entry: Array in [["research", "book", "Research"], ["trade", "coins", "Trade"], ["resources", "cat_industry", "Resource limits"], ["areas", "cat_farms", "Work areas"], ["banners", "rally", "Banners and flags"], ["mood", "heart", "Mood of your people"]]:
-		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 28)
+		var side_button: Button = _make_icon_button(String(entry[1]), theme, entry[0] == "mood", 22)
 		side_button.name = "Side_" + String(entry[0])
 		for state: String in ["normal", "hover", "pressed"]:
 			var round_style := StyleBoxFlat.new()
 			round_style.bg_color = Color("#1d140b") if state == "normal" else Color("#33240f")
 			round_style.border_color = Color("#d8b45c")
 			round_style.set_border_width_all(2)
-			round_style.set_corner_radius_all(14)
+			round_style.set_corner_radius_all(11)
 			side_button.add_theme_stylebox_override(state, round_style)
 		side_button.tooltip_text = localization.translate("hud.side." + String(entry[0]), String(entry[2]))
 		side_buttons[String(entry[0])] = side_button
@@ -651,31 +651,31 @@ func _build_ui() -> void:
 	build_area.add_child(build_body)
 	var tab_row := GridContainer.new()
 	tab_row.name = "BuildTabs"
-	tab_row.columns = 5
-	tab_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tab_row.columns = BuildCategories.TABS.size()
+	tab_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tab_row.size_flags_vertical = Control.SIZE_SHRINK_END
 	tab_row.add_theme_constant_override("h_separation", 4)
 	tab_row.add_theme_constant_override("v_separation", 4)
-	build_body.add_child(tab_row)
 	_build_tab_row = tab_row
 	for tab: Array in BuildCategories.TABS:
 		var tab_button := _make_button("", theme, true)
 		_bind_localized(tab_button, String(tab[1]), String(tab[2]))
-		tab_button.custom_minimum_size = Vector2(56, 44)
+		tab_button.custom_minimum_size = Vector2(36, 36)
 		tab_button.tooltip_text = localization.translate(String(tab[1]), String(tab[2]))
-		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		ThemeFactory.style_tile_button(tab_button)
-		tab_button.add_theme_font_size_override("font_size", 10)
+		tab_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tab_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ThemeFactory.style_round_button(tab_button)
+		tab_button.add_theme_font_size_override("font_size", 12)
 		tab_button.add_theme_font_override("font", ThemeFactory.serif_font())
 		tab_button.clip_text = true
 		tab_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		tab_button.add_theme_constant_override("icon_max_width", 26)
+		tab_button.add_theme_constant_override("icon_max_width", 22)
 		tab_button.add_theme_constant_override("h_separation", 0)
 		tab_button.add_theme_constant_override("outline_size", 0)
 		tab_button.icon = CommandIcons.make(String(tab[3]))
 		tab_button.expand_icon = true
 		tab_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tab_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		tab_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		tab_button.pressed.connect(Callable(self, "set_build_tab").bind(String(tab[0])))
 		build_tab_buttons[String(tab[0])] = tab_button
 		tab_row.add_child(tab_button)
@@ -685,6 +685,7 @@ func _build_ui() -> void:
 	build_column.visible = false
 	_build_list_column = build_column
 	build_body.add_child(build_column)
+	build_body.add_child(tab_row)
 	build_empty_label = Label.new()
 	build_empty_label.name = "BuildTabEmpty"
 	build_empty_label.visible = false
@@ -1518,7 +1519,7 @@ func _populate_build_menu() -> void:
 		build_buttons[definition.id] = button
 		build_menu.add_child(button)
 	_refresh_build_affordability()
-	set_build_tab(active_build_tab, false)
+	set_build_tab(active_build_tab, true)
 
 
 ## Centre panel while a building is chosen or hovered in the construction list: preview art,
@@ -1710,12 +1711,13 @@ func show_build_categories() -> void:
 func _sync_build_view() -> void:
 	if _build_tab_row == null:
 		return
-	_build_tab_row.visible = not build_view_open
-	_build_list_column.visible = build_view_open
-	_build_back_button.visible = build_view_open
+	build_view_open = true
+	_build_tab_row.visible = true
+	_build_list_column.visible = true
+	_build_back_button.visible = false
 	var base: String = localization.translate("hud.build.title", "Construction")
-	if build_view_open and build_tab_buttons.has(active_build_tab):
-		base += " · " + (build_tab_buttons[active_build_tab] as Button).text
+	if build_tab_buttons.has(active_build_tab):
+		base += " · " + String((build_tab_buttons[active_build_tab] as Button).get_meta("tab_name", ""))
 	_build_title_label.text = base
 
 
@@ -1745,7 +1747,10 @@ func _refresh_build_tabs() -> void:
 					fresh += 1
 		var tab_button: Button = build_tab_buttons[tab_id] as Button
 		tab_button.visible = available > 0
-		tab_button.text = localization.translate(String(tab[1]), String(tab[2])) + (" *" if fresh > 0 else "")
+		var tab_name: String = localization.translate(String(tab[1]), String(tab[2]))
+		tab_button.text = ""
+		tab_button.tooltip_text = tab_name + (Tx.t(" (new buildings)") if fresh > 0 else "")
+		tab_button.set_meta("tab_name", tab_name)
 		if tab_button.visible and first_visible.is_empty():
 			first_visible = tab_id
 	for id: Variant in build_buttons.keys():

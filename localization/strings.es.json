@@ -1509,6 +1509,7 @@
     "t:all working": "todos trabajando",
     "t:– steady": "– estable",
     "t:\nThe gate is open.": "\nLa puerta está abierta.",
-    "t:\nThe gate is closed.": "\nLa puerta está cerrada."
+    "t:\nThe gate is closed.": "\nLa puerta está cerrada.",
+    "t: (new buildings)": " (edificios nuevos)"
   }
 }

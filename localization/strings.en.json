@@ -1509,6 +1509,7 @@
     "t:all working": "all working",
     "t:– steady": "– steady",
     "t:\nThe gate is open.": "\nThe gate is open.",
-    "t:\nThe gate is closed.": "\nThe gate is closed."
+    "t:\nThe gate is closed.": "\nThe gate is closed.",
+    "t: (new buildings)": " (new buildings)"
   }
 }
