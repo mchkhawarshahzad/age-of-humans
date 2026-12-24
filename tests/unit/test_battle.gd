@@ -279,6 +279,14 @@ func _test_age_and_sound(a: TestAssertions, session: GameSession) -> void:
 	a.equal(heard[0], 1, "an age-up announces itself to the view")
 	a.equal(view.age_light_index, 1, "the view takes the new age's light")
 	a.check(view.celebration_left > 0.0, "and celebrates for a few seconds")
+	var hit_rig: Dictionary = Models3D.build_person("raider", 9)
+	view._apply_flinch(hit_rig, 50.0, 0.016)
+	view._apply_flinch(hit_rig, 40.0, 0.05)
+	a.check((hit_rig["body"] as Node3D).rotation.x < -0.05, "a wound makes the body recoil")
+	for _step: int in range(30):
+		view._apply_flinch(hit_rig, 40.0, 0.016)
+	a.check(absf((hit_rig["body"] as Node3D).rotation.x) < 0.001, "the recoil eases off")
+	(hit_rig["root"] as Node3D).free()
 	a.check(World3DView.AGE_LIGHT[1] != World3DView.AGE_LIGHT[0], "each age has its own tint")
 	a.equal(World3DView.AGE_LIGHT.size(), 5, "one per age")
 	for name: String in ["fanfare", "gong", "cannon", "cry"]:

@@ -3120,6 +3120,7 @@ func _sync_people(delta: float) -> void:
 		if post_system != null and post_system.where.has(int(id)):
 			(rig["root"] as Node3D).position.y += post_system.height_of(int(id))
 		_apply_combat_pose(rig, ("soldier:%d" if military_system.is_soldier(int(id)) else "villager:%d") % int(id), delta)
+		_apply_flinch(rig, node.data.health, delta)
 		_update_bar(rig, node.is_selected() or _hover_key == "p:%d" % id, node.data.health / 100.0)
 	_people_synced = true
 	for id: Variant in _people.keys():
@@ -3252,6 +3253,7 @@ func _sync_enemies(delta: float) -> void:
 		if raider.on_wall:
 			(rig["root"] as Node3D).position.y = raider.perch + ground_y(glide.x * S, glide.y * S)
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
+		_apply_flinch(rig, raider.health, delta)
 		_update_bar(rig, _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 	# Fog of war: hide what the player has not seen.
 	for id: Variant in _enemy_people.keys():
@@ -3691,6 +3693,7 @@ func _animate_siege(rig: Dictionary, kind: String, key: String, moving_now: bool
 	root_node.position.y += sin(_time * 14.0) * 0.03 if moving_now else 0.0
 
 
+const FLINCH_SECONDS: float = 0.25
 const ATTACK_SECONDS: float = 0.5
 const CORPSE_LINGER: float = 14.0
 const CORPSE_FADE: float = 3.0
@@ -3733,6 +3736,24 @@ func _apply_combat_pose(rig: Dictionary, key: String, delta: float) -> void:
 		arm_l.rotation.x = -0.7
 		body.rotation.x = 0.32 * sin(t * PI)
 		body.position.z = 0.28 * sin(t * PI)
+
+
+## A hit makes the figure recoil: the body snaps back and eases upright over a quarter second.
+## The whole body pivot tilts, so skinned (authored) rigs recoil too.
+func _apply_flinch(rig: Dictionary, health: float, delta: float) -> void:
+	var previous: float = float(rig.get("health_seen", health))
+	rig["health_seen"] = health
+	if health < previous - 0.5:
+		rig["flinch"] = FLINCH_SECONDS
+	var left: float = float(rig.get("flinch", 0.0))
+	if left <= 0.0 or not rig.has("body"):
+		return
+	left = maxf(0.0, left - delta)
+	rig["flinch"] = left
+	var recoil: float = sin(left / FLINCH_SECONDS * PI)
+	var body: Node3D = rig["body"] as Node3D
+	body.rotation.x = -0.4 * recoil
+	body.position.z -= 0.12 * recoil
 
 
 func _update_bar(rig: Dictionary, shown: bool, ratio: float) -> void:
