@@ -1437,7 +1437,7 @@ func _populate_build_menu() -> void:
 	for definition: BuildingDefinition in building_manager.get_buildable_definitions():
 		var button := _make_button("", theme, true)
 		button.name = "Build_" + definition.id
-		button.custom_minimum_size = Vector2(60, 60)
+		button.custom_minimum_size = Vector2(48, 48)
 		ThemeFactory.style_tile_button(button)
 		button.tooltip_text = _building_tooltip(definition)
 		var art: Texture2D = AssetTextures.load_optional(

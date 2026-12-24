@@ -289,7 +289,7 @@ func run_top_and_bottom(a: TestAssertions, session: GameSession) -> void:
 	a.check(hud.bottom_bar.is_ancestor_of(hud.portrait), "portrait lives in the bottom info panel")
 	a.check(hud.info_panel.is_ancestor_of(hud.left_labels["name"]), "selection rows are in the info panel")
 	var tile: Button = hud.build_buttons["house"] as Button
-	a.check(tile.custom_minimum_size.x >= 56.0, "build tiles are icon-sized")
+	a.check(tile.custom_minimum_size.x >= 44.0, "build tiles are icon-sized")
 	a.check(tile.get_node("Costs").get_child_count() >= 2, "build tiles list their costs")
 	a.check(tile.tooltip_text.contains("Small House"), "building name and cost show on hover")
 	a.check(tile.tooltip_text.contains("Wood"), "build tooltip lists costs")
