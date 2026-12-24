@@ -1964,6 +1964,57 @@ static func build_rival_structure(type: String) -> Dictionary:
 	return rig
 
 
+## Puts a rider on a low-poly horse: the person is lifted onto the saddle, the horse's legs hang from
+## pivots (`rig["horse_legs"]`) so the view can gallop them, and the rider's legs straddle the back.
+static func _tilt(center: Vector3, angle: float) -> Transform3D:
+	var basis := Basis(Vector3.RIGHT, angle)
+	return Transform3D(basis, center - basis * center)
+
+
+static func mount_horse(rig: Dictionary, coat: Color) -> void:
+	var root: Node3D = rig["root"] as Node3D
+	var body: Node3D = root.get_node_or_null("Body") as Node3D
+	if body == null:
+		return
+	body.position.y = 0.5
+	rig["mounted"] = true
+	var horse := Node3D.new()
+	horse.name = "Horse"
+	var st: SurfaceTool = LowPoly.begin()
+	var mane: Color = coat.darkened(0.55)
+	LowPoly.box(st, Vector3(0, 0.98, 0), Vector3(0.5, 0.46, 1.3), coat)
+	LowPoly.box(st, Vector3(0, 1.0, 0.55), Vector3(0.46, 0.5, 0.3), coat.lightened(0.04))
+	LowPoly.box(st, Vector3(0, 1.38, 0.74), Vector3(0.2, 0.55, 0.24), coat, _tilt(Vector3(0, 1.38, 0.74), -0.5))
+	LowPoly.box(st, Vector3(0, 1.6, 0.98), Vector3(0.2, 0.22, 0.44), coat.lightened(0.08), _tilt(Vector3(0, 1.6, 0.98), 0.35))
+	LowPoly.box(st, Vector3(0, 1.6, 0.74), Vector3(0.06, 0.4, 0.08), mane, _tilt(Vector3(0, 1.6, 0.74), -0.5))
+	LowPoly.box(st, Vector3(0, 1.0, -0.74), Vector3(0.1, 0.55, 0.1), mane, _tilt(Vector3(0, 1.0, -0.74), 0.35))
+	LowPoly.box(st, Vector3(0, 1.24, -0.05), Vector3(0.52, 0.07, 0.5), Color("#6a2a22"))
+	horse.add_child(mesh_instance(LowPoly.finish(st)))
+	var legs: Array[Node3D] = []
+	for corner: Vector2 in [Vector2(-0.17, 0.5), Vector2(0.17, 0.5), Vector2(-0.17, -0.5), Vector2(0.17, -0.5)]:
+		legs.append(_limb(horse, Vector3(corner.x, 0.78, corner.y), 0.8, 0.1, coat.darkened(0.15), Color("#2a2420")))
+	root.add_child(horse)
+	rig["horse"] = horse
+	rig["horse_legs"] = legs
+
+
+## Gallop: opposite legs swing together; `speed` 0 stands still. The rider sits with legs astride.
+static func animate_horse(rig: Dictionary, time: float, speed: float) -> void:
+	var legs: Array = rig.get("horse_legs", []) as Array
+	var swing: float = clampf(speed / 90.0, 0.0, 1.0) * 0.8
+	for i: int in range(legs.size()):
+		var phase: float = 0.0 if i == 0 or i == 3 else PI
+		(legs[i] as Node3D).rotation.x = sin(time * 11.0 + phase) * swing
+	for key: String in ["leg_l", "leg_r"]:
+		var leg: Node3D = rig.get(key, null) as Node3D
+		if leg != null:
+			leg.rotation = Vector3(-0.9, 0.0, 0.0)
+			leg.rotation.z = 0.45 if key == "leg_r" else -0.45
+	var horse: Node3D = rig.get("horse", null) as Node3D
+	if horse != null:
+		horse.position.y = absf(sin(time * 11.0)) * 0.05 * clampf(speed / 90.0, 0.0, 1.0)
+
+
 static func build_wolf() -> Dictionary:
 	var model: Node3D = prop_fit("Wolf", 1.7)
 	if model == null:

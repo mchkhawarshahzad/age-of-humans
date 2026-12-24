@@ -3198,6 +3198,8 @@ func _sync_enemies(delta: float) -> void:
 				# The role shows in size and colour: big steel-grey heavies, golden riders, pale shield men.
 				Models3D.tint_team(rig["root"] as Node3D, role_look.get("tint", Color(1.0, 0.62, 0.55)) as Color)
 				(rig["root"] as Node3D).scale *= float(role_look.get("scale", 1.0))
+			if raider.role == UnitRoles.LIGHT_CAVALRY or raider.role == UnitRoles.HEAVY_CAVALRY:
+				Models3D.mount_horse(rig, Color("#7a5236") if raider.role == UnitRoles.LIGHT_CAVALRY else Color("#3a2e2a"))
 			rig["profession"] = fighter
 			rig["phase"] = 0.0
 			rig["yaw"] = 0.0
@@ -3244,6 +3246,8 @@ func _sync_enemies(delta: float) -> void:
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		_pose_person(rig, glide, velocity, true, false, "", GameEnums.Activity.MOVING, delta)
+		if bool(rig.get("mounted", false)):
+			Models3D.animate_horse(rig, _time, velocity.length())
 		if raider.on_wall:
 			(rig["root"] as Node3D).position.y = raider.perch + ground_y(glide.x * S, glide.y * S)
 		_apply_combat_pose(rig, "raider:%d" % int(id), delta)
