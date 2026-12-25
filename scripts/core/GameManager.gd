@@ -82,7 +82,9 @@ func load_game_with_screen(slot: String = "", on_loaded: Callable = Callable()) 
 		# Let the screen appear before the blocking restore starts.
 		await get_tree().process_frame
 		await get_tree().process_frame
+	var started: int = Time.get_ticks_msec()
 	var ok: bool = load_game()
+	var logic_ms: int = Time.get_ticks_msec() - started
 	if ok and on_loaded.is_valid():
 		on_loaded.call()
 	if screen != null:
@@ -92,6 +94,8 @@ func load_game_with_screen(slot: String = "", on_loaded: Callable = Callable()) 
 			await get_tree().process_frame
 			await get_tree().process_frame
 		screen.finish()
+	# One line a player can send along when a load feels slow: where the time went.
+	print("[load] logic %d ms, view %d ms, total %d ms" % [logic_ms, Time.get_ticks_msec() - started - logic_ms, Time.get_ticks_msec() - started])
 	loading = false
 	return ok
 
