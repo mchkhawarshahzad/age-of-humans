@@ -74,6 +74,19 @@ func _process(_d) -> bool:
 				if cell.x < 0: continue
 				var placed = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
 				if placed != null: session.building_manager.complete_building(placed.id)
+		if mode == "naval":
+			var docked := false
+			for rot in range(4):
+				for y in range(0, 128):
+					if docked: break
+					for x in range(0, 128):
+						var c := Vector2i(x, y)
+						if bool(session.building_manager.validate_placement("dock", c, rot).get("ok", false)):
+							var d = session.building_manager.add_building("dock", c, rot, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+							if d != null:
+								session.building_manager.complete_building(d.id); docked = true; print("DOCK placed at ", c, " order=", session.ship_system.order(d.id, "fishing_boat"))
+							break
+			if not docked: print("DOCK none valid")
 		session.workplace_system.auto_staff()
 	if n > 5:
 		_sim.advance_real_seconds(1.0 / 60.0)  # movement runs per physics frame, so the clock must keep pace
@@ -100,6 +113,11 @@ func _process(_d) -> bool:
 				var sm = root.get_node("SaveManager"); sm.current_slot = "bench"
 				var res: Dictionary = sm.save_state(session.serialize(), "bench")
 				print("SAVED ", res.get("ok"))
+			var nv = session.ship_system.naval
+			print("NAVAL launched=", nv.launched, " sunk=", nv.sunk, " marines=", nv.landed_marines, " active=", nv.active_count())
+			for lord in session.rival_council.lords:
+				if lord.active: print("LORD fleets_sent=", lord.fleets_sent, " yard=", lord.shipyard, " strength=", snappedf(lord.strength, 0.1), " peace=", lord.at_peace(), " next=", lord.fleet_next_day, " days=", lord.days)
+			print("DOCKS ", nv._docks(), " ships=", nv.ships.ships.keys(), " routes=", nv.ships.ships.keys().map(func(k): return nv.ships.route_for(int(k))))
 			print("LOST_TO_RAIDS ", session.villagers_lost)
 			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)
 			quit(); return true

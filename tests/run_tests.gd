@@ -168,6 +168,7 @@ func _run() -> void:
 	TestGrowthScript.new().run(assertions, session)
 	TestHaulingScript.new().run(assertions, session)
 	TestBehaviorScript.new().run(assertions, session)
+	TestBehaviorScript.new().run_docks(assertions, session)
 	TestLoadingScript.new().run(assertions, session)
 	TestPopularityScript.new().run(assertions, session)
 	TestAdvisorScript.new().run(assertions, session)

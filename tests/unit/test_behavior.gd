@@ -130,3 +130,32 @@ func _free_cell(session: GameSession, definition_id: String) -> Vector2i:
 				if bool(session.building_manager.validate_placement(definition_id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)
+
+
+func run_docks(a: TestAssertions, session: GameSession) -> void:
+	a.section("Every valid dock site has a water berth")
+	session.start_mode("naval", 7, 1, 2, -1, "", 0) if session.has_method("start_mode") else session.start_new_game(7)
+	var checked: int = 0
+	var bad: int = 0
+	for rotation: int in range(4):
+		for y: int in range(0, 128, 2):
+			for x: int in range(0, 128, 2):
+				var cell := Vector2i(x, y)
+				if not bool(session.building_manager.validate_placement("dock", cell, rotation).get("ok", false)):
+					continue
+				var dock: BuildingInstance = session.building_manager.add_building("dock", cell, rotation, GameEnums.BuildingState.COMPLETE, true, 1.0)
+				if dock == null:
+					continue
+				checked += 1
+				var route: Dictionary = session.ship_system.route_for(dock.id)
+				if (route["berth"] as Array).is_empty():
+					bad += 1
+				session.building_manager.remove_building(dock.id) if session.building_manager.has_method("remove_building") else null
+				if checked >= 40:
+					break
+			if checked >= 40:
+				break
+		if checked >= 40:
+			break
+	a.check(checked > 0, "found dock sites on the map (%d)" % checked)
+	a.equal(bad, 0, "no allowed dock lacks a berth")

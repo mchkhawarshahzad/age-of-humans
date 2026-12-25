@@ -180,6 +180,12 @@ func walls_under(origin: Vector2i, footprint: Vector2i) -> Array[BuildingInstanc
 func _touches_water(origin: Vector2i, footprint: Vector2i) -> bool:
 	for y: int in range(origin.y - 1, origin.y + footprint.y + 1):
 		for x: int in range(origin.x - 1, origin.x + footprint.x + 1):
+			# Only the cells that share an edge with the footprint count. A corner touch used to pass,
+			# which allowed docks with no water to launch ships from (no berth, never raided, useless).
+			var in_x: bool = x >= origin.x and x < origin.x + footprint.x
+			var in_y: bool = y >= origin.y and y < origin.y + footprint.y
+			if not in_x and not in_y:
+				continue
 			var cell := Vector2i(x, y)
 			if grid.is_inside(cell) and world_manager.get_terrain_id(cell) == "water":
 				return true
