@@ -8,6 +8,8 @@ var n := 0
 var session
 var years := 4
 var lords := 0
+var army := 0
+var research_on := false
 var probe_id := -1
 var mode := ""
 var level := 1
@@ -26,6 +28,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("mode="): mode = a.substr(5)
 		if a.begins_with("probe="): probe_id = int(a.substr(6))
+		if a.begins_with("army="): army = int(a.substr(5))
+		if a.begins_with("research=1"): research_on = true
 		if a.begins_with("lords="): lords = int(a.substr(6))
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
@@ -67,7 +71,7 @@ func _process(_d) -> bool:
 		session.peaceful = false
 		for r in ["wood", "stone", "iron", "gold", "food", "bread", "wheat", "flour", "tools"]:
 			session.resource_manager.credit(r, 4000, "bench:" + r)
-		var plan := {"house": 8, "farm": 3, "woodcutter": 2, "storage": 1, "granary": 1, "quarry": 1, "market": 1, "tavern": 1, "chapel": 1, "well": 2, "bakery": 1, "mill": 1, "barracks": 1, "tower": 3}
+		var plan := {"house": 8, "farm": 3, "woodcutter": 2, "storage": 1, "granary": 1, "quarry": 1, "market": 1, "tavern": 1, "chapel": 1, "well": 2, "bakery": 1, "mill": 1, "barracks": 1, "tower": 3, "tech_center": 1}
 		for id in plan.keys():
 			for i in range(int(plan[id])):
 				var cell := _free_cell(id, centre)
@@ -92,6 +96,7 @@ func _process(_d) -> bool:
 		_sim.advance_real_seconds(1.0 / 60.0)  # movement runs per physics frame, so the clock must keep pace
 		if n % 1800 == 0:
 			session.workplace_system.auto_staff()
+			_grow_army_and_research()
 			var cal = session.calendar_manager
 			var rv := []
 			for lord in session.rival_council.lords:
@@ -118,6 +123,7 @@ func _process(_d) -> bool:
 			for lord in session.rival_council.lords:
 				if lord.active: print("LORD fleets_sent=", lord.fleets_sent, " yard=", lord.shipyard, " strength=", snappedf(lord.strength, 0.1), " peace=", lord.at_peace(), " next=", lord.fleet_next_day, " days=", lord.days)
 			print("DOCKS ", nv._docks(), " ships=", nv.ships.ships.keys(), " routes=", nv.ships.ships.keys().map(func(k): return nv.ships.route_for(int(k))))
+			print("SOLDIERS ", session.military_system.get_soldier_ids().size(), " RESEARCH_DONE ", session.research_system.technologies.filter(func(t): return session.research_system.is_done(String(t["id"]))).size(), "/", session.research_system.technologies.size())
 			print("LOST_TO_RAIDS ", session.villagers_lost)
 			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)
 			quit(); return true
@@ -125,6 +131,7 @@ func _process(_d) -> bool:
 
 
 var _last_produced := {}
+var _told := {}
 
 ## Negative stock and workplaces that stay staffed, supplied and on-season but produce nothing.
 func _audit_economy() -> void:
@@ -143,6 +150,29 @@ func _audit_economy() -> void:
 			print("AUDIT stalled? day=%d %s #%d produced=%d (staffed, supplied, no output in 15 days)" % [session.calendar_manager.clock.total_days, info["definition_id"], bid, made])
 		elif why["kind"] != "" and why["kind"] != "no_worker":
 			print("AUDIT blocked day=%d %s #%d: %s %s" % [session.calendar_manager.clock.total_days, info["definition_id"], bid, why["kind"], why["items"]])
+
+
+func _grow_army_and_research() -> void:
+	var ms = session.military_system
+	for _i in range(4):
+		if army > 0 and ms.get_soldier_ids().size() < army:
+			for b in session.building_manager.get_all():
+				if b.definition_id == "barracks" and b.is_complete():
+					var r: Dictionary = ms.train_new(b.id, ms.get_soldier_ids().size() % 3 == 0)
+					if not bool(r.get("ok", false)): print("TRAIN refused: ", r.get("reason"))
+					break
+	if research_on:
+		var rs = session.research_system
+		for t in rs.technologies:
+			if rs.is_done(String(t["id"])): continue
+			var cs: Dictionary = rs.can_start(String(t["id"]))
+			if not bool(cs.get("ok", false)):
+				if not _told.has(t["id"]): _told[t["id"]] = true; print("RESEARCH blocked ", t["id"], ": ", cs.get("reason"))
+				continue
+			if bool(cs.get("ok", false)):
+				var r2: Dictionary = rs.start(String(t["id"]))
+				if bool(r2.get("ok", false)): print("RESEARCH started ", t["id"])
+				break
 
 
 func _probe(id: int) -> void:
