@@ -100,7 +100,7 @@ func _sample(data: VillagerData, step: float) -> void:
 	var state: String = state_of(data)
 	if track.is_empty():
 		track = {"state": state, "previous": "-", "reason": "first seen", "since": clock, "time_in": {}, "history": [],
-			"doors": [], "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
+			"doors": [], "doors_all": [], "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
 		tracks[data.id] = track
 	var time_in: Dictionary = track["time_in"]
 	time_in[state] = float(time_in.get(state, 0.0)) + step
@@ -123,10 +123,17 @@ func _sample(data: VillagerData, step: float) -> void:
 		_warn(data, track, "churn", "%d state changes in %d s" % [(track["changes"] as Array).size(), int(WINDOW)])
 	# Door use: entering a house by day over and over is the "in and out" bug.
 	if data.inside_id != int(track["inside"]):
+		if data.inside_id >= 0:
+			(track["doors_all"] as Array).append(clock)
 		if data.inside_id >= 0 and _midday():
 			(track["doors"] as Array).append(clock)
 		track["inside"] = data.inside_id
 	_trim(track["doors"] as Array, _day_seconds() * 2.0)
+	_trim(track["doors_all"] as Array, _day_seconds() * 1.5)
+	# A normal day has one night indoors (and perhaps a meal). Four entries in a day and a half is the
+	# "in and out of the house" behaviour, whatever the hour.
+	if (track["doors_all"] as Array).size() >= 4:
+		_warn(data, track, "house_in_and_out", "entered a house %d times in a day and a half" % (track["doors_all"] as Array).size())
 	if (track["doors"] as Array).size() >= DOOR_ENTRIES_LIMIT:
 		_warn(data, track, "door_cycle", "entered a house %d times in broad daylight within two days" % (track["doors"] as Array).size())
 	# Standing still while carrying out an order.
@@ -201,6 +208,8 @@ func _warn(data: VillagerData, track: Dictionary, kind: String, detail: String) 
 	_last_warning[key] = clock
 	if warnings.size() >= MAX_WARNINGS:
 		return
+	if live_log:
+		_write_live(data, kind, detail)
 	warnings.append({
 		"kind": kind, "id": data.id, "name": data.villager_name, "t": clock,
 		"day": calendar.clock.total_days if calendar != null else 0,
@@ -230,6 +239,24 @@ func _recent_text(track: Dictionary) -> String:
 		parts.append("%s %.0fs@%s" % [entry["state"], float(entry["stayed"]), entry.get("dest", "-")])
 	parts.append("NOW %s" % String(track["state"]))
 	return " > ".join(parts)
+
+
+## Debug builds with a window write each warning to the console and `user://behavior_warnings.log`,
+## so a behaviour problem seen while playing leaves evidence (who, what state, why, recent history).
+var live_log: bool = false
+
+
+func _write_live(data: VillagerData, kind: String, detail: String) -> void:
+	var track: Dictionary = tracks.get(data.id, {})
+	var line: String = "[behavior] day %d %s #%d %s: %s | now=%s reason='%s' | recent: %s | routine: %s" % [
+		calendar.clock.total_days if calendar != null else 0, kind, data.id, data.profession_id, detail,
+		String(track.get("state", "?")), String(track.get("reason", "")), _recent_text(track) if not track.is_empty() else "", _routine_log(data.id)]
+	print(line)
+	var file: FileAccess = FileAccess.open("user://behavior_warnings.log", FileAccess.READ_WRITE if FileAccess.file_exists("user://behavior_warnings.log") else FileAccess.WRITE)
+	if file != null:
+		file.seek_end()
+		file.store_line(line)
+		file.close()
 
 
 func warnings_of(kind: String) -> Array[Dictionary]:

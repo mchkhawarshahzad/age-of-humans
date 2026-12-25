@@ -383,6 +383,9 @@ func _build_systems() -> void:
 	behavior_recorder.name = "BehaviorRecorder"
 	add_child(behavior_recorder)
 	behavior_recorder.setup(population_manager, building_manager, calendar_manager, daily_life)
+	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
+		behavior_recorder.enabled = true
+		behavior_recorder.live_log = true
 	projectile_system = ProjectileSystem.new()
 	projectile_system.setup(military_system, population_manager)
 	defense_system = DefenseSystem.new()
