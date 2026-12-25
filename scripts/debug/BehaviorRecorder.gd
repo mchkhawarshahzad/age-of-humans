@@ -175,7 +175,7 @@ func _check_pingpong(data: VillagerData, track: Dictionary) -> void:
 	if a == b:
 		return
 	# Gather <-> carry is the work loop itself (fell, carry, fell again), not a flip-flop.
-	if a.begins_with("task:") and b.begins_with("task:"):
+	if (a.begins_with("task:") or a == "working") and (b.begins_with("task:") or b == "working"):
 		return
 	for i: int in range(recent.size()):
 		var expected: String = a if i % 2 == 0 else b

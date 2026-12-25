@@ -8,6 +8,7 @@ var n := 0
 var session
 var years := 4
 var lords := 0
+var stride := 5
 var trace_id := -1
 var drain := false
 var limit_value := 0
@@ -40,6 +41,7 @@ func _init() -> void:
 		if a.begins_with("areas=1"): areas_on = true
 		if a.begins_with("drain=1"): drain = true
 		if a.begins_with("trace="): trace_id = int(a.substr(6))
+		if a.begins_with("stride="): stride = int(a.substr(7))
 		if a.begins_with("lords="): lords = int(a.substr(6))
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
@@ -55,7 +57,7 @@ func _free_cell(id: String, around: Vector2i, from_radius: int = 3) -> Vector2i:
 		for y in range(around.y - radius, around.y + radius + 1):
 			for x in range(around.x - radius, around.x + radius + 1):
 				var cell := Vector2i(x, y)
-				if (x - around.x) % 5 != 0 or (y - around.y) % 5 != 0: continue
+				if (x - around.x) % stride != 0 or (y - around.y) % stride != 0: continue
 				if bool(session.building_manager.validate_placement(id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)
