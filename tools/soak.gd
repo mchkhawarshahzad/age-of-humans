@@ -79,6 +79,7 @@ func _process(_d) -> bool:
 			for lord in session.rival_council.lords:
 				if lord.active: rv.append("%s: structures=%d soldiers=%d trained=%d built=%d rebuilt=%d" % [lord.get("lord_name") if lord.get("lord_name") != null else "lord", lord.base.structures.size(), lord.base.soldiers, lord.base.trained_total, lord.base.built_total, lord.base.rebuilt_total])
 			print("RIVALS day=", cal.clock.total_days, " ", rv)
+			_audit_economy()
 			print("BUILD day=", cal.clock.total_days, " pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count())
 		var target_days: int = days_limit if days_limit > 0 else years * 4 * session.calendar_manager.days_per_season
 		if session.calendar_manager.clock.total_days >= target_days:
@@ -97,6 +98,27 @@ func _process(_d) -> bool:
 			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)
 			quit(); return true
 	return false
+
+
+var _last_produced := {}
+
+## Negative stock and workplaces that stay staffed, supplied and on-season but produce nothing.
+func _audit_economy() -> void:
+	var rm = session.resource_manager
+	for id in rm.definitions.keys():
+		if rm.get_quantity(String(id)) < 0: print("AUDIT negative stock ", id, " ", rm.get_quantity(String(id)))
+	var ws = session.workplace_system
+	for w in ws.get_workplaces():
+		var bid: int = int(w.get("building_id", w.get("id", -1)))
+		var info: Dictionary = ws.get_workplace_info(bid)
+		if info.is_empty(): continue
+		var made: int = int(info["produced"]); var prev: int = int(_last_produced.get(bid, -1))
+		_last_produced[bid] = made
+		var why: Dictionary = ws.get_stop_reason(bid)
+		if made == prev and why["kind"] == "" and not ["woodcutter_camp", "quarry_stone"].has(String(info["definition_id"])) and not (info["workers"] as Array).is_empty():
+			print("AUDIT stalled? day=%d %s #%d produced=%d (staffed, supplied, no output in 15 days)" % [session.calendar_manager.clock.total_days, info["definition_id"], bid, made])
+		elif why["kind"] != "" and why["kind"] != "no_worker":
+			print("AUDIT blocked day=%d %s #%d: %s %s" % [session.calendar_manager.clock.total_days, info["definition_id"], bid, why["kind"], why["items"]])
 
 
 func _dump() -> void:
