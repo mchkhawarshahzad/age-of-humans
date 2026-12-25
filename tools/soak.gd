@@ -8,6 +8,7 @@ var n := 0
 var session
 var years := 4
 var lords := 0
+var scale := 1
 var army := 0
 var research_on := false
 var probe_id := -1
@@ -30,6 +31,7 @@ func _init() -> void:
 		if a.begins_with("probe="): probe_id = int(a.substr(6))
 		if a.begins_with("army="): army = int(a.substr(5))
 		if a.begins_with("research=1"): research_on = true
+		if a.begins_with("scale="): scale = int(a.substr(6))
 		if a.begins_with("lords="): lords = int(a.substr(6))
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
@@ -73,7 +75,7 @@ func _process(_d) -> bool:
 			session.resource_manager.credit(r, 4000, "bench:" + r)
 		var plan := {"house": 8, "farm": 3, "woodcutter": 2, "storage": 1, "granary": 1, "quarry": 1, "market": 1, "tavern": 1, "chapel": 1, "well": 2, "bakery": 1, "mill": 1, "barracks": 1, "tower": 3, "tech_center": 1}
 		for id in plan.keys():
-			for i in range(int(plan[id])):
+			for i in range(int(plan[id]) * scale):
 				var cell := _free_cell(id, centre)
 				if cell.x < 0: continue
 				var placed = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
