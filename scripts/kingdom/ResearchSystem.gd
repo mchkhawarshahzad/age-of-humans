@@ -1,0 +1,172 @@
+class_name ResearchSystem
+extends RefCounted
+
+## A small technology tree. One technology is researched at a time; it takes a
+## number of days and its cost is paid when research starts. Effects are plain
+## multipliers read by the systems they affect.
+
+const DATA_PATH: String = "res://data/technologies/technologies.json"
+
+var resource_manager: ResourceManager = null
+var technologies: Array[Dictionary] = []
+var completed: Dictionary = {}
+var current_id: String = ""
+var days_done: int = 0
+## Optional `() -> bool`: true while a finished Technology Center stands. Unset means no building is needed.
+var center_check: Callable = Callable()
+var categories: Array[String] = []
+## Optional `() -> int`: the settlement's current age index (see AgeSystem). Unset means no age limits.
+var age_check: Callable = Callable()
+
+
+func setup(resources: ResourceManager) -> void:
+	resource_manager = resources
+	technologies.clear()
+	categories.clear()
+	var file: FileAccess = FileAccess.open(DATA_PATH, FileAccess.READ)
+	if file != null:
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		file.close()
+		if typeof(parsed) == TYPE_DICTIONARY:
+			for category: Variant in (parsed as Dictionary).get("categories", []):
+				categories.append(String(category))
+			for entry: Variant in (parsed as Dictionary).get("technologies", []):
+				if typeof(entry) == TYPE_DICTIONARY:
+					technologies.append(entry)
+	reset()
+
+
+func reset() -> void:
+	completed.clear()
+	current_id = ""
+	days_done = 0
+
+
+func get_tech(id: String) -> Dictionary:
+	for entry: Dictionary in technologies:
+		if String(entry.get("id", "")) == id:
+			return entry
+	return {}
+
+
+func is_done(id: String) -> bool:
+	return completed.has(id)
+
+
+func is_unlocked(id: String) -> bool:
+	for required: Variant in get_tech(id).get("requires", []):
+		if not is_done(String(required)):
+			return false
+	return true
+
+
+func can_start(id: String) -> Dictionary:
+	var tech: Dictionary = get_tech(id)
+	if tech.is_empty():
+		return {"ok": false, "reason": Tx.t("Unknown technology.")}
+	if is_done(id):
+		return {"ok": false, "reason": Tx.t("Already researched.")}
+	if age_check.is_valid() and int(tech.get("min_age", 0)) > int(age_check.call()):
+		return {"ok": false, "reason": Tx.t("Your settlement has not reached the age for this technology.")}
+	if center_check.is_valid() and not bool(center_check.call()):
+		return {"ok": false, "reason": Tx.t("Build a Technology Center to research.")}
+	if current_id != "":
+		return {"ok": false, "reason": Tx.t("Another technology is being researched.")}
+	if not is_unlocked(id):
+		return {"ok": false, "reason": Tx.t("Research its prerequisite first.")}
+	if not resource_manager.can_afford(tech.get("cost", {})):
+		return {"ok": false, "reason": resource_manager.shortfall_text(tech.get("cost", {}))}
+	return {"ok": true, "reason": ""}
+
+
+func start(id: String) -> Dictionary:
+	var check: Dictionary = can_start(id)
+	if not bool(check["ok"]):
+		return check
+	var tech: Dictionary = get_tech(id)
+	var transaction := ResourceTransaction.create("research:%s:%d" % [id, Time.get_ticks_usec()], "Research " + id)
+	var cost: Dictionary = tech.get("cost", {})
+	for resource_id: Variant in cost.keys():
+		transaction.add_debit(String(resource_id), int(cost[resource_id]))
+	if not bool(resource_manager.try_apply(transaction).get("ok", false)):
+		return {"ok": false, "reason": Tx.t("Not enough resources.")}
+	current_id = id
+	days_done = 0
+	return {"ok": true, "reason": ""}
+
+
+func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+	if current_id == "":
+		return
+	days_done += 1
+	if days_done >= int(get_tech(current_id).get("days", 1)):
+		var finished: String = current_id
+		completed[finished] = true
+		current_id = ""
+		days_done = 0
+		EventBus.research_completed.emit(finished)
+
+
+## Optional Callable returning the work-speed bonus from fear (set by the session).
+var fear_work_source: Callable = Callable()
+
+
+## Summed effect value of one kind (for "yield" the resource id must match).
+func bonus(kind: String, resource_id: String = "") -> float:
+	var total: float = 0.0
+	if kind == "work_speed" and fear_work_source.is_valid():
+		total += float(fear_work_source.call())
+	for id: Variant in completed.keys():
+		var effect: Dictionary = get_tech(String(id)).get("effect", {})
+		if String(effect.get("type", "")) != kind:
+			continue
+		var targets: Array = effect.get("resources", []) as Array
+		if not targets.is_empty() and not (targets.has("*") or targets.has(resource_id)):
+			continue
+		total += float(effect.get("value", 0.0))
+	return total
+
+
+## Technologies of one category in tier order.
+func in_category(category: String) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for entry: Dictionary in technologies:
+		if String(entry.get("category", "")) == category:
+			list.append(entry)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("tier", 1)) < int(b.get("tier", 1)))
+	return list
+
+
+## How many finished technologies change how buildings look (masonry, mortar...).
+func visual_tier() -> int:
+	var count: int = 0
+	for id: Variant in completed.keys():
+		if bool(get_tech(String(id)).get("effect", {}).get("visual", false)):
+			count += 1
+	return count
+
+
+func tier_progress(category: String) -> Vector2i:
+	var all: Array[Dictionary] = in_category(category)
+	var done: int = 0
+	for entry: Dictionary in all:
+		if is_done(String(entry["id"])):
+			done += 1
+	return Vector2i(done, all.size())
+
+
+func serialize() -> Dictionary:
+	return {"completed": completed.keys(), "current": current_id, "days": days_done}
+
+
+func restore(state: Dictionary) -> void:
+	reset()
+	var done: Variant = state.get("completed", [])
+	if typeof(done) == TYPE_ARRAY:
+		for id: Variant in done:
+			if not get_tech(String(id)).is_empty():
+				completed[String(id)] = true
+	var current: String = String(state.get("current", ""))
+	if current != "" and not get_tech(current).is_empty() and not is_done(current):
+		current_id = current
+		days_done = maxi(0, int(state.get("days", 0)))

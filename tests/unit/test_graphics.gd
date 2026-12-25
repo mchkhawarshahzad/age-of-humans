@@ -1,0 +1,161 @@
+class_name TestGraphics
+extends RefCounted
+
+## Graphics presets and the strategy camera (tilt, smooth easing, anchored zoom).
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Graphics quality and camera")
+	session.start_new_game(1)
+	session.activate_3d()
+	var view: World3DView = session.view3d
+	a.check(GraphicsQuality.NAMES.size() == 4, "four quality levels exist")
+	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
+	view.apply_quality(GraphicsQuality.LOW)
+	a.check(not view.sun.shadow_enabled and not view.world_environment.environment.ssao_enabled, "Low turns shadows and SSAO off")
+	var low_total: int = _decor_instances(view)
+	view.apply_quality(GraphicsQuality.ULTRA)
+	a.check(view.sun.shadow_enabled and view.world_environment.environment.ssao_enabled, "Ultra turns shadows and SSAO on")
+	a.equal(view.sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "Ultra uses four shadow splits")
+	a.equal(view.get_viewport().msaa_3d, Viewport.MSAA_4X, "Ultra uses 4x anti-aliasing")
+	var ultra_total: int = _decor_instances(view)
+	a.check(low_total < ultra_total, "Low keeps fewer decorations than Ultra (%d < %d)" % [low_total, ultra_total])
+	view.apply_quality(GraphicsQuality.HIGH)
+	a.equal(view.get_viewport().scaling_3d_scale, 1.0, "High renders at full scale")
+
+	# Camera: tilt is clamped and changes the view.
+	var cam: CameraController = session.camera_controller
+	view.smooth_camera = false
+	cam.tilt_camera(-200.0)
+	a.approx(view.pitch_degrees, World3DView.PITCH_MIN, 0.001, "tilt stops at the lowest angle")
+	cam.tilt_camera(500.0)
+	a.approx(view.pitch_degrees, World3DView.PITCH_MAX, 0.001, "tilt stops at the highest angle")
+	view.pitch_degrees = World3DView.PITCH_DEGREES
+	cam.center_on(cam.position)
+	var height_52: float = view.camera.global_position.y
+	cam.tilt_camera(20.0)
+	a.check(view.camera.global_position.y > height_52, "tilting up raises the camera")
+	cam.tilt_camera(-20.0)
+
+	# Zoom keeps the point under the cursor in place.
+	var screen: Vector2 = session.get_viewport().get_visible_rect().size * Vector2(0.7, 0.4)
+	cam.zoom = Vector2(1.0, 1.0)
+	cam.center_on(cam.position)
+	var before: Vector2 = cam.screen_to_world(screen)
+	cam.apply_zoom(1, screen)
+	var after: Vector2 = cam.screen_to_world(screen)
+	a.check(before.distance_to(after) < 3.0, "zooming keeps the cursor point fixed (%.2f px)" % before.distance_to(after))
+
+	# Smoothing eases towards the target rather than jumping.
+	view.smooth_camera = true
+	view.set_view(cam.position, 1.0, 0.0)
+	view._ease_camera(5.0)
+	var near_distance: float = view.camera.global_position.distance_to(Vector3(cam.position.x, 0.0, cam.position.y) * World3DView.S)
+	view.set_view(cam.position, 3.0, 0.0)
+	var before_ease: float = view._shown_zoom
+	view._ease_camera(0.05)
+	a.check(view._shown_zoom > before_ease and view._shown_zoom < 3.0, "the shown zoom glides towards its target")
+	view._ease_camera(5.0)
+	a.approx(view._shown_zoom, 3.0, 0.01, "and arrives")
+	view.smooth_camera = false
+	view.set_view(cam.position, 1.0, 0.0)
+	a.check(near_distance > 0.0, "camera sits away from its target")
+	# Day/night cycle, lamps, water wheel and construction materials.
+	view._time = view.DAY_CYCLE * 0.1  # phase 0.5 = noon
+	view._update_sun()
+	a.check(view.night_amount() < 0.05, "noon is fully bright")
+	view._time = view.DAY_CYCLE * 0.6  # phase 0 = midnight
+	view._update_sun()
+	a.check(view.night_amount() > 0.9, "midnight is dark (%.2f)" % view.night_amount())
+	view._rebuild_buildings()
+	a.check(view.night_lights.lamp_count() > 0, "the starting keep carries lamps")
+	view.apply_quality(GraphicsQuality.LOW)
+	a.equal(view.night_lights.max_lights, 0, "Low quality uses no dynamic lamp lights")
+	view.apply_quality(GraphicsQuality.HIGH)
+	a.check(view.night_lights.max_lights > 0, "High quality allows dynamic lamp lights")
+	a.check(Models3D.water_wheel().get_child_count() > 0, "water wheel model has parts")
+	a.check(Models3D.site_materials(Vector2i(3, 3), 0.5).get_child_count() > 0, "building sites show stacked materials")
+	view._time = 0.0
+
+	# Effects and sounds added for water, research, trees and arrows.
+	for kind: String in ["splash", "foam", "sparkle", "leaves", "trail"]:
+		var before_bursts: int = view._effects.burst_count
+		view._effects.burst(kind, Vector3.ZERO)
+		a.check(view._effects.burst_count == before_bursts + 1 and view._effects.last_kind == kind, "effect '%s' fires" % kind)
+	for sound: String in ["splash", "treefall", "chime", "creak", "hammer", "crackle", "clink"]:
+		a.check(SfxBank.get_stream(sound).get_length() > 0.1, "sound '%s' is synthesised" % sound)
+	var before_sparkles: int = view._effects.burst_count
+	view.on_research_completed("x")
+	a.check(view._effects.burst_count > before_sparkles, "finishing research bursts into sparkles")
+	for siege_kind: String in ["ram", "catapult"]:
+		var siege_rig: Dictionary = Models3D.build_siege(siege_kind)
+		a.check(siege_rig["moving"] != null, "%s has a moving part" % siege_kind)
+		view._attacks["e:999"] = {"left": World3DView.ATTACK_SECONDS * 0.5, "target": Vector2.ZERO}
+		view._animate_siege(siege_rig, siege_kind, "e:999", false, 0.016)
+		a.check(absf((siege_rig["moving"] as Node3D).position.z) > 0.01 or absf((siege_rig["moving"] as Node3D).rotation.x) > 0.01, "%s animates on attack" % siege_kind)
+		view._attacks.erase("e:999")
+		(siege_rig["root"] as Node3D).free()
+	view._wind_smooth = 1.0
+	view._wind_angle = 0.0
+	a.check(absf(view.ship_heel(0.0, ShipSystem.TRADE_COG)) > 0.05, "a sailing ship heels in a side wind")
+	a.check(absf(view.ship_heel(PI * 0.5, ShipSystem.TRADE_COG)) < 0.01, "and sits upright with the wind astern")
+	a.check(absf(view.ship_heel(0.0, ShipSystem.FISHING_BOAT)) < absf(view.ship_heel(0.0, ShipSystem.TRADE_COG)), "a rowing boat leans less")
+	view.show_destination(Vector2(500, 500), "move")
+	a.equal(view._markers.size(), 1, "an order drops a destination marker")
+	view._update_markers(2.0)
+	a.equal(view._markers.size(), 0, "and it fades away")
+	view._weather_id = "clear"
+	a.check(view.mist_amount(0.29) > 0.8 and view.mist_amount(0.6) < 0.01, "mist gathers around dawn and clears by afternoon")
+	view._weather_id = "storm"
+	a.check(view.mist_amount(0.6) >= 1.0, "storms thicken the air")
+	view._weather_id = "clear"
+	var wind_bed: AudioStreamWAV = SfxBank.bed("wind")
+	a.check(wind_bed.loop_mode == AudioStreamWAV.LOOP_FORWARD and wind_bed.get_length() > 4.0, "the wind bed loops")
+	view._night = 0.0
+	var market_spot: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62)) + Vector2i(8, -10)
+	var market: BuildingInstance = null
+	for dy: int in range(-6, 7):
+		for dx: int in range(-6, 7):
+			if market == null and bool(session.building_manager.validate_placement("market", market_spot + Vector2i(dx, dy), 0).get("ok", false)):
+				market = session.building_manager.add_building("market", market_spot + Vector2i(dx, dy), 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+	if market != null:
+		view._time = 0.0
+		view._update_shoppers(0.1)
+		a.equal((view._shoppers.get(market.id, []) as Array).size(), World3DView.SHOPPERS_PER_MARKET, "a market draws shoppers by day")
+		view._night = 1.0
+		view._update_shoppers(0.1)
+		var any_shown: bool = false
+		for shopper: Dictionary in view._shoppers.get(market.id, []):
+			any_shown = any_shown or ((shopper["rig"] as Dictionary)["root"] as Node3D).visible
+		a.check(not any_shown, "and sends them home at night")
+		session.building_manager.remove_building(market.id)
+		view._update_shoppers(0.1)
+		a.check(not view._shoppers.has(market.id), "shoppers leave with the market")
+	var shops: Dictionary = view.workshops_nearby()
+	a.check(shops.has("forge") and shops.has("mill"), "workshop probe reports forges and mills")
+	view._felled_ready = true
+	view._start_fall(Vector2i(session.grid.size.x / 2, session.grid.size.y / 2))
+	a.equal(view._falling.size(), 1, "a felled tree starts its fall animation")
+	view._update_falling(2.0)
+	a.equal(view._falling.size(), 0, "and finishes it")
+
+	session.deactivate_3d()
+	session.start_new_game(1)
+
+
+func _decor_instances(view: World3DView) -> int:
+	for child: Node in view._decor_root.get_children():
+		child.queue_free()
+	var transforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	for i: int in range(2000):
+		transforms.append(Transform3D(Basis.IDENTITY, Vector3(float(i % 60), 0.0, float(i / 60))))
+		colors.append(Color.WHITE)
+	var before: int = view._decor_root.get_child_count()
+	view._add_multimesh(view._decor_root, Models3D.grass_tuft_mesh(), transforms, colors, 70.0, false)
+	var total: int = 0
+	for child: Node in view._decor_root.get_children():
+		var instance: MultiMeshInstance3D = child as MultiMeshInstance3D
+		if instance != null and not instance.is_queued_for_deletion():
+			total += instance.multimesh.instance_count
+	return total + 0 * before

@@ -3,8 +3,8 @@
     "id": "farmer",
     "display_name": "Farmer",
     "work_rate": 1.0,
-    "prototype_enabled": false,
-    "description": "Planned crop production."
+    "prototype_enabled": true,
+    "description": "Grows wheat on a farm."
   },
   {
     "id": "woodcutter",
@@ -56,6 +56,13 @@
     "description": "Planned trade and market systems."
   },
   {
+    "id": "sailor",
+    "display_name": "Sailor",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Sails out from the dock to fish deep water."
+  },
+  {
     "id": "hunter",
     "display_name": "Hunter",
     "work_rate": 1.0,
@@ -66,7 +73,49 @@
     "id": "soldier",
     "display_name": "Soldier",
     "work_rate": 1.0,
-    "prototype_enabled": false,
-    "description": "Planned military system."
+    "prototype_enabled": true,
+    "description": "Trained at a barracks to fight raiders."
+  },
+  {
+    "id": "miller",
+    "display_name": "Miller",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Grinds wheat into flour at a mill."
+  },
+  {
+    "id": "shepherd",
+    "display_name": "Shepherd",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Tends sheep and delivers meat."
+  },
+  {
+    "id": "orchardist",
+    "display_name": "Orchardist",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Picks apples from the orchard."
+  },
+  {
+    "id": "gold_miner",
+    "display_name": "Gold miner",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Digs gold from rocky ground."
+  },
+  {
+    "id": "fisherman",
+    "display_name": "Fisherman",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Casts nets and lines from the shore."
+  },
+  {
+    "id": "hunter",
+    "display_name": "Hunter",
+    "work_rate": 1.0,
+    "prototype_enabled": true,
+    "description": "Hunts deer and other game."
   }
 ]

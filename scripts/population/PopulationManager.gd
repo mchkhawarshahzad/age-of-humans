@@ -5,6 +5,7 @@ extends Node
 ## Villager nodes handle only movement and presentation.
 
 signal population_changed(count)
+signal delivery_arrived(villager_id)
 
 var config: ConfigRepository = null
 var profession_definitions: Dictionary = {}
@@ -13,6 +14,9 @@ var navigation: NavigationService = null
 var world_manager: WorldManager = null
 var units_layer: Node2D = null
 var season_manager: SeasonManager = null
+var hauling: HaulingSystem = null
+var workplace_system: WorkplaceSystem = null
+var building_manager: BuildingManager = null
 var name_generator: NameGenerator = null
 
 var villagers: Dictionary = {}
@@ -20,6 +24,8 @@ var nodes: Dictionary = {}
 var _needs_cursor: int = 0
 var _needs_batch: int = 8
 var _path_retry_countdown: Dictionary = {}
+## Optional `(villager_id) -> bool`: true when the villager should be heading to bed (set by the game session).
+var bedtime_check: Callable = Callable()
 var _path_retry_cursor: int = 0
 var _adult_age: int = 16
 var _old_age: int = 60
@@ -82,6 +88,50 @@ func spawn_starting_population(
 	return get_population_count() == count
 
 
+## Adds one adult villager at the nearest walkable point to `spawn_world`.
+func create_villager(home_id: int, spawn_world: Vector2) -> int:
+	if world_manager == null or navigation == null:
+		return -1
+	var villager := VillagerData.new()
+	villager.id = id_generator.next_id()
+	villager.villager_name = name_generator.generate(villager.id, world_manager.seed_value)
+	villager.age = maxi(config.get_int("population.starting_age_min", 18), _adult_age)
+	villager.home_id = home_id
+	villager.workplace_id = -1
+	villager.profession_id = "woodcutter"
+	villager.health = 100.0
+	villager.warmth = 100.0
+	villager.morale = 75.0
+	villager.life_stage = villager.get_life_stage(_adult_age, _old_age)
+	villager.activity = GameEnums.Activity.IDLE
+	villager.current_task = VillagerTask.idle(villager.id)
+	villager.position = navigation.get_nearest_walkable_world(spawn_world)
+	_create_villager(villager)
+	EventBus.villager_spawned.emit(villager.id)
+	population_changed.emit(get_population_count())
+	return villager.id
+
+
+## Free villagers: standing still, no workplace, not soldiers.
+func get_idle_ids() -> Array[int]:
+	var result: Array[int] = []
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if (
+			data != null
+			and data.activity == GameEnums.Activity.IDLE
+			and data.workplace_id < 0
+			and data.life_stage == GameEnums.LifeStage.ADULT
+			and data.profession_id != "soldier"
+			and (data.life_state == "" or data.life_state == "at_fire")
+		):
+			result.append(int(id))
+		elif data != null and data.life_state == "to_fire" and data.workplace_id < 0:
+			result.append(int(id))  # still walking to the fire: free for work
+	result.sort()
+	return result
+
+
 func _create_villager(villager: VillagerData) -> Villager:
 	var node := Villager.new()
 	node.name = "Villager_%d" % villager.id
@@ -102,6 +152,20 @@ func clear() -> void:
 	_needs_cursor = 0
 	_path_retry_countdown.clear()
 	_path_retry_cursor = 0
+
+
+## Removes a villager who died. Callers clear workplace or order state first.
+func remove_villager(villager_id: int) -> bool:
+	if not villagers.has(villager_id):
+		return false
+	var node: Villager = nodes.get(villager_id, null) as Villager
+	if node != null and is_instance_valid(node):
+		node.queue_free()
+	villagers.erase(villager_id)
+	nodes.erase(villager_id)
+	_path_retry_countdown.erase(villager_id)
+	population_changed.emit(get_population_count())
+	return true
 
 
 func has_villager(villager_id: int) -> bool:
@@ -134,8 +198,8 @@ func get_villager_at_world(world_position: Vector2, radius: float = 14.0) -> int
 	var best_distance: float = radius
 	for id: Variant in nodes.keys():
 		var node: Villager = nodes[id] as Villager
-		if node == null:
-			continue
+		if node == null or (node.data != null and node.data.inside_id >= 0):
+			continue  # asleep indoors: nothing to click
 		var distance: float = node.global_position.distance_to(world_position)
 		if distance <= best_distance:
 			best_distance = distance
@@ -143,22 +207,35 @@ func get_villager_at_world(world_position: Vector2, radius: float = 14.0) -> int
 	return best_id
 
 
-func command_move(villager_ids: Array, destination: Vector2) -> int:
-	var columns: int = maxi(1, int(ceil(sqrt(float(maxi(1, villager_ids.size()))))))
+## Group move shape (see Formation); cycled with C.
+var formation: int = Formation.SQUARE
+
+
+## Optional hook (ShipSystem.try_ferry): offered group moves first; returns true if it took over.
+var ferry_hook: Callable = Callable()
+
+
+func command_move(villager_ids: Array, destination: Vector2, skip_ferry: bool = false) -> int:
+	if not skip_ferry and ferry_hook.is_valid() and bool(ferry_hook.call(villager_ids, destination)):
+		return villager_ids.size()
+	var members: Array[int] = []
+	var centre := Vector2.ZERO
+	for value: Variant in villager_ids:
+		var node: Villager = get_villager_node(int(value))
+		if node != null and get_villager_data(int(value)) != null:
+			members.append(int(value))
+			centre += node.global_position
+	if members.is_empty():
+		return 0
+	centre /= float(members.size())
+	var spacing: float = world_manager.grid.cell_size * 0.8
+	var places: Array[Vector2] = Formation.offsets(formation, members.size(), destination - centre, spacing)
 	var index: int = 0
 	var commanded: int = 0
-	for value: Variant in villager_ids:
-		var villager_id: int = int(value)
+	for villager_id: int in members:
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null:
-			continue
-		var offset := (
-			Vector2(float(index % columns) - float(columns - 1) * 0.5, float(int(index / columns)))
-			* world_manager.grid.cell_size
-			* 0.8
-		)
-		var target: Vector2 = navigation.get_nearest_walkable_world(destination + offset)
+		var target: Vector2 = navigation.get_nearest_walkable_world(destination + places[index])
 		_path_retry_countdown.erase(villager_id)
 		data.current_task = VillagerTask.move(villager_id, target)
 		data.activity = GameEnums.Activity.MOVING
@@ -166,10 +243,34 @@ func command_move(villager_ids: Array, destination: Vector2) -> int:
 		EventBus.villager_state_changed.emit(villager_id)
 		index += 1
 		commanded += 1
+	if commanded > 0:
+		var reachable: bool = false
+		for villager_id: int in members:
+			var walker: Villager = get_villager_node(villager_id)
+			if not walker.path.is_empty() or walker.global_position.distance_to(get_villager_data(villager_id).current_task.destination) < world_manager.grid.cell_size * 2.0:
+				reachable = true
+		# No route to the spot (water, walls, a closed pocket): show a red cross instead of a green ring.
+		EventBus.destination_marked.emit(destination, "move" if reachable else "invalid", {"ids": members})
 	return commanded
 
 
-func command_gather(villager_ids: Array, cell: Vector2i) -> int:
+## True while daily life owns the villager (asleep, walking to bed, eating, drinking, indoors).
+## Work systems that hand out jobs on their own must leave such people alone; only the player,
+## or an emergency that passes `override_routine`, may give them an order.
+func is_off_duty(villager_id: int) -> bool:
+	var data: VillagerData = get_villager_data(villager_id)
+	if data == null:
+		return false
+	if data.inside_id >= 0 or DailyLifeSystem.OFF_DUTY_STATES.has(data.life_state):
+		return true
+	# Bedtime has come: no new errands, or the walk home is never allowed to start while
+	# work areas and hauling keep handing out the next job.
+	return bedtime_check.is_valid() and bool(bedtime_check.call(villager_id))
+
+
+## `automatic` marks a job handed out by a work system (not a player order): it is refused for
+## off-duty villagers, so a sleeper is not woken to walk to a field in the middle of the night.
+func command_gather(villager_ids: Array, cell: Vector2i, automatic: bool = false) -> int:
 	if not world_manager.has_tree(cell):
 		EventBus.notify("No tree at that location.", GameEnums.NotificationKind.WARNING)
 		return 0
@@ -179,7 +280,7 @@ func command_gather(villager_ids: Array, cell: Vector2i) -> int:
 		var villager_id: int = int(value)
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null:
+		if node == null or data == null or (automatic and is_off_duty(villager_id)):
 			continue
 		var offset: Vector2i = _adjacent_offset(index)
 		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + offset)
@@ -197,6 +298,27 @@ func command_gather(villager_ids: Array, cell: Vector2i) -> int:
 	return commanded
 
 
+## Sends villagers to hand-mine the deposit at `cell` (stone, iron or gold) from the nearest standing spot.
+func command_mine(villager_ids: Array, cell: Vector2i, profession_id: String, automatic: bool = false) -> int:
+	var commanded: int = 0
+	for value: Variant in villager_ids:
+		var villager_id: int = int(value)
+		var node: Villager = get_villager_node(villager_id)
+		var data: VillagerData = get_villager_data(villager_id)
+		if node == null or data == null or (automatic and is_off_duty(villager_id)):
+			continue
+		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + _adjacent_offset(commanded))
+		var work_position: Vector2 = navigation.get_nearest_walkable_world(world_manager.grid.cell_to_world(work_cell))
+		_path_retry_countdown.erase(villager_id)
+		data.current_task = VillagerTask.mine(villager_id, cell, work_position)
+		_assign_profession(villager_id, profession_id)
+		data.activity = GameEnums.Activity.MOVING
+		node.set_path(navigation.find_path(node.global_position, work_position))
+		EventBus.villager_state_changed.emit(villager_id)
+		commanded += 1
+	return commanded
+
+
 func assign_builders(
 	building_id: int, preferred_ids: Array, max_workers: int, origin: Vector2i, footprint: Vector2i
 ) -> int:
@@ -205,11 +327,13 @@ func assign_builders(
 		var villager_id: int = int(value)
 		if has_villager(villager_id) and not candidates.has(villager_id):
 			candidates.append(villager_id)
+	# Villagers the player selected all go to work; only automatic helpers are capped.
+	var explicit: bool = not candidates.is_empty()
 	if candidates.is_empty():
 		candidates = _find_nearest_idle_villagers(origin, footprint, max_workers)
 	if candidates.is_empty():
 		return 0
-	var limit: int = mini(candidates.size(), maxi(1, max_workers))
+	var limit: int = candidates.size() if explicit else mini(candidates.size(), maxi(1, max_workers))
 	var assigned: int = 0
 	for i: int in range(limit):
 		if _assign_build_task(candidates[i], building_id, origin, footprint, i):
@@ -232,6 +356,9 @@ func _find_nearest_idle_villagers(origin: Vector2i, footprint: Vector2i, limit: 
 		var data: VillagerData = get_villager_data(villager_id)
 		var node: Villager = get_villager_node(villager_id)
 		if data == null or node == null:
+			continue
+		# Automatic helpers never come from a workplace or the army.
+		if data.workplace_id >= 0 or data.profession_id == "soldier":
 			continue
 		var distance: float = node.global_position.distance_to(center)
 		if distance > radius:
@@ -311,6 +438,60 @@ func reissue_task_path(villager_id: int) -> void:
 	if data.current_task.type == GameEnums.TaskType.NONE or data.current_task.completed:
 		return
 	node.set_path(navigation.find_path(node.global_position, data.current_task.destination))
+
+
+## A building has just been put down: anyone standing on its ground is moved out to the nearest
+## open spot, and anyone whose walk crosses it (or ends in it) gets a fresh route. Without this a
+## villager or soldier caught under a new site stays frozen until the player moves them by hand.
+func unblock_area(origin: Vector2i, footprint: Vector2i) -> int:
+	if navigation == null:
+		return 0
+	var area := Rect2i(origin, footprint)
+	var fixed: int = 0
+	for id: Variant in nodes.keys():
+		var node: Villager = nodes[id] as Villager
+		var data: VillagerData = villagers.get(id, null) as VillagerData
+		if node == null or data == null or not node.visible and data.activity == GameEnums.Activity.GARRISONED:
+			continue
+		var changed: bool = false
+		if area.has_point(navigation.world_to_cell(node.global_position)):
+			var spot: Vector2 = navigation.get_nearest_walkable_world(node.global_position)
+			node.global_position = spot
+			data.position = spot
+			changed = true
+		var task: VillagerTask = data.current_task
+		if task != null and task.type != GameEnums.TaskType.NONE and not task.completed:
+			if area.has_point(navigation.world_to_cell(task.destination)) and task.type != GameEnums.TaskType.BUILD:
+				task.destination = navigation.get_nearest_walkable_world(task.destination)
+				changed = true
+			if not changed:
+				for point: Vector2 in node.path:
+					if area.has_point(navigation.world_to_cell(point)):
+						changed = true
+						break
+			if changed:
+				reissue_task_path(int(id))
+		if changed:
+			fixed += 1
+	return fixed
+
+
+## Starts a walking task (move or deliver) for one villager.
+func start_walking_task(villager_id: int, task: VillagerTask, override_routine: bool = false) -> bool:
+	var node: Villager = get_villager_node(villager_id)
+	var data: VillagerData = get_villager_data(villager_id)
+	if node == null or data == null or task == null:
+		return false
+	# Daily life's own walks and emergency orders (garrison, posts) may interrupt a routine; the
+	# work systems' errands may not.
+	if not override_routine and task.target_id != DailyLifeSystem.MOVE_MARK and is_off_duty(villager_id):
+		return false
+	_path_retry_countdown.erase(villager_id)
+	data.current_task = task
+	data.activity = GameEnums.Activity.MOVING
+	node.set_path(navigation.find_path(node.global_position, task.destination))
+	EventBus.villager_state_changed.emit(villager_id)
+	return true
 
 
 func set_activity(villager_id: int, activity: int) -> void:
@@ -435,6 +616,9 @@ func on_simulation_tick(_step: float) -> void:
 				set_activity(data.id, GameEnums.Activity.GATHERING)
 			GameEnums.TaskType.BUILD:
 				set_activity(data.id, GameEnums.Activity.BUILDING)
+			GameEnums.TaskType.DELIVER:
+				# The hauling system deposits the load and always gives a new order.
+				delivery_arrived.emit(data.id)
 	_retry_paths_round_robin(ids, retry_ready)
 
 
@@ -527,6 +711,18 @@ func apply_food_shortage(_shortage: int, health_loss: float) -> void:
 		EventBus.villager_state_changed.emit(data.id)
 
 
+func _rank_suffix(data: VillagerData) -> String:
+	if data.profession_id != "soldier" or not rank_provider.is_valid():
+		return ""
+	var rank: int = clampi(int(rank_provider.call(data.id)), 0, RANK_NAMES.size() - 1)
+	return "" if rank == 0 else " (%s)" % RANK_NAMES[rank]
+
+
+## Optional hook (soldier id -> rank 0..2) set by the session for veterancy.
+var rank_provider: Callable = Callable()
+const RANK_NAMES: Array[String] = ["", "Veteran", "Elite"]
+
+
 func get_villager_info(villager_id: int) -> Dictionary:
 	var data: VillagerData = get_villager_data(villager_id)
 	var node: Villager = get_villager_node(villager_id)
@@ -535,22 +731,42 @@ func get_villager_info(villager_id: int) -> Dictionary:
 	var profession: ProfessionDefinition = (
 		profession_definitions.get(data.profession_id, null) as ProfessionDefinition
 	)
+	var status: Dictionary = VillagerStatus.describe(data, self)
+	var display_profession: String = VillagerStatus.display_profession(data, self)
 	return {
 		"id": data.id,
 		"name": data.villager_name,
-		"profession": profession.display_name if profession != null else data.profession_id,
+		"profession": _profession_text(data, profession, display_profession),
+		"age": data.age,
+		"life_stage": data.life_stage,
+		"spouse_id": data.spouse_id,
 		"profession_id": data.profession_id,
 		"task_type":
 		data.current_task.type if data.current_task != null else GameEnums.TaskType.NONE,
 		"health": data.health,
 		"hunger": data.hunger,
+		"thirst": data.thirst,
+		"fatigue": data.fatigue,
 		"warmth": data.warmth,
 		"morale": data.morale,
 		"activity": data.activity,
-		"task": data.current_task.label if data.current_task != null else "Idle",
+		"task": String(status["text"]),
+		"status": status,
+		"display_profession_id": display_profession,
 		"movement": node.get_movement_status(),
 		"position": [data.position.x, data.position.y],
 	}
+
+
+func _profession_text(data: VillagerData, profession: ProfessionDefinition, display_id: String = "") -> String:
+	if data.life_stage == GameEnums.LifeStage.CHILD:
+		return "Child"
+	if data.life_stage == GameEnums.LifeStage.ELDER:
+		return "Retired elder"
+	if display_id != "" and display_id != data.profession_id:
+		var shown: ProfessionDefinition = profession_definitions.get(display_id, null) as ProfessionDefinition
+		return (shown.display_name if shown != null else display_id.capitalize()) + _rank_suffix(data)
+	return (profession.display_name if profession != null else data.profession_id) + _rank_suffix(data)
 
 
 func serialize() -> Dictionary:

@@ -40,6 +40,22 @@ func get_value(path: String, default_value: Variant = null) -> Variant:
 	return current
 
 
+## A copy with dotted-path overrides applied ({"world.rivers": 3}); this
+## repository is left unchanged.
+func with_overrides(overrides: Dictionary) -> ConfigRepository:
+	var copy := ConfigRepository.new()
+	copy.load_from_dictionary(_data)
+	for path: Variant in overrides.keys():
+		var parts: PackedStringArray = String(path).split(".", false)
+		var node: Dictionary = copy._data
+		for i: int in range(parts.size() - 1):
+			if typeof(node.get(parts[i])) != TYPE_DICTIONARY:
+				node[parts[i]] = {}
+			node = node[parts[i]]
+		node[parts[parts.size() - 1]] = overrides[path]
+	return copy
+
+
 func has(path: String) -> bool:
 	return get_value(path, null) != null
 

@@ -6,92 +6,179 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Responsive HUD layout")
 	var hud: HUD = session.hud
 	var root: Control = hud.root
-	var scroll: ScrollContainer = hud.right_panel.get_node("ConstructionScroll") as ScrollContainer
-	a.check(scroll != null, "construction panel has a scrollable content area")
-	if scroll == null:
-		return
-	# Exercise the same anchored controls at the project viewport and a range of
-	# smaller/larger viewport sizes, without depending on a windowing server.
-	var original_workplace_text: String = hud.workplace_info_label.text
-	var original_log_visibility: bool = hud.notification_history_label.visible
-	hud.workplace_info_label.text = "Workplace: Bakery\nProfession: baker · Output: bread\nWorkers: 2/2 · Progress: 99%\nProduced: 100\nShift 06:00–18:00 · On shift\nTime 10:00"
-	hud.notification_history_label.visible = true
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	for viewport_size: Vector2 in [Vector2(1280, 720), Vector2(1366, 768), Vector2(1024, 600)]:
 		root.size = viewport_size
 		await session.get_tree().process_frame
 		await session.get_tree().process_frame
-		var panel_rect: Rect2 = hud.right_panel.get_global_rect()
-		var minimap_rect: Rect2 = hud.minimap.get_global_rect()
+		var top_rect: Rect2 = hud.top_bar.get_global_rect()
 		var bottom_rect: Rect2 = hud.bottom_bar.get_global_rect()
+		var minimap_rect: Rect2 = hud.minimap.get_global_rect()
 		a.check(
-			not panel_rect.intersects(minimap_rect),
-			"%s: panel does not overlap minimap" % viewport_size
+			not minimap_rect.intersects(hud.build_menu.get_global_rect()),
+			"%s: minimap does not overlap the build menu" % viewport_size
 		)
 		a.check(
-			not minimap_rect.intersects(bottom_rect),
-			"%s: minimap does not overlap toolbar" % viewport_size
+			not top_rect.intersects(bottom_rect), "%s: top and bottom bars do not overlap" % viewport_size
 		)
-		a.check(scroll.size.y > 0, "%s: content scroll remains visible" % viewport_size)
 		a.check(
-			scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page,
-			"%s: overflowing controls can scroll" % viewport_size
+			top_rect.end.x <= viewport_size.x + 1.0, "%s: top bar fits the window" % viewport_size
 		)
+		for key: String in ["food", "wood", "stone", "iron", "gold", "population"]:
+			var label: Label = hud.top_labels[key] as Label
+			a.check(
+				top_rect.encloses(label.get_global_rect()),
+				"%s: %s cell stays inside the top bar" % [viewport_size, key]
+			)
+		var build_scroll: ScrollContainer = hud.build_menu.get_parent() as ScrollContainer
+		a.check(build_scroll.size.y > 0, "%s: build tiles remain visible" % viewport_size)
 		for button: Button in hud.build_buttons.values():
 			a.check(
-				button.autowrap_mode != TextServer.AUTOWRAP_OFF,
-				"%s: build text wraps" % viewport_size
+				button.size.x <= build_scroll.size.x, "%s: build tile fits the scroll width" % viewport_size
 			)
-			a.check(
-				button.size.x <= scroll.size.x, "%s: build button fits scroll width" % viewport_size
-			)
-		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
-		await session.get_tree().process_frame
-		a.check(scroll.scroll_vertical > 0, "%s: lower controls are reachable" % viewport_size)
-		a.check(
-			scroll.get_global_rect().intersects(hud.notification_toggle_button.get_global_rect()),
-			"%s: notification control appears when scrolled to bottom" % viewport_size
-		)
-		scroll.scroll_vertical = 0
-		await session.get_tree().process_frame
-		var build_scroll: ScrollContainer = hud.build_menu.get_parent() as ScrollContainer
 		build_scroll.scroll_vertical = int(build_scroll.get_v_scroll_bar().max_value)
 		await session.get_tree().process_frame
-		a.check(
-			build_scroll.scroll_vertical > 0, "%s: construction list can scroll" % viewport_size
-		)
 		var last_button: Control = (
 			hud.build_menu.get_child(hud.build_menu.get_child_count() - 1) as Control
 		)
+		build_scroll.ensure_control_visible(last_button)
+		await session.get_tree().process_frame
 		a.check(
 			build_scroll.get_global_rect().intersects(last_button.get_global_rect()),
 			"%s: last building is reachable" % viewport_size
 		)
 		build_scroll.scroll_vertical = 0
-	# The new language control remains reachable in a smaller viewport even
-	# when translated labels and notification history occupy the same panel.
+
+	# The session menu (language, notification log) stays on screen in Spanish.
 	hud.set_locale("es")
 	root.size = Vector2(1024, 600)
+	hud.menu_panel.visible = true
+	hud.notification_history_label.visible = true
 	await session.get_tree().process_frame
 	await session.get_tree().process_frame
-	scroll.ensure_control_visible(hud.locale_selector)
-	await session.get_tree().process_frame
+	var view_rect := Rect2(Vector2.ZERO, root.size)
+	var menu_rect: Rect2 = hud.menu_panel.get_global_rect()
+	a.check(view_rect.encloses(menu_rect), "Spanish menu fits the window at 1024x600")
 	a.check(
-		scroll.get_global_rect().intersects(hud.locale_selector.get_global_rect()),
-		"language selector is reachable in Spanish at 1024x600"
+		not hud.menu_panel.is_ancestor_of(hud.locale_selector),
+		"language selector is not in the session menu"
 	)
 	a.check(
-		not hud.right_panel.get_global_rect().intersects(hud.minimap.get_global_rect()),
-		"Spanish construction panel does not overlap minimap"
+		not hud.menu_panel.is_ancestor_of(hud.notification_toggle_button),
+		"notification log toggle is not in the session menu"
 	)
-	var toolbar_rect: Rect2 = hud.bottom_bar.get_global_rect()
-	for button: Button in hud.tool_buttons.values():
-		a.check(
-			toolbar_rect.encloses(button.get_global_rect()),
-			"Spanish tool button remains inside toolbar at 1024x600"
+	a.check(
+		not hud.menu_panel.is_ancestor_of(hud.wall_toggle_button)
+		and hud.settings_dialog.is_ancestor_of(hud.wall_toggle_button),
+		"wall toggle lives in the settings dialog, not the menu"
+	)
+	for gone: String in ["Research", "Trade", "Help", "Call Raiders", "3D View", "Wall Segment"]:
+		var found: bool = false
+		for button: Node in hud.menu_panel.find_children("*", "Button", true, false):
+			if (button as Button).text.begins_with(gone):
+				found = true
+		a.check(not found, "menu no longer lists %s" % gone)
+	a.check(hud.menu_panel.find_child("SettingsButton", true, false) != null, "menu has a Settings button")
+	a.check(hud.menu_panel.find_child("Volume_music", true, false) == null, "menu has no volume sliders")
+
+	# Selecting a building puts its commands in the bottom-middle pane and its
+	# details in the bottom-right pane.
+	var keep_id: int = -1
+	for building: BuildingInstance in session.building_manager.get_all():
+		if building.definition_id == "keep":
+			keep_id = building.id
+	hud._on_selection_changed([], keep_id)
+	await session.get_tree().process_frame
+	for width: float in [1280.0, 1024.0]:
+		hud.root.size = Vector2(width, 720.0)
+		await session.get_tree().process_frame
+		await session.get_tree().process_frame
+		a.check(hud.bottom_bar.get_global_rect().grow(1.0).encloses(hud.minimap_panel.get_global_rect()), "%d wide: minimap panel stays inside the bar with a building selected" % int(width))
+	hud.root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await session.get_tree().process_frame
+	a.check(hud.building_card.visible, "selecting a building shows its commands")
+	a.check(hud.info_panel.is_ancestor_of(hud.building_card), "the commands live in the info panel")
+	a.check(hud.build_area_box.visible, "the construction panel stays available beside the commands")
+	a.check(hud.info_panel.is_ancestor_of(hud.building_info_box) and hud.building_info_box.visible, "building details are in the info panel")
+	a.check(hud.info_panel.is_ancestor_of(hud.demolish_button), "the demolish tool sits in the info panel")
+	a.check(hud.demolish_button.visible, "the demolish tool is always available")
+	a.check(hud.train_button.tooltip_text != "" and hud.train_button.icon != null, "command buttons are icons with tooltips")
+	hud._on_selection_changed([], -1)
+	a.check(not hud.building_card.visible and hud.build_area_box.visible, "deselecting hides the commands")
+
+	# Demolish tool: the hammer cursor/tool stays until a right-click.
+	hud.demolish_button.toggled.emit(true)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.DEMOLISH, "the demolish icon arms the demolish tool")
+	a.check(hud.demolish_tool_active and hud.demolish_button.button_pressed, "the demolish icon shows as active")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = Vector2(400, 300)
+	click.pressed = true
+	session.selection_controller._handle_mouse_button(click)
+	click.pressed = false
+	session.selection_controller._handle_mouse_button(click)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.DEMOLISH, "clicking with the demolish tool keeps it armed")
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	session.selection_controller._handle_mouse_button(right)
+	a.equal(session.selection_controller.tool, GameEnums.Tool.SELECT, "right-click puts the demolish tool away")
+	a.check(not hud.demolish_tool_active and not hud.demolish_button.button_pressed, "the demolish icon resets")
+
+	# Barracks commands: icon buttons showing the total cost per soldier.
+	var test_buildings: Array[int] = []
+	var barracks_cell: Vector2i = _free_cell(session, "barracks")
+	if barracks_cell.x >= 0:
+		var barracks: BuildingInstance = session.building_manager.add_building(
+			"barracks", barracks_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
 		)
+		hud._on_selection_changed([], barracks.id)
+		await session.get_tree().process_frame
+		a.check(hud.train_spear_button.visible and hud.train_archer_button.visible, "barracks show the soldier buttons")
+		a.equal(hud.train_spear_button.text, "10 wood", "the spearman price is on its button")
+		a.equal(hud.train_archer_button.text, "15 wood", "the archer price is on its button")
+		a.check(hud.train_spear_button.icon != null, "soldier buttons use icons")
+		var house_cell: Vector2i = _free_cell(session, "house")
+		if house_cell.x >= 0:
+			var test_house: BuildingInstance = session.building_manager.add_building("house", house_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+			test_buildings.append(test_house.id)
+		test_buildings.append(barracks.id)
+		session.resource_manager.credit("wood", 100, "test:hud_train")
+		hud.train_spear_button.pressed.emit()
+		a.equal(session.training_queue.queued_at(barracks.id), 1, "clicking queues a spearman with no villager needed")
+		session.resource_manager.debit("wood", 100, "test:hud_train_undo")
+		session.training_queue.reset()
+	# Granary: stock and its trend appear in the info pane.
+	var granary_cell: Vector2i = _free_cell(session, "granary")
+	if granary_cell.x >= 0:
+		var granary: BuildingInstance = session.building_manager.add_building(
+			"granary", granary_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0
+		)
+		test_buildings.append(granary.id)
+		hud.localization.set_locale("en")
+		hud._on_selection_changed([], granary.id)
+		await session.get_tree().process_frame
+		a.check(hud.granary_stock_label.visible and hud.info_panel.is_ancestor_of(hud.granary_stock_label), "granary stock shows in the info pane")
+		a.check(hud.granary_stock_label.text.begins_with("Food stored"), "granary stock text")
+		a.check(hud.granary_stock_label.text.contains("steady") or hud.granary_stock_label.text.contains("▲") or hud.granary_stock_label.text.contains("▼"), "granary shows the change")
+	hud._on_selection_changed([], -1)
+	for test_id: int in test_buildings:
+		session.building_manager.remove_building(test_id)
+
 	hud.set_locale("en")
-	hud.workplace_info_label.text = original_workplace_text
-	hud.notification_history_label.visible = original_log_visibility
+	hud.menu_panel.visible = false
+	hud.notification_history_label.visible = false
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await session.get_tree().process_frame
+
+
+func _free_cell(session: GameSession, definition_id: String) -> Vector2i:
+	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(2, 28):
+		for y: int in range(center.y - radius, center.y + radius + 1):
+			for x: int in range(center.x - radius, center.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if bool(session.building_manager.validate_placement(definition_id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
+					return cell
+	return Vector2i(-1, -1)
+

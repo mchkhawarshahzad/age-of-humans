@@ -4,7 +4,7 @@ extends RefCounted
 ## Deterministic real-time in-game clock.
 ## Total days and fractional day progress are the only time state saved.
 
-var seconds_per_day: float = 8.0
+var seconds_per_day: float = 24.0
 var total_days: int = 0
 var _day_seconds: float = 0.0
 

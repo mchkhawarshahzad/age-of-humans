@@ -14,6 +14,12 @@
 | 8 | Save/load, tests, Linux PCK build | **Implemented** |
 | 9 | Self-contained Linux executable export | **Partially implemented** (embedded PCK validated headlessly; graphical build unverified) |
 | 10 | Production chains, workplaces, housing, minimap, notification history, walls, localization, benchmark | **Implemented** (schedules and art/audio pass remain **Partially implemented / Deferred**) |
+| 11 | 3D view, terrain variety (rivers, lakes, mountains), weather, realistic rendering | **Implemented** (art is procedural low-poly plus optional authored models) |
+| 12 | Food chain and livestock: farms, mill, bakery, sheep, cattle, orchard, fishing, hunting; rations and taxes; popularity | **Implemented** (balance untested) |
+| 13 | Defence and combat: raid waves, wolves, walls/gates/towers with upgrades, archers, arrows, corpses, health bars, villager self-defence | **Implemented** (balance untested) |
+| 14 | Game flow: objectives, victory/defeat, save slots and autosave, in-game help | **Implemented** |
+| 15 | Kingdom and polish: research tree, market trading, taverns and chapels, synthesised sound and music, raider archers, animated characters, nature-pack scenery, 3D performance work (LODs, chunked culling) | **Implemented** (balance untested) |
+| 16 | Next | Balance pass from play-testing, first-run tutorial, hand-painted art, campaign |
 
 ## Completed in Prototype 0.1
 

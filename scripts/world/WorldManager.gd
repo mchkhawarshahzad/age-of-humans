@@ -12,6 +12,9 @@ var terrain_definitions: Array[TerrainDefinition] = []
 var terrain: PackedByteArray = PackedByteArray()
 var trees: Dictionary = {}
 var stones: Dictionary = {}
+signal deposit_exhausted(cell)
+## Emitted when mining empties a deposit (not when a save is restored).
+signal deposit_worked_out(resource_id)
 var seed_value: int = 0
 var _terrain_by_enum: Dictionary = {}
 var _terrain_by_id: Dictionary = {}
@@ -37,16 +40,34 @@ func setup(
 	return true
 
 
+## Climate zone per cell (BiomeMap), derived from the seed; never saved.
+var biomes: PackedByteArray = PackedByteArray()
+## Huntable game (see WildlifeSystem).
+var wildlife := WildlifeSystem.new()
+
+
+func get_biome(cell: Vector2i) -> int:
+	if not grid.is_inside(cell) or biomes.size() <= grid.index(cell):
+		return BiomeMap.TEMPERATE
+	return int(biomes[grid.index(cell)])
+
+
+## One of MapTypes.IDS; picks the generation preset for the next generate().
+var map_type: String = "classic"
+
+
 func generate(new_seed: int) -> bool:
 	if grid == null or config == null:
 		return false
 	seed_value = new_seed
 	var generator := MapGenerator.new()
-	generator.setup(grid.size, config)
+	generator.setup(grid.size, config.with_overrides(MapTypes.overrides_for(map_type)))
 	var result: Dictionary = generator.generate(seed_value)
 	terrain = result["terrain"]
 	trees = result["trees"]
 	stones = result["stones"]
+	biomes = BiomeMap.generate(grid.size, seed_value, terrain, GameEnums.Terrain.WATER, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
+	wildlife.populate(grid, terrain, biomes, seed_value, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
 	_apply_navigation_solids()
 	_refresh_views()
 	return true
@@ -83,6 +104,36 @@ func get_terrain_id(cell: Vector2i) -> String:
 	return definition.id if definition != null else "water"
 
 
+## Terrain id that building rules see (fertile meadow and hills build like grass).
+func get_build_terrain_id(cell: Vector2i) -> String:
+	var definition: TerrainDefinition = _definition_at(cell)
+	if definition == null:
+		return "water"
+	return definition.build_as if not definition.build_as.is_empty() else definition.id
+
+
+func get_move_factor_at(world_position: Vector2) -> float:
+	var definition: TerrainDefinition = _definition_at(grid.world_to_cell(world_position))
+	return definition.move_factor if definition != null else 1.0
+
+
+## Average farm or mine yield multiplier under a footprint.
+func get_footprint_yield(origin: Vector2i, footprint: Vector2i, kind: String) -> float:
+	var total: float = 0.0
+	var count: int = 0
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var definition: TerrainDefinition = _definition_at(Vector2i(origin.x + x, origin.y + y))
+			if definition == null:
+				continue
+			if kind == "mine":
+				total += definition.mine_yield
+			else:
+				total += definition.farm_yield * BiomeMap.farm_yield(get_biome(Vector2i(origin.x + x, origin.y + y)))
+			count += 1
+	return total / float(count) if count > 0 else 1.0
+
+
 func is_walkable_terrain(cell: Vector2i) -> bool:
 	var definition: TerrainDefinition = _definition_at(cell)
 	return definition != null and definition.walkable
@@ -90,7 +141,23 @@ func is_walkable_terrain(cell: Vector2i) -> bool:
 
 func has_resource_node(cell: Vector2i) -> bool:
 	var key: String = grid.cell_key(cell)
-	return trees.has(key) or stones.has(key)
+	# A felled tree leaves only a stump, which never blocks building.
+	var tree: ResourceNode = trees.get(key, null) as ResourceNode
+	return (tree != null and not tree.is_depleted() and not tree.sapling) or stones.has(key)
+
+
+## Building over young trees uproots them.
+func clear_saplings(origin: Vector2i, footprint: Vector2i) -> void:
+	var cleared: bool = false
+	for y: int in range(footprint.y):
+		for x: int in range(footprint.x):
+			var tree: ResourceNode = get_tree_node(origin + Vector2i(x, y))
+			if tree != null and tree.sapling:
+				tree.amount = 0
+				tree.sapling = false
+				cleared = true
+	if cleared:
+		_refresh_views()
 
 
 func has_tree(cell: Vector2i) -> bool:
@@ -170,8 +237,23 @@ func harvest_stone(cell: Vector2i, amount: int) -> int:
 		return 0
 	var harvested: int = node.harvest(maxi(0, amount))
 	if harvested > 0:
+		if node.is_depleted():
+			retire_deposit(cell)
+			deposit_worked_out.emit(node.resource_id)
 		_refresh_views()
 	return harvested
+
+## An exhausted deposit leaves bare, walkable grass behind.
+func retire_deposit(cell: Vector2i) -> void:
+	var key: String = grid.cell_key(cell)
+	if not stones.has(key):
+		return
+	stones.erase(key)
+	if terrain[grid.index(cell)] == GameEnums.Terrain.STONE:
+		terrain[grid.index(cell)] = GameEnums.Terrain.GRASS
+	if navigation != null and not grid.is_occupied(cell):
+		navigation.set_solid(cell, false)
+	deposit_exhausted.emit(cell)
 
 
 func refund_stone(cell: Vector2i, amount: int, previous_harvest_count: int) -> void:
@@ -180,6 +262,16 @@ func refund_stone(cell: Vector2i, amount: int, previous_harvest_count: int) -> v
 		return
 	node.refund(amount, previous_harvest_count)
 	_refresh_views()
+
+
+## True when a live deposit of `deposit_id` lies within `radius` cells of the footprint.
+func deposit_near(origin: Vector2i, footprint: Vector2i, deposit_id: String, radius: int) -> bool:
+	for y: int in range(origin.y - radius, origin.y + footprint.y + radius):
+		for x: int in range(origin.x - radius, origin.x + footprint.x + radius):
+			var node: ResourceNode = get_stone_node(Vector2i(x, y))
+			if node != null and not node.is_depleted() and node.resource_id == deposit_id:
+				return true
+	return false
 
 
 func get_all_stones() -> Array[ResourceNode]:
@@ -207,10 +299,53 @@ func get_snapshot() -> Dictionary:
 	}
 
 
+## Felled trees slowly grow back as saplings (a third of their wood). Returns
+## how many sprouted. Cells now under a building stay bare.
+func regrow_trees(chance: float, rng: RandomNumberGenerator) -> int:
+	var sprouted: int = 0
+	for key: Variant in trees.keys():
+		var node: ResourceNode = trees[key] as ResourceNode
+		if node == null or not node.is_depleted():
+			continue
+		if grid.is_occupied(node.cell) or rng.randf() >= chance:
+			continue
+		node.amount = maxi(1, node.initial_amount / 3)
+		node.harvest_count = 0
+		node.sapling = true
+		sprouted += 1
+	if sprouted > 0:
+		_refresh_views()
+	return sprouted
+
+
+## Stumps rot away after `lifetime` seconds so the ground is clear again;
+## now and then one sprouts as a sapling instead. Returns how many changed.
+func decay_stumps(step: float, rng: RandomNumberGenerator, lifetime: float = 30.0) -> int:
+	var changed: int = 0
+	for key: Variant in trees.keys():
+		var node: ResourceNode = trees[key] as ResourceNode
+		if node == null or not node.is_depleted() or node.sapling:
+			continue
+		node.stump_time += step
+		if node.stump_time < lifetime:
+			continue
+		if rng.randf() < 0.25:
+			node.amount = maxi(1, node.initial_amount / 3)
+			node.harvest_count = 0
+			node.sapling = true
+			node.stump_time = 0.0
+		else:
+			trees.erase(key)
+		changed += 1
+	if changed > 0:
+		_refresh_views()
+	return changed
+
+
 func _refresh_views() -> void:
 	if view == null:
 		return
-	view.terrain_manager.render(terrain, seed_value)
+	view.render_terrain3d(terrain, seed_value, biomes)
 	view.render_resources(trees, stones)
 
 
@@ -229,15 +364,18 @@ func serialize() -> Dictionary:
 		var stone: ResourceNode = stones[key] as ResourceNode
 		if stone != null and (stone.amount != stone.initial_amount or stone.harvest_count > 0):
 			nodes.append(stone.serialize())
-	return {"seed": seed_value, "depleted_trees": depleted, "resource_nodes": nodes}
+	return {"seed": seed_value, "map_type": map_type, "depleted_trees": depleted, "resource_nodes": nodes, "wildlife": wildlife.serialize()}
 
 
 func restore(state: Dictionary) -> bool:
 	if typeof(state) != TYPE_DICTIONARY:
 		return false
-	var saved_seed: int = int(state.get("seed", config.get_default_seed()))
+	var saved_seed: int = int(state.get("seed", GameSettings.get_default_seed()))
+	map_type = String(state.get("map_type", "classic")) if MapTypes.is_valid(String(state.get("map_type", "classic"))) else "classic"
 	if not generate(saved_seed):
 		return false
+	if typeof(state.get("wildlife", null)) == TYPE_DICTIONARY:
+		wildlife.restore(state["wildlife"] as Dictionary)
 	var nodes: Variant = state.get("resource_nodes", [])
 	if typeof(nodes) == TYPE_ARRAY:
 		for entry: Variant in nodes:
@@ -249,5 +387,9 @@ func restore(state: Dictionary) -> bool:
 				stones[key] = node
 			else:
 				trees[key] = node
+	for key: Variant in stones.keys():
+		var spent: ResourceNode = stones[key] as ResourceNode
+		if spent != null and spent.is_depleted():
+			retire_deposit(spent.cell)
 	_refresh_views()
 	return true

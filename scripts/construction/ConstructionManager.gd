@@ -10,7 +10,12 @@ var population_manager: PopulationManager = null
 var season_manager: SeasonManager = null
 var id_generator: IdGenerator = null
 var config: ConfigRepository = null
+## Builders of a finished farm, mine, camp and so on stay on as its workers.
+var workplace_system: WorkplaceSystem = null
 var _completion_guard: Dictionary = {}
+
+
+var research: ResearchSystem = null
 
 
 func reset() -> void:
@@ -46,7 +51,7 @@ func place_building(
 	if not bool(validation.get("ok", false)):
 		return _invalid(String(validation.get("reason", "Invalid placement.")))
 	if not resource_manager.can_afford(definition.costs):
-		return _invalid("Not enough resources for " + definition.display_name + ".")
+		return _invalid(resource_manager.shortfall_text(definition.costs, "Not enough resources for " + definition.display_name))
 
 	var order_id: int = id_generator.next_id()
 	var transaction := ResourceTransaction.create(
@@ -58,14 +63,38 @@ func place_building(
 	if not bool(debit_result.get("ok", false)):
 		return _invalid(String(debit_result.get("error", "Resource deduction failed.")))
 
+	# A gate built over existing wall takes those pieces down first (as converting a wall does).
+	var taken_walls: Array[Dictionary] = []
+	if definition_id == "gate":
+		for wall: BuildingInstance in building_manager.walls_under(origin, definition.get_rotated_footprint(rotation)):
+			taken_walls.append({"origin": wall.origin, "health": wall.health})
+			for resource_id: Variant in building_manager.refund_for(wall).keys():
+				var back_amount: int = mini(int(building_manager.refund_for(wall)[resource_id]), resource_manager.get_space(String(resource_id)))
+				if back_amount > 0:
+					resource_manager.credit(String(resource_id), back_amount, "gate_wall:%d:%s" % [wall.id, String(resource_id)])
+			building_manager.remove_building(wall.id)
 	var instance: BuildingInstance = building_manager.add_building(
 		definition_id, origin, rotation, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0
 	)
 	if instance == null:
+		for entry: Dictionary in taken_walls:
+			var back: BuildingInstance = building_manager.add_building(
+				"wall", entry["origin"], 0, GameEnums.BuildingState.COMPLETE, true, 1.0
+			)
+			if back != null:
+				back.health = float(entry["health"])
 		_refund(definition.costs, order_id)
 		return _invalid("Placement failed after resource deduction; resources were refunded.")
-	assign_builders_to_building(instance.id, preferred_worker_ids)
-	EventBus.notify("%s site placed." % definition.display_name, GameEnums.NotificationKind.INFO)
+	# Placing a site never pulls working villagers off their jobs: only free
+	# villagers (no workplace, not soldiers) from the selection start building.
+	# A deliberate right-click on the site still reassigns anyone.
+	var free_workers: Array = []
+	for value: Variant in preferred_worker_ids:
+		var candidate: VillagerData = population_manager.get_villager_data(int(value))
+		if candidate != null and candidate.workplace_id < 0 and candidate.profession_id != "soldier":
+			free_workers.append(int(value))
+	assign_builders_to_building(instance.id, free_workers)
+	EventBus.notify(Tx.t("%s site placed.") % Tx.building(definition.id, definition.display_name), GameEnums.NotificationKind.INFO)
 	return {"ok": true, "instance_id": instance.id, "error": ""}
 
 
@@ -117,18 +146,59 @@ func on_simulation_tick(step: float) -> void:
 		if definition == null:
 			continue
 		var duration: float = maxf(0.1, definition.construction_time)
-		var delta: float = step * float(builders) * labour_multiplier * seasonal_speed / duration
+		var delta: float = step * float(builders) * labour_multiplier * seasonal_speed * (1.0 + (research.bonus("build_speed") if research != null else 0.0)) / duration
 		instance.progress = clampf(instance.progress + delta, 0.0, 1.0)
 		if instance.progress >= 1.0:
 			_completion_guard[instance.id] = true
 			if building_manager.complete_building(instance.id):
 				var workers: Array = instance.assigned_workers.duplicate()
 				population_manager.cancel_tasks(workers)
+				var unassigned: Array = _staff_new_workplace(workers, instance)
+				_continue_to_next_site(unassigned, instance)
 				var completed_workers: Array[int] = []
 				building_manager.assign_workers(instance.id, completed_workers)
 				EventBus.notify(
-					"%s completed." % definition.display_name, GameEnums.NotificationKind.SUCCESS
+					Tx.t("%s completed.") % Tx.building(definition.id, definition.display_name), GameEnums.NotificationKind.SUCCESS
 				)
+
+
+## Builders who finished a workplace become its workers (up to its capacity);
+## returns the ones that were not needed.
+func _staff_new_workplace(workers: Array, finished: BuildingInstance) -> Array:
+	if workplace_system == null or workplace_system.get_workplace(finished.id).is_empty():
+		return workers
+	var leftover: Array = []
+	for value: Variant in workers:
+		var result: Dictionary = workplace_system.assign(finished.id, int(value))
+		if not bool(result.get("ok", false)):
+			leftover.append(value)
+	return leftover
+
+
+## Builders who finish a site move on to the nearest unattended one, so a row
+## of walls gets built end to end without re-ordering them.
+func _continue_to_next_site(workers: Array, finished: BuildingInstance) -> void:
+	var radius: float = float(config.get_int("construction.builder_assign_radius_cells", 24))
+	for value: Variant in workers:
+		var worker_id: int = int(value)
+		var best: BuildingInstance = null
+		var best_distance: float = radius
+		for site: BuildingInstance in building_manager.get_all():
+			if site.id == finished.id or site.state != GameEnums.BuildingState.UNDER_CONSTRUCTION:
+				continue
+			if population_manager.get_assigned_builder_ids(site.id).size() >= 2:
+				continue
+			var distance: float = Vector2(site.origin).distance_to(Vector2(finished.origin))
+			if distance < best_distance:
+				best_distance = distance
+				best = site
+		if best == null:
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(best.definition_id)
+		if definition == null:
+			continue
+		population_manager.assign_builders(best.id, [worker_id], 1, best.origin, best.get_footprint(definition))
+	reconcile_assignments()
 
 
 func _refund(costs: Dictionary, order_id: int) -> void:

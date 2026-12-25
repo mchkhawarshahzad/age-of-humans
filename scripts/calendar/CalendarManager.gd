@@ -20,7 +20,7 @@ func setup(game_clock: GameClock, seasons: SeasonManager, config: ConfigReposito
 	days_per_season = maxi(1, config.get_int("calendar.days_per_season", 30))
 	seasons_per_year = maxi(1, config.get_int("calendar.seasons_per_year", 4))
 	start_year = maxi(1, config.get_int("calendar.start_year", 1))
-	clock.setup(config.get_float("calendar.seconds_per_day", 8.0))
+	clock.setup(config.get_float("calendar.seconds_per_day", 24.0))
 	clock.advance_days(_initial_total_days(config))
 	var state: Dictionary = derive(clock.total_days)
 	season_manager.sync_to_calendar(

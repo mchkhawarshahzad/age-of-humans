@@ -5,12 +5,12 @@ extends RefCounted
 func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Building-linked production chains")
 	var definitions: Array[WorkplaceDefinition] = DefinitionRepository.load_workplaces()
-	a.equal(definitions.size(), 5, "five static workplace definitions load")
+	a.equal(definitions.size(), 15, "fifteen static workplace definitions load")
 	for definition: WorkplaceDefinition in definitions:
 		a.check(definition.is_valid(), "workplace definition valid: " + definition.id)
 	a.check(session.workplace_system != null, "session owns a workplace system")
 	a.equal(
-		session.workplace_system.definitions.size(), 5, "workplace system registers five chains"
+		session.workplace_system.definitions.size(), 15, "workplace system registers fifteen chains"
 	)
 
 	var quarry_cell: Vector2i = _find_free_cell(session, "quarry")
@@ -93,10 +93,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"a villager cannot take two workplaces"
 	)
 
-	var first_stone: ResourceNode = session.world_manager.get_all_stones()[0]
-	var harvest_before: int = first_stone.harvest_count
+	var harvest_before: int = _stone_harvests(session)
 	var stone_before: int = session.resource_manager.get_quantity("stone")
-	session.workplace_system.on_simulation_tick(16.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(8.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("stone"),
 		stone_before + 2,
@@ -105,14 +104,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var miner: VillagerData = session.population_manager.get_villager_data(miner_id)
 	miner.activity = GameEnums.Activity.MOVING
 	var before_busy_tick: int = session.resource_manager.get_quantity("stone")
-	session.workplace_system.on_simulation_tick(16.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(8.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("stone"),
 		before_busy_tick,
 		"busy worker does not produce remotely"
 	)
 	miner.activity = GameEnums.Activity.IDLE
-	a.check(first_stone.harvest_count > harvest_before, "quarry consumes a stone resource node")
+	a.check(_stone_harvests(session) > harvest_before, "quarry consumes a nearby stone deposit")
 	a.check(
 		session.workplace_system.get_progress(quarry.id) >= 0.0,
 		"quarry progress remains nonnegative"
@@ -167,11 +166,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var flour_before: int = session.resource_manager.get_quantity("flour")
 	var wood_before: int = session.resource_manager.get_quantity("wood")
 	var bread_before: int = session.resource_manager.get_quantity("bread")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("bread"),
-		bread_before + 2,
-		"bakery cycle produces two bread"
+		bread_before + 5,
+		"bakery cycle produces five bread"
 	)
 	a.equal(
 		session.resource_manager.get_quantity("flour"),
@@ -191,7 +190,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	)
 	var wood_at_failure: int = session.resource_manager.get_quantity("wood")
 	var bread_at_failure: int = session.resource_manager.get_quantity("bread")
-	session.workplace_system.on_simulation_tick(24.0, 0.0, 8.0)
+	session.workplace_system.on_simulation_tick(12.0, 0.0, 8.0)
 	a.equal(
 		session.resource_manager.get_quantity("wood"),
 		wood_at_failure,
@@ -227,3 +226,11 @@ func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:
 				):
 					return cell
 	return Vector2i(-1, -1)
+
+
+func _stone_harvests(session: GameSession) -> int:
+	var total: int = 0
+	for node: ResourceNode in session.world_manager.get_all_stones():
+		if node.resource_id == "stone":
+			total += node.harvest_count
+	return total

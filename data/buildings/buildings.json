@@ -1,8 +1,14 @@
 [
   {
     "id": "keep",
+    "garrison_capacity": 20,
+    "max_health": 600.0,
+    "attack_range": 300.0,
+    "attack_damage": 7.0,
+    "attack_cooldown": 1.5,
     "display_name": "Small Keep",
     "category": "civic",
+    "panel_category": "infrastructure",
     "footprint": [
       3,
       3
@@ -21,12 +27,18 @@
     "visual_scene": "",
     "housing_capacity": 2,
     "buildable": false,
-    "description": "The starting seat of the settlement."
+    "description": "The starting seat of the settlement.",
+    "storage": {
+      "materials": 300,
+      "food": 300,
+      "goods": 100
+    }
   },
   {
     "id": "house",
     "display_name": "Small House",
     "category": "housing",
+    "panel_category": "residential",
     "footprint": [
       2,
       2
@@ -49,6 +61,7 @@
     "id": "woodcutter",
     "display_name": "Woodcutter Camp",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -71,6 +84,7 @@
     "id": "storage",
     "display_name": "Storehouse",
     "category": "storage",
+    "panel_category": "storage",
     "footprint": [
       2,
       2
@@ -87,34 +101,40 @@
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
-    "description": "Central storage. Storage capacity mechanics are deferred."
+    "description": "Stores wood, stone, iron and manufactured goods (+400 materials, +150 goods).",
+    "storage": {
+      "materials": 400,
+      "goods": 150
+    }
   },
   {
     "id": "farm",
-    "display_name": "Farm Plot",
+    "display_name": "Wheat Farm",
     "category": "agriculture",
+    "panel_category": "food",
     "footprint": [
       3,
       3
     ],
     "costs": {
-      "wood": 15,
+      "wood": 20,
       "stone": 0
     },
-    "construction_time": 10.0,
+    "construction_time": 12.0,
     "required_workers": 1,
     "allowed_terrain": [
       "grass"
     ],
     "visual_scene": "",
     "housing_capacity": 0,
-    "buildable": false,
-    "description": "Data definition only; farming is deferred."
+    "buildable": true,
+    "description": "Farmers grow wheat here. Idle in winter."
   },
   {
     "id": "quarry",
     "display_name": "Stone Quarry",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -125,6 +145,7 @@
     },
     "construction_time": 12.0,
     "required_workers": 1,
+    "requires_deposit": "stone",
     "allowed_terrain": [
       "grass",
       "stone"
@@ -138,6 +159,7 @@
     "id": "iron_mine",
     "display_name": "Iron Mine",
     "category": "production",
+    "panel_category": "gathering",
     "footprint": [
       2,
       2
@@ -148,6 +170,7 @@
     },
     "construction_time": 15.0,
     "required_workers": 1,
+    "requires_deposit": "iron",
     "allowed_terrain": [
       "grass",
       "stone"
@@ -161,6 +184,7 @@
     "id": "bakery",
     "display_name": "Bakery",
     "category": "production",
+    "panel_category": "food",
     "footprint": [
       2,
       2
@@ -183,6 +207,7 @@
     "id": "smithy",
     "display_name": "Blacksmith",
     "category": "production",
+    "panel_category": "infrastructure",
     "footprint": [
       2,
       2
@@ -205,6 +230,7 @@
     "id": "market",
     "display_name": "Market Stall",
     "category": "commerce",
+    "panel_category": "infrastructure",
     "footprint": [
       3,
       2
@@ -227,6 +253,7 @@
     "id": "wall",
     "display_name": "Wall Segment",
     "category": "defense",
+    "panel_category": "defense",
     "footprint": [
       1,
       1
@@ -243,6 +270,1002 @@
     "visual_scene": "",
     "housing_capacity": 0,
     "buildable": true,
-    "description": "A one-cell defensive segment; repeat placement stays active."
+    "description": "A one-cell defensive segment; repeat placement stays active. Raiders must break through it.",
+    "max_health": 150.0
+  },
+  {
+    "id": "mill",
+    "display_name": "Flour Mill",
+    "category": "production",
+    "panel_category": "food",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 10
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Millers grind wheat into flour."
+  },
+  {
+    "id": "granary",
+    "display_name": "Granary",
+    "category": "storage",
+    "panel_category": "storage",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 10
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "storage": {
+      "food": 400
+    },
+    "description": "Stores wheat, flour, bread and food (+400 food)."
+  },
+  {
+    "id": "barracks",
+    "garrison_capacity": 12,
+    "max_health": 250.0,
+    "display_name": "Barracks",
+    "category": "defense",
+    "panel_category": "military",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 30
+    },
+    "construction_time": 20.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Right-click it with villagers to train soldiers (5 per barracks)."
+  },
+  {
+    "id": "sheep_pen",
+    "display_name": "Sheep Pen",
+    "category": "agriculture",
+    "panel_category": "food",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 0
+    },
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Shepherds tend sheep for meat. Idle in winter."
+  },
+  {
+    "id": "orchard",
+    "display_name": "Orchard",
+    "category": "agriculture",
+    "panel_category": "food",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 0
+    },
+    "construction_time": 12.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Orchardists pick apples. Idle in winter."
+  },
+  {
+    "id": "gold_mine",
+    "display_name": "Gold Mine",
+    "category": "production",
+    "panel_category": "gathering",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 20
+    },
+    "construction_time": 18.0,
+    "required_workers": 1,
+    "requires_deposit": "gold",
+    "allowed_terrain": [
+      "grass",
+      "stone"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Building-linked gold extraction workplace."
+  },
+  {
+    "id": "tower",
+    "garrison_capacity": 5,
+    "display_name": "Watch Tower",
+    "category": "defense",
+    "panel_category": "defense",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 50
+    },
+    "construction_time": 10.0,
+    "required_workers": 2,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Archers shoot raiders within range. Place it along your walls.",
+    "max_health": 320.0,
+    "attack_range": 260.0,
+    "attack_damage": 9.0,
+    "attack_cooldown": 1.2
+  },
+  {
+    "id": "gate",
+    "display_name": "Gate",
+    "category": "defense",
+    "panel_category": "defense",
+    "footprint": [
+      4,
+      1
+    ],
+    "costs": {
+      "wood": 100,
+      "stone": 24
+    },
+    "construction_time": 4.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A four-tile gate. It opens for your villagers and soldiers, shuts when raiders come, and can be held open or closed from its card. Raiders must smash it. Convert wall segments into a gate from the wall card.",
+    "max_health": 120.0,
+    "passable": true
+  },
+  {
+    "id": "fishing_hut",
+    "display_name": "Fishing Hut",
+    "category": "agriculture",
+    "panel_category": "gathering",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 0
+    },
+    "construction_time": 10.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "requires_shore": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Fishermen cast nets from the shore. Must touch water."
+  },
+  {
+    "id": "dock",
+    "display_name": "Dock",
+    "category": "commerce",
+    "panel_category": "infrastructure",
+    "footprint": [
+      2,
+      3
+    ],
+    "costs": {
+      "wood": 80,
+      "stone": 20
+    },
+    "construction_time": 16.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "requires_shore": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A harbour pier on the shore. Sailors fish the open water from it, and you can build fishing boats (more fish) and trade cogs (gold from far ports) here. Holds three ships."
+  },
+  {
+    "id": "shipyard",
+    "display_name": "Shipyard",
+    "category": "commerce",
+    "panel_category": "infrastructure",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 140,
+      "stone": 30
+    },
+    "construction_time": 20.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "requires_shore": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Shipwrights lay down hulls on a slipway beside the water. Needed before dock crews can build war galleys and transports."
+  },
+  {
+    "id": "pasture",
+    "display_name": "Cattle Pasture",
+    "category": "agriculture",
+    "panel_category": "food",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 0
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Herders keep cows and horses and deliver meat. Idle in winter."
+  },
+  {
+    "id": "hunting_lodge",
+    "display_name": "Hunting Lodge",
+    "category": "agriculture",
+    "panel_category": "gathering",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 0
+    },
+    "construction_time": 10.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Hunters bring back game from the woods, in every season."
+  },
+  {
+    "id": "tavern",
+    "display_name": "Tavern",
+    "category": "civic",
+    "panel_category": "culture",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 10
+    },
+    "construction_time": 14.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Villagers gather here after work. Raises popularity by 3 (up to 12 from taverns and chapels together)."
+  },
+  {
+    "id": "chapel",
+    "display_name": "Chapel",
+    "category": "civic",
+    "panel_category": "culture",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 60
+    },
+    "construction_time": 20.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A place of quiet and prayer. Raises popularity by 4 (up to 12 from taverns and chapels together)."
+  },
+  {
+    "id": "tech_center",
+    "display_name": "Technology Center",
+    "category": "civic",
+    "panel_category": "technology",
+    "footprint": [
+      2,
+      3
+    ],
+    "allowed_terrain": [
+      "grass"
+    ],
+    "buildable": true,
+    "construction_time": 30.0,
+    "costs": {
+      "wood": 100,
+      "stone": 80
+    },
+    "description": "Scholars research new technologies here. Every technology needs a finished Technology Center. Open it with T.",
+    "housing_capacity": 0,
+    "required_workers": 0,
+    "visual_scene": ""
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "warehouse",
+    "display_name": "Warehouse",
+    "category": "storage",
+    "panel_category": "storage",
+    "footprint": [
+      3,
+      2
+    ],
+    "costs": {
+      "wood": 60,
+      "stone": 30
+    },
+    "construction_time": 18.0,
+    "description": "A large store: +1000 materials, +300 food and +300 goods. Needs the Early Settlement Age.",
+    "storage": {
+      "materials": 1000,
+      "food": 300,
+      "goods": 300
+    },
+    "min_age": 1,
+    "max_health": 180.0
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "trading_post",
+    "display_name": "Trading Post",
+    "category": "commerce",
+    "panel_category": "infrastructure",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 50,
+      "stone": 20
+    },
+    "construction_time": 16.0,
+    "description": "Merchants haggle here: the market pays 5% more for goods you sell (up to 3 posts). Needs the Medieval Age.",
+    "min_age": 2
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "merchant_house",
+    "display_name": "Merchant House",
+    "category": "commerce",
+    "panel_category": "infrastructure",
+    "footprint": [
+      3,
+      2
+    ],
+    "costs": {
+      "wood": 80,
+      "stone": 60
+    },
+    "construction_time": 22.0,
+    "description": "Wealthy merchants pay 4 gold a day in dues (up to 3 houses). Needs the High Medieval Age.",
+    "min_age": 3,
+    "max_health": 200.0
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "archery_range",
+    "display_name": "Archery Range",
+    "category": "defense",
+    "panel_category": "military",
+    "footprint": [
+      3,
+      2
+    ],
+    "costs": {
+      "wood": 60,
+      "stone": 20
+    },
+    "construction_time": 18.0,
+    "description": "Practice makes perfect: your archers do 12% more damage per range (up to 2). Needs the Medieval Age.",
+    "min_age": 2,
+    "max_health": 180.0
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "stable",
+    "display_name": "Stable",
+    "category": "defense",
+    "panel_category": "military",
+    "footprint": [
+      3,
+      2
+    ],
+    "costs": {
+      "wood": 70,
+      "stone": 10
+    },
+    "construction_time": 18.0,
+    "description": "Pack horses and carts: every villager walks 10% faster per stable (up to 2). Needs the Medieval Age.",
+    "min_age": 2,
+    "max_health": 180.0
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "armory",
+    "display_name": "Armory",
+    "category": "defense",
+    "panel_category": "military",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 40,
+      "iron": 10
+    },
+    "construction_time": 20.0,
+    "description": "Spare blades and mail: soldiers hit 10% harder per armory (up to 2, on top of smithies). Needs the Medieval Age.",
+    "min_age": 2,
+    "max_health": 220.0
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "siege_workshop",
+    "display_name": "Siege Workshop",
+    "category": "defense",
+    "panel_category": "military",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 90,
+      "stone": 50,
+      "iron": 15
+    },
+    "construction_time": 26.0,
+    "description": "Engineers mount bolt throwers: every tower hits 20% harder and reaches 10% further per workshop (up to 2). Needs the High Medieval Age.",
+    "min_age": 3,
+    "max_health": 260.0,
+    "requires_tech": "fortification"
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "guard_post",
+    "display_name": "Guard Post",
+    "category": "defense",
+    "panel_category": "defense",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 25,
+      "stone": 25
+    },
+    "construction_time": 8.0,
+    "description": "A small lookout that shoots raiders in range and shelters 3 villagers.",
+    "garrison_capacity": 3,
+    "max_health": 220.0,
+    "attack_range": 200.0,
+    "attack_damage": 4.0,
+    "attack_cooldown": 1.4
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "platform",
+    "display_name": "Defensive Platform",
+    "category": "defense",
+    "panel_category": "defense",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 30
+    },
+    "construction_time": 10.0,
+    "description": "A raised timber deck for archers: shoots raiders in range and shelters 4 villagers. Needs the Medieval Age.",
+    "garrison_capacity": 4,
+    "max_health": 260.0,
+    "attack_range": 250.0,
+    "attack_damage": 6.0,
+    "attack_cooldown": 1.3,
+    "min_age": 2
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "moat",
+    "display_name": "Moat",
+    "category": "defense",
+    "panel_category": "defense",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 2,
+      "stone": 4
+    },
+    "construction_time": 2.0,
+    "description": "A water-filled ditch. Raiders wade through at 40% speed, easy prey for archers; your people cross freely. Drag a row. Needs the Medieval Age.",
+    "passable": true,
+    "max_health": 100.0,
+    "min_age": 2
+  },
+  {
+    "id": "maypole",
+    "display_name": "Maypole",
+    "category": "decoration",
+    "panel_category": "culture",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 5
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A ribboned pole for dancing. Cheers the people (+3 popularity)."
+  },
+  {
+    "id": "flower_bed",
+    "display_name": "Flower Bed",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 8,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A small bed of wildflowers (+1 popularity)."
+  },
+  {
+    "id": "rose_garden",
+    "display_name": "Rose Garden",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 40,
+      "stone": 15
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A walled rose garden fit for a lord (+4 popularity)."
+  },
+  {
+    "id": "wayside_shrine",
+    "display_name": "Wayside Shrine",
+    "category": "decoration",
+    "panel_category": "culture",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 5,
+      "stone": 15
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A little stone shrine to a saint (+2 popularity)."
+  },
+  {
+    "id": "wooden_cross",
+    "display_name": "Wooden Cross",
+    "category": "decoration",
+    "panel_category": "culture",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 12,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A simple cross for quiet prayer (+1 popularity)."
+  },
+  {
+    "id": "lily_pond",
+    "display_name": "Lily Pond",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 0,
+      "stone": 25
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A still pond with lily pads (+2 popularity)."
+  },
+  {
+    "id": "heraldic_banners",
+    "display_name": "Heraldic Banners",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 15,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Blue and white banners that flutter in the wind (+1 popularity)."
+  },
+  {
+    "id": "burning_stake",
+    "display_name": "Burning Stake",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A public burning. Fear 2: work faster, but folk grow resentful."
+  },
+  {
+    "id": "pillory",
+    "display_name": "Pillory",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 15,
+      "stone": 5
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Public shaming. Fear 1."
+  },
+  {
+    "id": "stocks",
+    "display_name": "Stocks",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 12,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Wooden stocks for petty offenders. Fear 1."
+  },
+  {
+    "id": "gallows",
+    "display_name": "Gallows",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 35,
+      "stone": 10
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "The sight of the gallows keeps order. Fear 3."
+  },
+  {
+    "id": "whipping_post",
+    "display_name": "Whipping Post",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 10,
+      "stone": 0
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A post for lashings. Fear 1."
+  },
+  {
+    "id": "iron_cages",
+    "display_name": "Iron Cages",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 20,
+      "stone": 20
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Hanging cages of prisoners. Fear 2."
+  },
+  {
+    "id": "dungeon",
+    "display_name": "Dungeon",
+    "category": "decoration",
+    "panel_category": "decorative",
+    "footprint": [
+      3,
+      3
+    ],
+    "costs": {
+      "wood": 30,
+      "stone": 40
+    },
+    "construction_time": 6.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "A dark dungeon beneath the keep yard. Fear 3."
+  },
+  {
+    "id": "well",
+    "display_name": "Well",
+    "category": "civic",
+    "panel_category": "infrastructure",
+    "footprint": [
+      2,
+      2
+    ],
+    "costs": {
+      "wood": 10,
+      "stone": 20
+    },
+    "construction_time": 8.0,
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "description": "Fresh water close to home: thirsty villagers drink here and fill their household jugs."
   }
 ]

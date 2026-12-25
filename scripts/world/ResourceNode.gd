@@ -10,6 +10,10 @@ var resource_id: String = "wood"
 var amount: int = 0
 var initial_amount: int = 0
 var harvest_count: int = 0
+## A regrown young tree: it never blocks building and is cleared by it.
+var sapling: bool = false
+## Seconds a felled tree's stump has stood (runtime only).
+var stump_time: float = 0.0
 
 
 static func create_tree(at_cell: Vector2i, wood_amount: int) -> ResourceNode:
@@ -29,6 +33,18 @@ static func create_stone(at_cell: Vector2i, stone_amount: int) -> ResourceNode:
 	node.resource_id = "stone"
 	node.amount = stone_amount
 	node.initial_amount = stone_amount
+	return node
+
+
+## A mineable deposit: stone, iron or gold. All share kind "stone" so storage,
+## saving and rendering treat them alike; `resource_id` tells them apart.
+static func create_deposit(at_cell: Vector2i, deposit_id: String, ore_amount: int) -> ResourceNode:
+	var node := ResourceNode.new()
+	node.cell = at_cell
+	node.kind = "stone"
+	node.resource_id = deposit_id
+	node.amount = ore_amount
+	node.initial_amount = ore_amount
 	return node
 
 
@@ -58,6 +74,7 @@ func serialize() -> Dictionary:
 		"amount": amount,
 		"initial_amount": initial_amount,
 		"harvest_count": harvest_count,
+		"sapling": sapling,
 	}
 
 
@@ -73,4 +90,5 @@ static func from_dictionary(data: Dictionary) -> ResourceNode:
 	node.initial_amount = maxi(0, int(data.get("initial_amount", 0)))
 	node.amount = clampi(int(data.get("amount", 0)), 0, node.initial_amount)
 	node.harvest_count = maxi(0, int(data.get("harvest_count", 0)))
+	node.sapling = bool(data.get("sapling", false))
 	return node

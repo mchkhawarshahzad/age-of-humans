@@ -7,11 +7,119 @@ extends Node
 const DEFAULT_PATH: String = "user://saves/prototype_01.json"
 
 
+const SLOTS: Array[String] = ["slot1", "slot2", "slot3", "autosave"]
+const SLOT_LABELS: Dictionary = {"slot1": "1", "slot2": "2", "slot3": "3", "autosave": "Auto"}
+
+## Slot used by the Save and Load buttons. Slot 1 keeps the original file name.
+var current_slot: String = "slot1"
+
+
 func get_save_path() -> String:
 	return GameSettings.get_string("save.path", DEFAULT_PATH)
 
 
-func save_state(session_state: Dictionary) -> Dictionary:
+const NAMED_PREFIX: String = "named:"
+const MAX_NAME_LENGTH: int = 40
+
+
+## The slot key of a player-named save ("named:<safe name>").
+func named_slot(save_name: String) -> String:
+	return NAMED_PREFIX + safe_name(save_name)
+
+
+## A file-system-safe version of a save name (spaces kept, odd characters dropped).
+func safe_name(save_name: String) -> String:
+	var result: String = ""
+	for i: int in range(save_name.strip_edges().length()):
+		var character: String = save_name.strip_edges()[i]
+		if "\\/:*?\"<>|.".contains(character) or character.unicode_at(0) < 32:
+			continue
+		result += character
+	return result.strip_edges().left(MAX_NAME_LENGTH)
+
+
+func named_directory() -> String:
+	return get_save_path().get_base_dir().path_join("named")
+
+
+## Every readable save, newest first: named saves, the numbered slots and the autosave.
+## Each entry: {slot, name, stamp, modified, summary}.
+func list_saves() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var directory: DirAccess = DirAccess.open(named_directory())
+	if directory != null:
+		for file_name: String in directory.get_files():
+			if file_name.get_extension() != "json":
+				continue
+			var base: String = file_name.get_basename()
+			var slot: String = NAMED_PREFIX + base
+			if slot_summary(slot).is_empty():
+				continue
+			result.append(_entry(slot, base))
+	for slot: String in SLOTS:
+		if FileAccess.file_exists(path_for(slot)) and not slot_summary(slot).is_empty():
+			result.append(_entry(slot, "Autosave" if slot == "autosave" else "Slot " + slot_label(slot)))
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["modified"]) > int(b["modified"]))
+	return result
+
+
+func _entry(slot: String, display_name: String) -> Dictionary:
+	return {
+		"slot": slot, "name": display_name, "stamp": slot_stamp(slot),
+		"modified": int(FileAccess.get_modified_time(path_for(slot))), "summary": slot_summary(slot),
+	}
+
+
+func path_for(slot: String = "") -> String:
+	var chosen: String = current_slot if slot.is_empty() else slot
+	if chosen.begins_with(NAMED_PREFIX):
+		return named_directory().path_join(chosen.substr(NAMED_PREFIX.length()) + ".json")
+	var base: String = get_save_path()
+	if chosen == "slot1" or not SLOTS.has(chosen):
+		return base
+	return base.get_base_dir().path_join(chosen + ".json")
+
+
+func cycle_slot() -> String:
+	current_slot = SLOTS[(SLOTS.find(current_slot) + 1) % SLOTS.size()]
+	return current_slot
+
+
+func slot_label(slot: String = "") -> String:
+	var chosen: String = current_slot if slot.is_empty() else slot
+	if chosen.begins_with(NAMED_PREFIX):
+		return chosen.substr(NAMED_PREFIX.length())
+	return String(SLOT_LABELS.get(chosen, chosen))
+
+
+## Human-readable save time for a slot, or "" when the slot is empty.
+func slot_stamp(slot: String = "") -> String:
+	var path: String = path_for(slot)
+	if not FileAccess.file_exists(path):
+		return ""
+	var stamp: Dictionary = Time.get_datetime_dict_from_unix_time(FileAccess.get_modified_time(path))
+	return "%04d-%02d-%02d %02d:%02d" % [stamp["year"], stamp["month"], stamp["day"], stamp["hour"], stamp["minute"]]
+
+
+## "Year 1 · Day 12 · 9 villagers" for a slot, or "" when it is empty or unreadable.
+func slot_summary(slot: String = "") -> String:
+	var path: String = path_for(slot)
+	if not FileAccess.file_exists(path):
+		return ""
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return ""
+	var data: Dictionary = parsed
+	var calendar: Dictionary = data.get("calendar", {}) if typeof(data.get("calendar", {})) == TYPE_DICTIONARY else {}
+	var villagers: Variant = data.get("villagers", [])
+	var count: int = (villagers as Array).size() if typeof(villagers) == TYPE_ARRAY else 0
+	return "Year %d · Day %d · %d villagers" % [int(calendar.get("year", 1)), int(calendar.get("day", 1)), count]
+
+
+func save_state(session_state: Dictionary, slot: String = "") -> Dictionary:
 	var packed: Dictionary = SaveSerializer.pack(session_state)
 	var validation: Dictionary = SaveValidator.validate(packed)
 	if not bool(validation.get("ok", false)):
@@ -19,7 +127,7 @@ func save_state(session_state: Dictionary) -> Dictionary:
 			"Refusing to save invalid state: " + String(validation.get("error", "unknown"))
 		)
 
-	var path: String = get_save_path()
+	var path: String = path_for(slot)
 	var tmp_suffix: String = GameSettings.get_string("save.temporary_suffix", ".tmp")
 	var backup_suffix: String = GameSettings.get_string("save.backup_suffix", ".bak")
 	var tmp_path: String = path + tmp_suffix
@@ -74,8 +182,8 @@ func save_state(session_state: Dictionary) -> Dictionary:
 	return {"ok": true, "path": path, "error": ""}
 
 
-func load_state() -> Dictionary:
-	var path: String = get_save_path()
+func load_state(slot: String = "") -> Dictionary:
+	var path: String = path_for(slot)
 	var result: Dictionary = _read_and_validate(path)
 	if not bool(result.get("ok", false)):
 		return result
@@ -83,8 +191,8 @@ func load_state() -> Dictionary:
 	return {"ok": true, "path": path, "state": result["state"], "error": ""}
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(get_save_path())
+func has_save(slot: String = "") -> bool:
+	return FileAccess.file_exists(path_for(slot))
 
 
 func _read_and_validate(path: String) -> Dictionary:

@@ -8,6 +8,10 @@ enum Terrain {
 	FOREST = 1,
 	STONE = 2,
 	WATER = 3,
+	FERTILE = 4,
+	HILLS = 5,
+	MARSH = 6,
+	MOUNTAIN = 7,
 }
 
 enum Tool {
@@ -15,6 +19,11 @@ enum Tool {
 	MOVE = 1,
 	GATHER = 2,
 	BUILD = 3,
+	DEMOLISH = 4,
+	PATROL = 5,
+	ATTACK_MOVE = 6,
+	AREA = 7,
+	BANNER = 8,
 }
 
 enum Activity {
@@ -22,6 +31,7 @@ enum Activity {
 	MOVING = 1,
 	GATHERING = 2,
 	BUILDING = 3,
+	GARRISONED = 4,
 }
 
 enum TaskType {
@@ -29,6 +39,7 @@ enum TaskType {
 	MOVE = 1,
 	GATHER = 2,
 	BUILD = 3,
+	DELIVER = 4,
 }
 
 enum BuildingState {

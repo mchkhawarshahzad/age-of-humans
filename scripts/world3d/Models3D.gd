@@ -1,0 +1,3415 @@
+class_name Models3D
+extends RefCounted
+
+## Procedural low-poly models. Drop a model (.glb, .gltf, .fbx, .obj, .blend) at res://assets/models/<id>.<ext> to
+## replace any of them: building ids, "tree_oak/pine/birch/dead" (or "tree"),
+## "rock", "grass_tuft", "villager_<profession>" / "villager", "soldier", "raider".
+
+const CELL: float = 2.0
+const BAR_WIDTH: float = 0.9
+const TREE_KINDS: Array[String] = ["oak", "pine", "birch", "dead", "oak2", "pine2", "twisted"]
+
+# Authored nature pieces (res://assets/models/nature/<id>.gltf): the id and the
+# height (or width) they are scaled to, in world units. Missing files fall back
+# to the procedural shapes.
+const NATURE_DIR: String = "res://assets/models/nature/"
+const NATURE_TREES: Dictionary = {
+	"oak": ["CommonTree_1", 3.6], "oak2": ["CommonTree_4", 3.3], "birch": ["CommonTree_3", 3.4],
+	"pine": ["Pine_1", 4.4], "pine2": ["Pine_3", 3.9], "twisted": ["TwistedTree_2", 3.4],
+	"dead": ["DeadTree_2", 3.0],
+}
+
+static var _mesh_cache: Dictionary = {}
+
+
+static func cached(key: String, builder: Callable) -> ArrayMesh:
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = builder.call()
+	return _mesh_cache[key] as ArrayMesh
+
+
+static func mesh_instance(mesh: Mesh) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	return instance
+
+
+const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf", "fbx", "blend", "obj"]
+
+
+# --- authored props (animals, weapons, boats) -------------------------------
+# Files live in res://assets/models/props/<Name>.<ext>. Their scale and
+# orientation are normalised in code, so any export works; if a file is missing
+# the procedural stand-in is used.
+
+const PROP_DIR: String = "res://assets/models/props/"
+
+
+static func _prop_path(id: String) -> String:
+	for extension: String in MODEL_EXTENSIONS:
+		var path: String = "%s%s.%s" % [PROP_DIR, id, extension]
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+
+static func prop_exists(id: String) -> bool:
+	return not _prop_path(id).is_empty()
+
+
+static func _prop_scene(id: String) -> Node3D:
+	var path: String = _prop_path(id)
+	if path.is_empty():
+		return null
+	var resource: Resource = load(path)
+	if resource is PackedScene:
+		return (resource as PackedScene).instantiate() as Node3D
+	if resource is Mesh:
+		var holder := MeshInstance3D.new()
+		holder.mesh = resource as Mesh
+		return holder
+	return null
+
+
+static func _vertices(node: Node, parent_transform: Transform3D, out: PackedVector3Array) -> void:
+	var local: Transform3D = parent_transform
+	if node is Node3D:
+		local = parent_transform * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		for vertex: Vector3 in (node as MeshInstance3D).mesh.get_faces():
+			out.append(local * vertex)
+	for child: Node in node.get_children():
+		_vertices(child, local, out)
+
+
+static func _bounds(vertices: PackedVector3Array, rotation: Basis) -> AABB:
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	for vertex: Vector3 in vertices:
+		var rotated: Vector3 = rotation * vertex
+		low = low.min(rotated)
+		high = high.max(rotated)
+	return AABB(low, high - low)
+
+
+static func _wrap(model: Node3D, fit: Transform3D) -> Node3D:
+	var holder := Node3D.new()
+	model.transform = fit * model.transform
+	holder.add_child(model)
+	return holder
+
+
+## An animal or boat scaled so its longest horizontal side is `length`, centred
+## on the origin with its lowest point on the ground. Null when not available.
+static func prop_fit(id: String, length: float) -> Node3D:
+	var model: Node3D = _prop_scene(id)
+	if model == null:
+		return null
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return null
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var factor: float = length / maxf(0.001, maxf(box.size.x, box.size.z))
+	var centre := Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5)
+	return _wrap(model, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * factor), -centre * factor))
+
+
+## A hand-held weapon or tool. Its long axis is turned to point the head toward
+## `head_direction`; the handle end sits at `grip`. `wide_end_is_head` picks the
+## head as the end with the larger cross-section (axes, hammers, spears); swords
+## use false (the narrow end is the tip). With `centered` the model is simply
+## laid along `head_direction` and centred on `grip` (bows).
+static func weapon(
+	id: String, length: float, head_direction: Vector3, grip: Vector3,
+	wide_end_is_head: bool = true, centered: bool = false
+) -> Node3D:
+	var model: Node3D = _prop_scene(id)
+	if model == null:
+		return null
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return null
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var axis: int = box.size.max_axis_index()
+	var along := Vector3.ZERO
+	along[axis] = 1.0
+	# Cross-section width of each end (the outer 15 % along the long axis).
+	var low_end: float = box.position[axis] + box.size[axis] * 0.15
+	var high_end: float = box.position[axis] + box.size[axis] * 0.85
+	var low_min := Vector3(INF, INF, INF)
+	var low_max := Vector3(-INF, -INF, -INF)
+	var high_min := Vector3(INF, INF, INF)
+	var high_max := Vector3(-INF, -INF, -INF)
+	for vertex: Vector3 in vertices:
+		if vertex[axis] <= low_end:
+			low_min = low_min.min(vertex)
+			low_max = low_max.max(vertex)
+		elif vertex[axis] >= high_end:
+			high_min = high_min.min(vertex)
+			high_max = high_max.max(vertex)
+	var low_width: float = 0.0
+	var high_width: float = 0.0
+	for other: int in range(3):
+		if other != axis:
+			low_width += maxf(0.0, low_max[other] - low_min[other])
+			high_width += maxf(0.0, high_max[other] - high_min[other])
+	var head_at_high: bool = (high_width >= low_width) == wide_end_is_head
+	var toward_head: Vector3 = along if head_at_high else -along
+	var rotation := Basis(Quaternion(toward_head, head_direction.normalized()))
+	var turned: AABB = _bounds(vertices, rotation)
+	var factor: float = length / maxf(0.001, turned.size[turned.size.max_axis_index()])
+	var middle: Vector3 = turned.position + turned.size * 0.5
+	var handle: Vector3 = middle
+	if not centered:
+		var down: Vector3 = -head_direction.normalized()
+		handle = middle + down * (turned.size[turned.size.max_axis_index()] * 0.5)
+	_merge_flat_surfaces(model)
+	return _wrap(model, Transform3D(rotation.scaled(Vector3.ONE * factor), grip - handle * factor))
+
+
+## A flat item such as a shield: thinnest side turned to face +Z, scaled so its
+## widest side is `size`, centred on `centre`.
+static func flat_prop(id: String, size: float, centre: Vector3) -> Node3D:
+	var model: Node3D = _prop_scene(id)
+	if model == null:
+		return null
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return null
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var thin: int = 0
+	for i: int in range(1, 3):
+		if box.size[i] < box.size[thin]:
+			thin = i
+	var rotation: Basis = Basis.IDENTITY
+	if thin == 0:
+		rotation = Basis(Vector3.UP, PI * 0.5)
+	elif thin == 1:
+		rotation = Basis(Vector3.RIGHT, PI * 0.5)
+	var turned: AABB = _bounds(vertices, rotation)
+	var factor: float = size / maxf(0.001, maxf(turned.size.x, turned.size.y))
+	var middle: Vector3 = turned.position + turned.size * 0.5
+	_merge_flat_surfaces(model)
+	return _wrap(model, Transform3D(rotation.scaled(Vector3.ONE * factor), centre - middle * factor))
+
+
+## Starts an idle-like clip on an animated prop.
+static func play_any(model: Node, wanted: Array) -> void:
+	var player: AnimationPlayer = _find_animation_player(model)
+	if player == null:
+		return
+	var names: PackedStringArray = player.get_animation_list()
+	# Whole-word matches first: "eat" must not select "Death".
+	for keyword: String in wanted:
+		# Clip names look like "HumanArmature|Man_Walk": match the last word first,
+		# then a prefix, then any part ("SwordSlash" for "slash").
+		for mode: int in range(3):
+			for clip: String in names:
+				var short: String = clip.get_slice("|", clip.get_slice_count("|") - 1).to_lower()
+				var hit: bool = false
+				match mode:
+					0:
+						hit = short == keyword or short.ends_with("_" + keyword)
+					1:
+						hit = short.begins_with(keyword) or short.contains("_" + keyword)
+					_:
+						hit = short.contains(keyword)
+				if not hit or (short.contains("death") and keyword != "death"):
+					continue  # "eat" must never match "Death": cows would keel over in a loop
+				var animation: Animation = player.get_animation(clip)
+				if animation != null:
+					animation.loop_mode = Animation.LOOP_NONE if keyword == "death" else Animation.LOOP_LINEAR
+				player.play(clip)
+				return
+	for clip: String in names:
+		if clip != "RESET" and not clip.to_lower().contains("death"):
+			player.play(clip)
+			return
+
+
+## Optional authored model, or null. Looks for <id>.glb, .gltf, .fbx, .blend or
+## .obj in res://assets/models (first one found wins). Godot imports .blend only
+## when Blender is installed and configured in the editor settings.
+static func authored(id: String) -> Node3D:
+	for extension: String in MODEL_EXTENSIONS:
+		var path: String = "res://assets/models/%s.%s" % [id, extension]
+		if not ResourceLoader.exists(path):
+			continue
+		var resource: Resource = load(path)
+		if resource is PackedScene:
+			var instance: Node3D = (resource as PackedScene).instantiate() as Node3D
+			apply_atlas(instance)
+			return instance
+		if resource is Mesh:
+			var holder := MeshInstance3D.new()
+			holder.mesh = resource as Mesh
+			return holder
+	return null
+
+
+static func authored_exists(id: String) -> bool:
+	for extension: String in MODEL_EXTENSIONS:
+		if ResourceLoader.exists("res://assets/models/%s.%s" % [id, extension]):
+			return true
+	return false
+
+
+## Mesh (with its own materials) of the first mesh inside an authored model, or
+## null. Used for trees, rocks and tufts, which are drawn as MultiMesh batches.
+static func authored_mesh(ids: Array) -> Mesh:
+	for id: Variant in ids:
+		var key: String = "glb_" + String(id)
+		if _mesh_cache.has(key):
+			if _mesh_cache[key] != null:
+				return _mesh_cache[key] as Mesh
+			continue
+		var model: Node3D = authored(String(id))
+		var found: Mesh = null
+		if model != null:
+			found = _first_mesh(model)
+			model.free()
+		_mesh_cache[key] = found
+		if found != null:
+			return found
+	return null
+
+
+static func _first_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return (node as MeshInstance3D).mesh
+	for child: Node in node.get_children():
+		var mesh: Mesh = _first_mesh(child)
+		if mesh != null:
+			return mesh
+	return null
+
+
+static func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child: Node in node.get_children():
+		var found: AnimationPlayer = _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+# --- trees and rocks --------------------------------------------------------
+
+## An authored nature model baked into one mesh, scaled so its height (or its
+## widest side when `by_width`) equals `target`, standing on the ground at the
+## origin. Null when the file is not there.
+static func nature_mesh(id: String, target: float, by_width: bool = false) -> Mesh:
+	var path: String = "%s%s.gltf" % [NATURE_DIR, id]
+	if not ResourceLoader.exists(path):
+		return null
+	return cached("nature_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
+
+
+# --- authored-model atlas ---------------------------------------------------
+# Every model from tools/blender uses ONE material: the surface (planks, stone,
+# cloth, skin...) is stored in the vertex colour alpha and picks a cell of a packed
+# 5x4 albedo / normal atlas (aoh_atlas_*.png); roughness and metallic come from
+# aoh_atlas.json. That keeps a building or a villager at one draw call per
+# surface group instead of one per material.
+
+const ATLAS_MATERIAL_NAME: String = "aoh_atlas"
+const ATLAS_DIR: String = "res://assets/models/aoh_tex/"
+static var _aoh_material: ShaderMaterial = null
+
+
+static func atlas_material() -> ShaderMaterial:
+	if _aoh_material != null:
+		return _aoh_material
+	var albedo: Texture2D = load(ATLAS_DIR + "aoh_atlas_albedo.png") as Texture2D
+	var normal: Texture2D = load(ATLAS_DIR + "aoh_atlas_normal.png") as Texture2D
+	var table: Dictionary = {}
+	var file := FileAccess.open(ATLAS_DIR + "aoh_atlas.json", FileAccess.READ)
+	if file != null:
+		table = JSON.parse_string(file.get_as_text()) as Dictionary
+	var material := ShaderMaterial.new()
+	material.resource_name = ATLAS_MATERIAL_NAME
+	material.shader = _aoh_shader(int(table.get("columns", 5)), int(table.get("rows", 4)))
+	material.set_shader_parameter("albedo_atlas", albedo)
+	material.set_shader_parameter("normal_atlas", normal)
+	var params := PackedVector4Array()
+	params.resize(32)
+	var surfaces: Array = table.get("surfaces", []) as Array
+	for i: int in range(32):
+		if i < surfaces.size():
+			var entry: Dictionary = surfaces[i] as Dictionary
+			params[i] = Vector4(float(entry["roughness"]), float(entry["metallic"]), 0.0, 0.0)
+		else:
+			params[i] = Vector4(0.8, 0.0, 0.0, 0.0)
+	material.set_shader_parameter("surface_params", params)
+	_aoh_material = material
+	return material
+
+
+const PLAYER_COLORS: Array[Dictionary] = [
+	{"name": "Blue", "color": "#3f6fb5"}, {"name": "Red", "color": "#b5413a"}, {"name": "Green", "color": "#4f8a46"},
+	{"name": "Yellow", "color": "#d2b13a"}, {"name": "Brown", "color": "#8a6238"},
+]
+
+
+## Clothing colour of one villager: the player's colour with a natural spread of shade.
+static func clothing_color(color_index: int, seed_value: int) -> Color:
+	var base := Color(String(PLAYER_COLORS[clampi(color_index, 0, PLAYER_COLORS.size() - 1)]["color"]))
+	var h: float = fposmod(base.h + (float(abs(seed_value * 7) % 21) - 10.0) * 0.003, 1.0)
+	var sat: float = clampf(base.s * (0.82 + float(abs(seed_value * 13) % 19) * 0.011), 0.0, 1.0)
+	var val: float = clampf(base.v * (0.8 + float(abs(seed_value * 5) % 25) * 0.014), 0.0, 1.0)
+	return Color.from_hsv(h, sat, val)
+
+
+## Dyes the cloth parts of an authored character (tunic, sleeves, trousers) in a colour.
+static func dye_cloth(node: Node, color: Color, strength: float = 0.85) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("cloth_tint", color)
+		(node as MeshInstance3D).set_instance_shader_parameter("cloth_strength", strength)
+	for child: Node in node.get_children():
+		dye_cloth(child, color, strength)
+
+
+## Rows of wheat grown in the game over the bare furrows of the farm model. Row i lies at
+## Blender y = -2.1 + 0.7 i (Godot z = 2.1 - 0.7 i). Returns the root and per-row nodes.
+static func farm_crops() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "Crops"
+	var rows: Array = []
+	var meshes: Dictionary = {}
+	for kind: String in ["green", "gold"]:
+		meshes[kind] = cached("crop_row_" + kind, func() -> ArrayMesh:
+			var st: SurfaceTool = LowPoly.begin()
+			var ripe: bool = kind == "gold"
+			var stalk_colour := Color("#c9ab4a") if ripe else Color("#7fb04a")
+			var ear_colour := Color("#e8c65a") if ripe else Color("#9bbd52")
+			var awn_colour := Color("#f2dc8a") if ripe else Color("#b5cf6a")
+			for j: int in range(24):
+				for twin: int in range(3):
+					var jitter: float = sin(float(j * 7 + twin * 3)) * 0.04
+					var x: float = -2.4 + float(j) * 0.21 + float(twin) * 0.07
+					var z: float = float(twin) * 0.1 - 0.1 + jitter
+					var lean: float = 0.1 + 0.07 * sin(float(j * 5 + twin))
+					var lean_xf := Transform3D(Basis(Vector3(0, 0, 1), lean * (1.0 if twin % 2 == 0 else -1.0)), Vector3(x, 0, z))
+					# a slim stalk, a nodding ear with a spray of awns, and two leaf blades
+					LowPoly.cylinder(st, Vector3.ZERO, 0.024, 0.46, 3, stalk_colour, lean_xf, 0.012)
+					LowPoly.cylinder(st, Vector3(0, 0.34, 0), 0.05, 0.2, 4, ear_colour, lean_xf, 0.018)
+					LowPoly.cone(st, Vector3(0, 0.52, 0), 0.012, 0.1, 3, awn_colour, lean_xf)
+					LowPoly.box(st, Vector3(0.04, 0.18, 0), Vector3(0.1, 0.012, 0.03), stalk_colour.darkened(0.05), lean_xf * Transform3D(Basis(Vector3(0, 0, 1), 0.5), Vector3.ZERO))
+			return LowPoly.finish(st))
+	for i: int in range(7):
+		var row := Node3D.new()
+		row.position = Vector3(0, 0.26, 2.1 - 0.7 * float(i))
+		var green: Node3D = mesh_instance(meshes["green"] as Mesh)
+		var gold: Node3D = mesh_instance(meshes["gold"] as Mesh)
+		row.add_child(green)
+		row.add_child(gold)
+		root.add_child(row)
+		var sheaves := Node3D.new()
+		sheaves.position = Vector3(0, -0.26, 0.28)
+		for j: int in range(5):
+			var bundle: MeshInstance3D = field_sheaves()
+			bundle.position = Vector3(-1.9 + float(j) * 0.95, 0.0, 0.0)
+			bundle.rotation.y = float(j * 37 + i * 11)
+			bundle.visible = false
+			sheaves.add_child(bundle)
+		root.add_child(sheaves)
+		sheaves.position = Vector3(0, 0.0, 2.1 - 0.7 * float(i) + 0.28)
+		rows.append({"row": row, "green": green, "gold": gold, "sheaves": sheaves})
+	return {"root": root, "rows": rows}
+
+
+## Wall material of a building: 0 limestone, 1 sandstone, 2 lime-washed plaster, 3 pale grey stone;
+## `level` is the upgrade tier (higher tiers are cleaner, brighter masonry).
+static func set_wall_style(node: Node, style: int, level: int = 1) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("wall_style", float(style))
+		(node as MeshInstance3D).set_instance_shader_parameter("wall_level", float(level))
+	for child: Node in node.get_children():
+		set_wall_style(child, style, level)
+
+
+## Architectural style per building category (and a few individual buildings).
+static func wall_style_for(definition_id: String, category: String) -> int:
+	match definition_id:
+		"keep", "tower", "gate", "wall":
+			return 3 if definition_id != "keep" else 0
+		"chapel":
+			return 0
+		"barracks":
+			return 3
+	match category:
+		"housing", "civic":
+			return 2 if category == "housing" else 0
+		"agriculture", "storage", "commerce":
+			return 1
+	return 0
+
+
+## Dissolves (1) or restores (0) the tiled roof of an authored building.
+static func set_roof_open(node: Node, amount: float) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("roof_open", amount)
+	for child: Node in node.get_children():
+		set_roof_open(child, amount)
+
+
+## Glow, flame light and loaves inside the bakery, shown only while the roof is open.
+## Positions follow the authored model (Blender x, y, z -> Godot x, z, -y).
+static func bakery_interior() -> Node3D:
+	var root := Node3D.new()
+	root.name = "BakeryInterior"
+	var fire := StandardMaterial3D.new()
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.albedo_color = Color(1.0, 0.55, 0.15)
+	var glow := MeshInstance3D.new()
+	glow.name = "Glow"
+	var quad := BoxMesh.new()
+	quad.size = Vector3(0.46, 0.34, 0.04)
+	glow.mesh = quad
+	glow.material_override = fire
+	glow.position = Vector3(0.8, 0.71, -0.5)
+	root.add_child(glow)
+	var light := OmniLight3D.new()
+	light.name = "Flame"
+	light.light_color = Color(1.0, 0.6, 0.25)
+	light.omni_range = 3.2
+	light.light_energy = 1.2
+	light.position = Vector3(0.8, 0.85, -0.2)
+	root.add_child(light)
+	var bread := StandardMaterial3D.new()
+	bread.albedo_color = Color("#c98a45")
+	bread.roughness = 0.9
+	for group: Array in [["OvenLoaves", Vector3(0.8, 0.62, -0.58)], ["TableLoaves", Vector3(-0.55, 1.25, -0.3)]]:
+		var loaves := Node3D.new()
+		loaves.name = String(group[0])
+		loaves.position = group[1] as Vector3
+		for i: int in range(3):
+			var loaf := MeshInstance3D.new()
+			var sphere := SphereMesh.new()
+			sphere.radius = 0.11
+			sphere.height = 0.14
+			sphere.radial_segments = 8
+			sphere.rings = 4
+			loaf.mesh = sphere
+			loaf.material_override = bread
+			loaf.position = Vector3((float(i) - 1.0) * 0.28, 0.0, 0.0)
+			loaves.add_child(loaf)
+		root.add_child(loaves)
+	return root
+
+
+## Colours an authored character for a team (enemies look red) without a new material.
+static func tint_team(node: Node, tint: Color) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("team_tint", tint)
+	for child: Node in node.get_children():
+		tint_team(child, tint)
+
+
+## Swaps the placeholder material of an instantiated authored model for the atlas material.
+static func apply_atlas(node: Node) -> void:
+	if node is MeshInstance3D:
+		var instance: MeshInstance3D = node as MeshInstance3D
+		var mesh: Mesh = instance.mesh
+		if mesh != null:
+			for surface: int in range(mesh.get_surface_count()):
+				var material: Material = mesh.surface_get_material(surface)
+				if material != null and material.resource_name == ATLAS_MATERIAL_NAME:
+					instance.set_surface_override_material(surface, atlas_material())
+	for child: Node in node.get_children():
+		apply_atlas(child)
+
+
+static func _aoh_shader(columns: int, rows: int) -> Shader:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D normal_atlas : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 surface_params[32];
+instance uniform vec3 team_tint : source_color = vec3(1.0);
+instance uniform vec3 cloth_tint : source_color = vec3(1.0);
+instance uniform float cloth_strength = 0.0;
+instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
+// 0 limestone, 1 sandstone, 2 lime-washed plaster, 3 pale grey stone; level = upgrade tier (1..3)
+instance uniform float wall_style = 0.0;
+instance uniform float wall_level = 1.0;
+instance uniform float build_cut = 100000.0;
+const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
+const float INSET = 0.0006;
+const int COLUMNS = %d;
+varying float world_y;
+void vertex() {
+	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
+void fragment() {
+	if (world_y > build_cut) {
+		discard;
+	}
+	int id = int(floor(COLOR.a * 32.0));
+	if (roof_open > 0.0 && id == 6) {
+		// cutaway: the tiled roof dissolves in a dither so the room beneath shows
+		float n = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (n < roof_open) {
+			discard;
+		}
+	}
+	vec2 origin = vec2(float(id %% COLUMNS), float(id / COLUMNS)) * CELL;
+	vec2 span = CELL - vec2(2.0 * INSET);
+	vec2 uv = origin + vec2(INSET) + fract(UV) * span;
+	vec2 gx = dFdx(UV) * span;
+	vec2 gy = dFdy(UV) * span;
+	vec3 tex = textureGrad(albedo_atlas, uv, gx, gy).rgb;
+	vec3 n = textureGrad(normal_atlas, uv, gx, gy).rgb * 2.0 - 1.0;
+	// tangent frame from screen-space derivatives (the models carry no tangents)
+	vec3 dp1 = dFdx(VERTEX);
+	vec3 dp2 = dFdy(VERTEX);
+	vec2 duv1 = dFdx(UV);
+	vec2 duv2 = dFdy(UV);
+	vec3 dp2perp = cross(dp2, NORMAL);
+	vec3 dp1perp = cross(NORMAL, dp1);
+	vec3 t = dp2perp * duv1.x + dp1perp * duv2.x;
+	vec3 b = -(dp2perp * duv1.y + dp1perp * duv2.y);
+	float invmax = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	NORMAL = normalize(mat3(t * invmax, b * invmax, NORMAL) * n);
+	// the baked atlas reads dark under the game's filmic grading; lift it to match the terrain
+	vec3 base = min(tex * COLOR.rgb * 1.45, vec3(1.0));
+	if (id == 8 && cloth_strength > 0.0) {
+		// cloth takes the player's colour but keeps its own light and dark (tunic vs trousers)
+		float lum = dot(base, vec3(0.3, 0.59, 0.11));
+		base = mix(base, min(vec3(lum) * cloth_tint * 1.7, vec3(1.0)), cloth_strength);
+	}
+	float vl = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11));
+	bool is_wall = id == 4 || (id == 2 && vl > 0.08) || (id == 0 && vl > 0.15);
+	if (is_wall) {
+		// walls read as real masonry: limestone, sandstone or lime wash instead of dark blocks
+		vec3 stone_col = vec3(0.86, 0.82, 0.72);
+		if (wall_style > 2.5) {
+			stone_col = vec3(0.76, 0.76, 0.73);
+		} else if (wall_style > 1.5) {
+			stone_col = vec3(0.93, 0.91, 0.85);
+		} else if (wall_style > 0.5) {
+			stone_col = vec3(0.86, 0.72, 0.52);
+		}
+		float detail = clamp(dot(tex, vec3(0.3, 0.59, 0.11)) / 0.9, 0.55, 1.15);
+		float shade = mix(0.78, 1.0, clamp(vl / 0.3, 0.0, 1.0));
+		float tier = 0.93 + 0.05 * clamp(wall_level - 1.0, 0.0, 3.0);
+		base = mix(base, min(stone_col * detail * shade * tier, vec3(1.0)), 0.88);
+	}
+	ALBEDO = base * team_tint;
+	vec4 p = surface_params[id];
+	ROUGHNESS = p.x;
+	METALLIC = p.y;
+}
+""" % [columns, rows, columns]
+	return shader
+
+
+## An authored model from res://assets/models/ (not the nature pack) baked into one
+## mesh like nature_mesh; null when the file is missing.
+static func authored_baked(id: String, target: float, by_width: bool = false) -> Mesh:
+	var path: String = "res://assets/models/%s.gltf" % id
+	if not ResourceLoader.exists(path):
+		return null
+	var baked: Mesh = cached("baked_%s_%.2f" % [id, target], func() -> ArrayMesh: return _bake_nature(path, target, by_width))
+	if baked != null:
+		for surface: int in range(baked.get_surface_count()):
+			var material: Material = baked.surface_get_material(surface)
+			if material != null and material.resource_name == ATLAS_MATERIAL_NAME:
+				baked.surface_set_material(surface, atlas_material())
+	return baked
+
+
+static func _bake_nature(path: String, target: float, by_width: bool) -> ArrayMesh:
+	var scene: Resource = load(path)
+	if not (scene is PackedScene):
+		return null
+	var root: Node3D = (scene as PackedScene).instantiate() as Node3D
+	var pieces: Array = []
+	_collect_surfaces(root, Transform3D.IDENTITY, pieces)
+	root.free()
+	if pieces.is_empty():
+		return null
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	for piece: Dictionary in pieces:
+		var xf: Transform3D = piece["xf"]
+		for vertex: Vector3 in (piece["arrays"] as Array)[Mesh.ARRAY_VERTEX]:
+			var v: Vector3 = xf * vertex
+			low = low.min(v)
+			high = high.max(v)
+	var size: Vector3 = high - low
+	var reference: float = maxf(size.x, size.z) if by_width else size.y
+	var factor: float = target / maxf(0.001, reference)
+	var centre := Vector3((low.x + high.x) * 0.5, low.y, (low.z + high.z) * 0.5)
+	var importer := ImporterMesh.new()
+	var merged: Array = []  # arrays of every surface that could join the atlas
+	for piece: Dictionary in pieces:
+		var xf: Transform3D = piece["xf"]
+		var arrays: Array = (piece["arrays"] as Array).duplicate()
+		var positions := PackedVector3Array()
+		for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			positions.append((xf * vertex - centre) * factor)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		if arrays[Mesh.ARRAY_NORMAL] != null:
+			var normals := PackedVector3Array()
+			for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
+				normals.append((xf.basis * normal).normalized())
+			arrays[Mesh.ARRAY_NORMAL] = normals
+		var cell: Rect2 = _atlas_cell(piece["material"] as Material)
+		if cell.size != Vector2.ZERO and _remap_uvs(arrays, cell):
+			merged.append(arrays)
+		else:
+			importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, piece["material"] as Material)
+	if not merged.is_empty():
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, _merge_arrays(merged), [], {}, _material_for_nature(path))
+	# Thousands of trees are drawn at once: let the engine build lower-detail
+	# versions that it swaps in with distance.
+	importer.generate_lods(25.0, 60.0, [])
+	return importer.get_mesh()
+
+
+# --- nature texture atlas ---------------------------------------------------
+# Every nature model (trees, rocks, bushes, grass, flowers) uses a few 1024 px
+# textures, one material per texture, so each model needed two or more draw
+# calls. All of them are packed into one atlas with one material, and each
+# model's surfaces are merged into a single surface (one draw call per model).
+
+const ATLAS_GRID: int = 4
+const ATLAS_CELL_PX: int = 512
+static var _atlas_cells: Dictionary = {}
+static var _atlas_material: ShaderMaterial = null
+static var _atlas_built: bool = false
+## Surfaces that could not be merged (reported by the benchmark/tests).
+static var atlas_fallbacks: int = 0
+
+
+static func atlas_texture_names() -> Array[String]:
+	var names: Array[String] = []
+	for file: String in DirAccess.get_files_at(NATURE_DIR):
+		if file.ends_with(".png") and not file.ends_with("_Normal.png"):
+			names.append(file)
+	names.sort()
+	return names
+
+
+static func _build_atlas() -> void:
+	_atlas_built = true
+	var names: Array[String] = atlas_texture_names()
+	if names.is_empty() or names.size() > ATLAS_GRID * ATLAS_GRID:
+		return
+	var size: int = ATLAS_GRID * ATLAS_CELL_PX
+	var atlas: Image = Image.create(size, size, true, Image.FORMAT_RGBA8)
+	atlas.fill(Color(0.5, 0.5, 0.5, 1.0))
+	var index: int = 0
+	for file: String in names:
+		var texture: Texture2D = load(NATURE_DIR + file) as Texture2D
+		var image: Image = texture.get_image() if texture != null else null
+		if image == null or image.is_empty():
+			return  # no pixel access (headless renderer): keep the original materials
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		image.resize(ATLAS_CELL_PX, ATLAS_CELL_PX, Image.INTERPOLATE_LANCZOS)
+		var cx: int = index % ATLAS_GRID
+		var cy: int = index / ATLAS_GRID
+		atlas.blit_rect(image, Rect2i(0, 0, ATLAS_CELL_PX, ATLAS_CELL_PX), Vector2i(cx * ATLAS_CELL_PX, cy * ATLAS_CELL_PX))
+		_atlas_cells[NATURE_DIR + file] = Rect2(float(cx) / ATLAS_GRID, float(cy) / ATLAS_GRID, 1.0 / ATLAS_GRID, 1.0 / ATLAS_GRID)
+		index += 1
+	atlas.generate_mipmaps()
+	var material := ShaderMaterial.new()
+	material.shader = _atlas_shader()
+	material.set_shader_parameter("atlas", ImageTexture.create_from_image(atlas))
+	_atlas_material = material
+
+
+# --- wind ---------------------------------------------------------------------
+# Trees, bushes, ferns, flowers and grass bend in the wind in the vertex shader (no per-frame CPU
+# work, so thousands of instances cost the same as static ones). Rocks and pebbles use the plain
+# atlas material. Plants flutter faster and more lightly than trees.
+
+static var _wind_materials: Array[ShaderMaterial] = []
+static var _wind_tree: ShaderMaterial = null
+static var _wind_plant: ShaderMaterial = null
+static var wind_direction: Vector2 = Vector2(1.0, 0.35).normalized()
+static var wind_strength: float = 0.6
+
+
+static func _is_static_nature(path: String) -> bool:
+	var file: String = path.get_file().to_lower()
+	return file.begins_with("rock") or file.begins_with("pebble") or file.begins_with("stone")
+
+
+static func _is_plant(path: String) -> bool:
+	var file: String = path.get_file().to_lower()
+	for prefix: String in ["grass", "fern", "clover", "flower", "mushroom", "bush", "plant", "wheat"]:
+		if file.begins_with(prefix):
+			return true
+	return false
+
+
+static func _material_for_nature(path: String) -> ShaderMaterial:
+	if _is_static_nature(path):
+		return _atlas_material
+	var plant: bool = _is_plant(path)
+	var existing: ShaderMaterial = _wind_plant if plant else _wind_tree
+	if existing != null:
+		return existing
+	var material := ShaderMaterial.new()
+	material.shader = _atlas_shader(true)
+	material.set_shader_parameter("atlas", _atlas_material.get_shader_parameter("atlas"))
+	material.set_shader_parameter("sway_speed", 1.7 if plant else 0.8)
+	material.set_shader_parameter("sway_amp", 1.15 if plant else 1.0)
+	material.set_shader_parameter("wind_dir", wind_direction)
+	material.set_shader_parameter("wind_strength", wind_strength)
+	_wind_materials.append(material)
+	if plant:
+		_wind_plant = material
+	else:
+		_wind_tree = material
+	return material
+
+
+# --- Waving flags -----------------------------------------------------------------------------
+# Flags are tiny separate meshes whose vertex shader ripples cloth along its length; the ripple
+# gets faster and wider with `wind_strength` (set_wind updates every flag material).
+
+const FLAG_SHADER: String = """shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform vec4 albedo : source_color = vec4(0.7, 0.2, 0.17, 1.0);
+uniform float flag_len = 1.0;
+uniform float hang = 0.0;
+uniform float wind_strength = 0.6;
+uniform float phase = 0.0;
+void vertex() {
+	float t = mix(VERTEX.x, -VERTEX.y, hang) / flag_len;
+	t = clamp(t, 0.0, 1.0);
+	float speed = 2.6 + wind_strength * 3.2;
+	float amp = (0.05 + 0.13 * wind_strength) * flag_len * t;
+	float wave = sin(t * 7.0 - TIME * speed + phase) + 0.35 * sin(t * 13.0 - TIME * speed * 1.7 + phase);
+	VERTEX.z += wave * amp;
+	VERTEX.y -= (1.0 - hang) * t * t * flag_len * 0.05 * (0.3 + wind_strength);
+}
+void fragment() {
+	ALBEDO = albedo.rgb;
+	ROUGHNESS = 0.9;
+}
+"""
+
+static var _flag_shader: Shader = null
+static var _flag_materials: Array[ShaderMaterial] = []
+static var _flag_queue: Array = []
+
+
+## A cloth flag: `anchor` is the pole-side edge (flags extend along +x; hanging banners hang down
+## from it). Returns a MeshInstance3D whose cloth ripples in the wind.
+static func make_flag(anchor: Vector3, length: float, height: float, color: Color, hanging: bool = false) -> MeshInstance3D:
+	if _flag_shader == null:
+		_flag_shader = Shader.new()
+		_flag_shader.code = FLAG_SHADER
+	var columns: int = 8
+	var rows: int = 2
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	# Local frame: x runs along the cloth, y is its width (down from the top edge when hanging).
+	var run: float = height if hanging else length
+	var across: float = length if hanging else height
+	for i: int in range(columns + 1):
+		for j: int in range(rows + 1):
+			var along: float = run * float(i) / float(columns)
+			var cross: float = across * (float(j) / float(rows) - 0.5)
+			if hanging:
+				vertices.append(Vector3(cross, -along, 0.0))
+			else:
+				vertices.append(Vector3(along, cross, 0.0))
+			normals.append(Vector3(0, 0, 1))
+	for i: int in range(columns):
+		for j: int in range(rows):
+			var a: int = i * (rows + 1) + j
+			var b: int = a + 1
+			var c: int = a + rows + 1
+			var d: int = c + 1
+			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := ShaderMaterial.new()
+	material.shader = _flag_shader
+	material.set_shader_parameter("albedo", color)
+	material.set_shader_parameter("flag_len", run)
+	material.set_shader_parameter("hang", 1.0 if hanging else 0.0)
+	material.set_shader_parameter("wind_strength", wind_strength)
+	material.set_shader_parameter("phase", fmod(anchor.x * 1.7 + anchor.z * 2.3, TAU))
+	_flag_materials.append(material)
+	var instance := MeshInstance3D.new()
+	instance.name = "Flag"
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = anchor
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
+
+
+## Queues a flag for the building being built; `build_building` (or `flush_flags`) attaches it.
+static func flag(anchor: Vector3, length: float, height: float, color: Color, hanging: bool = false) -> void:
+	_flag_queue.append([anchor, length, height, color, hanging])
+
+
+## Adds every queued flag to `root`.
+static func flush_flags(root: Node3D) -> void:
+	for spec: Array in _flag_queue:
+		root.add_child(make_flag(spec[0] as Vector3, float(spec[1]), float(spec[2]), spec[3] as Color, bool(spec[4])))
+	_flag_queue.clear()
+
+
+## Sets the wind everywhere: `direction` on the ground plane, `strength` 0 (calm) to about 2 (storm).
+static func set_wind(direction: Vector2, strength: float) -> void:
+	wind_direction = direction.normalized() if direction.length() > 0.001 else wind_direction
+	wind_strength = maxf(0.0, strength)
+	for material: ShaderMaterial in _wind_materials:
+		material.set_shader_parameter("wind_dir", wind_direction)
+		material.set_shader_parameter("wind_strength", wind_strength)
+	# Dead flag materials (freed buildings) drop out; live ones follow the wind.
+	for material: ShaderMaterial in _flag_materials:
+		material.set_shader_parameter("wind_strength", wind_strength)
+	if _flag_materials.size() > 400:
+		_flag_materials = _flag_materials.slice(_flag_materials.size() - 200)
+
+
+## Samples the atlas with the model's own UVs repeated inside its cell (the
+## bark textures tile along the trunk, which a plain atlas cannot do). UV2
+## holds the cell's origin. Explicit gradients keep mipmapping correct across
+## the repeat seam.
+static func _atlas_shader(wind: bool = false) -> Shader:
+	var shader := Shader.new()
+	var vertex_code: String = ""
+	if wind:
+		vertex_code = """uniform vec2 wind_dir = vec2(1.0, 0.3);
+uniform float wind_strength = 0.6;
+uniform float sway_speed = 1.0;
+uniform float sway_amp = 1.0;
+void vertex() {
+	// Bend grows with height above the root, so trunks and stems stay planted while crowns,
+	// leaves and grass tips move. Phase follows the instance's world position, so a gust
+	// travels across the forest instead of every tree swaying in step.
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float y = max(VERTEX.y, 0.0);
+	float flex = y * (0.045 + 0.2 / (1.0 + y * 3.0)) * sway_amp;
+	float along = dot(wp.xz, normalize(wind_dir));
+	float gust = 0.55 + 0.45 * sin(TIME * 0.35 * sway_speed + along * 0.12);
+	float wave = 0.8 + 0.6 * sin(TIME * 1.6 * sway_speed + along * 0.35);
+	float flutter = sin(TIME * 5.0 * sway_speed + wp.x * 1.7 + wp.z * 1.3 + y * 2.0) * 0.02 * y;
+	vec2 push = normalize(wind_dir) * wave * gust * wind_strength * flex + vec2(flutter, flutter * 0.7) * wind_strength;
+	vec3 local_push = inverse(mat3(MODEL_MATRIX)) * vec3(push.x, 0.0, push.y);
+	VERTEX.xz += local_push.xz;
+}
+"""
+	shader.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+const float CELL = 0.25;
+const float INSET = 0.0005;
+""" + vertex_code + """void fragment() {
+	vec2 inside = fract(UV) * (CELL - 2.0 * INSET) + vec2(INSET);
+	vec2 scale = vec2(CELL - 2.0 * INSET);
+	vec4 c = textureGrad(atlas, UV2 + inside, dFdx(UV) * scale, dFdy(UV) * scale);
+	ALBEDO = c.rgb * COLOR.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.2;
+	ROUGHNESS = 1.0;
+	METALLIC = 0.0;
+}
+"""
+	return shader
+
+
+## Atlas rectangle (UV space) for a glTF material, or an empty Rect2 when the
+## material is not part of the atlas.
+static func _atlas_cell(material: Material) -> Rect2:
+	if not _atlas_built:
+		_build_atlas()
+	if _atlas_material == null or not (material is BaseMaterial3D):
+		return Rect2()
+	var texture: Texture2D = (material as BaseMaterial3D).albedo_texture
+	if texture == null:
+		return Rect2()
+	return _atlas_cells.get(texture.resource_path, Rect2()) as Rect2
+
+
+## Tags every vertex with its atlas cell (UV2). Returns false for a surface
+## that cannot be merged (no UVs or no index buffer).
+static func _remap_uvs(arrays: Array, cell: Rect2) -> bool:
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	if uvs.is_empty() or arrays[Mesh.ARRAY_INDEX] == null:
+		atlas_fallbacks += 1
+		return false
+	var tags := PackedVector2Array()
+	tags.resize(uvs.size())
+	tags.fill(cell.position)
+	arrays[Mesh.ARRAY_TEX_UV2] = tags
+	return true
+
+
+static func _merge_arrays(list: Array) -> Array:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var cells := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for arrays: Array in list:
+		var offset: int = vertices.size()
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var count: int = v.size()
+		vertices.append_array(v)
+		if arrays[Mesh.ARRAY_NORMAL] != null:
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		else:
+			normals.resize(normals.size() + count)
+		uvs.append_array(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+		cells.append_array(arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)
+		for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			indices.append(i + offset)
+	var result: Array = []
+	result.resize(Mesh.ARRAY_MAX)
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	result[Mesh.ARRAY_TEX_UV] = uvs
+	result[Mesh.ARRAY_TEX_UV2] = cells
+	result[Mesh.ARRAY_INDEX] = indices
+	return result
+
+
+static func _collect_surfaces(node: Node, parent_transform: Transform3D, out: Array) -> void:
+	var local: Transform3D = parent_transform
+	if node is Node3D:
+		local = parent_transform * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for i: int in range(mesh.get_surface_count()):
+			var arrays: Array = mesh.surface_get_arrays(i)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			out.append({"xf": local, "arrays": arrays, "material": mesh.surface_get_material(i)})
+	for child: Node in node.get_children():
+		_collect_surfaces(child, local, out)
+
+
+## Ground cover and small scenery from the nature pack; null when absent.
+static func scenery_mesh(kind: String) -> Mesh:
+	match kind:
+		"bush":
+			return nature_mesh("Bush_Common", 1.1)
+		"bush_flowers":
+			return nature_mesh("Bush_Common_Flowers", 1.1)
+		"flowers":
+			return nature_mesh("Flower_3_Group", 0.7)
+		"flowers2":
+			return nature_mesh("Flower_4_Group", 0.7)
+		"fern":
+			return nature_mesh("Fern_1", 0.8)
+		"mushroom":
+			return nature_mesh("Mushroom_Common", 0.4)
+		"pebbles":
+			return nature_mesh("Pebble_Round_3", 0.7, true)
+		"boulder":
+			return nature_mesh("Rock_Medium_3", 1.5, true)
+		"reeds":
+			return nature_mesh("Grass_Common_Tall", 1.3)
+		"stump":
+			var authored_stump: Mesh = authored_baked("stump", 0.42)
+			if authored_stump != null:
+				return authored_stump
+			return cached("stump", func() -> ArrayMesh:
+				var st: SurfaceTool = LowPoly.begin()
+				LowPoly.cylinder(st, Vector3.ZERO, 0.3, 0.34, 9, Color("#6b4a2f"))
+				LowPoly.cylinder(st, Vector3(0.0, 0.34, 0.0), 0.25, 0.02, 9, Color("#c9a672"))
+				LowPoly.cylinder(st, Vector3(0.12, 0.0, 0.05), 0.36, 0.1, 7, Color("#5a3d26"))
+				return LowPoly.finish(st))
+		"lily":
+			return cached("lily", func() -> ArrayMesh:
+				var st: SurfaceTool = LowPoly.begin()
+				LowPoly.cylinder(st, Vector3.ZERO, 0.42, 0.025, 9, Color("#4f9a3c"))
+				LowPoly.cylinder(st, Vector3(0.55, 0.0, 0.2), 0.3, 0.025, 8, Color("#438a35"))
+				LowPoly.cylinder(st, Vector3(-0.4, 0.0, 0.5), 0.26, 0.025, 8, Color("#5aa844"))
+				LowPoly.sphere(st, Vector3(0.1, 0.05, -0.1), 0.09, Color("#f4d9e6"), Vector3.ONE, 3, 5)
+				return LowPoly.finish(st))
+	return null
+
+
+static func tree_mesh(kind: String) -> Mesh:
+	if NATURE_TREES.has(kind):
+		var entry: Array = NATURE_TREES[kind]
+		var nature: Mesh = nature_mesh(String(entry[0]), float(entry[1]))
+		if nature != null:
+			return nature
+	var custom: Mesh = authored_mesh(["tree_" + kind, "tree"])
+	if custom != null:
+		return custom
+	return cached("tree_" + kind, func() -> ArrayMesh: return _build_tree(kind))
+
+
+static func _build_tree(kind: String) -> ArrayMesh:
+	var st: SurfaceTool = LowPoly.begin()
+	match kind:
+		"pine":
+			LowPoly.cylinder(st, Vector3.ZERO, 0.17, 0.9, 6, Color("#5a3d26"))
+			LowPoly.cone(st, Vector3(0, 0.6, 0), 1.05, 1.25, 8, Color("#2a5a38"))
+			LowPoly.cone(st, Vector3(0, 1.4, 0), 0.82, 1.15, 8, Color("#2f6540"))
+			LowPoly.cone(st, Vector3(0, 2.15, 0), 0.55, 1.05, 8, Color("#357048"))
+		"birch":
+			LowPoly.cylinder(st, Vector3.ZERO, 0.11, 1.9, 6, Color("#e6e1d6"))
+			LowPoly.cylinder(st, Vector3(0, 0.5, 0), 0.115, 0.08, 6, Color("#3a3a36"))
+			LowPoly.cylinder(st, Vector3(0, 1.1, 0), 0.115, 0.08, 6, Color("#3a3a36"))
+			LowPoly.sphere(st, Vector3(0, 2.2, 0), 0.7, Color("#9fc55a"), Vector3(0.85, 1.35, 0.85))
+			LowPoly.sphere(st, Vector3(0.25, 1.75, 0.1), 0.45, Color("#8db84e"), Vector3(0.9, 1.0, 0.9))
+		"dead":
+			LowPoly.cylinder(st, Vector3.ZERO, 0.16, 1.5, 6, Color("#6e6558"), Transform3D.IDENTITY, 0.08)
+			var lean_a := Transform3D(Basis(Vector3(0, 0, 1), 0.9), Vector3(0, 1.0, 0))
+			var lean_b := Transform3D(Basis(Vector3(0, 0, 1), -0.8), Vector3(0, 1.25, 0))
+			var lean_c := Transform3D(Basis(Vector3(1, 0, 0), 0.85), Vector3(0, 0.8, 0))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.07, 0.8, 5, Color("#5f574c"), lean_a, 0.02)
+			LowPoly.cylinder(st, Vector3.ZERO, 0.06, 0.7, 5, Color("#5f574c"), lean_b, 0.02)
+			LowPoly.cylinder(st, Vector3.ZERO, 0.06, 0.6, 5, Color("#5f574c"), lean_c, 0.02)
+		_:
+			LowPoly.cylinder(st, Vector3.ZERO, 0.2, 1.1, 6, Color("#6b4a2e"), Transform3D.IDENTITY, 0.14)
+			LowPoly.sphere(st, Vector3(0, 1.9, 0), 1.0, Color("#3f7a3a"), Vector3(1.0, 0.82, 1.0), 5, 8)
+			LowPoly.sphere(st, Vector3(0.55, 1.5, 0.2), 0.6, Color("#4a8a42"), Vector3(1.0, 0.85, 1.0), 4, 7)
+			LowPoly.sphere(st, Vector3(-0.5, 1.55, -0.2), 0.62, Color("#37703a"), Vector3(1.0, 0.85, 1.0), 4, 7)
+	return LowPoly.finish(st)
+
+
+static func rock_mesh() -> Mesh:
+	var nature: Mesh = nature_mesh("Rock_Medium_1", 1.7, true)
+	if nature != null:
+		return nature
+	var custom: Mesh = authored_mesh(["rock"])
+	if custom != null:
+		return custom
+	return cached("rock", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.sphere(st, Vector3(0, 0.45, 0), 0.9, Color("#9b9a90"), Vector3(1.1, 0.7, 0.95), 4, 7)
+		LowPoly.sphere(st, Vector3(0.6, 0.3, 0.4), 0.55, Color("#8a8a80"), Vector3(1.0, 0.75, 1.0), 4, 6)
+		LowPoly.sphere(st, Vector3(-0.5, 0.25, -0.45), 0.45, Color("#aaa99f"), Vector3(1.0, 0.8, 1.0), 3, 6)
+		return LowPoly.finish(st))
+
+
+## Craggy mountain peak, one per mountain cell; neighbours overlap into a ridge.
+## One of three boulder shapes in a deposit palette: "stone" keeps the natural
+## grey, "dark" is a sombre grey host rock, "iron" is rust-red, "gold" glitters.
+static func tinted_rock(variant: int, kind: String, size: float = 1.7) -> Mesh:
+	if kind == "iron" or kind == "gold" or kind == "granite":
+		var authored_deposit: Mesh = authored_baked("deposit_%s_%d" % [kind, clampi(variant, 1, 3)], size, true)
+		if authored_deposit != null:
+			return authored_deposit
+		kind = "stone" if kind == "granite" else kind
+	var base: Mesh = nature_mesh("Rock_Medium_%d" % clampi(variant, 1, 3), size, true)
+	if base == null or kind == "stone":
+		return base if base != null else rock_mesh()
+	return cached("rock_%d_%s_%.2f" % [variant, kind, size], func() -> Mesh:
+		var copy: Mesh = base.duplicate() as Mesh
+		for surface: int in range(copy.get_surface_count()):
+			var material: Material = copy.surface_get_material(surface)
+			var tinted := StandardMaterial3D.new()
+			if material is BaseMaterial3D:
+				tinted = (material as BaseMaterial3D).duplicate() as StandardMaterial3D
+			match kind:
+				"dark":
+					tinted.albedo_color = Color("#6d6a64")
+				"iron":
+					tinted.albedo_color = Color("#b4583a")
+					tinted.metallic = 0.25
+					tinted.roughness = 0.6
+				"gold":
+					tinted.albedo_color = Color("#ffcd38")
+					tinted.metallic = 0.85
+					tinted.roughness = 0.28
+					tinted.emission_enabled = true
+					tinted.emission = Color("#7a5200")
+					tinted.emission_energy_multiplier = 0.7
+			copy.surface_set_material(surface, tinted)
+		return copy)
+
+
+## Deposit rock tinted for its ore: rusty iron, glittering gold, plain grey stone.
+static func ore_mesh(kind: String) -> Mesh:
+	if kind == "stone":
+		return rock_mesh()
+	return cached("ore_" + kind, func() -> Mesh:
+		var base: Mesh = rock_mesh()
+		var copy: Mesh = base.duplicate() as Mesh
+		var tint: Color = Color("#b8633f") if kind == "iron" else Color("#ffcf3a")
+		for surface: int in range(copy.get_surface_count()):
+			var material: Material = copy.surface_get_material(surface)
+			var tinted := StandardMaterial3D.new()
+			if material is BaseMaterial3D:
+				tinted = (material as BaseMaterial3D).duplicate() as StandardMaterial3D
+			tinted.albedo_color = tint
+			if kind == "gold":
+				tinted.metallic = 0.85
+				tinted.roughness = 0.3
+				tinted.emission_enabled = true
+				tinted.emission = Color("#6b4a00")
+				tinted.emission_energy_multiplier = 0.6
+			else:
+				tinted.metallic = 0.2
+			copy.surface_set_material(surface, tinted)
+		return copy)
+
+
+static func peak_mesh() -> Mesh:
+	var custom: Mesh = authored_mesh(["mountain"])
+	if custom != null:
+		return custom
+	return cached("peak", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		# Broad, craggy massif: wide skirt, several uneven shoulders, a snowy crest.
+		LowPoly.cone(st, Vector3.ZERO, 2.5, 2.1, 9, Color("#7b786e"))
+		LowPoly.cone(st, Vector3(0.7, 0, -0.5), 1.9, 3.0, 7, Color("#6f6c64"))
+		LowPoly.cone(st, Vector3(-0.9, 0, 0.6), 1.7, 2.6, 6, Color("#85827a"))
+		LowPoly.cone(st, Vector3(0.1, 0, 0.9), 1.5, 2.0, 6, Color("#625f58"))
+		LowPoly.cone(st, Vector3(-0.2, 0, -0.2), 1.6, 3.5, 6, Color("#74716a"))
+		LowPoly.cone(st, Vector3(-0.2, 2.45, -0.2), 0.62, 1.05, 6, Color("#eef1f4"))
+		LowPoly.cone(st, Vector3(0.7, 2.0, -0.5), 0.45, 1.0, 5, Color("#e4e8ec"))
+		LowPoly.sphere(st, Vector3(1.6, 0.2, 1.0), 0.5, Color("#8e8b82"), Vector3(1.3, 0.8, 1.0), 3, 6)
+		LowPoly.sphere(st, Vector3(-1.7, 0.2, -0.8), 0.45, Color("#7d7a71"), Vector3(1.2, 0.8, 1.0), 3, 6)
+		return LowPoly.finish(st))
+
+
+## Arrow: shaft, steel head and feather fletching, pointing along -Z.
+## A whole tree lying along +Z from its foot, used for the felling animation.
+static func falling_tree_mesh() -> Mesh:
+	return cached("falling_tree", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.cylinder(st, Vector3.ZERO, 0.22, 2.6, 6, Color("#6b4a2b"), Transform3D.IDENTITY, 0.14)
+		LowPoly.cone(st, Vector3(0, 1.4, 0), 1.0, 2.4, 7, Color("#3f7a3a"))
+		LowPoly.cone(st, Vector3(0, 2.4, 0), 0.7, 1.7, 7, Color("#4d8c43"))
+		return LowPoly.finish(st))
+
+
+static func arrow_mesh() -> Mesh:
+	return cached("arrow", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(st, Vector3(0, 0, 0), Vector3(0.05, 0.05, 1.1), Color("#c9b48a"))
+		LowPoly.box(st, Vector3(0, 0, -0.62), Vector3(0.09, 0.09, 0.16), Color("#d4d6da"))
+		LowPoly.box(st, Vector3(0, 0, 0.5), Vector3(0.16, 0.02, 0.2), Color("#e8e2d2"))
+		LowPoly.box(st, Vector3(0, 0, 0.5), Vector3(0.02, 0.16, 0.2), Color("#e8e2d2"))
+		return LowPoly.finish(st))
+
+
+static func grass_tuft_mesh() -> Mesh:
+	var nature: Mesh = nature_mesh("Grass_Common_Short", 0.55)
+	if nature != null:
+		return nature
+	var custom: Mesh = authored_mesh(["grass_tuft"])
+	if custom != null:
+		return custom
+	return cached("tuft", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		for i: int in range(4):
+			var angle: float = float(i) * 1.6
+			var lean := Transform3D(Basis(Vector3.UP, angle) * Basis(Vector3(0, 0, 1), 0.25), Vector3.ZERO)
+			LowPoly.cone(st, Vector3.ZERO, 0.045, 0.42 + 0.06 * float(i % 2), 3, Color("#6f9a4a"), lean)
+		return LowPoly.finish(st))
+
+
+# --- people -----------------------------------------------------------------
+
+const COATS: Dictionary = {
+	"woodcutter": "#5c7f4d", "builder": "#a4763f", "farmer": "#b59a54", "soldier": "#8c4b45",
+	"stone_miner": "#6d6a64", "iron_miner": "#55585c", "gold_miner": "#a38a35",
+	"baker": "#e8e2d2", "blacksmith": "#3d3a38", "merchant": "#7a3d6a",
+	"shepherd": "#7d8a5a", "orchardist": "#9a6a4a", "fisherman": "#3f6a86", "hunter": "#5a6a3a", "raider": "#7a2a24", "archer": "#4f7a46",
+}
+const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b0"]
+const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
+
+
+## Builds one person with pivots for animation. Returned dictionary keys:
+## root, body, leg_l, leg_r, arm_l, arm_r, ring, sack.
+static func build_person(profession: String, seed_value: int) -> Dictionary:
+	var rig: Dictionary = {}
+	var root := Node3D.new()
+	root.name = "Person"
+	var body := Node3D.new()
+	body.name = "Body"
+	root.add_child(body)
+	var coat := Color(String(COATS.get(profession, "#6b7892")))
+	var skin := Color(SKIN[abs(seed_value) % SKIN.size()])
+	var hair := Color(HAIR[abs(seed_value / 5) % HAIR.size()])
+	var trousers: Color = coat.darkened(0.45)
+	# Torso, head and headwear.
+	var torso: SurfaceTool = LowPoly.begin()
+	LowPoly.box(torso, Vector3(0, 1.05, 0), Vector3(0.52, 0.62, 0.3), coat)
+	LowPoly.box(torso, Vector3(0, 0.74, 0), Vector3(0.54, 0.08, 0.32), Color("#4a3524"))
+	LowPoly.sphere(torso, Vector3(0, 1.58, 0), 0.19, skin, Vector3.ONE, 4, 7)
+	LowPoly.sphere(torso, Vector3(0, 1.64, -0.03), 0.2, hair, Vector3(1.0, 0.7, 1.0), 3, 7)
+	_add_headwear(torso, profession)
+	body.add_child(mesh_instance(LowPoly.finish(torso)))
+	# Legs and arms hang from hip and shoulder pivots so they can swing.
+	rig["leg_l"] = _limb(body, Vector3(-0.13, 0.74, 0), 0.7, 0.1, trousers, Color("#3a2c20"))
+	rig["leg_r"] = _limb(body, Vector3(0.13, 0.74, 0), 0.7, 0.1, trousers, Color("#3a2c20"))
+	rig["arm_l"] = _limb(body, Vector3(-0.34, 1.32, 0), 0.55, 0.08, coat.lightened(0.05), skin)
+	rig["arm_r"] = _limb(body, Vector3(0.34, 1.32, 0), 0.55, 0.08, coat.lightened(0.05), skin)
+	var gear: Dictionary = _authored_gear(profession, rig)
+	if profession == "archer" and not bool(gear.get("bow", false)):
+		var bow: SurfaceTool = LowPoly.begin()
+		for i: int in range(5):
+			var t: float = float(i) / 4.0
+			var bend: float = sin(t * PI) * 0.22
+			LowPoly.box(bow, Vector3(0.0, -0.1 + t * 0.9, 0.12 + bend), Vector3(0.04, 0.2, 0.04), Color("#6b4a2e"))
+		LowPoly.box(bow, Vector3(0.0, 0.35, 0.12), Vector3(0.01, 0.9, 0.01), Color("#d8d0b8"))
+		(rig["arm_l"] as Node3D).add_child(mesh_instance(LowPoly.finish(bow)))
+	if (profession == "soldier" or profession == "raider") and not bool(gear.get("melee", false)):
+		var arm: Node3D = rig["arm_r"]
+		var spear: SurfaceTool = LowPoly.begin()
+		LowPoly.cylinder(spear, Vector3(0, -0.5, 0.1), 0.025, 1.9, 4, Color("#6b4a2e"))
+		LowPoly.cone(spear, Vector3(0, 1.4, 0.1), 0.06, 0.22, 4, Color("#cfd2d6"))
+		arm.add_child(mesh_instance(LowPoly.finish(spear)))
+	# Goods carried in front of the chest, one model per kind of good.
+	var carry := Node3D.new()
+	carry.name = "Carry"
+	carry.visible = false
+	body.add_child(carry)
+	var loads: Dictionary = {}
+	for kind: String in ["logs", "stone", "iron", "gold", "bread", "meat", "fish", "apples", "food", "wheat", "sack"]:
+		var holder: Node3D = mesh_instance(_load_mesh(kind))
+		holder.visible = false
+		carry.add_child(holder)
+		loads[kind] = holder
+	# Tools held in the right hand.
+	var tools: Dictionary = {}
+	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
+		var tool_node: Node3D = null
+		if tool_kind == "hammer":
+			tool_node = weapon("Hammer_Small", 0.9, Vector3.DOWN, Vector3(0, 0.1, 0.02))
+		elif tool_kind == "axe":
+			tool_node = weapon("Axe", 1.2, Vector3.DOWN, Vector3(0, 0.1, 0.02))
+		if tool_node == null:
+			tool_node = mesh_instance(_tool_mesh(tool_kind))
+		tool_node.visible = false
+		(rig["arm_r"] as Node3D).add_child(tool_node)
+		tools[tool_kind] = tool_node
+	var sack: Node3D = carry
+	rig["loads"] = loads
+	rig["tools"] = tools
+	# Selection ring under the feet.
+	var ring := MeshInstance3D.new()
+	ring.name = "SelectionRing"
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = 0.62
+	ring_mesh.bottom_radius = 0.62
+	ring_mesh.height = 0.03
+	ring_mesh.radial_segments = 20
+	ring.mesh = ring_mesh
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(0.96, 0.84, 0.48, 0.55)
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = ring_material
+	ring.position = Vector3(0, 0.03, 0)
+	ring.visible = false
+	root.add_child(ring)
+	rig.merge(_health_bar(root, 2.2), true)
+	rig["root"] = root
+	rig["body"] = body
+	rig["sack"] = sack
+	rig["ring"] = ring
+	if not _apply_pilot_person(rig, profession, seed_value) and not _apply_skinned_person(rig, profession, seed_value):
+		_apply_authored_person(rig, profession)
+	return rig
+
+
+# --- animated characters (res://assets/models/chars/<Name>.fbx) -------------------
+
+const CHAR_DIR: String = "res://assets/models/chars/"
+const CHAR_HEIGHT: float = 1.78
+const CHAR_VARIANTS: Array[String] = [
+	"Male_Casual", "Male_Shirt", "Male_LongSleeve", "Smooth_Male_Casual", "Smooth_Male_Shirt", "Male_Suit",
+]
+const CHAR_RAIDERS: Array[String] = ["Male_LongSleeve", "Smooth_Male_LongSleeve", "Male_Shirt"]
+
+
+static func skinned_available() -> bool:
+	return ResourceLoader.exists(CHAR_DIR + CHAR_VARIANTS[0] + ".fbx")
+
+
+static func _transform_within(node: Node, ancestor: Node) -> Transform3D:
+	var result: Transform3D = Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != ancestor:
+		if current is Node3D:
+			result = (current as Node3D).transform * result
+		current = current.get_parent()
+	return result
+
+
+## Animated character: scaled to CHAR_HEIGHT, feet on the origin, turned so it
+## faces +Z. Returns {} when the file is missing.
+static func build_skinned(variant: String, tint: Color, tint_strength: float) -> Dictionary:
+	var path: String = "%s%s.fbx" % [CHAR_DIR, variant]
+	if not ResourceLoader.exists(path):
+		return {}
+	var resource: Resource = load(path)
+	if not (resource is PackedScene):
+		return {}
+	var model: Node3D = (resource as PackedScene).instantiate() as Node3D
+	var vertices := PackedVector3Array()
+	_vertices(model, Transform3D.IDENTITY, vertices)
+	if vertices.is_empty():
+		model.free()
+		return {}
+	var box: AABB = _bounds(vertices, Basis.IDENTITY)
+	var factor: float = CHAR_HEIGHT / maxf(0.001, box.size.y)
+	# Which way the toes point tells us where the model faces.
+	var yaw: float = 0.0
+	var skeleton: Skeleton3D = null
+	for found: Node in model.find_children("*", "Skeleton3D", true, false):
+		skeleton = found as Skeleton3D
+	if skeleton != null:
+		var heel: int = skeleton.find_bone("Foot.L")
+		var toe: int = skeleton.find_bone("Foot.L_end")
+		if heel >= 0 and toe >= 0:
+			var skel_xf: Transform3D = _transform_within(skeleton, model)
+			var forward: Vector3 = skel_xf.basis * (
+				skeleton.get_bone_global_rest(toe).origin - skeleton.get_bone_global_rest(heel).origin
+			)
+			forward.y = 0.0
+			if forward.length() > 0.0001:
+				yaw = -atan2(forward.x, forward.z)
+	var centre := Vector3(box.position.x + box.size.x * 0.5, box.position.y, box.position.z + box.size.z * 0.5)
+	var fit := Transform3D(Basis(Vector3.UP, yaw) * Basis.IDENTITY.scaled(Vector3.ONE * factor), Basis(Vector3.UP, yaw) * (-centre * factor))
+	var holder: Node3D = _wrap(model, fit)
+	# One surface per character: the surface colours (flat albedo, no textures)
+	# are baked into vertex colours, tinted by profession, and every body part
+	# is merged into a single skinned surface (one draw call instead of 5-9).
+	var variant_key: String = "%s|%s|%.2f" % [variant, tint.to_html(), tint_strength]
+	for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var instance: MeshInstance3D = mesh_node as MeshInstance3D
+		if instance.mesh == null:
+			continue
+		var merged: Mesh = _merged_character(instance.mesh, variant_key + "|" + String(instance.name), tint, tint_strength)
+		if merged != null:
+			instance.mesh = merged
+	return {"model": holder, "player": _find_animation_player(model), "skeleton": skeleton, "factor": factor}
+
+
+static var _character_material: StandardMaterial3D = null
+static var _flat_cache: Dictionary = {}
+
+
+## Props (axes, hammers, shields) come with one surface per colour. Untextured
+## ones are merged into a single vertex-coloured surface: one draw call each.
+static func _merge_flat_surfaces(model: Node) -> void:
+	var nodes: Array = model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		nodes.append(model)
+	for found: Node in nodes:
+		var instance: MeshInstance3D = found as MeshInstance3D
+		if instance.mesh == null or instance.mesh.get_surface_count() < 2:
+			continue
+		var key: int = instance.mesh.get_instance_id()
+		if not _flat_cache.has(key):
+			_flat_cache[key] = _flat_mesh(instance.mesh)
+		var merged: Mesh = _flat_cache[key] as Mesh
+		if merged != null:
+			instance.mesh = merged
+
+
+static func _flat_mesh(mesh: Mesh) -> Mesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for i: int in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(i)
+		var material: Material = mesh.surface_get_material(i)
+		if arrays[Mesh.ARRAY_INDEX] == null or arrays[Mesh.ARRAY_NORMAL] == null or not (material is BaseMaterial3D):
+			return null
+		var base: BaseMaterial3D = material as BaseMaterial3D
+		if base.albedo_texture != null or base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			return null
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var offset: int = vertices.size()
+		vertices.append_array(v)
+		normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		var painted := PackedColorArray()
+		painted.resize(v.size())
+		painted.fill(base.albedo_color)
+		colors.append_array(painted)
+		for index: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			indices.append(index + offset)
+	var result: Array = []
+	result.resize(Mesh.ARRAY_MAX)
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	result[Mesh.ARRAY_COLOR] = colors
+	result[Mesh.ARRAY_INDEX] = indices
+	if _flat_material == null:
+		_flat_material = StandardMaterial3D.new()
+		_flat_material.vertex_color_use_as_albedo = true
+		_flat_material.vertex_color_is_srgb = true
+		_flat_material.roughness = 0.7
+	var merged := ArrayMesh.new()
+	merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, result)
+	merged.surface_set_material(0, _flat_material)
+	return merged
+
+
+static var _flat_material: StandardMaterial3D = null
+
+
+## Merges all surfaces of a skinned character mesh into one, baking each
+## surface's flat albedo (blended towards `tint`) into vertex colours. Returns
+## null (keeping the original surfaces) for meshes that cannot be merged.
+static func _merged_character(mesh: Mesh, key: String, tint: Color, tint_strength: float) -> Mesh:
+	return cached("char_" + key, func() -> ArrayMesh:
+		var count: int = mesh.get_surface_count()
+		if count < 2:
+			return null
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var colors := PackedColorArray()
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var uvs := PackedVector2Array()
+		var indices := PackedInt32Array()
+		for i: int in range(count):
+			var arrays: Array = mesh.surface_get_arrays(i)
+			var material: Material = mesh.surface_get_material(i)
+			if arrays[Mesh.ARRAY_INDEX] == null or arrays[Mesh.ARRAY_BONES] == null or not (material is BaseMaterial3D):
+				return null
+			var base: BaseMaterial3D = material as BaseMaterial3D
+			if base.albedo_texture != null:
+				return null
+			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var offset: int = vertices.size()
+			vertices.append_array(v)
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			var colour: Color = base.albedo_color
+			if tint_strength > 0.0:
+				colour = colour.lerp(tint, tint_strength)
+			colour.a = 1.0
+			var painted := PackedColorArray()
+			painted.resize(v.size())
+			painted.fill(colour)
+			colors.append_array(painted)
+			bones.append_array(arrays[Mesh.ARRAY_BONES] as PackedInt32Array)
+			weights.append_array(arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array)
+			if arrays[Mesh.ARRAY_TEX_UV] != null:
+				uvs.append_array(arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)
+			else:
+				uvs.resize(uvs.size() + v.size())
+			for index: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+				indices.append(index + offset)
+		var result: Array = []
+		result.resize(Mesh.ARRAY_MAX)
+		result[Mesh.ARRAY_VERTEX] = vertices
+		result[Mesh.ARRAY_NORMAL] = normals
+		result[Mesh.ARRAY_COLOR] = colors
+		result[Mesh.ARRAY_BONES] = bones
+		result[Mesh.ARRAY_WEIGHTS] = weights
+		result[Mesh.ARRAY_TEX_UV] = uvs
+		result[Mesh.ARRAY_INDEX] = indices
+		if _character_material == null:
+			_character_material = StandardMaterial3D.new()
+			_character_material.vertex_color_use_as_albedo = true
+			_character_material.vertex_color_is_srgb = true
+			_character_material.roughness = 0.85
+			_character_material.metallic = 0.0
+		var importer := ImporterMesh.new()
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, result, [], {}, _character_material)
+		importer.generate_lods(25.0, 60.0, [])
+		return importer.get_mesh())
+
+
+## Swaps the procedural figure for a skinned, animated character when its
+## files exist: the procedural body stays as hidden pivots for the posing code.
+static func _apply_skinned_person(rig: Dictionary, profession: String, seed_value: int) -> bool:
+	if not skinned_available():
+		return false
+	var raider: bool = profession == "raider"
+	var variant: String = CHAR_RAIDERS[abs(seed_value) % CHAR_RAIDERS.size()] if raider else CHAR_VARIANTS[abs(seed_value) % CHAR_VARIANTS.size()]
+	var coat := Color(String(COATS.get(profession, "#6b7892")))
+	var built: Dictionary = build_skinned(variant, Color("#8a2b22") if raider else coat, 0.5 if raider else 0.32)
+	if built.is_empty():
+		return false
+	var body: Node3D = rig["body"] as Node3D
+	for child: Node in body.get_children():
+		if child != rig["sack"]:
+			(child as Node3D).visible = false
+	body.add_child(built["model"] as Node3D)
+	rig["skinned"] = true
+	rig["anim"] = built["player"]
+	rig["skeleton"] = built["skeleton"]
+	rig["clip"] = ""
+	# Hand tools ride on the right palm; they are placed from the bone each frame.
+	var skeleton: Skeleton3D = built["skeleton"] as Skeleton3D
+	if skeleton != null and skeleton.find_bone("Palm.R") >= 0:
+		_attach_hand_tools(rig, skeleton, "Palm.R", Vector3.UP, Vector3(0, -0.05, 0))
+	return true
+
+
+## Small things held in a hand while eating, drinking or fetching water.
+static func _held_mesh(kind: String) -> ArrayMesh:
+	return cached("held_" + kind, func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		match kind:
+			"bread":
+				LowPoly.sphere(st, Vector3(0, 0.05, 0), 0.07, Color("#c98f4d"), Vector3(1.5, 0.8, 1.0))
+			"cup":
+				LowPoly.cylinder(st, Vector3(0, -0.02, 0), 0.045, 0.1, 7, Color("#8a6a42"), Transform3D.IDENTITY, 0.06)
+			"jug":
+				LowPoly.cylinder(st, Vector3(0, -0.08, 0), 0.08, 0.2, 7, Color("#a8744a"), Transform3D.IDENTITY, 0.05)
+			_:
+				LowPoly.cylinder(st, Vector3(0, -0.14, 0), 0.12, 0.2, 8, Color("#6a4a2a"), Transform3D.IDENTITY, 0.15)
+				LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(0.3, 0.02, 0.02), Color("#3a2a18"))
+		return LowPoly.finish(st))
+
+
+## Hammer, axe and pick for the right hand of a skinned character. The tools hang
+## from a top-level grip node that World3DView re-places from `bone` every frame.
+## `head_direction` / `grip` are in the bone's local frame.
+static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: String, head_direction: Vector3, grip_point: Vector3) -> void:
+	var attach := BoneAttachment3D.new()
+	attach.bone_name = bone
+	skeleton.add_child(attach)
+	var grip := Node3D.new()
+	grip.top_level = true
+	(rig["root"] as Node3D).add_child(grip)
+	var tools: Dictionary = {}
+	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
+		var tool_node: Node3D = null
+		if tool_kind == "hammer":
+			tool_node = weapon("Hammer_Small", 0.9, head_direction, grip_point)
+		elif tool_kind == "axe":
+			tool_node = weapon("Axe", 1.2, head_direction, grip_point)
+		if tool_node == null:
+			tool_node = mesh_instance(_tool_mesh(tool_kind))
+			if head_direction == Vector3.UP:
+				tool_node.rotation.x = PI
+		tool_node.visible = false
+		grip.add_child(tool_node)
+		tools[tool_kind] = tool_node
+	var held_items: Dictionary = {}
+	for held_kind: String in ["bread", "cup", "jug", "bucket"]:
+		var held_node: Node3D = mesh_instance(_held_mesh(held_kind))
+		held_node.visible = false
+		grip.add_child(held_node)
+		held_items[held_kind] = held_node
+	rig["held_items"] = held_items
+	rig["tools"] = tools
+	rig["grip"] = grip
+	rig["attach"] = attach
+
+
+## Authored character file (assets/models/<id>.glb, built by tools/blender) per profession.
+## Anything not listed uses the generic villager (male, or female for every third seed).
+const PILOT_FILES: Dictionary = {
+	"woodcutter": "villager_woodcutter", "builder": "villager_builder", "farmer": "villager_farmer",
+	"stone_miner": "villager_miner", "iron_miner": "villager_miner", "gold_miner": "villager_miner",
+	"soldier": "soldier", "archer": "archer", "raider": "spearman", "knight": "knight",
+}
+## Characters whose weapons are part of the model: no hand tools are attached.
+const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight"]
+## Professions that keep the Quaternius character (rival raiders).
+const PILOT_EXCLUDED: Array[String] = []
+
+
+## Authored characters (rigged, with idle, walk, run, gather, chop, mine, build, attack,
+## shoot, defend and death clips and a `hand.R` bone). Used when the files are present.
+static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value: int) -> bool:
+	if PILOT_EXCLUDED.has(profession):
+		return false
+	var model: Node3D = null
+	if PILOT_FILES.has(profession):
+		model = authored(String(PILOT_FILES[profession]))
+	if model == null:
+		model = authored("villager_female") if abs(seed_value) % 3 == 0 and authored_exists("villager_female") else null
+		if model == null:
+			model = authored("villager")
+	if model == null:
+		return false
+	var skeleton: Skeleton3D = null
+	for found: Node in model.find_children("*", "Skeleton3D", true, false):
+		skeleton = found as Skeleton3D
+	var player: AnimationPlayer = _find_animation_player(model)
+	if skeleton == null or player == null or skeleton.find_bone("hand.R") < 0:
+		model.free()
+		return false
+	var body: Node3D = rig["body"] as Node3D
+	for child: Node in body.get_children():
+		if child != rig["sack"]:
+			(child as Node3D).visible = false
+	body.add_child(model)
+	rig["skinned"] = true
+	rig["pilot"] = true
+	rig["anim"] = player
+	rig["skeleton"] = skeleton
+	rig["clip"] = ""
+	if not PILOT_ARMED.has(profession):
+		_attach_hand_tools(rig, skeleton, "hand.R", Vector3.DOWN, Vector3(0, 0.06, 0))
+	return true
+
+
+## Swaps the procedural figure for an authored model when one exists. The
+## procedural limbs stay as hidden pivots so posing code keeps working.
+static func _apply_authored_person(rig: Dictionary, profession: String) -> void:
+	var model: Node3D = null
+	for id: String in ["villager_" + profession, profession, "villager"]:
+		if profession == "raider" and id == "villager":
+			continue
+		model = authored(id)
+		if model != null:
+			break
+	if model == null:
+		return
+	var body: Node3D = rig["body"] as Node3D
+	for child: Node in body.get_children():
+		if child != rig["sack"]:
+			(child as Node3D).visible = false
+	body.add_child(model)
+	var player: AnimationPlayer = _find_animation_player(model)
+	if player != null:
+		rig["anim"] = player
+	rig["authored"] = true
+
+
+## A tied bundle of wheat: upright stalks, a fat tied middle and a spray of ears on top.
+static func _sheaf(st: SurfaceTool, base: Vector3, scale: float = 1.0) -> void:
+	var gold := Color("#e2c352")
+	var straw := Color("#c9a73f")
+	for k: int in range(6):
+		var a: float = float(k) * TAU / 6.0
+		var lean := Transform3D(Basis(Vector3(-sin(a), 0, cos(a)), 0.12), base + Vector3(cos(a), 0, sin(a)) * 0.06 * scale)
+		LowPoly.cylinder(st, Vector3.ZERO, 0.025 * scale, 0.55 * scale, 4, straw, lean)
+		LowPoly.cone(st, Vector3(0, 0.5 * scale, 0), 0.05 * scale, 0.18 * scale, 4, gold, lean)
+	LowPoly.cylinder(st, base + Vector3(0, 0.2 * scale, 0), 0.085 * scale, 0.05 * scale, 6, Color("#6b4a2e"))
+
+
+## Sheaves cut and tied in the field, laid out along a row (see World3DView._animate_farm).
+static func field_sheaves() -> MeshInstance3D:
+	return mesh_instance(cached("field_sheaves", func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		_sheaf(st, Vector3.ZERO, 1.1)
+		return LowPoly.finish(st)))
+
+
+## Model for goods held in front of the chest (local to the body, +Z is forward).
+static func _load_mesh(kind: String) -> ArrayMesh:
+	return cached("load_" + kind, func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		var front := Vector3(0, 1.0, 0.42)
+		match kind:
+			"logs":
+				for i: int in range(3):
+					var log_centre: Vector3 = front + Vector3(0, float(i % 2) * 0.12, float(i - 1) * 0.14)
+					var log_tilt := Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), log_centre)
+					LowPoly.cylinder(st, Vector3(0, -0.35, 0), 0.075, 0.7, 6, Color("#7a5632"), log_tilt)
+				LowPoly.box(st, front + Vector3(0, -0.16, 0), Vector3(0.5, 0.05, 0.12), Color("#5d4326"))
+			"stone", "iron", "gold":
+				var tone: Color = {"stone": Color("#a8a79c"), "iron": Color("#6c7076"), "gold": Color("#e0b83c")}[kind]
+				LowPoly.box(st, front + Vector3(-0.1, 0, 0), Vector3(0.28, 0.24, 0.26), tone)
+				LowPoly.box(st, front + Vector3(0.14, 0.02, 0.02), Vector3(0.24, 0.3, 0.24), tone.darkened(0.12))
+				LowPoly.box(st, front + Vector3(0.0, 0.2, 0), Vector3(0.22, 0.18, 0.22), tone.lightened(0.1))
+			"fish":
+				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.1, 8, Color("#6b5a3e"))
+				for j: int in range(3):
+					LowPoly.sphere(st, front + Vector3(float(j - 1) * 0.12, 0.0, 0.0), 0.09, Color("#8fa6b4"), Vector3(1.8, 0.8, 0.9), 3, 6)
+			"wheat":
+				_sheaf(st, front + Vector3(-0.12, -0.2, 0), 0.9)
+				_sheaf(st, front + Vector3(0.12, -0.2, 0), 0.9)
+			"bread", "meat", "apples", "food":
+				LowPoly.cylinder(st, front + Vector3(0, -0.12, 0), 0.24, 0.16, 8, Color("#9a7442"))
+				var goods: Color = {"bread": Color("#d9a35a"), "meat": Color("#b0453a"), "apples": Color("#c8372d"), "food": Color("#c7b25a")}[kind]
+				for j: int in range(4):
+					var a: float = float(j) * 1.57
+					LowPoly.sphere(st, front + Vector3(cos(a) * 0.11, 0.08, sin(a) * 0.11), 0.1, goods, Vector3.ONE, 3, 6)
+				LowPoly.sphere(st, front + Vector3(0, 0.14, 0), 0.11, goods.lightened(0.1), Vector3.ONE, 3, 6)
+			_:
+				LowPoly.sphere(st, front, 0.24, Color("#b99a62"), Vector3(1.0, 1.15, 0.9), 4, 7)
+				LowPoly.box(st, front + Vector3(0, 0.26, 0), Vector3(0.14, 0.06, 0.14), Color("#7a6238"))
+		return LowPoly.finish(st))
+
+
+## Hand tools. Origin is the hand; the handle continues along the arm (-Y).
+static func _tool_mesh(kind: String) -> ArrayMesh:
+	return cached("tool_" + kind, func() -> ArrayMesh:
+		var st: SurfaceTool = LowPoly.begin()
+		var wood := Color("#6b4a2e")
+		var steel := Color("#b9bcc0")
+		match kind:
+			"hammer":
+				LowPoly.box(st, Vector3(0, -0.55, 0.02), Vector3(0.05, 0.6, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -0.88, 0.02), Vector3(0.12, 0.14, 0.3), Color("#5b5f66"))
+			"axe":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.12, 0.14), Vector3(0.04, 0.26, 0.3), steel)
+				LowPoly.box(st, Vector3(0, -1.12, -0.04), Vector3(0.08, 0.16, 0.1), Color("#5b5f66"))
+			"hoe":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.1, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.28, 0.1), Vector3(0.05, 0.08, 0.26), steel)
+			"scythe":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.2, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.3, 0.22), Vector3(0.03, 0.05, 0.5), steel)
+				LowPoly.box(st, Vector3(0, -1.34, 0.5), Vector3(0.03, 0.06, 0.2), steel)
+			"pick":
+				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
+				LowPoly.box(st, Vector3(0, -1.14, 0.02), Vector3(0.06, 0.1, 0.62), steel)
+		return LowPoly.finish(st))
+
+
+## Authored weapons for fighters; returns which kinds were attached.
+static func _authored_gear(profession: String, rig: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	var arm_r: Node3D = rig["arm_r"] as Node3D
+	var arm_l: Node3D = rig["arm_l"] as Node3D
+	match profession:
+		"soldier":
+			var spear: Node3D = weapon("Spear", 2.3, Vector3.UP, Vector3(0, -0.6, 0.04))
+			var shield: Node3D = flat_prop("Shield_Round", 0.75, Vector3(-0.1, -0.35, 0.16))
+			if spear != null:
+				arm_r.add_child(spear)
+				result["melee"] = true
+			if shield != null:
+				arm_l.add_child(shield)
+		"raider":
+			var blade: Node3D = weapon("Sword_Big", 1.35, Vector3.UP, Vector3(0, -0.28, 0.04), false)
+			if blade != null:
+				arm_r.add_child(blade)
+				result["melee"] = true
+		"archer":
+			var bow: Node3D = weapon("Bow_Wooden", 1.0, Vector3.BACK, Vector3(0, -0.5, 0.0), true, true)
+			if bow != null:
+				arm_l.add_child(bow)
+				result["bow"] = true
+	return result
+
+
+## Health bar floating above a unit (shown on hover or selection).
+static func _health_bar(root: Node3D, height: float) -> Dictionary:
+	var bar := Node3D.new()
+	bar.name = "HealthBar"
+	bar.position = Vector3(0, height, 0)
+	bar.visible = false
+	var back_material := StandardMaterial3D.new()
+	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	back_material.no_depth_test = true
+	back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.85)
+	back_material.render_priority = 10
+	var fill_material := StandardMaterial3D.new()
+	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fill_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fill_material.no_depth_test = true
+	fill_material.albedo_color = Color("#6fd06a")
+	fill_material.render_priority = 11
+	var back := MeshInstance3D.new()
+	var back_quad := QuadMesh.new()
+	back_quad.size = Vector2(BAR_WIDTH + 0.08, 0.16)
+	back.mesh = back_quad
+	back.material_override = back_material
+	bar.add_child(back)
+	var fill_holder := Node3D.new()
+	bar.add_child(fill_holder)
+	var fill := MeshInstance3D.new()
+	var fill_quad := QuadMesh.new()
+	fill_quad.size = Vector2(BAR_WIDTH, 0.1)
+	fill.mesh = fill_quad
+	fill.material_override = fill_material
+	fill_holder.add_child(fill)
+	root.add_child(bar)
+	return {"bar": bar, "bar_fill": fill_holder, "bar_fill_material": fill_material}
+
+
+## A wolf for the 3D view, or an empty dictionary when the model is missing.
+## The rival lord's fortress: a walled keep with two towers and a red banner.
+static func build_fort() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "RivalFort"
+	var st: SurfaceTool = LowPoly.begin()
+	var stone := Color("#7a7066")
+	var dark := Color("#5a524a")
+	LowPoly.box(st, Vector3(0, 1.4, 0), Vector3(7.0, 2.8, 5.0), stone)
+	LowPoly.box(st, Vector3(0, 3.0, 0), Vector3(7.4, 0.4, 5.4), dark)
+	for tower_x: float in [-3.9, 3.9]:
+		LowPoly.box(st, Vector3(tower_x, 2.4, 0), Vector3(1.8, 4.8, 1.8), stone)
+		LowPoly.box(st, Vector3(tower_x, 5.0, 0), Vector3(2.2, 0.4, 2.2), dark)
+	LowPoly.box(st, Vector3(0, 1.0, 2.6), Vector3(1.6, 2.0, 0.2), Color("#3a2a20"))
+	LowPoly.box(st, Vector3(0, 5.2, 0), Vector3(0.12, 4.0, 0.12), Color("#3a2a20"))
+	flag(Vector3(0.06, 6.6, 0), 1.4, 0.9, Color("#a02a24"))
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	flush_flags(root)
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "fort": true}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 8.0), true)
+	return rig
+
+
+## A battering ram or catapult for rival armies.
+static func build_siege(kind: String) -> Dictionary:
+	var root := Node3D.new()
+	root.name = "Siege_" + kind
+	var st: SurfaceTool = LowPoly.begin()
+	var wood := Color("#a07a4c")
+	var dark := Color("#6a4c2e")
+	var moving: MeshInstance3D = null
+	if kind == "ram":
+		LowPoly.box(st, Vector3(0, 0.55, 0), Vector3(0.9, 0.1, 2.2), dark)
+		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(1.0, 0.08, 2.3), wood)
+		for side: float in [-0.5, 0.5]:
+			LowPoly.box(st, Vector3(side, 0.95, 0.4), Vector3(0.08, 0.8, 0.08), dark)
+			LowPoly.box(st, Vector3(side, 0.95, -0.4), Vector3(0.08, 0.8, 0.08), dark)
+		var beam_st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(beam_st, Vector3(0, 0.0, 0.2), Vector3(0.25, 0.25, 2.6), Color("#6a4a2e"))
+		LowPoly.box(beam_st, Vector3(0, 0.0, 1.55), Vector3(0.3, 0.3, 0.3), Color("#9a9ea4"))
+		moving = mesh_instance(LowPoly.finish(beam_st))
+		moving.position = Vector3(0, 0.8, 0)
+	else:
+		LowPoly.box(st, Vector3(0, 0.5, 0), Vector3(1.0, 0.18, 1.7), wood)
+		LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.16, 1.2, 0.16), dark)
+		var arm_st: SurfaceTool = LowPoly.begin()
+		LowPoly.box(arm_st, Vector3(0, 0.0, 0.45), Vector3(0.14, 0.14, 1.7), dark)
+		LowPoly.box(arm_st, Vector3(0, 0.2, 1.25), Vector3(0.4, 0.3, 0.4), Color("#6b6b6b"))
+		moving = mesh_instance(LowPoly.finish(arm_st))
+		moving.position = Vector3(0, 1.8, 0)
+	for wheel_x: float in [-0.6, 0.6]:
+		for wheel_z: float in [-0.6, 0.6]:
+			LowPoly.box(st, Vector3(wheel_x, 0.3, wheel_z), Vector3(0.1, 0.6, 0.6), dark)
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	if moving != null:
+		root.add_child(moving)
+	root.scale = Vector3.ONE * 1.6
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "siege": true, "moving": moving}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 3.2), true)
+	return rig
+
+
+## A rival lord's base building: the usual model for its type with a red banner.
+## A raiders' camp: three tents round a fire, a stake fence and a red pennant.
+static func _build_camp() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "RivalStructure_camp"
+	var st: SurfaceTool = LowPoly.begin()
+	var cloth: Array[Color] = [Color("#a58a5c"), Color("#8e7a52"), Color("#b39a6a")]
+	for n: int in range(3):
+		var angle: float = TAU * float(n) / 3.0 + 0.4
+		var spot := Vector3(cos(angle) * 2.0, 0.0, sin(angle) * 2.0)
+		LowPoly.cone(st, spot, 1.35, 2.0, 5, cloth[n])
+		LowPoly.box(st, spot + Vector3(0, 0.55, 0), Vector3(0.5, 1.1, 0.12), Color("#3a2a1a"), Transform3D(Basis(Vector3.UP, angle + 1.2), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0, 0.0, 0), 0.5, 0.18, 7, Color("#4a4540"))
+	LowPoly.cone(st, Vector3(0, 0.15, 0), 0.32, 0.6, 5, Color("#e07a2a"))
+	for n: int in range(12):
+		var angle: float = TAU * float(n) / 12.0
+		LowPoly.box(st, Vector3(cos(angle) * 3.5, 0.45, sin(angle) * 3.5), Vector3(0.12, 0.9, 0.12), Color("#5a4228"))
+	LowPoly.box(st, Vector3(0.0, 2.2, 0.0), Vector3(0.1, 4.4, 0.1), Color("#3a2a20"))
+	flag(Vector3(0.05, 4.0, 0.0), 1.3, 0.9, Color("#a02a24"))
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	flush_flags(root)
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": null}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 5.0), true)
+	return rig
+
+
+static func build_rival_structure(type: String) -> Dictionary:
+	if type == "camp":
+		return _build_camp()
+	var cells: Vector2i = Vector2i(2, 2)
+	if ["farm", "quarry", "barracks"].has(type):
+		cells = Vector2i(3, 3)
+	var wall: bool = ["wall", "wallv", "gate", "gatev"].has(type)
+	var vertical: bool = wall and type.ends_with("v")
+	var definition: String = type
+	if wall:
+		definition = type.trim_suffix("v")
+		cells = Vector2i(1, 2) if vertical else Vector2i(2, 1)
+	if type == "siege":
+		definition = "smithy"
+		cells = Vector2i(3, 3)
+	var built: Dictionary = build_building(definition, cells)
+	var root := Node3D.new()
+	root.name = "RivalStructure_" + type
+	var inner: Node3D = built.get("root") as Node3D
+	if inner != null:
+		root.add_child(inner)
+	if not wall or type.begins_with("gate"):
+		var st: SurfaceTool = LowPoly.begin()
+		var top: float = 4.6 if type == "tower" else 3.4
+		if wall:
+			top = 2.4
+		LowPoly.box(st, Vector3(0.9, top, 0), Vector3(0.1, 2.0, 0.1), Color("#3a2a20"))
+		flag(Vector3(0.95, top + 0.6, 0), 1.0, 0.7, Color("#a02a24"))
+		root.add_child(mesh_instance(LowPoly.finish(st)))
+		flush_flags(root)
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails")}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 5.0), true)
+	return rig
+
+
+## Puts a rider on a low-poly horse: the person is lifted onto the saddle, the horse's legs hang from
+## pivots (`rig["horse_legs"]`) so the view can gallop them, and the rider's legs straddle the back.
+## Dresses a raider boat so the three naval kinds read apart: a galley bristles with oars and red
+## shields along both sides, a transport carries crates under canvas, a sloop is bare with a small
+## dark sail. Geometry is added to `holder` (the boat's length runs along z, about 4 units).
+static func dress_raider_ship(holder: Node3D, kind: String) -> void:
+	var st: SurfaceTool = LowPoly.begin()
+	match kind:
+		"galley":
+			for i: int in range(6):
+				var z: float = -1.1 + float(i) * 0.44
+				for side: float in [-1.0, 1.0]:
+					LowPoly.box(st, Vector3(side * 0.42, 0.5, z), Vector3(0.05, 0.3, 0.3), Color("#8a2a24") if i % 2 == 0 else Color("#e0d8c0"))
+					LowPoly.box(st, Vector3(side * 0.7, 0.28, z), Vector3(0.6, 0.04, 0.05), Color("#5a4a30"), _roll(Vector3(side * 0.7, 0.28, z), side * 0.5))
+		"transport":
+			for i: int in range(3):
+				LowPoly.box(st, Vector3(-0.12 + float(i % 2) * 0.24, 0.5, -0.7 + float(i) * 0.6), Vector3(0.42, 0.4, 0.42), Color("#7a5632"))
+			LowPoly.box(st, Vector3(0, 0.78, -0.1), Vector3(0.5, 0.16, 0.9), Color("#d8cdb0"))
+		_:
+			pass
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+
+
+static func _roll(center: Vector3, angle: float) -> Transform3D:
+	var basis := Basis(Vector3(0, 0, 1), angle)
+	return Transform3D(basis, center - basis * center)
+
+
+static func _tilt(center: Vector3, angle: float) -> Transform3D:
+	var basis := Basis(Vector3.RIGHT, angle)
+	return Transform3D(basis, center - basis * center)
+
+
+static func mount_horse(rig: Dictionary, coat: Color) -> void:
+	var root: Node3D = rig["root"] as Node3D
+	var body: Node3D = root.get_node_or_null("Body") as Node3D
+	if body == null:
+		return
+	body.position.y = 0.5
+	rig["mounted"] = true
+	var horse := Node3D.new()
+	horse.name = "Horse"
+	var st: SurfaceTool = LowPoly.begin()
+	var mane: Color = coat.darkened(0.55)
+	LowPoly.box(st, Vector3(0, 0.98, 0), Vector3(0.5, 0.46, 1.3), coat)
+	LowPoly.box(st, Vector3(0, 1.0, 0.55), Vector3(0.46, 0.5, 0.3), coat.lightened(0.04))
+	LowPoly.box(st, Vector3(0, 1.38, 0.74), Vector3(0.2, 0.55, 0.24), coat, _tilt(Vector3(0, 1.38, 0.74), -0.5))
+	LowPoly.box(st, Vector3(0, 1.6, 0.98), Vector3(0.2, 0.22, 0.44), coat.lightened(0.08), _tilt(Vector3(0, 1.6, 0.98), 0.35))
+	LowPoly.box(st, Vector3(0, 1.6, 0.74), Vector3(0.06, 0.4, 0.08), mane, _tilt(Vector3(0, 1.6, 0.74), -0.5))
+	LowPoly.box(st, Vector3(0, 1.0, -0.74), Vector3(0.1, 0.55, 0.1), mane, _tilt(Vector3(0, 1.0, -0.74), 0.35))
+	LowPoly.box(st, Vector3(0, 1.24, -0.05), Vector3(0.52, 0.07, 0.5), Color("#6a2a22"))
+	horse.add_child(mesh_instance(LowPoly.finish(st)))
+	var legs: Array[Node3D] = []
+	for corner: Vector2 in [Vector2(-0.17, 0.5), Vector2(0.17, 0.5), Vector2(-0.17, -0.5), Vector2(0.17, -0.5)]:
+		legs.append(_limb(horse, Vector3(corner.x, 0.78, corner.y), 0.8, 0.1, coat.darkened(0.15), Color("#2a2420")))
+	root.add_child(horse)
+	rig["horse"] = horse
+	rig["horse_legs"] = legs
+
+
+## Gallop: opposite legs swing together; `speed` 0 stands still. The rider sits with legs astride.
+static func animate_horse(rig: Dictionary, time: float, speed: float) -> void:
+	var legs: Array = rig.get("horse_legs", []) as Array
+	var swing: float = clampf(speed / 90.0, 0.0, 1.0) * 0.8
+	for i: int in range(legs.size()):
+		var phase: float = 0.0 if i == 0 or i == 3 else PI
+		(legs[i] as Node3D).rotation.x = sin(time * 11.0 + phase) * swing
+	for key: String in ["leg_l", "leg_r"]:
+		var leg: Node3D = rig.get(key, null) as Node3D
+		if leg != null:
+			leg.rotation = Vector3(-0.9, 0.0, 0.0)
+			leg.rotation.z = 0.45 if key == "leg_r" else -0.45
+	var horse: Node3D = rig.get("horse", null) as Node3D
+	if horse != null:
+		horse.position.y = absf(sin(time * 11.0)) * 0.05 * clampf(speed / 90.0, 0.0, 1.0)
+
+
+static func build_wolf() -> Dictionary:
+	var model: Node3D = prop_fit("Wolf", 1.7)
+	if model == null:
+		return {}
+	var root := Node3D.new()
+	root.name = "Wolf"
+	root.add_child(model)
+	var rig: Dictionary = {"root": root, "model": model, "ring": Node3D.new(), "sack": Node3D.new(), "wolf": true}
+	root.add_child(rig["ring"] as Node3D)
+	root.add_child(rig["sack"] as Node3D)
+	rig.merge(_health_bar(root, 1.6), true)
+	play_any(model, ["idle"])
+	return rig
+
+
+static func _limb(
+	parent: Node3D, pivot: Vector3, length: float, width: float, color: Color, tip: Color
+) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = pivot
+	var st: SurfaceTool = LowPoly.begin()
+	LowPoly.box(st, Vector3(0, -length * 0.5, 0), Vector3(width * 1.6, length, width * 1.6), color)
+	LowPoly.box(st, Vector3(0, -length + 0.04, 0.02), Vector3(width * 1.7, 0.12, width * 2.2), tip)
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	parent.add_child(holder)
+	return holder
+
+
+static func _add_headwear(st: SurfaceTool, profession: String) -> void:
+	match profession:
+		"farmer", "shepherd", "orchardist", "fisherman", "hunter":
+			LowPoly.cylinder(st, Vector3(0, 1.72, 0), 0.34, 0.03, 8, Color("#d8c27a"))
+			LowPoly.cylinder(st, Vector3(0, 1.74, 0), 0.17, 0.12, 8, Color("#d8c27a"))
+		"builder":
+			LowPoly.sphere(st, Vector3(0, 1.69, 0), 0.22, Color("#e0b83a"), Vector3(1, 0.7, 1), 3, 7)
+		"soldier":
+			LowPoly.sphere(st, Vector3(0, 1.68, 0), 0.23, Color("#9ea3a8"), Vector3(1, 0.75, 1), 3, 7)
+		"raider":
+			LowPoly.sphere(st, Vector3(0, 1.68, 0), 0.23, Color("#3a2a28"), Vector3(1, 0.75, 1), 3, 7)
+		"baker":
+			LowPoly.cylinder(st, Vector3(0, 1.72, 0), 0.19, 0.2, 8, Color("#f4f1e8"))
+		"merchant":
+			LowPoly.cone(st, Vector3(0, 1.72, 0), 0.24, 0.3, 6, Color("#b0382c"))
+		"woodcutter":
+			LowPoly.cylinder(st, Vector3(0, 1.72, 0), 0.26, 0.04, 8, Color("#5a4a30"))
+			LowPoly.cylinder(st, Vector3(0, 1.74, 0), 0.17, 0.1, 8, Color("#4a3c26"))
+		"stone_miner", "iron_miner", "gold_miner":
+			LowPoly.sphere(st, Vector3(0, 1.68, 0), 0.23, Color("#6a5a3a"), Vector3(1, 0.75, 1), 3, 7)
+			LowPoly.box(st, Vector3(0, 1.74, 0.2), Vector3(0.08, 0.06, 0.06), Color("#f0e08a"))
+		_:
+			pass
+
+
+# --- buildings --------------------------------------------------------------
+
+const WALL_STONE: Color = Color("#a39d8e")
+const PLASTER: Color = Color("#dccfae")
+const TIMBER: Color = Color("#7a5632")
+const ROOF_RED: Color = Color("#9a3f2c")
+const ROOF_THATCH: Color = Color("#b9964f")
+
+
+## Chimney tops (Godot model space: x, up, z = -Blender y) of authored buildings that smoke.
+## Dust buildings (quarry, mines, market) use the default spot from _smoke().
+const AUTHORED_SMOKE: Dictionary = {
+	"house": Vector3(-0.9, 4.15, -0.75), "house_stone": Vector3(-1.0, 4.5, -0.6),
+	"tavern": Vector3(1.2, 5.5, -0.8), "barracks": Vector3(1.9, 5.1, -0.8),
+	"bakery": Vector3(0.5, 3.8, -1.9), "smithy": Vector3(-0.6, 4.6, -0.6),
+	"quarry": Vector3.INF, "iron_mine": Vector3.INF, "gold_mine": Vector3.INF, "market": Vector3.INF,
+}
+## Homes smoke whenever they stand complete (the hearth is lit); workplaces only while working.
+const HOME_SMOKE: Array[String] = ["house", "house_stone", "tavern", "barracks"]
+
+
+## Returns {"root": Node3D, "sails": Node3D or null, "smoke": Node3D or null}.
+## Footprints rotate in quarter turns; the model is built for the unrotated footprint and then
+## turned, so doors and sides really face the way the player chose. Gates turn themselves.
+static func unrotated_cells(definition_id: String, cells: Vector2i, rotation: int) -> Vector2i:
+	if definition_id == "gate" or rotation % 2 == 0:
+		return cells
+	return Vector2i(cells.y, cells.x)
+
+
+static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
+	if model != null and definition_id != "gate":
+		model.rotation.y = -float(rotation % 4) * PI * 0.5
+
+
+static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
+	_flag_queue.clear()
+	var result: Dictionary = _build_building_core(definition_id, cells, level, rotation, open)
+	var built_root: Node3D = result.get("root") as Node3D
+	if built_root != null:
+		flush_flags(built_root)
+	_flag_queue.clear()
+	return result
+
+
+static func _build_building_core(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
+	var width: float = float(cells.x) * CELL
+	var depth: float = float(cells.y) * CELL
+	var result: Dictionary = {"sails": null, "smoke": null}
+	var custom: Node3D = authored(definition_id)
+	if custom != null:
+		var holder := Node3D.new()
+		holder.add_child(custom)
+		result["root"] = holder
+		if definition_id == "tower" and level > 1:
+			_upgrade_tower(holder, custom, width, depth, level)
+		if AUTHORED_SMOKE.has(definition_id):
+			var chimney_smoke := _smoke(width, depth, definition_id)
+			if AUTHORED_SMOKE[definition_id] != Vector3.INF:
+				chimney_smoke.position = AUTHORED_SMOKE[definition_id]
+			holder.add_child(chimney_smoke)
+			result["smoke"] = chimney_smoke
+		return result
+	var root := Node3D.new()
+	root.name = "Building_" + definition_id
+	if _kit_house(root, definition_id, width, depth):
+		if ["bakery", "smithy"].has(definition_id):
+			var kit_smoke := _smoke(width, depth, definition_id)
+			root.add_child(kit_smoke)
+			result["smoke"] = kit_smoke
+		if definition_id == "tech_center":
+			root.add_child(_tech_emblem(_top_of(root)))
+		result["root"] = root
+		return result
+	var st: SurfaceTool = LowPoly.begin()
+	match definition_id:
+		"keep":
+			_keep(st, width, depth)
+		"house":
+			_cottage(st, width, depth, PLASTER, ROOF_RED)
+		"woodcutter":
+			_woodcutter(st, width, depth)
+		"storage":
+			_barn(st, width, depth)
+		"granary":
+			_granary(st, width, depth)
+		"farm":
+			_farm(st, width, depth)
+		"mill":
+			_mill(st, width, depth)
+			var sails: Node3D = _sails()
+			sails.position = Vector3(0, 3.1, -minf(width, depth) * 0.26)
+			root.add_child(sails)
+			result["sails"] = sails
+		"bakery":
+			_cottage(st, width, depth, Color("#e6d9b8"), Color("#a8553a"))
+			LowPoly.box(st, Vector3(width * 0.28, 2.35, 0), Vector3(0.45, 1.2, 0.45), Color("#7d756a"))
+		"smithy":
+			_cottage(st, width, depth, Color("#7d786f"), Color("#4a4540"))
+			LowPoly.box(st, Vector3(width * 0.28, 2.4, 0), Vector3(0.5, 1.4, 0.5), Color("#5d5851"))
+			LowPoly.box(st, Vector3(-width * 0.42, 0.3, depth * 0.3), Vector3(0.5, 0.45, 0.3), Color("#2f2f33"))
+		"market":
+			_market(st, width, depth)
+		"quarry":
+			_quarry(st, width, depth)
+		"iron_mine", "gold_mine":
+			_mine(st, width, depth, definition_id == "gold_mine")
+		"barracks":
+			_barracks(st, width, depth)
+		"sheep_pen":
+			_sheep_pen(st, width, depth)
+		"orchard":
+			_orchard(st, width, depth)
+		"fishing_hut":
+			_fishing_hut(st, width, depth)
+		"dock":
+			_dock(st, width, depth)
+		"shipyard":
+			_shipyard(st, width, depth)
+		"warehouse":
+			_warehouse(st, width, depth)
+		"trading_post":
+			_trading_post(st, width, depth)
+		"merchant_house":
+			_merchant_house(st, width, depth)
+		"archery_range":
+			_archery_range(st, width, depth)
+		"stable":
+			_stable(st, width, depth)
+		"armory":
+			_armory(st, width, depth)
+		"siege_workshop":
+			_siege_workshop(st, width, depth)
+		"guard_post":
+			_guard_post(st, width, depth)
+		"platform":
+			_platform(st, width, depth)
+		"moat":
+			_moat(st, width, depth)
+		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
+		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
+			_decoration(st, definition_id, width, depth)
+		"pasture":
+			_pasture(st, width, depth)
+		"hunting_lodge":
+			_hunting_lodge(st, width, depth)
+		"well":
+			_well(st, width, depth)
+		"wall":
+			_wall_piece(st, width, depth, level)
+		"tower":
+			_tower(st, width, depth, level)
+		"gate":
+			_gate(st, width, depth, level, open)
+		_:
+			_cottage(st, width, depth, Color("#c8b890"), Color("#7a5a3a"))
+	root.add_child(mesh_instance(LowPoly.finish(st)))
+	if definition_id == "sheep_pen":
+		_add_pen_animals(root, width, depth)
+	elif definition_id == "pasture":
+		_add_pasture_animals(root, width, depth)
+	elif definition_id == "fishing_hut":
+		var boat: Node3D = prop_fit("Boat", 2.3)
+		if boat != null:
+			boat.position = Vector3(width * 0.34, 0.05, -depth * 0.3)
+			boat.rotation.y = 0.5
+			root.add_child(boat)
+	if definition_id == "gate":
+		var leaves: Node3D = gate_leaves(width, depth, level)
+		swing_gate_leaves(leaves, 1.0 if open else 0.0)
+		root.add_child(leaves)
+		result["leaves"] = leaves
+		root.rotation.y = float(rotation % 4) * PI * 0.5
+	if ["bakery", "smithy", "mill", "quarry", "iron_mine", "gold_mine", "market"].has(definition_id):
+		var smoke := _smoke(width, depth, definition_id)
+		root.add_child(smoke)
+		result["smoke"] = smoke
+	result["root"] = root
+	return result
+
+
+static func _well(st: SurfaceTool, w: float, d: float) -> void:
+	var stone := Color("#9b968c")
+	var wood := Color("#6a4a2a")
+	var rim: float = minf(w, d) * 0.3
+	LowPoly.cylinder(st, Vector3.ZERO, rim * 1.1, 0.7, 10, stone)
+	LowPoly.cylinder(st, Vector3(0, 0.62, 0), rim * 0.78, 0.1, 10, Color("#2f6f96"))
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * rim * 1.05, 1.3, 0), Vector3(0.14, 1.3, 0.14), wood)
+	LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(rim * 2.4, 0.14, 0.16), wood)
+	LowPoly.cone(st, Vector3(0, 1.98, 0), rim * 1.5, 0.45, 4, Color("#7a4a2e"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0, 1.45, 0), 0.06, 0.5, 5, Color("#b8a27a"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0.02, 0.95, 0), 0.17, 0.22, 7, wood, Transform3D.IDENTITY, 0.13)
+
+
+static func _hunting_lodge(st: SurfaceTool, w: float, d: float) -> void:
+	_cottage(st, w, d, Color("#9a7a52"), Color("#6f8f4c"))
+	# Antlers over the door, a hide-drying rack and a woodpile.
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * 0.25, 2.1, d * 0.5 + 0.05), Vector3(0.07, 0.5, 0.07), Color("#d8cfb4"))
+		LowPoly.box(st, Vector3(side * 0.4, 2.35, d * 0.5 + 0.05), Vector3(0.28, 0.06, 0.06), Color("#d8cfb4"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.cylinder(st, Vector3(w * 0.4 + sx * 0.4, 0.0, d * 0.32), 0.05, 1.5, 5, Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.4, 1.1, d * 0.32), Vector3(0.8, 0.8, 0.04), Color("#a8744a"))
+	for i: int in range(3):
+		LowPoly.cylinder(st, Vector3(-w * 0.4 + float(i) * 0.2, 0.15, d * 0.4), 0.09, 0.5, 5, Color("#7d5a38"))
+
+
+# --- mega-kit houses --------------------------------------------------------
+# Quaternius mega-kit modules are 2 units wide and 3.1 tall (one grid cell wide),
+# so a house is simply a ring of modules, corner posts and a tiled roof.
+
+const KIT_STYLES: Dictionary = {
+	"house": {"style": "plaster", "roof": "#a8523a", "plaster": "#e2d6b8"},
+	"bakery": {"style": "plaster", "roof": "#b8743e", "plaster": "#efe2c0"},
+	"smithy": {"style": "brick", "roof": "#4d4943", "plaster": "#cfc8b8"},
+	"woodcutter": {"style": "plaster", "roof": "#6b5a3a", "plaster": "#b59a74"},
+	"storage": {"style": "plaster", "roof": "#7a4a38", "plaster": "#c9b48e"},
+	"granary": {"style": "plaster", "roof": "#b08a48", "plaster": "#e0cf9f"},
+	"tavern": {"style": "plaster", "roof": "#8a4a30", "plaster": "#d9c39a"},
+	"chapel": {"style": "brick", "roof": "#5d6470", "plaster": "#d8d4c8"},
+	"barracks": {"style": "brick", "roof": "#5a4a44", "plaster": "#c8c0b0"},
+	"tech_center": {"style": "brick", "roof": "#4f6078", "plaster": "#e6dfcc"},
+}
+const KIT_PIECES: Dictionary = {
+	"plaster": {"straight": "Wall_Plaster_Straight", "door": "Wall_Plaster_Door_Round", "window": "Wall_Plaster_Window_Wide_Round", "corner": "Corner_Exterior_Wood"},
+	"brick": {"straight": "Wall_UnevenBrick_Straight", "door": "Wall_UnevenBrick_Door_Round", "window": "Wall_UnevenBrick_Window_Wide_Round", "corner": "Corner_Exterior_Brick"},
+}
+const KIT_WALL_HEIGHT: float = 3.1
+const KIT_COLORS: Dictionary = {
+	"woodtrim": "#5b3f26", "rocktrim": "#8c877c", "unevenbrick": "#8f7a66", "redbrick": "#9c4b3c",
+	"brick": "#a0705a", "metal": "#3a3a3e", "glass": "#8fb2c0", "vine": "#4f7a3a",
+}
+
+
+static func kit_available() -> bool:
+	return prop_exists("Wall_Plaster_Straight") and prop_exists("Roof_RoundTiles_4x4")
+
+
+static func _kit_tint(node: Node, look: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var instance: MeshInstance3D = node as MeshInstance3D
+		if instance.mesh != null:
+			for surface: int in range(instance.mesh.get_surface_count()):
+				var source: Material = instance.get_active_material(surface)
+				if source is BaseMaterial3D and (source as BaseMaterial3D).albedo_texture != null:
+					continue
+				var name: String = (source.resource_name if source != null else "").to_lower().replace("mi_", "").replace("_wear", "")
+				var color: Color = Color("#c8c0b0")
+				if name == "plaster":
+					color = Color(String(look["plaster"]))
+				elif name == "roundtiles":
+					color = Color(String(look["roof"]))
+				elif KIT_COLORS.has(name):
+					color = Color(String(KIT_COLORS[name]))
+				var key: String = "kit_%s_%s" % [name, color.to_html()]
+				if not _kit_materials.has(key):
+					var material := StandardMaterial3D.new()
+					material.albedo_color = color
+					material.roughness = 0.9
+					_kit_materials[key] = material
+				instance.set_surface_override_material(surface, _kit_materials[key] as Material)
+	for child: Node in node.get_children():
+		_kit_tint(child, look)
+
+
+static var _kit_materials: Dictionary = {}
+
+
+static func _kit_piece(root: Node3D, id: String, position: Vector3, yaw: float, look: Dictionary, scale: Vector3 = Vector3.ONE) -> void:
+	var piece: Node3D = _prop_scene(id)
+	if piece == null:
+		return
+	_kit_tint(piece, look)
+	piece.position = position
+	piece.rotation.y = yaw
+	piece.scale = scale
+	root.add_child(piece)
+
+
+## Gold armillary sphere on a mast above the Technology Center: rings round a globe.
+static func _top_of(node: Node3D) -> float:
+	var top: float = 0.0
+	var stack: Array = [[node, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var entry: Array = stack.pop_back()
+		var n: Node = entry[0]
+		var t: Transform3D = entry[1]
+		if n is Node3D and n != node:
+			t = t * (n as Node3D).transform
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			top = maxf(top, (t * (n as MeshInstance3D).mesh.get_aabb()).end.y)
+		for child: Node in n.get_children():
+			stack.append([child, t])
+	return top
+
+
+static func _tech_emblem(top: float = 5.0) -> Node3D:
+	var st: SurfaceTool = LowPoly.begin()
+	var gold := Color("#d6aa3a")
+	LowPoly.cylinder(st, Vector3(0, top - 0.3, 0), 0.07, 1.3, 6, Color("#5b4a38"))
+	LowPoly.sphere(st, Vector3(0, top + 1.2, 0), 0.38, gold, Vector3.ONE, 5, 8)
+	for k: int in range(3):
+		var turn := Transform3D(Basis(Vector3.UP, float(k) * PI / 3.0) * Basis(Vector3.RIGHT, PI * 0.5 * float(k % 2)), Vector3(0, top + 1.2, 0))
+		for step: int in range(12):
+			var a: float = float(step) / 12.0 * TAU
+			var b: float = float(step + 1) / 12.0 * TAU
+			var p0: Vector3 = turn * Vector3(cos(a) * 0.62, 0.0, sin(a) * 0.62)
+			var p1: Vector3 = turn * Vector3(cos(b) * 0.62, 0.0, sin(b) * 0.62)
+			LowPoly.box(st, (p0 + p1) * 0.5, Vector3(0.05, 0.05, 0.05) + (p1 - p0).abs(), gold)
+	var emblem: Node3D = mesh_instance(LowPoly.finish(st))
+	emblem.name = "TechEmblem"
+	return emblem
+
+
+static func _kit_house(root: Node3D, definition_id: String, width: float, depth: float) -> bool:
+	if not kit_available() or not KIT_STYLES.has(definition_id):
+		return false
+	var look: Dictionary = KIT_STYLES[definition_id]
+	var pieces: Dictionary = KIT_PIECES[String(look["style"])]
+	var nx: int = maxi(1, int(round(width / 2.0)))
+	var nz: int = maxi(1, int(round(depth / 2.0)))
+	var module_x: float = width / float(nx) / 2.0
+	var module_z: float = depth / float(nz) / 2.0
+	# Floor slab.
+	var slab: SurfaceTool = LowPoly.begin()
+	LowPoly.box(slab, Vector3(0, 0.05, 0), Vector3(width * 1.04, 0.1, depth * 1.04), Color("#8f8a7e"))
+	root.add_child(mesh_instance(LowPoly.finish(slab)))
+	for i: int in range(nx):
+		var x: float = -width * 0.5 + (float(i) + 0.5) * width / float(nx)
+		var front: String = pieces["door"] if i == nx / 2 else pieces["window"]
+		var back: String = pieces["window"] if i == 0 and nx > 1 else pieces["straight"]
+		_kit_piece(root, front, Vector3(x, 0, depth * 0.5), 0.0, look, Vector3(module_x, 1, 1))
+		_kit_piece(root, back, Vector3(x, 0, -depth * 0.5), PI, look, Vector3(module_x, 1, 1))
+		if i == nx / 2:
+			_kit_piece(root, "Door_1_Round", Vector3(x, 0, depth * 0.5), 0.0, look)
+	for j: int in range(nz):
+		var z: float = -depth * 0.5 + (float(j) + 0.5) * depth / float(nz)
+		var side: String = pieces["window"] if j == 0 else pieces["straight"]
+		_kit_piece(root, side, Vector3(-width * 0.5, 0, z), -PI * 0.5, look, Vector3(module_z, 1, 1))
+		_kit_piece(root, pieces["straight"] if j == 0 else pieces["window"], Vector3(width * 0.5, 0, z), PI * 0.5, look, Vector3(module_z, 1, 1))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_kit_piece(root, pieces["corner"], Vector3(corner.x * width * 0.5, 0, corner.y * depth * 0.5), 0.0, look)
+	# Tiled roof: pick the module sized for the footprint, nearest even size.
+	var roof_w: int = clampi(int(round(width / 2.0)) * 2, 4, 8)
+	var roof_d: int = clampi(int(round(depth / 2.0)) * 2, 4, 14)
+	var roof_name: String = "Roof_RoundTiles_%dx%d" % [roof_w, roof_d]
+	var turn: float = 0.0
+	if not prop_exists(roof_name):
+		roof_name = "Roof_RoundTiles_%dx%d" % [roof_d, roof_w]
+		turn = PI * 0.5
+	if not prop_exists(roof_name):
+		roof_name = "Roof_RoundTiles_4x4"
+		turn = 0.0
+	_kit_piece(root, roof_name, Vector3(0, KIT_WALL_HEIGHT + 0.2, 0), turn, look, Vector3(0.94, 0.58, 0.94))
+	return true
+
+
+static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), Color("#5f9a3f"))
+	_fence_ring(st, w * 0.96, d * 0.96, 0.9, Color("#7d5c38"))
+	# Water trough and a hay stack.
+	LowPoly.box(st, Vector3(-w * 0.32, 0.2, d * 0.36), Vector3(1.0, 0.4, 0.4), Color("#6e4a2a"))
+	LowPoly.box(st, Vector3(-w * 0.32, 0.38, d * 0.36), Vector3(0.84, 0.06, 0.26), Color("#3f7a96"))
+	LowPoly.sphere(st, Vector3(w * 0.34, 0.45, d * 0.34), 0.7, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
+	if prop_exists("Cow"):
+		return
+	for spot: Vector2 in [Vector2(-0.2, 0.05), Vector2(0.2, 0.2), Vector2(0.0, -0.15)]:
+		var p := Vector3(spot.x * w, 0.0, spot.y * d)
+		LowPoly.box(st, p + Vector3(0, 0.6, 0), Vector3(1.3, 0.7, 0.6), Color("#f1ede0"))
+		LowPoly.box(st, p + Vector3(0.75, 0.8, 0), Vector3(0.4, 0.4, 0.4), Color("#3a2f2a"))
+		for lx: float in [-0.5, 0.5]:
+			for lz: float in [-0.2, 0.2]:
+				LowPoly.box(st, p + Vector3(lx, 0.12, lz), Vector3(0.12, 0.3, 0.12), Color("#3a2f2a"))
+
+
+static func _add_pasture_animals(root: Node3D, w: float, d: float) -> void:
+	if not prop_exists("Cow"):
+		return
+	var spots: Array = [
+		["Cow", Vector2(-0.2, 0.05), 1.7, 0.3], ["Cow", Vector2(0.2, 0.22), 1.7, 2.4],
+		["Horse", Vector2(0.05, -0.18), 1.9, 4.2], ["Cow", Vector2(-0.12, 0.3), 1.6, 5.5],
+	]
+	for spot: Array in spots:
+		var animal: Node3D = prop_fit(String(spot[0]), float(spot[2]))
+		if animal == null:
+			continue
+		var at: Vector2 = spot[1]
+		animal.position = Vector3(at.x * w, 0.04, at.y * d)
+		animal.rotation.y = float(spot[3])
+		root.add_child(animal)
+		play_any(animal, ["eat", "idle"])
+
+
+static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:
+	if not prop_exists("Sheep"):
+		return
+	var spots: Array = [
+		["Sheep", Vector2(-0.25, -0.2), 1.1, 0.4], ["Sheep", Vector2(0.2, 0.1), 1.1, 2.1],
+		["Sheep", Vector2(-0.05, 0.28), 1.0, 4.0], ["Pig", Vector2(0.28, -0.25), 1.1, 5.2],
+	]
+	for spot: Array in spots:
+		var animal: Node3D = prop_fit(String(spot[0]), float(spot[2]))
+		if animal == null:
+			continue
+		var at: Vector2 = spot[1]
+		animal.position = Vector3(at.x * w, 0.04, at.y * d)
+		animal.rotation.y = float(spot[3])
+		root.add_child(animal)
+		play_any(animal, ["eat", "idle"])
+
+
+static func _fence_ring(st: SurfaceTool, w: float, d: float, height: float, color: Color) -> void:
+	var posts_x: int = maxi(2, int(w / 0.9))
+	var posts_z: int = maxi(2, int(d / 0.9))
+	for i: int in range(posts_x + 1):
+		var x: float = -w * 0.5 + w * float(i) / float(posts_x)
+		LowPoly.box(st, Vector3(x, height * 0.5, -d * 0.5), Vector3(0.1, height, 0.1), color)
+		LowPoly.box(st, Vector3(x, height * 0.5, d * 0.5), Vector3(0.1, height, 0.1), color)
+	for i: int in range(posts_z + 1):
+		var z: float = -d * 0.5 + d * float(i) / float(posts_z)
+		LowPoly.box(st, Vector3(-w * 0.5, height * 0.5, z), Vector3(0.1, height, 0.1), color)
+		LowPoly.box(st, Vector3(w * 0.5, height * 0.5, z), Vector3(0.1, height, 0.1), color)
+	for y: float in [height * 0.4, height * 0.8]:
+		LowPoly.box(st, Vector3(0, y, -d * 0.5), Vector3(w, 0.06, 0.06), color.darkened(0.1))
+		LowPoly.box(st, Vector3(0, y, d * 0.5), Vector3(w, 0.06, 0.06), color.darkened(0.1))
+		LowPoly.box(st, Vector3(-w * 0.5, y, 0), Vector3(0.06, 0.06, d), color.darkened(0.1))
+		LowPoly.box(st, Vector3(w * 0.5, y, 0), Vector3(0.06, 0.06, d), color.darkened(0.1))
+
+
+static func _keep(st: SurfaceTool, w: float, d: float) -> void:
+	var inner_w: float = w * 0.78
+	var inner_d: float = d * 0.78
+	LowPoly.box(st, Vector3(0, 1.6, 0), Vector3(inner_w, 3.2, inner_d), Color("#a8a396"))
+	LowPoly.box(st, Vector3(0, 3.35, 0), Vector3(inner_w + 0.2, 0.3, inner_d + 0.2), Color("#8f8a7e"))
+	var merlon: int = maxi(3, int(inner_w / 0.8))
+	for i: int in range(merlon):
+		var x: float = -inner_w * 0.5 + (float(i) + 0.5) * inner_w / float(merlon)
+		LowPoly.box(st, Vector3(x, 3.7, -inner_d * 0.5), Vector3(0.38, 0.5, 0.3), Color("#a8a396"))
+		LowPoly.box(st, Vector3(x, 3.7, inner_d * 0.5), Vector3(0.38, 0.5, 0.3), Color("#a8a396"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var corner := Vector3(sx * inner_w * 0.5, 0, sz * inner_d * 0.5)
+			LowPoly.cylinder(st, corner, 0.85, 4.2, 10, Color("#b3ae9f"))
+			LowPoly.cone(st, corner + Vector3(0, 4.2, 0), 1.05, 1.5, 10, Color("#9a3f2c"))
+	LowPoly.box(st, Vector3(0, 0.9, inner_d * 0.5 + 0.05), Vector3(1.3, 1.8, 0.2), Color("#3b2a1c"))
+	LowPoly.box(st, Vector3(0, 1.9, inner_d * 0.5 + 0.05), Vector3(1.5, 0.25, 0.25), Color("#8f8a7e"))
+	LowPoly.cylinder(st, Vector3(0, 3.5, 0), 0.05, 2.6, 4, Color("#4a3524"))
+	flag(Vector3(0.0, 5.8, 0), 0.9, 0.55, Color("#b0382c"))
+	# Hanging heraldic banners flanking the gate, with gold trim.
+	for bx: float in [-1.0, 1.0]:
+		flag(Vector3(bx * 1.2, 3.15, inner_d * 0.5 + 0.1), 0.5, 1.5, Color("#a52a22"), true)
+		LowPoly.box(st, Vector3(bx * 1.2, 3.2, inner_d * 0.5 + 0.1), Vector3(0.62, 0.08, 0.08), Color("#c9a23a"))
+		LowPoly.box(st, Vector3(bx * 1.2, 2.4, inner_d * 0.5 + 0.11), Vector3(0.14, 0.7, 0.02), Color("#c9a23a"))
+
+
+static func _cottage(st: SurfaceTool, w: float, d: float, wall: Color, roof: Color) -> void:
+	var bw: float = w * 0.8
+	var bd: float = d * 0.8
+	LowPoly.box(st, Vector3(0, 0.8, 0), Vector3(bw, 1.6, bd), wall)
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(bw + 0.1, 0.16, bd + 0.1), Color("#8a8478"))
+	LowPoly.gable(st, Vector3(0, 1.55, 0), Vector3(bw + 0.5, 1.2, bd + 0.5), roof)
+	LowPoly.box(st, Vector3(0, 0.55, bd * 0.5 + 0.02), Vector3(0.5, 1.1, 0.08), Color("#4a3220"))
+	LowPoly.box(st, Vector3(bw * 0.28, 0.95, bd * 0.5 + 0.02), Vector3(0.38, 0.38, 0.07), Color("#6f8ca8"))
+	LowPoly.box(st, Vector3(-bw * 0.28, 0.95, bd * 0.5 + 0.02), Vector3(0.38, 0.38, 0.07), Color("#6f8ca8"))
+	LowPoly.box(st, Vector3(-bw * 0.25, 2.1, 0.0), Vector3(0.35, 0.8, 0.35), Color("#8d8478"))
+
+
+static func _woodcutter(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(-w * 0.12, 0.65, 0), Vector3(w * 0.55, 1.3, d * 0.7), Color("#8a6a42"))
+	LowPoly.gable(st, Vector3(-w * 0.12, 1.25, 0), Vector3(w * 0.7, 0.9, d * 0.85), Color("#6b4a2e"))
+	for i: int in range(3):
+		var rotate_z := Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), Vector3.ZERO)
+		for j: int in range(3 - i):
+			var pos := Vector3(w * 0.28 + float(j) * 0.34 + float(i) * 0.17, 0.2 + float(i) * 0.3, -0.5)
+			LowPoly.cylinder(st, Vector3(pos.x, pos.y, pos.z - 0.6), 0.16, 1.2, 6, Color("#a07a4a"), rotate_z)
+	LowPoly.cylinder(st, Vector3(w * 0.1, 0.0, d * 0.32), 0.2, 0.45, 6, Color("#8a6a42"))
+	LowPoly.box(st, Vector3(w * 0.1, 0.62, d * 0.32), Vector3(0.14, 0.4, 0.08), Color("#cfcfcf"))
+
+
+static func _barn(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.95, 0), Vector3(w * 0.86, 1.9, d * 0.8), Color("#a85f3a"))
+	LowPoly.gable(st, Vector3(0, 1.85, 0), Vector3(w * 0.96, 1.3, d * 0.9), Color("#5b4636"))
+	LowPoly.box(st, Vector3(0, 0.8, d * 0.4 + 0.02), Vector3(w * 0.34, 1.6, 0.08), Color("#3b2a1c"))
+	LowPoly.box(st, Vector3(0, 0.8, d * 0.4 + 0.04), Vector3(0.1, 1.6, 0.06), Color("#d9c9a8"))
+
+
+static func _granary(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.45, 0), Vector3(w * 0.88, 0.9, d * 0.8), Color("#8a6a42"))
+	LowPoly.box(st, Vector3(0, 0.1, 0), Vector3(w * 0.92, 0.2, d * 0.84), Color("#6e6a60"))
+	LowPoly.box(st, Vector3(0, 1.45, 0), Vector3(w * 0.8, 1.2, d * 0.74), Color("#d6c89a"))
+	LowPoly.gable(st, Vector3(0, 2.0, 0), Vector3(w * 0.96, 1.2, d * 0.9), Color("#b9964f"))
+	LowPoly.box(st, Vector3(0, 0.5, d * 0.4 + 0.03), Vector3(w * 0.28, 1.0, 0.08), Color("#3b2a1c"))
+	for i: int in range(3):
+		LowPoly.sphere(st, Vector3(-w * 0.3 + float(i) * 0.5, 0.25, d * 0.5 + 0.35), 0.28, Color("#d8c27a"), Vector3(1, 1.2, 1), 3, 6)
+
+
+static func _farm(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.04, 0), Vector3(w * 0.96, 0.08, d * 0.96), Color("#6a4b2c"))
+	var rows: int = maxi(4, int(d / 0.5))
+	for i: int in range(rows):
+		var z: float = -d * 0.42 + (d * 0.84) * float(i) / float(rows - 1)
+		LowPoly.box(st, Vector3(0, 0.3, z), Vector3(w * 0.84, 0.5, 0.22), Color("#d8b845") if i % 2 == 0 else Color("#c4a23a"))
+		var stalks: int = maxi(3, int(w / 0.5))
+		for s: int in range(stalks):
+			var x: float = -w * 0.38 + (w * 0.76) * float(s) / float(stalks - 1)
+			LowPoly.cone(st, Vector3(x, 0.5, z), 0.1, 0.35, 4, Color("#e6c95a"))
+	_fence_ring(st, w, d, 0.6, Color("#8a6a42"))
+	LowPoly.box(st, Vector3(w * 0.4, 0.8, d * 0.4), Vector3(0.1, 1.6, 0.1), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(w * 0.4, 1.35, d * 0.4), Vector3(0.8, 0.1, 0.1), Color("#6b4a2e"))
+	LowPoly.sphere(st, Vector3(w * 0.4, 1.7, d * 0.4), 0.16, Color("#d9a982"), Vector3.ONE, 3, 6)
+	LowPoly.cone(st, Vector3(w * 0.4, 1.75, d * 0.4), 0.28, 0.24, 6, Color("#d8c27a"))
+
+
+static func _mill(st: SurfaceTool, w: float, d: float) -> void:
+	var r: float = minf(w, d) * 0.3
+	LowPoly.cylinder(st, Vector3.ZERO, r, 3.0, 10, Color("#bfb59a"), Transform3D.IDENTITY, r * 0.72)
+	LowPoly.cone(st, Vector3(0, 3.0, 0), r * 0.85, 1.3, 10, Color("#8a4a34"))
+	LowPoly.box(st, Vector3(0, 0.55, r * 0.8), Vector3(0.6, 1.1, 0.1), Color("#3b2a1c"))
+	for i: int in range(3):
+		LowPoly.sphere(st, Vector3(-r + float(i) * 0.5, 0.22, r + 0.9), 0.24, Color("#f0ead8"), Vector3(1, 1.2, 1), 3, 6)
+
+
+static func _sails() -> Node3D:
+	var hub := Node3D.new()
+	hub.name = "Sails"
+	var st: SurfaceTool = LowPoly.begin()
+	for i: int in range(4):
+		var rot := Transform3D(Basis(Vector3(0, 0, 1), float(i) * PI * 0.5), Vector3.ZERO)
+		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(0.14, 2.6, 0.1), Color("#6b4a2e"), rot)
+		LowPoly.box(st, Vector3(0.28, 1.7, 0.03), Vector3(0.5, 1.6, 0.04), Color("#efe7d2"), rot)
+	LowPoly.sphere(st, Vector3.ZERO, 0.2, Color("#5a3d26"), Vector3.ONE, 3, 6)
+	hub.add_child(mesh_instance(LowPoly.finish(st)))
+	return hub
+
+
+static func _market(st: SurfaceTool, w: float, d: float) -> void:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.38, 1.0, sz * d * 0.3), Vector3(0.14, 2.0, 0.14), Color("#7a5632"))
+	var stripes: int = 6
+	for i: int in range(stripes):
+		var x: float = -w * 0.4 + (float(i) + 0.5) * (w * 0.8) / float(stripes)
+		LowPoly.box(st, Vector3(x, 2.1, 0), Vector3(w * 0.8 / float(stripes), 0.12, d * 0.8), Color("#b0382c") if i % 2 == 0 else Color("#efe7d2"))
+	LowPoly.box(st, Vector3(0, 0.5, d * 0.1), Vector3(w * 0.6, 0.9, 0.7), Color("#8a6a42"))
+	for i: int in range(4):
+		LowPoly.sphere(st, Vector3(-w * 0.2 + float(i) * 0.38, 1.05, d * 0.1), 0.17, [Color("#c8322a"), Color("#d8b845"), Color("#7ab04a"), Color("#c8322a")][i], Vector3.ONE, 3, 6)
+	LowPoly.box(st, Vector3(w * 0.4, 0.3, d * 0.42), Vector3(0.5, 0.6, 0.5), Color("#9a7a4a"))
+	LowPoly.box(st, Vector3(w * 0.28, 0.2, d * 0.46), Vector3(0.4, 0.4, 0.4), Color("#a88a5a"))
+
+
+static func _quarry(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.05, 0), Vector3(w * 0.92, 0.1, d * 0.92), Color("#6e695e"))
+	LowPoly.box(st, Vector3(-w * 0.12, 0.12, 0), Vector3(w * 0.5, 0.16, d * 0.5), Color("#3d3a34"))
+	for i: int in range(5):
+		var a: float = float(i) * 1.3
+		LowPoly.sphere(st, Vector3(cos(a) * w * 0.3, 0.3, sin(a) * d * 0.3), 0.34 + 0.06 * float(i % 3), Color("#aaa99f"), Vector3(1, 0.8, 1), 3, 6)
+	LowPoly.box(st, Vector3(w * 0.3, 0.55, -d * 0.25), Vector3(0.12, 1.1, 0.12), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(w * 0.3, 1.1, -d * 0.25), Vector3(0.9, 0.1, 0.1), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(w * 0.3, 0.3, d * 0.3), Vector3(0.7, 0.4, 0.5), Color("#7a5632"))
+
+
+static func _mine(st: SurfaceTool, w: float, d: float, gold: bool) -> void:
+	var rock := Color("#7a766c")
+	LowPoly.sphere(st, Vector3(0, 0.2, -d * 0.1), minf(w, d) * 0.5, rock, Vector3(1.1, 0.9, 1.0), 4, 8)
+	LowPoly.box(st, Vector3(-0.55, 0.7, d * 0.28), Vector3(0.14, 1.4, 0.14), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0.55, 0.7, d * 0.28), Vector3(0.14, 1.4, 0.14), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0, 1.4, d * 0.28), Vector3(1.4, 0.16, 0.16), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0, 0.6, d * 0.27), Vector3(0.96, 1.1, 0.08), Color("#15130f"))
+	var ore: Color = Color("#f0c63a") if gold else Color("#8a5a48")
+	for i: int in range(4):
+		LowPoly.sphere(st, Vector3(-w * 0.3 + float(i) * 0.4, 0.2, d * 0.45), 0.16, ore, Vector3.ONE, 3, 5)
+	LowPoly.box(st, Vector3(w * 0.32, 0.25, d * 0.38), Vector3(0.7, 0.4, 0.5), Color("#5a4636"))
+
+
+static func _barracks(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(w * 0.88, 2.0, d * 0.7), Color("#7d786f"))
+	LowPoly.gable(st, Vector3(0, 2.0, 0), Vector3(w * 0.98, 1.4, d * 0.82), Color("#6a2f28"))
+	LowPoly.box(st, Vector3(0, 0.8, d * 0.35 + 0.03), Vector3(1.0, 1.6, 0.1), Color("#3b2a1c"))
+	LowPoly.cylinder(st, Vector3(w * 0.38, 0, d * 0.4), 0.05, 3.0, 4, Color("#4a3524"))
+	LowPoly.box(st, Vector3(w * 0.38 + 0.4, 2.55, d * 0.4), Vector3(0.8, 0.9, 0.05), Color("#8c2a24"))
+	for i: int in range(3):
+		LowPoly.cylinder(st, Vector3(-w * 0.3 + float(i) * 0.25, 0, d * 0.45), 0.03, 1.5, 4, Color("#6b4a2e"))
+		LowPoly.cone(st, Vector3(-w * 0.3 + float(i) * 0.25, 1.5, d * 0.45), 0.05, 0.18, 4, Color("#cfd2d6"))
+
+
+static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), Color("#6a9a4a"))
+	_fence_ring(st, w * 0.96, d * 0.96, 0.7, Color("#8a6a42"))
+	var spots: Array[Vector2] = [Vector2(-0.25, -0.2), Vector2(0.2, 0.1), Vector2(-0.05, 0.28), Vector2(0.28, -0.25)]
+	for spot: Vector2 in spots:
+		if prop_exists("Sheep"):
+			break
+		var p := Vector3(spot.x * w, 0.0, spot.y * d)
+		LowPoly.sphere(st, p + Vector3(0, 0.5, 0), 0.38, Color("#f1ede0"), Vector3(1.2, 0.9, 0.9), 4, 7)
+		LowPoly.sphere(st, p + Vector3(0.42, 0.62, 0), 0.17, Color("#3a2f2a"), Vector3.ONE, 3, 6)
+		for lx: float in [-0.2, 0.2]:
+			LowPoly.box(st, p + Vector3(lx, 0.15, 0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
+			LowPoly.box(st, p + Vector3(lx, 0.15, -0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
+	LowPoly.box(st, Vector3(w * 0.35, 0.25, d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
+
+
+static func _dock(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank pier on piles, a small storehouse, stacked crates and a mooring post.
+	var wood := Color("#8a6b44")
+	LowPoly.box(st, Vector3(0, 0.1, 0), Vector3(w * 0.96, 0.2, d * 0.96), wood)
+	for i: int in range(5):
+		var z: float = -d * 0.42 + float(i) * d * 0.21
+		LowPoly.box(st, Vector3(0, 0.215, z), Vector3(w * 0.94, 0.03, 0.05), Color("#6e5233"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 0.0, 1.0]:
+			LowPoly.cylinder(st, Vector3(sx * w * 0.46, 0.2, sz * d * 0.44), 0.07, 0.7, 5, Color("#4f3a22"))
+	LowPoly.box(st, Vector3(-w * 0.14, 0.75, -d * 0.3), Vector3(w * 0.55, 1.1, d * 0.3), Color("#a38660"))
+	LowPoly.cone(st, Vector3(-w * 0.14, 1.5, -d * 0.3), w * 0.5, 0.7, 4, Color("#7b5a3c"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(w * 0.28, 0.42, d * 0.05), Vector3(0.45, 0.4, 0.45), Color("#b08a52"))
+	LowPoly.box(st, Vector3(w * 0.28, 0.82, d * 0.05), Vector3(0.38, 0.38, 0.38), Color("#9c7a48"))
+	LowPoly.cylinder(st, Vector3(w * 0.4, 0.5, d * 0.4), 0.09, 0.6, 6, Color("#4f3a22"))
+
+
+static func _shipyard(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank apron, a slipway with the ribs of a hull on it, a timber shed and a stack of planks.
+	var wood := Color("#8a6b44")
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), wood)
+	LowPoly.box(st, Vector3(w * 0.12, 0.22, 0), Vector3(w * 0.34, 0.1, d * 0.9), Color("#5a3f26"))
+	for i: int in range(5):
+		var z: float = -d * 0.36 + float(i) * d * 0.18
+		var half: float = 0.5 - absf(float(i) - 2.0) * 0.12
+		for sx: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(w * 0.12 + sx * half * 0.8, 0.75, z), Vector3(0.1, 1.2 * half + 0.4, 0.1), Color("#b08a52"))
+		LowPoly.box(st, Vector3(w * 0.12, 0.3, z), Vector3(half * 1.6, 0.08, 0.1), Color("#b08a52"))
+	LowPoly.box(st, Vector3(w * 0.12, 0.32, 0), Vector3(0.12, 0.1, d * 0.8), Color("#7a5a38"))
+	LowPoly.box(st, Vector3(-w * 0.32, 1.0, -d * 0.2), Vector3(w * 0.3, 1.8, d * 0.45), Color("#a38660"))
+	LowPoly.gable(st, Vector3(-w * 0.32, 1.9, -d * 0.2), Vector3(w * 0.36, 0.7, d * 0.5), Color("#7b5a3c"))
+	for k: int in range(4):
+		LowPoly.box(st, Vector3(-w * 0.3, 0.3 + float(k) * 0.12, d * 0.3), Vector3(0.9, 0.1, 0.25), Color("#c8a46c"))
+
+
+static func _warehouse(st: SurfaceTool, w: float, d: float) -> void:
+	# A long timber hall with a big gable roof, wide cargo doors and stacked crates outside.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#8a8478"))
+	LowPoly.box(st, Vector3(0, 1.1, -d * 0.05), Vector3(w * 0.84, 2.2, d * 0.7), Color("#a88a62"))
+	LowPoly.gable(st, Vector3(0, 2.1, -d * 0.05), Vector3(w * 0.94, 1.5, d * 0.82), Color("#6b4a38"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.2, 0.85, d * 0.31), Vector3(w * 0.3, 1.7, 0.08), Color("#5a3d22"))
+	for i: int in range(5):
+		LowPoly.box(st, Vector3(-w * 0.36 + float(i % 3) * 0.5, 0.25 + float(i / 3) * 0.5, d * 0.44), Vector3(0.45, 0.45, 0.45), Color("#b08a52"))
+	LowPoly.cylinder(st, Vector3(w * 0.38, 0.0, d * 0.42), 0.26, 0.7, 7, Color("#7a5232"))
+
+
+static func _trading_post(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank counter under a striped awning, a scale, and a signpost with a coin.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.92, 0.12, d * 0.92), Color("#8a6b44"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.38, 1.1, -d * 0.3), Vector3(0.14, 2.2, 0.14), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0, 0.55, -d * 0.1), Vector3(w * 0.7, 1.0, 0.5), Color("#9c7a52"))
+	for i: int in range(6):
+		var x: float = -w * 0.4 + (float(i) + 0.5) * (w * 0.8) / 6.0
+		LowPoly.box(st, Vector3(x, 2.25, -d * 0.2), Vector3(w * 0.8 / 6.0, 0.1, d * 0.6), Color("#2f6a8a") if i % 2 == 0 else Color("#efe7d2"))
+	LowPoly.box(st, Vector3(w * 0.1, 1.15, -d * 0.1), Vector3(0.5, 0.05, 0.05), Color("#3a3a3e"))
+	LowPoly.box(st, Vector3(w * 0.1, 1.05, -d * 0.1), Vector3(0.04, 0.2, 0.04), Color("#3a3a3e"))
+	LowPoly.cylinder(st, Vector3(w * 0.42, 0.0, d * 0.35), 0.06, 1.7, 5, Color("#5a3d22"))
+	LowPoly.cylinder(st, Vector3(w * 0.42, 1.5, d * 0.35 + 0.05), 0.22, 0.05, 8, Color("#d4b25a"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+
+
+static func _merchant_house(st: SurfaceTool, w: float, d: float) -> void:
+	# A tall two-storey town house with an overhanging upper floor and a gilded sign.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.9, 0.16, d * 0.9), Color("#8a8478"))
+	LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(w * 0.7, 2.0, d * 0.7), Color("#d8c9a2"))
+	LowPoly.box(st, Vector3(0, 2.5, 0), Vector3(w * 0.78, 1.0, d * 0.78), Color("#b07a4a"))
+	LowPoly.gable(st, Vector3(0, 2.95, 0), Vector3(w * 0.9, 1.4, d * 0.9), Color("#7a2f2a"))
+	LowPoly.box(st, Vector3(0, 0.6, d * 0.36), Vector3(0.6, 1.2, 0.08), Color("#4a3220"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.24, 1.25, d * 0.36), Vector3(0.4, 0.4, 0.07), Color("#6f8ca8"))
+		LowPoly.box(st, Vector3(sx * w * 0.24, 2.5, d * 0.4), Vector3(0.4, 0.42, 0.07), Color("#6f8ca8"))
+	LowPoly.box(st, Vector3(w * 0.42, 1.9, d * 0.2), Vector3(0.05, 0.5, 0.5), Color("#d4b25a"))
+	LowPoly.box(st, Vector3(-w * 0.2, 3.7, 0), Vector3(0.4, 0.8, 0.4), Color("#8d8478"))
+
+
+static func _archery_range(st: SurfaceTool, w: float, d: float) -> void:
+	# A fenced lane with straw targets, an open rack of bows and a small shed.
+	LowPoly.box(st, Vector3(0, 0.04, 0), Vector3(w * 0.96, 0.08, d * 0.96), Color("#9c8f5a"))
+	for i: int in range(3):
+		var x: float = -w * 0.3 + float(i) * w * 0.3
+		LowPoly.cylinder(st, Vector3(x, 0.0, -d * 0.36), 0.05, 1.2, 5, Color("#5a3d22"))
+		LowPoly.cylinder(st, Vector3(x, 0.55, -d * 0.36 + 0.1), 0.42, 0.18, 10, Color("#e0cf9f"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+		LowPoly.cylinder(st, Vector3(x, 0.55, -d * 0.36 + 0.2), 0.16, 0.06, 8, Color("#b0382c"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	LowPoly.box(st, Vector3(0, 0.45, d * 0.44), Vector3(w * 0.8, 0.9, 0.1), Color("#7a5a3a"))
+	LowPoly.box(st, Vector3(-w * 0.36, 0.7, d * 0.1), Vector3(w * 0.22, 1.4, d * 0.3), Color("#a38660"))
+	LowPoly.gable(st, Vector3(-w * 0.36, 1.35, d * 0.1), Vector3(w * 0.28, 0.6, d * 0.36), Color("#6b4a2e"))
+
+
+static func _stable(st: SurfaceTool, w: float, d: float) -> void:
+	# An open-fronted barn with a hay loft, stalls, a trough and a hay bale.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.96, 0.12, d * 0.96), Color("#7a6a4a"))
+	LowPoly.box(st, Vector3(0, 0.95, -d * 0.28), Vector3(w * 0.84, 1.9, 0.14), Color("#8a6a42"))
+	for sx: float in [-1.0, 0.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.42, 0.95, 0), Vector3(0.14, 1.9, d * 0.62), Color("#6b4a2e"))
+	LowPoly.gable(st, Vector3(0, 1.85, -d * 0.02), Vector3(w * 0.96, 1.1, d * 0.74), Color("#7b5a3c"))
+	LowPoly.box(st, Vector3(0, 0.5, d * 0.34), Vector3(w * 0.7, 0.14, 0.1), Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.1, 0.25, d * 0.3), Vector3(w * 0.4, 0.3, 0.3), Color("#6b4a2e"))
+	for i: int in range(3):
+		LowPoly.box(st, Vector3(-w * 0.3 + float(i) * 0.4, 0.22, d * 0.08), Vector3(0.36, 0.34, 0.5), Color("#d8bf62"))
+
+
+static func _armory(st: SurfaceTool, w: float, d: float) -> void:
+	# A squat stone hall with a heavy door, a weapon rack and a stack of shields.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#6e695e"))
+	LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(w * 0.76, 2.2, d * 0.7), Color("#8c877c"))
+	LowPoly.box(st, Vector3(0, 2.3, 0), Vector3(w * 0.82, 0.2, d * 0.76), Color("#5a574f"))
+	LowPoly.gable(st, Vector3(0, 2.35, 0), Vector3(w * 0.86, 0.9, d * 0.8), Color("#4d4943"))
+	LowPoly.box(st, Vector3(0, 0.6, d * 0.36), Vector3(0.6, 1.2, 0.08), Color("#3a2a20"))
+	for i: int in range(3):
+		LowPoly.cylinder(st, Vector3(w * 0.42, 0.55 + float(i) * 0.12, d * 0.3), 0.3, 0.06, 9, [Color("#a02a24"), Color("#2f4a7a"), Color("#d4b25a")][i], Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	for i: int in range(3):
+		LowPoly.box(st, Vector3(-w * 0.42 + float(i) * 0.14, 0.8, d * 0.34), Vector3(0.05, 1.5, 0.05), Color("#b8b8c0"))
+
+
+static func _siege_workshop(st: SurfaceTool, w: float, d: float) -> void:
+	# An open timber shed with a bolt thrower on the apron and stacked beams.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#7a6a4a"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(-w * 0.2 + sx * w * 0.26, 1.2, -d * 0.2 + sz * d * 0.2), Vector3(0.18, 2.4, 0.18), Color("#6b4a2e"))
+	LowPoly.gable(st, Vector3(-w * 0.2, 2.35, -d * 0.2), Vector3(w * 0.66, 0.9, d * 0.56), Color("#6b4a38"))
+	# Bolt thrower: frame, bow arms and a bolt.
+	LowPoly.box(st, Vector3(w * 0.26, 0.5, d * 0.28), Vector3(0.9, 0.18, 0.2), Color("#7a5632"))
+	LowPoly.box(st, Vector3(w * 0.26, 0.9, d * 0.28), Vector3(0.1, 0.7, 0.8), Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.26, 0.72, d * 0.28), Vector3(1.0, 0.07, 0.07), Color("#c8b890"))
+	for i: int in range(4):
+		LowPoly.cylinder(st, Vector3(-w * 0.34, 0.1 + float(i) * 0.2, d * 0.38), 0.1, 1.2, 6, Color("#8a6a42"), Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO))
+
+
+static func _guard_post(st: SurfaceTool, w: float, d: float) -> void:
+	# A small stone lookout with a timber hoarding and a pointed roof.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.8, 0.12, d * 0.8), Color("#6e695e"))
+	LowPoly.box(st, Vector3(0, 1.4, 0), Vector3(w * 0.5, 2.8, d * 0.5), Color("#9a958a"))
+	LowPoly.box(st, Vector3(0, 2.95, 0), Vector3(w * 0.66, 0.4, d * 0.66), Color("#7a5632"))
+	LowPoly.cone(st, Vector3(0, 3.15, 0), w * 0.46, 1.1, 4, Color("#7b3b2e"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(0, 0.5, d * 0.26), Vector3(0.4, 1.0, 0.06), Color("#3a2a20"))
+
+
+static func _platform(st: SurfaceTool, w: float, d: float) -> void:
+	# A raised timber deck on posts with a parapet, a ladder and a crenellated front.
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.4, 1.7, sz * d * 0.4), Vector3(0.24, 3.4, 0.24), Color("#6b4a2e"))
+	LowPoly.box(st, Vector3(0, 3.4, 0), Vector3(w * 0.96, 0.24, d * 0.96), Color("#8a6a42"))
+	for sx: float in [-1.0, 0.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.4, 3.9, d * 0.46), Vector3(0.36, 0.7, 0.14), Color("#7a5a3a"))
+		LowPoly.box(st, Vector3(sx * w * 0.4, 3.9, -d * 0.46), Vector3(0.36, 0.7, 0.14), Color("#7a5a3a"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.46, 3.9, 0), Vector3(0.14, 0.7, d * 0.7), Color("#7a5a3a"))
+	LowPoly.box(st, Vector3(0, 1.7, d * 0.42), Vector3(w * 0.2, 3.4, 0.08), Color("#a38660"))
+	for i: int in range(6):
+		LowPoly.box(st, Vector3(0, 0.3 + float(i) * 0.55, d * 0.46), Vector3(w * 0.2, 0.06, 0.1), Color("#5a3d22"))
+
+
+static func _decoration(st: SurfaceTool, id: String, w: float, d: float) -> void:
+	var wood := Color("#7a5a3a")
+	var dark_wood := Color("#4a3322")
+	var iron := Color("#3b3f46")
+	var stone := Color("#a8a396")
+	var grass := Color("#6a9a4a")
+	var m: float = minf(w, d)
+	match id:
+		"maypole":
+			LowPoly.cylinder(st, Vector3(0, 0, 0), m * 0.34, 0.2, 8, Color("#7fa656"))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.13, 5.0, 6, Color("#e8dfc8"))
+			for k: int in range(5):
+				LowPoly.box(st, Vector3(0, 0.7 + float(k) * 0.85, 0), Vector3(0.28, 0.4, 0.28), Color("#b8322a") if k % 2 == 0 else Color("#e8dfc8"))
+			LowPoly.cylinder(st, Vector3(0, 4.7, 0), 0.5, 0.1, 10, Color("#4f8a3a"))
+			var ribbons: Array[Color] = [Color("#c9382c"), Color("#2f6fb0"), Color("#e0b33a"), Color("#4a9a52")]
+			for k: int in range(4):
+				var a: float = float(k) * TAU / 4.0
+				LowPoly.box(st, Vector3(cos(a) * 0.55, 3.2, sin(a) * 0.55), Vector3(0.07, 3.0, 0.07), ribbons[k], Transform3D(Basis(Vector3(-sin(a), 0, cos(a)), 0.28), Vector3.ZERO))
+		"flower_bed":
+			LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(w * 0.92, 0.24, d * 0.92), Color("#8c877c"))
+			LowPoly.box(st, Vector3(0, 0.22, 0), Vector3(w * 0.8, 0.12, d * 0.8), Color("#5a3d22"))
+			var hues: Array[Color] = [Color("#e24a6a"), Color("#f2d23a"), Color("#8a5ad0"), Color("#f5f0e6")]
+			for gx: int in range(3):
+				for gz: int in range(3):
+					LowPoly.cone(st, Vector3((float(gx) - 1.0) * w * 0.25, 0.26, (float(gz) - 1.0) * d * 0.25), 0.16, 0.34, 5, hues[(gx + gz * 2) % 4])
+		"rose_garden":
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), grass)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(0, 0.3, side * d * 0.44), Vector3(w * 0.9, 0.6, 0.3), Color("#3f7a34"))
+				LowPoly.box(st, Vector3(side * w * 0.44, 0.3, 0), Vector3(0.3, 0.6, d * 0.9), Color("#3f7a34"))
+			for gx: int in range(4):
+				for gz: int in range(4):
+					var p := Vector3((float(gx) - 1.5) * w * 0.2, 0.0, (float(gz) - 1.5) * d * 0.2)
+					LowPoly.sphere(st, p + Vector3(0, 0.42, 0), 0.26, Color("#2f6a2c"), Vector3(1, 0.8, 1))
+					LowPoly.sphere(st, p + Vector3(0, 0.62, 0), 0.12, Color("#d6354a") if (gx + gz) % 2 == 0 else Color("#f0a3b4"))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.4, 0.5, 8, stone)
+			LowPoly.sphere(st, Vector3(0, 0.75, 0), 0.3, Color("#d6354a"))
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * 0.7, 1.0, d * 0.46), Vector3(0.12, 2.0, 0.12), wood)
+			LowPoly.box(st, Vector3(0, 2.0, d * 0.46), Vector3(1.5, 0.14, 0.14), wood)
+		"wayside_shrine":
+			LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(m * 0.8, 0.3, m * 0.8), stone.darkened(0.12))
+			LowPoly.box(st, Vector3(0, 0.75, 0), Vector3(m * 0.5, 0.9, m * 0.5), stone)
+			LowPoly.box(st, Vector3(0, 0.85, m * 0.26), Vector3(m * 0.28, 0.5, 0.05), Color("#1c1813"))
+			LowPoly.cone(st, Vector3(0, 1.2, 0), m * 0.46, 0.6, 4, Color("#9a3f2c"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+			LowPoly.box(st, Vector3(0, 1.95, 0), Vector3(0.06, 0.42, 0.06), Color("#d4b25a"))
+			LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(0.26, 0.06, 0.06), Color("#d4b25a"))
+		"wooden_cross":
+			LowPoly.cylinder(st, Vector3.ZERO, m * 0.34, 0.18, 7, Color("#7fa656"))
+			LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.18, 2.2, 0.18), wood)
+			LowPoly.box(st, Vector3(0, 1.65, 0), Vector3(1.0, 0.16, 0.16), wood)
+		"lily_pond":
+			LowPoly.cylinder(st, Vector3.ZERO, m * 0.46, 0.22, 12, stone)
+			LowPoly.cylinder(st, Vector3(0, 0.1, 0), m * 0.38, 0.14, 12, Color("#2f6f96"))
+			for k: int in range(6):
+				var a: float = float(k) * 1.1
+				var r: float = m * (0.1 + 0.07 * float(k % 3))
+				LowPoly.cylinder(st, Vector3(cos(a) * r, 0.24, sin(a) * r), 0.17, 0.03, 7, Color("#3f8f3e"))
+				if k % 2 == 0:
+					LowPoly.cone(st, Vector3(cos(a) * r, 0.26, sin(a) * r), 0.07, 0.12, 5, Color("#f4a6c0"))
+		"heraldic_banners":
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(side * 0.45, 0, 0), 0.05, 3.9, 5, dark_wood)
+				LowPoly.sphere(st, Vector3(side * 0.45, 3.95, 0), 0.09, Color("#d4b25a"))
+				LowPoly.box(st, Vector3(side * 0.45, 0.15, 0), Vector3(0.3, 0.3, 0.3), stone)
+				flag(Vector3(side * 0.45, 3.7, 0.0), 0.5, 1.8, Color("#2c4f9a"), true)
+				flag(Vector3(side * 0.45 + 0.17, 3.7, 0.02), 0.16, 1.8, Color("#f1ede0"), true)
+		"burning_stake":
+			LowPoly.cylinder(st, Vector3.ZERO, 0.8, 0.12, 8, Color("#5a5148"))
+			for k: int in range(8):
+				var a: float = float(k) * TAU / 8.0
+				LowPoly.box(st, Vector3(cos(a) * 0.4, 0.38, sin(a) * 0.4), Vector3(0.1, 0.8, 0.1), wood, Transform3D(Basis(Vector3(-sin(a), 0, cos(a)), 0.55), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3.ZERO, 0.1, 3.2, 6, dark_wood)
+			LowPoly.cone(st, Vector3(0, 0.3, 0), 0.5, 1.5, 6, Color("#e8622a"))
+			LowPoly.cone(st, Vector3(0.05, 0.55, 0), 0.3, 1.1, 6, Color("#f6b43a"))
+			LowPoly.cone(st, Vector3(0, 0.9, 0), 0.14, 0.7, 5, Color("#fbe48a"))
+			LowPoly.box(st, Vector3(0, 1.8, 0.14), Vector3(0.7, 0.05, 0.05), iron)
+		"pillory":
+			LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(m * 0.9, 0.3, m * 0.9), Color("#8a6b44"))
+			LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(0.2, 1.8, 0.2), wood)
+			LowPoly.box(st, Vector3(0, 1.45, 0), Vector3(0.9, 0.12, 0.28), dark_wood)
+			LowPoly.box(st, Vector3(0, 1.2, 0), Vector3(0.9, 0.12, 0.28), dark_wood)
+			LowPoly.box(st, Vector3(0.38, 1.1, 0), Vector3(0.1, 0.9, 0.2), wood)
+			LowPoly.box(st, Vector3(-0.38, 1.1, 0), Vector3(0.1, 0.9, 0.2), wood)
+		"stocks":
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * 0.5, 0.4, 0), Vector3(0.14, 0.8, 0.5), wood)
+			LowPoly.box(st, Vector3(0, 0.62, 0), Vector3(1.0, 0.1, 0.4), dark_wood)
+			LowPoly.box(st, Vector3(0, 0.32, 0), Vector3(1.0, 0.1, 0.4), dark_wood)
+			LowPoly.box(st, Vector3(0, 0.12, 0.7), Vector3(0.8, 0.24, 0.3), Color("#8a6b44"))
+		"gallows":
+			LowPoly.box(st, Vector3(0, 0.35, 0), Vector3(w * 0.9, 0.7, d * 0.7), Color("#8a6b44"))
+			LowPoly.box(st, Vector3(-w * 0.3, 2.4, 0), Vector3(0.24, 4.0, 0.24), dark_wood)
+			LowPoly.box(st, Vector3(0, 4.2, 0), Vector3(w * 0.9, 0.22, 0.22), dark_wood)
+			LowPoly.box(st, Vector3(-w * 0.15, 3.85, 0), Vector3(0.1, 0.5, 0.1), wood, Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3(w * 0.2, 2.8, 0), 0.025, 1.4, 4, Color("#cdbf95"))
+			LowPoly.box(st, Vector3(w * 0.2, 2.78, 0), Vector3(0.28, 0.06, 0.06), Color("#cdbf95"))
+			LowPoly.box(st, Vector3(w * 0.4, 0.5, 0), Vector3(0.5, 0.14, 0.6), Color("#6a4c2e"))
+		"whipping_post":
+			LowPoly.cylinder(st, Vector3.ZERO, m * 0.4, 0.24, 8, Color("#8a6b44"))
+			LowPoly.cylinder(st, Vector3(0, 0.24, 0), 0.12, 2.2, 6, dark_wood)
+			LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(0.5, 0.07, 0.07), iron)
+			LowPoly.box(st, Vector3(0, 1.0, 0.13), Vector3(0.16, 0.16, 0.05), iron)
+		"iron_cages":
+			LowPoly.box(st, Vector3(0, 0.1, 0), Vector3(w * 0.9, 0.2, d * 0.9), Color("#5a5148"))
+			LowPoly.box(st, Vector3(0, 1.9, 0), Vector3(0.2, 3.6, 0.2), dark_wood)
+			LowPoly.box(st, Vector3(0, 3.6, 0), Vector3(w * 0.8, 0.16, 0.16), dark_wood)
+			for side: float in [-1.0, 1.0]:
+				var cx: float = side * w * 0.3
+				LowPoly.box(st, Vector3(cx, 3.3, 0), Vector3(0.04, 0.6, 0.04), iron)
+				for bx: int in range(3):
+					for bz: int in range(3):
+						if bx != 1 or bz != 1:
+							LowPoly.box(st, Vector3(cx + (float(bx) - 1.0) * 0.28, 2.45, (float(bz) - 1.0) * 0.28), Vector3(0.05, 1.0, 0.05), iron)
+				LowPoly.box(st, Vector3(cx, 2.95, 0), Vector3(0.7, 0.06, 0.7), iron)
+				LowPoly.box(st, Vector3(cx, 1.95, 0), Vector3(0.7, 0.06, 0.7), iron)
+		"dungeon":
+			LowPoly.box(st, Vector3(0, 0.6, 0), Vector3(w * 0.9, 1.2, d * 0.9), Color("#8a8578"))
+			LowPoly.cylinder(st, Vector3(0, 0.9, 0), minf(w, d) * 0.4, 0.6, 8, grass, Transform3D(Basis.IDENTITY, Vector3.ZERO), minf(w, d) * 0.22)
+			LowPoly.box(st, Vector3(0, 0.55, d * 0.46), Vector3(1.1, 1.1, 0.2), Color("#15110e"))
+			LowPoly.box(st, Vector3(0, 1.2, d * 0.46), Vector3(1.4, 0.24, 0.3), stone.darkened(0.1))
+			for k: int in range(4):
+				LowPoly.box(st, Vector3((float(k) - 1.5) * 0.24, 0.55, d * 0.49), Vector3(0.05, 1.0, 0.05), iron)
+
+
+static func _moat(st: SurfaceTool, w: float, d: float) -> void:
+	# A stone-lipped ditch filled with dark water.
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), Color("#8c877c"))
+	LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w * 0.78, 0.06, d * 0.78), Color("#2f5f86"))
+
+
+static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:
+	# A plank jetty, a small timber hut with a thatch roof, drying nets and a rowing boat.
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#8a6b44"))
+	LowPoly.box(st, Vector3(-w * 0.12, 0.7, -d * 0.12), Vector3(w * 0.5, 1.1, d * 0.46), Color("#9c7a52"))
+	LowPoly.cone(st, Vector3(-w * 0.12, 1.25, -d * 0.12), w * 0.46, 0.8, 4, Color("#c9ad68"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(-w * 0.12, 0.45, d * 0.12), Vector3(0.28, 0.6, 0.05), Color("#4a3320"))
+	# Drying net on posts.
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.cylinder(st, Vector3(w * 0.3 + sx * 0.4, 0.15, d * 0.36), 0.05, 1.1, 5, Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.3, 0.7, d * 0.36), Vector3(0.8, 0.5, 0.03), Color("#cdbf95"))
+	# Boat (an authored one is added by build_building when available).
+	if prop_exists("Boat"):
+		return
+	LowPoly.box(st, Vector3(w * 0.34, 0.12, -d * 0.35), Vector3(0.55, 0.22, 1.2), Color("#6e4a2a"))
+	LowPoly.cone(st, Vector3(w * 0.34, 0.1, -d * 0.35 - 0.7), 0.27, 0.5, 4, Color("#6e4a2a"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
+
+
+static func _orchard(st: SurfaceTool, w: float, d: float) -> void:
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), Color("#6a9a4a"))
+	for gx: int in range(2):
+		for gz: int in range(2):
+			var p := Vector3(-w * 0.25 + float(gx) * w * 0.5, 0.0, -d * 0.25 + float(gz) * d * 0.5)
+			LowPoly.cylinder(st, p, 0.14, 0.9, 6, Color("#6b4a2e"))
+			LowPoly.sphere(st, p + Vector3(0, 1.4, 0), 0.8, Color("#3f7a3a"), Vector3(1, 0.85, 1), 4, 8)
+			for a: int in range(5):
+				var ang: float = float(a) * 1.25
+				LowPoly.sphere(st, p + Vector3(cos(ang) * 0.6, 1.3 + sin(ang * 2.0) * 0.2, sin(ang) * 0.6), 0.1, Color("#c8322a"), Vector3.ONE, 3, 5)
+	LowPoly.box(st, Vector3(w * 0.4, 0.2, d * 0.42), Vector3(0.6, 0.4, 0.5), Color("#9a7a4a"))
+	for i: int in range(3):
+		LowPoly.sphere(st, Vector3(w * 0.4 - 0.15 + float(i) * 0.15, 0.45, d * 0.42), 0.09, Color("#c8322a"), Vector3.ONE, 3, 5)
+
+
+## Stone colours by upgrade level: grey rubble, blue-grey ashlar, dark with gold trim.
+static func _stone_for(level: int) -> Color:
+	return [Color("#a39d8e"), Color("#8e9aa8"), Color("#6f7683")][clampi(level, 1, 3) - 1]
+
+
+static func _trim_for(level: int) -> Color:
+	return [Color("#8f8a7e"), Color("#78838f"), Color("#b8a064")][clampi(level, 1, 3) - 1]
+
+
+static func _tower(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
+	var stone: Color = _stone_for(level)
+	var trim: Color = _trim_for(level)
+	var radius: float = minf(w, d) * 0.38
+	LowPoly.cylinder(st, Vector3.ZERO, radius * 1.08, 0.6, 10, stone.darkened(0.12))
+	LowPoly.cylinder(st, Vector3(0, 0.6, 0), radius, 5.2, 10, stone, Transform3D.IDENTITY, radius * 0.9)
+	LowPoly.cylinder(st, Vector3(0, 5.8, 0), radius * 1.18, 0.5, 10, trim)
+	for i: int in range(8):
+		var angle: float = float(i) * TAU / 8.0
+		LowPoly.box(st, Vector3(cos(angle) * radius * 1.05, 6.6, sin(angle) * radius * 1.05), Vector3(0.45, 0.8, 0.45), stone)
+	LowPoly.cone(st, Vector3(0, 6.3, 0), radius * 0.95, 1.5 + 0.4 * float(level - 1), 10, Color("#8a3b2b") if level < 3 else Color("#2f4a6a"))
+	if level >= 2:
+		LowPoly.box(st, Vector3(0, 2.4, 0), Vector3(radius * 2.15, 0.18, radius * 2.15), trim)
+	if level >= 3:
+		LowPoly.cylinder(st, Vector3(0, 7.7, 0), 0.04, 1.0, 4, Color("#6b4a2e"))
+		LowPoly.box(st, Vector3(0.35, 8.4, 0), Vector3(0.7, 0.4, 0.04), Color("#c9a13a"))
+	LowPoly.box(st, Vector3(0, 3.2, radius * 0.9), Vector3(0.22, 0.9, 0.12), Color("#1c1813"))
+	LowPoly.box(st, Vector3(0, 0.9, radius * 0.95), Vector3(0.9, 1.6, 0.12), Color("#4a3524"))
+
+
+## Upgraded watchtowers grow taller and gain stonework: level 2 a stone skirt,
+## iron-grey bands and corner turrets; level 3 gold trim, taller turrets and a banner.
+static func _upgrade_tower(holder: Node3D, model: Node3D, width: float, depth: float, level: int) -> void:
+	var lift: float = 1.0 + 0.16 * float(level - 1)
+	model.scale = Vector3(1.0 + 0.04 * float(level - 1), lift, 1.0 + 0.04 * float(level - 1))
+	var st: SurfaceTool = LowPoly.begin()
+	var stone: Color = _stone_for(level)
+	var trim: Color = _trim_for(level)
+	var half: float = minf(width, depth) * 0.5
+	var height: float = 6.95 * lift
+	# Stone skirt around the foot.
+	LowPoly.box(st, Vector3(0, 0.45, 0), Vector3(half * 2.3, 0.9, half * 2.3), stone.darkened(0.1))
+	LowPoly.box(st, Vector3(0, 0.95, 0), Vector3(half * 2.2, 0.16, half * 2.2), trim)
+	# Banding at mid height.
+	LowPoly.box(st, Vector3(0, height * 0.45, 0), Vector3(half * 1.72, 0.2, half * 1.72), trim)
+	# Corner turrets with crenellated caps.
+	var turret_height: float = 2.4 + 1.2 * float(level - 1)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var corner := Vector3(sx * half * 1.08, 0.0, sz * half * 1.08)
+			LowPoly.cylinder(st, corner, 0.42, turret_height, 8, stone)
+			LowPoly.cylinder(st, corner + Vector3(0, turret_height, 0), 0.5, 0.22, 8, trim)
+			for i: int in range(4):
+				var a: float = float(i) * TAU / 4.0 + PI * 0.25
+				LowPoly.box(st, corner + Vector3(cos(a) * 0.38, turret_height + 0.4, sin(a) * 0.38), Vector3(0.2, 0.3, 0.2), stone)
+	if level >= 3:
+		LowPoly.box(st, Vector3(0, height * 0.7, 0), Vector3(half * 1.62, 0.16, half * 1.62), Color("#d4b25a"))
+		LowPoly.cylinder(st, Vector3(0, height - 0.1, 0), 0.05, 2.2, 5, Color("#6b4a2e"))
+		flag(Vector3(0.05, height + 1.7, 0), 1.0, 0.6, Color("#b8322a"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+
+
+static func _gate(st: SurfaceTool, w: float, d: float, level: int = 1, open: bool = false) -> void:
+	var length: float = maxf(w, d)
+	var thick: float = minf(w, d) * 0.9
+	var timber := Color("#7a5a3a")
+	var dark_wood := Color("#5a3d22")
+	var iron := Color("#3b3f46")
+	var stone: Color = Color("#8e9aa8")
+	var span: float = length * 0.5
+	# Built along X; the caller rotates it for north-south walls.
+	if level <= 2:
+		# Timber posts and a lintel; level 2 adds iron straps and a stronger frame.
+		var post_h: float = 3.6 if level == 1 else 4.2
+		for side: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.5, 0), Vector3(0.7, post_h, thick * 0.8), timber)
+			if level == 2:
+				LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.5, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.2, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				LowPoly.box(st, Vector3(side * span * 0.93, post_h * 0.8, 0), Vector3(0.78, 0.2, thick * 0.9), iron)
+				for brace: float in [-1.0, 1.0]:
+					var tilt := Transform3D(Basis(Vector3(0, 0, 1), brace * side * 0.7), Vector3(side * span * 0.7, post_h - 0.5, 0))
+					LowPoly.box(st, Vector3.ZERO, Vector3(0.18, 1.1, thick * 0.5), dark_wood, tilt)
+		LowPoly.box(st, Vector3(0, post_h + 0.1, 0), Vector3(span * 2.0, 0.5, thick * 0.9), dark_wood)
+		LowPoly.box(st, Vector3(0, post_h + 0.5, 0), Vector3(span * 2.05, 0.2, thick), timber.lightened(0.05))
+		LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span * 1.7, 0.06, thick), Color("#6f6556"))
+		return
+	# Levels 3 and 4: stone gatehouse with flanking towers.
+	var tower_h: float = 5.2 if level == 3 else 6.4
+	var tower_w: float = length * 0.24
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.5, 0), Vector3(tower_w, tower_h, thick * 1.05), stone)
+		LowPoly.box(st, Vector3(side * length * 0.38, tower_h + 0.15, 0), Vector3(tower_w * 1.12, 0.3, thick * 1.15), stone.darkened(0.15))
+		for k: int in range(3):
+			LowPoly.box(st, Vector3(side * length * 0.38 + (float(k) - 1.0) * tower_w * 0.4, tower_h + 0.6, 0), Vector3(0.4, 0.55, thick * 1.1), stone)
+		LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.6, thick * 0.53), Vector3(0.18, 0.7, 0.1), Color("#1c1813"))
+	LowPoly.box(st, Vector3(0, tower_h * 0.78, 0), Vector3(length * 0.62, tower_h * 0.44, thick), stone.lightened(0.04))
+	LowPoly.box(st, Vector3(0, tower_h * 1.0 + 0.15, 0), Vector3(length * 0.66, 0.3, thick * 1.1), stone.darkened(0.15))
+	for k: int in range(5):
+		LowPoly.box(st, Vector3((float(k) - 2.0) * length * 0.13, tower_h + 0.6, 0), Vector3(0.45, 0.55, thick), stone)
+	if level >= 4:
+		# Fortified castle gate: gilded banding, banners and a portcullis.
+		for side: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(side * length * 0.38, tower_h * 0.45, 0), Vector3(tower_w * 1.06, 0.22, thick * 1.1), Color("#b8a064"))
+			LowPoly.box(st, Vector3(side * length * 0.38, tower_h + 1.9, 0), Vector3(0.05, 2.2, 0.05), dark_wood)
+			flag(Vector3(side * length * 0.38 + 0.03, tower_h + 2.3, 0), 0.8, 0.55, Color("#b8322a"))
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(span, 0.06, thick), Color("#6f6556"))
+
+
+## The two swinging leaves of a gate, as hinged pivots ("LeafL"/"LeafR"). Each pivot sits on its
+## hinge post; rotating it about Y swings the leaf outward (`swing_gate_leaves`).
+static func gate_leaves(w: float, d: float, level: int) -> Node3D:
+	var length: float = maxf(w, d)
+	var span: float = length * 0.5
+	var holder := Node3D.new()
+	holder.name = "GateLeaves"
+	var dark_wood := Color("#5a3d22")
+	var iron := Color("#3b3f46")
+	var timber := Color("#7a5a3a")
+	var hinge: float
+	var leaf_h: float
+	var colour: Color
+	var bar_colour: Color
+	var bars: int
+	if level <= 2:
+		hinge = span * 0.85
+		leaf_h = (3.6 if level == 1 else 4.2) - 0.7
+		colour = timber if level == 1 else timber.darkened(0.1)
+		bar_colour = dark_wood if level == 1 else iron
+		bars = 2 if level == 1 else 4
+	else:
+		var tower_h: float = 5.2 if level == 3 else 6.4
+		hinge = span * 0.475
+		leaf_h = tower_h * 0.5
+		colour = dark_wood if level == 3 else iron
+		bar_colour = iron if level == 3 else Color("#25282d")
+		bars = 3
+	for side: float in [-1.0, 1.0]:
+		var st: SurfaceTool = LowPoly.begin()
+		var half: float = hinge * 0.5
+		var centre_x: float = -side * half
+		LowPoly.box(st, Vector3(centre_x, leaf_h * 0.5, 0), Vector3(hinge, leaf_h, 0.2), colour)
+		for i: int in range(3):
+			LowPoly.box(st, Vector3(centre_x + (float(i) - 1.0) * hinge * 0.3, leaf_h * 0.5, 0.0), Vector3(0.05, leaf_h, 0.24), dark_wood)
+		for j: int in range(bars):
+			var y: float = leaf_h * (float(j) + 1.0) / float(bars + 1)
+			LowPoly.box(st, Vector3(centre_x, y, 0), Vector3(hinge, 0.14, 0.26), bar_colour)
+		if level >= 4:
+			LowPoly.box(st, Vector3(centre_x, leaf_h * 0.5, 0.15), Vector3(0.1, leaf_h * 0.96, 0.08), Color("#b8a064"))
+		var pivot := Node3D.new()
+		pivot.name = "LeafL" if side < 0.0 else "LeafR"
+		pivot.position = Vector3(side * hinge, 0.0, 0.0)
+		pivot.set_meta("side", side)
+		pivot.add_child(mesh_instance(LowPoly.finish(st)))
+		holder.add_child(pivot)
+	return holder
+
+
+## Opens (1) or closes (0) the leaves made by `gate_leaves`.
+static func swing_gate_leaves(holder: Node3D, amount: float) -> void:
+	for child: Node in holder.get_children():
+		var pivot: Node3D = child as Node3D
+		if pivot != null:
+			pivot.rotation.y = float(pivot.get_meta("side", 1.0)) * clampf(amount, 0.0, 1.0) * PI * 0.5 * 0.94
+
+
+static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
+	if level <= 1:
+		# Level 1: a timber palisade of sharpened logs.
+		var wood: Color = Color("#7a5a3a")
+		var logs: int = 4
+		for ix: int in range(logs):
+			for iz: int in range(2):
+				var x: float = (float(ix) + 0.5) / float(logs) - 0.5
+				var z: float = (float(iz) - 0.5) * 0.5
+				var tall: float = 2.5 + 0.25 * float((ix * 3 + iz * 2) % 3)
+				var origin := Vector3(x * w * 0.9, 0.0, z * d * 0.5)
+				LowPoly.cylinder(st, origin, 0.2, tall, 6, wood.darkened(0.06 * float((ix + iz) % 2)))
+				LowPoly.cone(st, origin + Vector3(0, tall, 0), 0.2, 0.5, 6, wood.lightened(0.1))
+		LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(w * 0.92, 0.16, d * 0.5), Color("#5a3d22"))
+		return
+	var stone: Color = _stone_for(level)
+	var trim: Color = _trim_for(level)
+	var height: float = 3.2 if level == 2 else 4.2
+	var thick: float = 0.9 if level == 2 else 1.0
+	LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(w * 0.96, 0.6, d * thick), stone.darkened(0.12))
+	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(w * 0.9, height, d * thick * 0.88), stone)
+	LowPoly.box(st, Vector3(0, height + 0.15, 0), Vector3(w * 0.98, 0.25, d * thick), trim if level == 2 else stone.lightened(0.15))
+	for sx: float in [-1.0, 0.0, 1.0] if level >= 3 else [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.34, height + 0.55, 0), Vector3(0.5, 0.55, d * thick * 0.95), stone)
+	if level >= 3:
+		# Fortified wall: buttresses with gilded caps and a stone course.
+		for sx: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.46, height * 0.55, 0), Vector3(0.5, height * 1.1, d * 1.04), stone.lightened(0.05))
+			LowPoly.box(st, Vector3(sx * w * 0.46, height * 1.12, 0), Vector3(0.62, 0.2, d * 1.1), Color("#d4b25a"))
+		LowPoly.box(st, Vector3(0, height * 0.55, 0), Vector3(w * 0.92, 0.14, d * (thick + 0.06)), stone.darkened(0.15))
+
+
+static func _smoke(w: float, d: float, id: String) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "Smoke"
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 0.28
+	puff_mesh.height = 0.56
+	puff_mesh.radial_segments = 8
+	puff_mesh.rings = 4
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.85, 0.85, 0.85, 0.55)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i: int in range(4):
+		var puff := MeshInstance3D.new()
+		puff.mesh = puff_mesh
+		puff.material_override = material.duplicate()
+		holder.add_child(puff)
+	var base_y: float = 3.0
+	var base_x: float = w * 0.28
+	match id:
+		"mill":
+			base_y = 4.6
+			base_x = 0.0
+		"quarry", "iron_mine", "gold_mine":
+			base_y = 0.8
+			base_x = 0.0
+		"market":
+			base_y = 2.4
+			base_x = 0.0
+	holder.position = Vector3(base_x, base_y, 0)
+	holder.visible = false
+	return holder
+
+
+## Rising puffs; phase advances with time.
+static func animate_smoke(smoke: Node3D, time_value: float, dusty: bool, strength: float = 1.0, lean: Vector2 = Vector2.ZERO) -> void:
+	var count: int = smoke.get_child_count()
+	for i: int in range(count):
+		var puff: MeshInstance3D = smoke.get_child(i) as MeshInstance3D
+		var t: float = fposmod(time_value * 0.35 + float(i) / float(count), 1.0)
+		var rise: float = t * (0.9 if dusty else 2.2)
+		puff.position = Vector3(sin(float(i) * 2.0 + time_value) * 0.15 * t + lean.x * t * t * 3.2, rise, lean.y * t * t * 3.2)
+		puff.scale = Vector3.ONE * (0.5 + t * (1.0 if dusty else 1.6)) * clampf(strength, 0.4, 1.3)
+		var material: StandardMaterial3D = puff.material_override as StandardMaterial3D
+		if material != null:
+			material.albedo_color.a = (1.0 - t) * 0.5 * clampf(strength, 0.3, 1.3)
+
+
+## What a cut-away house shows: four beds with blankets, a table and stools, a hearth with a glow.
+static func house_interior() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "HouseInterior"
+	var st: SurfaceTool = LowPoly.begin()
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(3.3, 0.06, 3.3), Color("#8a6a42"))  # plank floor
+	var blankets: Array[Color] = [Color("#9a3f2c"), Color("#2c4f9a"), Color("#4f7a3a"), Color("#c9a24a")]
+	for k: int in range(4):
+		var x: float = -1.2 + float(k) * 0.8
+		LowPoly.box(st, Vector3(x, 0.17, -0.6), Vector3(0.66, 0.22, 2.4), Color("#5a3d22"))
+		LowPoly.box(st, Vector3(x, 0.32, -0.55), Vector3(0.58, 0.1, 2.25), Color("#e6dcc0"))
+		LowPoly.box(st, Vector3(x, 0.38, 0.2), Vector3(0.6, 0.1, 1.0), blankets[k])
+		LowPoly.box(st, Vector3(x, 0.4, -1.55), Vector3(0.44, 0.12, 0.26), Color("#f1ede0"))
+	LowPoly.box(st, Vector3(0.0, 0.55, 1.05), Vector3(1.1, 0.08, 0.6), Color("#7a5430"))
+	for lx: float in [-0.45, 0.45]:
+		for lz: float in [0.8, 1.3]:
+			LowPoly.box(st, Vector3(lx, 0.26, lz), Vector3(0.07, 0.52, 0.07), Color("#5a3d22"))
+	for sx: float in [-0.9, 0.9]:
+		LowPoly.cylinder(st, Vector3(sx, 0.0, 1.05), 0.17, 0.32, 6, Color("#7a5430"))
+	LowPoly.box(st, Vector3(1.45, 0.45, 0.2), Vector3(0.3, 0.9, 0.9), Color("#8d8a84"))  # hearth
+	LowPoly.box(st, Vector3(1.28, 0.4, 0.2), Vector3(0.1, 0.4, 0.6), Color("#1c1813"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("#ffa24a")
+	glow.omni_range = 5.0
+	glow.light_energy = 1.4
+	glow.position = Vector3(1.1, 0.6, 0.2)
+	holder.add_child(glow)
+	var flame_mesh := BoxMesh.new()
+	flame_mesh.size = Vector3(0.12, 0.2, 0.3)
+	var flame := MeshInstance3D.new()
+	flame.mesh = flame_mesh
+	var flame_material := StandardMaterial3D.new()
+	flame_material.albedo_color = Color("#ffb347")
+	flame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flame.material_override = flame_material
+	flame.position = Vector3(1.28, 0.32, 0.2)
+	holder.add_child(flame)
+	return holder
+
+
+## The settlement fire pit: ring of stones, crossed logs, a flame cone and a light.
+static func fire_pit() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "FirePit"
+	var st: SurfaceTool = LowPoly.begin()
+	for k: int in range(10):
+		var angle: float = float(k) / 10.0 * TAU
+		LowPoly.box(st, Vector3(cos(angle) * 1.05, 0.14, sin(angle) * 1.05), Vector3(0.42, 0.28, 0.34), Color("#8d8a84").darkened(0.05 * float(k % 3)), Transform3D(Basis(Vector3.UP, -angle), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(0, 0.02, 0), 0.9, 0.08, 10, Color("#2a2420"))
+	for k: int in range(3):
+		var rotation := Basis(Vector3.UP, float(k) / 3.0 * PI)
+		LowPoly.box(st, Vector3(0, 0.2, 0), Vector3(1.3, 0.16, 0.16), Color("#5a3d22"), Transform3D(rotation, Vector3.ZERO))
+	# Four log benches where the sitting places are (DailyLifeSystem.slot_position).
+	for k: int in range(4):
+		var bench_angle: float = TAU * float(k) / 4.0 + 0.78
+		var at := Vector3(cos(bench_angle) * 3.4, 0.0, sin(bench_angle) * 3.4)
+		var turn := Basis(Vector3.UP, -bench_angle + PI * 0.5)
+		var about := Transform3D(turn, at - turn * at)
+		LowPoly.box(st, at + Vector3(0, 0.22, 0), Vector3(1.5, 0.44, 0.46), Color("#7a5430"), about)
+		LowPoly.box(st, at + Vector3(0, 0.22, 0), Vector3(1.56, 0.1, 0.5), Color("#8d6538"), about)
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	var flame_material := StandardMaterial3D.new()
+	flame_material.albedo_color = Color("#ffb347")
+	flame_material.emission_enabled = true
+	flame_material.emission = Color("#ff8a1f")
+	flame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var flame_mesh := CylinderMesh.new()
+	flame_mesh.top_radius = 0.0
+	flame_mesh.bottom_radius = 0.38
+	flame_mesh.height = 0.9
+	flame_mesh.radial_segments = 6
+	var flame := MeshInstance3D.new()
+	flame.name = "Flame"
+	flame.mesh = flame_mesh
+	flame.material_override = flame_material
+	flame.position = Vector3(0, 0.62, 0)
+	holder.add_child(flame)
+	var light := OmniLight3D.new()
+	light.name = "Light"
+	light.light_color = Color("#ffa24a")
+	light.omni_range = 11.0
+	light.position = Vector3(0, 1.2, 0)
+	light.shadow_enabled = false
+	holder.add_child(light)
+	var smoke: Node3D = _smoke(1.0, 1.0, "fire_pit")
+	smoke.position = Vector3(0, 1.0, 0)
+	smoke.visible = true
+	holder.add_child(smoke)
+	return holder
+
+
+static func animate_fire_pit(pit: Node3D, time_value: float, night: float) -> void:
+	var flicker: float = 0.85 + 0.15 * sin(time_value * 13.0) * sin(time_value * 7.3 + 1.0)
+	var flame: Node3D = pit.get_node("Flame") as Node3D
+	flame.scale = Vector3(1.0 + 0.12 * sin(time_value * 11.0), flicker * 1.1, 1.0 + 0.12 * cos(time_value * 9.0))
+	(pit.get_node("Light") as OmniLight3D).light_energy = (0.8 + 1.8 * night) * flicker
+	animate_smoke(pit.get_node("Smoke") as Node3D, time_value, false, 0.5 + 0.4 * night, Vector2(0.15, 0.0))
+
+
+## A paddle wheel that turns about its x axis (rotate the returned node's rotation.x).
+static func water_wheel() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "WaterWheel"
+	var st: SurfaceTool = LowPoly.begin()
+	var radius: float = 1.25
+	LowPoly.cylinder(st, Vector3.ZERO, 0.14, 0.9, 6, Color("#4f3a22"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	for k: int in range(10):
+		var angle: float = float(k) / 10.0 * TAU
+		var spoke := Basis(Vector3.RIGHT, angle)
+		for side: float in [-0.38, 0.38]:
+			LowPoly.box(st, Vector3(side, radius * 0.5, 0), Vector3(0.07, radius, 0.09), Color("#6e5233"), Transform3D(spoke, Vector3.ZERO))
+		LowPoly.box(st, Vector3(0, radius, 0), Vector3(0.85, 0.12, 0.34), Color("#8a6b44"), Transform3D(spoke, Vector3.ZERO))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
+
+
+## Building-site extras that grow with `progress`: a stone footing, then stacks of timber
+## and cut stone beside it that shrink as the walls go up.
+static func site_materials(cells: Vector2i, progress: float) -> Node3D:
+	var w: float = float(cells.x) * CELL
+	var d: float = float(cells.y) * CELL
+	var holder := Node3D.new()
+	holder.name = "SiteMaterials"
+	var st: SurfaceTool = LowPoly.begin()
+	LowPoly.box(st, Vector3(0, 0.07, 0), Vector3(w * 1.02, 0.14, d * 1.02), Color("#8d887c"))
+	var left: float = clampf(1.0 - progress, 0.0, 1.0)
+	var logs: int = 1 + int(round(left * 4.0))
+	for i: int in range(logs):
+		LowPoly.cylinder(st, Vector3(w * 0.5 + 0.35, 0.14 + float(i % 2) * 0.22, -d * 0.3 + float(i) * 0.16), 0.1, 1.0, 6, Color("#8a6238"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	var blocks: int = 1 + int(round(left * 5.0))
+	for i: int in range(blocks):
+		LowPoly.box(st, Vector3(-w * 0.5 - 0.4, 0.14 + float(i / 3) * 0.26, d * 0.2 - float(i % 3) * 0.34), Vector3(0.5, 0.26, 0.3), Color("#a8a396"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
+
+
+static func scaffold(cells: Vector2i) -> Node3D:
+	var w: float = float(cells.x) * CELL
+	var d: float = float(cells.y) * CELL
+	var holder := Node3D.new()
+	holder.name = "Scaffold"
+	var st: SurfaceTool = LowPoly.begin()
+	var h: float = 3.2
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.5, h * 0.5, sz * d * 0.5), Vector3(0.12, h, 0.12), Color("#9a7a4a"))
+	for y: float in [1.0, 2.2, 3.2]:
+		LowPoly.box(st, Vector3(0, y, -d * 0.5), Vector3(w, 0.08, 0.08), Color("#8a6a3a"))
+		LowPoly.box(st, Vector3(0, y, d * 0.5), Vector3(w, 0.08, 0.08), Color("#8a6a3a"))
+		LowPoly.box(st, Vector3(-w * 0.5, y, 0), Vector3(0.08, 0.08, d), Color("#8a6a3a"))
+		LowPoly.box(st, Vector3(w * 0.5, y, 0), Vector3(0.08, 0.08, d), Color("#8a6a3a"))
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
