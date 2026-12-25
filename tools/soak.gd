@@ -8,6 +8,8 @@ var n := 0
 var session
 var years := 4
 var lords := 0
+var probe_id := -1
+var mode := ""
 var level := 1
 var map_seed := 7
 var _sim: Node
@@ -22,6 +24,8 @@ var deaths := 0
 
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("mode="): mode = a.substr(5)
+		if a.begins_with("probe="): probe_id = int(a.substr(6))
 		if a.begins_with("lords="): lords = int(a.substr(6))
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
@@ -49,7 +53,8 @@ func _process(_d) -> bool:
 		for c in root.get_children():
 			if c.get("session") != null: session = c.get("session")
 		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
-		if lords > 0: session.start_rival_game(map_seed, level, lords)
+		if mode != "": session.start_mode(mode, map_seed, level, maxi(lords, 2), -1, "", 0)
+		elif lords > 0: session.start_rival_game(map_seed, level, lords)
 		else: session.start_new_game(map_seed)
 		_sim = root.get_node("SimulationManager")
 		session.behavior_recorder.enabled = true
@@ -80,6 +85,7 @@ func _process(_d) -> bool:
 				if lord.active: rv.append("%s: structures=%d soldiers=%d trained=%d built=%d rebuilt=%d" % [lord.get("lord_name") if lord.get("lord_name") != null else "lord", lord.base.structures.size(), lord.base.soldiers, lord.base.trained_total, lord.base.built_total, lord.base.rebuilt_total])
 			print("RIVALS day=", cal.clock.total_days, " ", rv)
 			_audit_economy()
+			if probe_id >= 0: _probe(probe_id)
 			print("BUILD day=", cal.clock.total_days, " pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count())
 		var target_days: int = days_limit if days_limit > 0 else years * 4 * session.calendar_manager.days_per_season
 		if session.calendar_manager.clock.total_days >= target_days:
@@ -119,6 +125,14 @@ func _audit_economy() -> void:
 			print("AUDIT stalled? day=%d %s #%d produced=%d (staffed, supplied, no output in 15 days)" % [session.calendar_manager.clock.total_days, info["definition_id"], bid, made])
 		elif why["kind"] != "" and why["kind"] != "no_worker":
 			print("AUDIT blocked day=%d %s #%d: %s %s" % [session.calendar_manager.clock.total_days, info["definition_id"], bid, why["kind"], why["items"]])
+
+
+func _probe(id: int) -> void:
+	var n = session.population_manager.get_villager_node(id)
+	if n == null: print("PROBE none"); return
+	var d = n.data.current_task.destination if n.data.current_task != null else Vector2.ZERO
+	var nav = session.navigation
+	print("PROBE #%d pos=%s dest=%s path=%d walk_dest=%s nearest=%s" % [id, n.global_position, d, nav.find_path(n.global_position, d).size(), nav.is_walkable_world(d) if nav.has_method("is_walkable_world") else "?", nav.get_nearest_walkable_world(d)])
 
 
 func _dump() -> void:

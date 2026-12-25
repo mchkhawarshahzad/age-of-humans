@@ -283,6 +283,16 @@ func _tend_fields(step: float) -> void:
 
 ## Quarry workers each take their own spot on the rock face around the quarry and
 ## stay there swinging the pickaxe (the production itself stays in WorkplaceSystem).
+## True when a path from the villager reaches `spot`. A throttled request (no slot left this
+## second) counts as "not now", so the caller tries again on its next sweep.
+func _can_walk_to(node: Villager, spot: Vector2) -> bool:
+	var navigation: Variant = population_manager.navigation
+	if navigation == null:
+		return true
+	var path: PackedVector2Array = navigation.find_path(node.global_position, spot)
+	return not path.is_empty() and path[path.size() - 1].distance_to(spot) <= node.arrival_distance * 2.0
+
+
 func quarry_slot_cell(instance: BuildingInstance, footprint: Vector2i, index: int) -> Vector2i:
 	var ring: Array[Vector2i] = []
 	for x: int in range(-1, footprint.x + 1):
@@ -316,8 +326,19 @@ func _station_quarry_workers(grid: GridManager) -> void:
 				continue
 			if get_load_amount(villager_id) > 0:
 				continue
-			var spot: Vector2 = grid.cell_to_world(grid.clamp_cell(quarry_slot_cell(instance, footprint, index)))
-			if node.global_position.distance_to(spot) < 10.0:
+			var spot: Vector2 = Vector2.ZERO
+			var found: bool = false
+			# Try the worker's own slot first, then the others: a slot behind water or walls is
+			# unreachable and used to keep the worker walking at it forever.
+			for attempt: int in range(4):
+				spot = grid.cell_to_world(grid.clamp_cell(quarry_slot_cell(instance, footprint, index + attempt)))
+				if node.global_position.distance_to(spot) < 10.0:
+					found = true
+					break
+				if _can_walk_to(node, spot):
+					found = true
+					break
+			if not found or node.global_position.distance_to(spot) < 10.0:
 				continue
 			population_manager.start_walking_task(villager_id, VillagerTask.move(villager_id, spot))
 
