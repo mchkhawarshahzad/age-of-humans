@@ -104,6 +104,7 @@ func _process(_d) -> bool:
 			print("RIVALS day=", cal.clock.total_days, " ", rv)
 			_audit_economy()
 			if probe_id >= 0: _probe(probe_id)
+			print("MEM day=", cal.clock.total_days, " mb=", snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), " nodes=", int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 			print("BUILD day=", cal.clock.total_days, " pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count())
 		var target_days: int = days_limit if days_limit > 0 else years * 4 * session.calendar_manager.days_per_season
 		if session.calendar_manager.clock.total_days >= target_days:
@@ -124,6 +125,7 @@ func _process(_d) -> bool:
 				if lord.active: print("LORD fleets_sent=", lord.fleets_sent, " yard=", lord.shipyard, " strength=", snappedf(lord.strength, 0.1), " peace=", lord.at_peace(), " next=", lord.fleet_next_day, " days=", lord.days)
 			print("DOCKS ", nv._docks(), " ships=", nv.ships.ships.keys(), " routes=", nv.ships.ships.keys().map(func(k): return nv.ships.route_for(int(k))))
 			print("SOLDIERS ", session.military_system.get_soldier_ids().size(), " RESEARCH_DONE ", session.research_system.technologies.filter(func(t): return session.research_system.is_done(String(t["id"]))).size(), "/", session.research_system.technologies.size())
+			print("PERF wall_s=", snappedf((Time.get_ticks_msec() - _t_start) / 1000.0, 0.1), " static_mem_mb=", snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), " nodes=", int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), " objects=", int(Performance.get_monitor(Performance.OBJECT_COUNT)), " orphans=", int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
 			print("LOST_TO_RAIDS ", session.villagers_lost)
 			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)
 			quit(); return true
@@ -132,6 +134,7 @@ func _process(_d) -> bool:
 
 var _last_produced := {}
 var _told := {}
+var _t_start := Time.get_ticks_msec()
 
 ## Negative stock and workplaces that stay staffed, supplied and on-season but produce nothing.
 func _audit_economy() -> void:
