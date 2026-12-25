@@ -8,6 +8,7 @@ var sliders: Dictionary = {}
 var graphics_selector: OptionButton = null
 var speed_selector: OptionButton = null
 var wall_toggle: CheckButton = null
+var home_toggle: CheckButton = null
 var cursor_selector: OptionButton = null
 var name_edit: LineEdit = null
 var color_selector: OptionButton = null
@@ -63,6 +64,14 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	wall_toggle.focus_mode = Control.FOCUS_NONE
 	wall_toggle.toggled.connect(func(on: bool) -> void: hud.call("_on_wall_toggled", on))
 	body.add_child(wall_toggle)
+	home_toggle = CheckButton.new()
+	home_toggle.name = "HomeVisitsToggle"
+	home_toggle.theme = theme
+	home_toggle.text = Tx.t("Automatic villager home visits")
+	home_toggle.tooltip_text = Tx.t("Off: villagers eat, drink and rest where they work or at the fire. On: they walk home for meals, water and sleep.")
+	home_toggle.focus_mode = Control.FOCUS_NONE
+	home_toggle.toggled.connect(func(on: bool) -> void: EventBus.command_set_home_visits.emit(on))
+	body.add_child(home_toggle)
 	_heading(body, "Player")
 	name_edit = LineEdit.new()
 	name_edit.name = "PlayerNameEdit"
@@ -152,6 +161,7 @@ func refresh() -> void:
 	speed_selector.select(maxi(0, SPEEDS.find(speed)))
 	graphics_selector.select(GraphicsQuality.saved_level())
 	wall_toggle.set_pressed_no_signal(bool(hud.get("wall_repeat_on")))
+	home_toggle.set_pressed_no_signal(bool(GameSettings.preferences.get_value(DailyLifeSystem.HOME_VISITS_PREFERENCE, false)))
 	cursor_selector.select(maxi(0, CursorStyles.STYLES.find(CursorStyles.current())))
 	color_selector.select(int(hud.get("player_color_index")))
 	for id: String in key_buttons.keys():

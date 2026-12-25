@@ -24,6 +24,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_upgrade_health(a, session)
 	_test_world_objects(a, session)
 	await _test_daily_life(a, session)
+	await _test_home_visits_off(a, session)
 	await _test_hand_mining(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
@@ -872,10 +873,85 @@ func _free_villagers(session: GameSession) -> Array[VillagerData]:
 	return result
 
 
+func _test_home_visits_off(a: TestAssertions, session: GameSession) -> void:
+	a.section("Home visits off (default): rest at the workplace or the fire, never in and out of houses")
+	session.start_new_game(1)
+	var life: DailyLifeSystem = session.daily_life
+	var pm: PopulationManager = session.population_manager
+	a.check(not DailyLifeSystem.new().auto_home_visits, "automatic home visits are off by default")
+	life.auto_home_visits = false
+	SimulationManager.set_speed(1.0)
+	var doors: Array = []
+	life.door_used.connect(func(building: int, entering: bool) -> void: doors.append([building, entering]))
+	a.check(_place_complete(session, "bakery"), "a bakery stands")
+	var shop: BuildingInstance = null
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "bakery":
+			shop = instance
+	var free: Array[VillagerData] = _free_villagers(session)
+	a.check(free.size() >= 3, "there are free villagers")
+	if shop == null or free.size() < 3:
+		return
+	var worker: VillagerData = free[0]
+	session.workplace_system.assign(shop.id, worker.id)
+	a.check(worker.workplace_id == shop.id, "a villager works at the bakery")
+	var homes_kept: int = 0
+	for data: VillagerData in free:
+		if data.home_id >= 0:
+			homes_kept += 1
+	life.assign_homes()
+	a.check(worker.home_id >= 0 or homes_kept == 0, "house ownership is kept")
+	# Three days and nights of play.
+	var indoors: int = 0
+	var asleep_at_work: int = 0
+	var asleep_at_fire: int = 0
+	SimulationManager.set_speed(8.0)
+	session.behavior_recorder.enabled = true
+	session.calendar_manager.clock.restore(0, 0.35)
+	for frame: int in range(800):
+		await session.get_tree().physics_frame
+		SimulationManager.advance_real_seconds(1.0 / 60.0)
+		if frame % 6 != 0:
+			continue
+		for id: Variant in pm.villagers.keys():
+			var data: VillagerData = pm.villagers[id] as VillagerData
+			if data != null and data.inside_id >= 0:
+				indoors += 1
+		if worker.life_state == DailyLifeSystem.SLEEPING:
+			var near: bool = pm.get_villager_node(worker.id).global_position.distance_to(life.door_position(shop.id)) <= session.grid.cell_size * 4.0
+			asleep_at_work += 1 if near else 0
+		for data: VillagerData in free:
+			if data.workplace_id < 0 and data.life_state == DailyLifeSystem.SLEEPING and data.slot >= 0:
+				asleep_at_fire += 1
+	SimulationManager.set_speed(1.0)
+	a.check(session.calendar_manager.clock.total_days >= 2, "several days and nights passed (day %d)" % session.calendar_manager.clock.total_days)
+	a.equal(indoors, 0, "nobody was ever indoors in a house")
+	a.check(doors.is_empty(), "no house door was used")
+	a.check(asleep_at_work > 0, "the worker rested at the workplace at night")
+	a.check(asleep_at_fire > 0, "villagers without a workplace rested at the fire")
+	a.check(worker.fatigue < 100.0 and worker.hunger < 100.0 and worker.thirst < 100.0, "fatigue, hunger and thirst stay in range")
+	a.check(session.behavior_recorder.warnings.is_empty(), "the recorder saw no stuck, ping-pong or in-and-out behaviour (%s)" % str(session.behavior_recorder.warnings.slice(0, 2)))
+	# A save from before the switch: someone asleep inside a house is let out.
+	var sleeper: VillagerData = free[1]
+	sleeper.life_state = DailyLifeSystem.SLEEPING
+	sleeper.inside_id = sleeper.home_id
+	await _life_run(session, 3)
+	a.check(sleeper.inside_id < 0, "someone left indoors by an older save comes out")
+	# With the setting on, the old routine returns.
+	life.auto_home_visits = true
+	session.calendar_manager.clock.restore(0, 0.9)
+	sleeper.fatigue = 60.0
+	sleeper.life_state = ""
+	await _life_run(session, 120, func() -> bool: return sleeper.life_state == DailyLifeSystem.SLEEPING and sleeper.inside_id >= 0)
+	a.check(sleeper.inside_id >= 0 or sleeper.home_id < 0, "with the setting on, villagers go home to sleep again")
+	life.auto_home_visits = false
+
+
 func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	a.section("Daily life: fire pit, meals, water, sleep")
 	session.start_new_game(1)
 	var life: DailyLifeSystem = session.daily_life
+	life.auto_home_visits = true  # the home routine, as the player can switch it on in Settings
 	var pm: PopulationManager = session.population_manager
 	a.check(life.has_fire_pit(), "a fire pit stands in front of the keep")
 	var keep: BuildingInstance = null
