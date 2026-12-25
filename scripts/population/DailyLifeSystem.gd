@@ -18,7 +18,14 @@ const FIRE_PIT_ID: int = -77  ## grid occupant of the fire pit's cells
 const STAND_SLOTS: int = 10
 const SIT_SLOTS: int = 4
 const FIRE_REACH_CELLS: float = 4.0  ## "at the fire" when this close
-const IDLE_BEFORE_FIRE: float = 3.0  ## seconds without work before heading to the fire
+## Seconds without work before heading to the fire. It must clearly exceed how often idle people are
+## handed work (WorkAreaSystem.DISPATCH_INTERVAL is 3 s): at 3 s a villager between two jobs set off for
+## the fire just as the next job arrived, walked a few steps and was called back, again and again.
+const IDLE_BEFORE_FIRE: float = 12.0
+## A fire trip cut short by work within this many seconds counts as an interruption; each one makes
+## the next trip wait twice as long (up to FIRE_BACKOFF_MAX times), and a proper rest resets it.
+const FIRE_MIN_STAY: int = 60
+const FIRE_BACKOFF_MAX: int = 8
 const TRIP_TIMEOUT: float = 45.0  ## a walk that takes longer is abandoned (blocked path)
 const EAT_AT: float = 60.0
 const EAT_RELIEF: float = 60.0
@@ -94,6 +101,9 @@ var _slice_count: int = 0
 var _budget: int = 0
 var _slot_owner: Dictionary = {}  ## slot index -> villager id
 var _idle_for: Dictionary = {}  ## villager id -> seconds idle
+var _fire_since: Dictionary = {}  ## villager id -> slice count when the current fire trip began
+var _fire_backoff: Dictionary = {}  ## villager id -> multiplier on IDLE_BEFORE_FIRE (1 = none)
+var fire_interruptions: int = 0
 var _shore: PackedVector2Array = PackedVector2Array()
 var _last_progress: float = 0.0
 
@@ -132,6 +142,9 @@ func reset() -> void:
 	_slice_count = 0
 	_slot_owner.clear()
 	_idle_for.clear()
+	_fire_since.clear()
+	_fire_backoff.clear()
+	fire_interruptions = 0
 	_shore = PackedVector2Array()
 
 
@@ -760,7 +773,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 		return
 	if data.life_state == "" and _is_idleish(data):
 		_idle_for[data.id] = float(_idle_for.get(data.id, 0.0)) + SLICE
-		if float(_idle_for[data.id]) >= IDLE_BEFORE_FIRE and has_fire_pit() and _budget > 0:
+		if float(_idle_for[data.id]) >= IDLE_BEFORE_FIRE * float(_fire_backoff.get(data.id, 1)) and has_fire_pit() and _budget > 0:
 			_go_to_fire(data, node)
 	else:
 		_idle_for.erase(data.id)
@@ -774,12 +787,28 @@ const LOG_LIMIT: int = 400
 var transition_log: Array[Dictionary] = []
 
 
+## Keeps count of fire trips that work cut short, so a villager who keeps being called back stops trying.
+func _track_fire_trip(data: VillagerData, state: String) -> void:
+	var at_fire_now: bool = state == TO_FIRE or state == AT_FIRE
+	var was_at_fire: bool = data.previous_state == TO_FIRE or data.previous_state == AT_FIRE
+	if state == TO_FIRE and not was_at_fire:
+		_fire_since[data.id] = _slice_count
+	elif was_at_fire and not at_fire_now and state == "":
+		var stayed: int = _slice_count - int(_fire_since.get(data.id, _slice_count))
+		if stayed < FIRE_MIN_STAY:
+			_fire_backoff[data.id] = mini(FIRE_BACKOFF_MAX, int(_fire_backoff.get(data.id, 1)) * 2)
+			fire_interruptions += 1
+		else:
+			_fire_backoff.erase(data.id)
+
+
 func _set_state(data: VillagerData, state: String, reason: String) -> void:
 	if data.life_state == state:
 		return
 	data.previous_state = data.life_state
 	data.transition_reason = reason
 	data.life_state = state
+	_track_fire_trip(data, state)
 	transition_log.append(
 		{"day": calendar.clock.total_days if calendar != null else 0, "progress": day_progress(), "id": data.id, "from": data.previous_state, "to": state, "reason": reason}
 	)

@@ -100,7 +100,7 @@ func _sample(data: VillagerData, step: float) -> void:
 	var state: String = state_of(data)
 	if track.is_empty():
 		track = {"state": state, "previous": "-", "reason": "first seen", "since": clock, "time_in": {}, "history": [],
-			"doors": [], "doors_all": [], "beds": [], "hides": [], "hidden": false, "jobs": [], "job": data.workplace_id, "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
+			"doors": [], "doors_all": [], "beds": [], "fires": [], "hides": [], "hidden": false, "jobs": [], "job": data.workplace_id, "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
 		tracks[data.id] = track
 	var time_in: Dictionary = track["time_in"]
 	time_in[state] = float(time_in.get(state, 0.0)) + step
@@ -117,6 +117,8 @@ func _sample(data: VillagerData, step: float) -> void:
 		track["dest"] = destination_of(data)
 		if state == DailyLifeSystem.TO_BED:
 			(track["beds"] as Array).append(clock)
+		if state == DailyLifeSystem.TO_FIRE:
+			(track["fires"] as Array).append(clock)
 		track["reason"] = data.transition_reason if data.life_state != "" else "task: " + (data.current_task.label if data.current_task != null else "-")
 		transitions_total += 1
 		_check_pingpong(data, track)
@@ -140,6 +142,11 @@ func _sample(data: VillagerData, step: float) -> void:
 		_warn(data, track, "job_shuffle", "changed workplace %d times in three days" % (track["jobs"] as Array).size())
 	# Setting off for bed again and again is the "go home, go back to work, go home" loop, whether or
 	# not the villager ever reaches the door.
+	# Setting off for the fire again and again between jobs: the "walk to the fire, get called back
+	# to work, walk to the fire" loop (a normal day has at most a trip or two).
+	_trim(track["fires"] as Array, _day_seconds() * 1.5)
+	if (track["fires"] as Array).size() >= 4:
+		_warn(data, track, "fire_cycle", "set off for the fire %d times in a day and a half" % (track["fires"] as Array).size())
 	_trim(track["beds"] as Array, _day_seconds() * 1.5)
 	if (track["beds"] as Array).size() >= 3:
 		_warn(data, track, "bed_walks", "set off for bed %d times in a day and a half" % (track["beds"] as Array).size())

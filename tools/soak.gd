@@ -161,9 +161,9 @@ func _process(_d) -> bool:
 		var target_days: int = days_limit if days_limit > 0 else years * 4 * session.calendar_manager.days_per_season
 		if session.calendar_manager.clock.total_days >= target_days:
 			if dump: _dump()
-			if log_id >= 0:
+			if log_id != -1:
 				for e in session.daily_life.transition_log:
-					if int(e["id"]) == log_id: print("TL day=%d p=%.3f %s -> %s : %s" % [e["day"], e["progress"], e["from"], e["to"], e["reason"]])
+					if int(e["id"]) == log_id or (log_id == -2 and (String(e["to"]).find("fire") >= 0 or String(e["from"]).find("fire") >= 0)): print("TL id=%d" % int(e["id"]), " day=%d p=%.3f %s -> %s : %s" % [e["day"], e["progress"], e["from"], e["to"], e["reason"]])
 			print("RECORDER ", session.behavior_recorder.report(25))
 			print("TIME_BY_STATE ", session.behavior_recorder.time_by_state().slice(0, 8))
 			print("LOG ", "\n".join(log_lines.filter(func(l): return not String(l).contains("defeated")).slice(0, 60)))

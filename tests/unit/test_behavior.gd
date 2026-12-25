@@ -236,3 +236,33 @@ func run_unreachable_walk(a: TestAssertions, session: GameSession) -> void:
 	a.equal(gave_up, [id], "the villager gives up after repeated failed retries")
 	a.equal(data.activity, GameEnums.Activity.IDLE, "and is idle again")
 	a.check(data.current_task.unreachable, "the task is marked unreachable (not 'arrived')")
+
+
+func run_fire_trips(a: TestAssertions, session: GameSession) -> void:
+	a.section("Fire trips: no walk to the fire between two jobs, and callbacks back off")
+	session.start_new_game(717)
+	var life: DailyLifeSystem = session.daily_life
+	var population: PopulationManager = session.population_manager
+	a.check(DailyLifeSystem.IDLE_BEFORE_FIRE > 3.0 * 3.0, "idle time before the fire exceeds the job hand-out interval several times over")
+	var id: int = population.get_all_nodes()[0].data.id
+	var data: VillagerData = population.get_villager_data(id)
+	data.workplace_id = -1
+	# A trip that work cuts short doubles the wait; a long rest resets it.
+	life._slice_count = 100
+	life._set_state(data, DailyLifeSystem.TO_FIRE, "test")
+	life._slice_count = 110
+	life._set_state(data, "", "order: taken over")
+	a.equal(int(life._fire_backoff.get(id, 1)), 2, "a trip cut short after 10 s doubles the wait")
+	life._slice_count = 200
+	life._set_state(data, DailyLifeSystem.TO_FIRE, "test")
+	life._slice_count = 205
+	life._set_state(data, "", "order: taken over")
+	a.equal(int(life._fire_backoff.get(id, 1)), 4, "and again")
+	life._slice_count = 300
+	life._set_state(data, DailyLifeSystem.TO_FIRE, "test")
+	life._slice_count = 305
+	life._set_state(data, DailyLifeSystem.AT_FIRE, "arrived")
+	life._slice_count = 400
+	life._set_state(data, "", "order: taken over")
+	a.check(not life._fire_backoff.has(id), "a proper rest at the fire resets it")
+	a.equal(life.fire_interruptions, 2, "two interruptions were counted")
