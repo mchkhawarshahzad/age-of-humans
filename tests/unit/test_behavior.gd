@@ -206,3 +206,31 @@ func run_unreachable_home(a: TestAssertions, session: GameSession) -> void:
 	a.equal(data.home_id, houses[1].id, "the villager is rehomed to the reachable house")
 	a.equal(data.life_state, DailyLifeSystem.TO_BED, "and sets off for it")
 	a.check(life._is_blocked_home(id, houses[0].id), "the unreachable house is remembered as blocked")
+
+
+func run_unreachable_walk(a: TestAssertions, session: GameSession) -> void:
+	a.section("A walk to an unreachable spot is abandoned, not walked forever")
+	session.start_new_game(616)
+	var population: PopulationManager = session.population_manager
+	var centre: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var id: int = population.get_all_nodes()[0].data.id
+	var data: VillagerData = population.get_villager_data(id)
+	var node: Villager = population.get_villager_node(id)
+	data.workplace_id = -1
+	var target_cell := Vector2i(centre.x + 10, centre.y + 6)
+	for dy: int in range(-2, 3):
+		for dx: int in range(-2, 3):
+			if absi(dx) == 2 or absi(dy) == 2:
+				session.navigation.set_solid(target_cell + Vector2i(dx, dy), true)
+	var spot: Vector2 = session.world_manager.grid.cell_to_world(target_cell)
+	node.global_position = session.world_manager.grid.cell_to_world(centre)
+	a.check(population.start_walking_task(id, VillagerTask.move(id, spot), true), "the walk starts")
+	var gave_up: Array = []
+	population.path_gave_up.connect(func(who: int) -> void: gave_up.append(who))
+	for _i: int in range(PopulationManager.MAX_PATH_RETRIES + 1):
+		node.path = PackedVector2Array()
+		population.reissue_task_path(id)
+		population._note_retry_result(id)
+	a.equal(gave_up, [id], "the villager gives up after repeated failed retries")
+	a.equal(data.activity, GameEnums.Activity.IDLE, "and is idle again")
+	a.check(data.current_task.unreachable, "the task is marked unreachable (not 'arrived')")

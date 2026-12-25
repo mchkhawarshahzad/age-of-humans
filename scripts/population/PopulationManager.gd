@@ -637,6 +637,38 @@ func _retry_paths_round_robin(ids: Array, retry_ready: Dictionary) -> void:
 		reissue_task_path(villager_id)
 		_path_retry_countdown[villager_id] = 5
 		_path_retry_cursor = (index + 1) % ids.size()
+		_note_retry_result(villager_id)
+
+
+## A walk whose path keeps coming back empty (a door behind walls, water in the way) is abandoned
+## after this many retries, instead of leaving the villager "walking" forever.
+const MAX_PATH_RETRIES: int = 6
+var _path_failures: Dictionary = {}  ## villager id -> {"task": VillagerTask, "count": int}
+
+signal path_gave_up(villager_id: int)
+
+
+func _note_retry_result(villager_id: int) -> void:
+	var data: VillagerData = get_villager_data(villager_id)
+	var node: Villager = get_villager_node(villager_id)
+	if data == null or node == null or data.current_task == null:
+		return
+	# A partial path (the finder's "closest reachable point") ends short of the goal: that is a failure too.
+	var reaches: bool = not node.path.is_empty() and node.path[node.path.size() - 1].distance_to(data.current_task.destination) <= node.arrival_distance * 2.0 + world_manager.grid.cell_size
+	if reaches:
+		_path_failures.erase(villager_id)
+		return
+	var entry: Dictionary = _path_failures.get(villager_id, {})
+	if entry.get("task") != data.current_task:
+		entry = {"task": data.current_task, "count": 0}
+	entry["count"] = int(entry["count"]) + 1
+	_path_failures[villager_id] = entry
+	if int(entry["count"]) >= MAX_PATH_RETRIES:
+		_path_failures.erase(villager_id)
+		data.current_task.completed = true
+		data.current_task.unreachable = true
+		set_activity(villager_id, GameEnums.Activity.IDLE)
+		path_gave_up.emit(villager_id)
 
 
 func on_day_passed(_day: int, _season_id: String, _year: int) -> void:

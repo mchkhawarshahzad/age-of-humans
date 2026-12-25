@@ -153,7 +153,7 @@ func _sample(data: VillagerData, step: float) -> void:
 		track["still"] = 0.0
 	track["pos"] = data.position
 	if float(track["still"]) >= STILL_SECONDS:
-		_warn(data, track, "stuck", "has a move order but has not moved for %d s" % int(track["still"]))
+		_warn(data, track, "stuck", "has a move order but has not moved for %d s | %s" % [int(track["still"]), _stuck_diagnosis(data)])
 		track["still"] = 0.0
 	# Adults with a workplace that spend a long time idle outdoors in daylight.
 	if state == "idle" and data.workplace_id >= 0 and data.inside_id < 0 and not _night():
@@ -186,6 +186,28 @@ func _check_pingpong(data: VillagerData, track: Dictionary) -> void:
 	if clock - float((recent[0] as Dictionary)["at"]) > WINDOW:
 		return
 	_warn(data, track, "ping_pong", "alternating %s <-> %s" % [a, b])
+
+
+## Why a unit with a move order is not moving: where it stands, where it is going, what the path
+## finder says right now, and whether its own cell is walkable.
+func _stuck_diagnosis(data: VillagerData) -> String:
+	var node: Villager = population_manager.get_villager_node(data.id) if population_manager != null else null
+	var navigation: Variant = population_manager.navigation if population_manager != null else null
+	if node == null or navigation == null:
+		return "no node/navigation"
+	var task: VillagerTask = data.current_task
+	var dest: Vector2 = task.destination if task != null else Vector2.ZERO
+	var here_cell: Vector2i = navigation.world_to_cell(node.global_position)
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append("pos=(%d,%d) cell=%s dest=(%d,%d) activity=%d" % [node.global_position.x, node.global_position.y, here_cell, dest.x, dest.y, data.activity])
+	parts.append("own_cell_walkable=%s remaining_path=%d visible=%s layer=%d inside=%d" % [navigation.is_walkable_cell(here_cell), node.remaining_path().size(), node.visible, node.collision_layer, data.inside_id])
+	parts.append("can_request_path=%s" % navigation.can_request_path())
+	var path: PackedVector2Array = navigation.find_path(node.global_position, dest)
+	parts.append("fresh_path=%d end=%s" % [path.size(), path[path.size() - 1] if path.size() > 0 else "none"])
+	var work: BuildingInstance = building_manager.get_instance(data.workplace_id) if building_manager != null else null
+	if work != null:
+		parts.append("workplace=%s@%s" % [work.definition_id, work.origin])
+	return " ".join(parts)
 
 
 func _night() -> bool:

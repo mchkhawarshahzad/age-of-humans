@@ -13,7 +13,9 @@ const MINING: int = 7001  ## `target_id` of a GATHER task that mines a deposit b
 @export var destination: Vector2 = Vector2.ZERO
 @export var work_accumulator: float = 0.0
 @export var harvest_cycle: int = 0
-@export var completed: bool = false
+@export ## Set when the path finder could not find a way to the destination and the walk was abandoned.
+var unreachable: bool = false
+var completed: bool = false
 
 
 static func idle(villager: int = -1) -> VillagerTask:

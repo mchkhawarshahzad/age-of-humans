@@ -615,6 +615,12 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			data.held = ""
 			data.resume = {}
 			data.pose = ""
+	# A routine walk the path finder gave up on: never count it as arrived. A blocked home is replaced.
+	if data.life_state != "" and data.current_task != null and data.current_task.unreachable and data.current_task.target_id == MOVE_MARK:
+		if data.life_state == TO_BED:
+			_rehome(data, node)
+		_abort(data, "no path to the destination")
+		return
 	var child: bool = data.life_stage == GameEnums.LifeStage.CHILD
 	var on_routine: bool = data.life_state == SLEEPING or data.life_state == TO_BED or data.life_state == WAKING
 	var order: VillagerTask = data.current_task
@@ -884,6 +890,8 @@ func _arrived(data: VillagerData, node: Villager) -> bool:
 		task.completed = true
 		population_manager.set_activity(data.id, GameEnums.Activity.IDLE)
 		return true
+	if task.unreachable:
+		return false
 	return task.completed or node.global_position.distance_to(task.destination) <= cell * 1.6
 
 
