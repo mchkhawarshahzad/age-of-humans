@@ -127,7 +127,7 @@ func _stop_for_limit(villager_id: int) -> void:
 func _continue_or_finish(task: VillagerTask, from_cell: Vector2i) -> void:
 	var villager_id: int = task.villager_id
 	var next_cell: Vector2i = find_nearest_tree(from_cell, SEARCH_RADIUS)
-	if next_cell.x < 0 or population_manager.command_gather([villager_id], next_cell) <= 0:
+	if next_cell.x < 0 or population_manager.command_gather([villager_id], next_cell, true) <= 0:
 		# No tree left in range: hand over whatever is being carried, then rest.
 		if (
 			hauling != null

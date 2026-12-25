@@ -805,6 +805,18 @@ func debug_info(villager_id: int) -> Dictionary:
 	}
 
 
+## True when this villager should already be on the way to bed (bedtime reached and tired, no alarm).
+func is_bed_bound(villager_id: int) -> bool:
+	var data: VillagerData = population_manager.get_villager_data(villager_id)
+	var node: Villager = population_manager.get_villager_node(villager_id)
+	if data == null or node == null or data.profession_id == "soldier" or data.activity == GameEnums.Activity.GARRISONED:
+		return false
+	if data.life_stage == GameEnums.LifeStage.CHILD or emergency():
+		return false
+	var progress: float = day_progress()
+	return _bedtime_reached(data, node, progress) and _wants_sleep(data, progress, _home_lead(data, node))
+
+
 func _wants_sleep(data: VillagerData, progress: float, lead: float = 0.0) -> bool:
 	# Only turn in when tired, or when the night is well under way: the day's chores come first.
 	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 - lead or (progress < NIGHT_END - 0.04 and data.fatigue >= 10.0)

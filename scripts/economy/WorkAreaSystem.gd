@@ -273,7 +273,7 @@ func _mine_by_hand(step: float) -> void:
 		if node == null or node.is_depleted():
 			var next_cell: Vector2i = nearest_deposit(area, world_manager.grid.cell_to_world(cell))
 			var profession: String = String(HAND_KINDS.get(String(area["kind"]), "stone_miner"))
-			if next_cell.x < 0 or population_manager.command_mine([task.villager_id], next_cell, profession) <= 0:
+			if next_cell.x < 0 or population_manager.command_mine([task.villager_id], next_cell, profession, true) <= 0:
 				population_manager.complete_task(task.villager_id)
 			continue
 		if data.activity != GameEnums.Activity.GATHERING:
@@ -377,7 +377,7 @@ func _send(area: Dictionary, villager_id: int) -> bool:
 		var cell: Vector2i = nearest_tree(area, population_manager.get_villager_node(villager_id).global_position)
 		if cell.x < 0:
 			return false
-		if population_manager.command_gather([villager_id], cell) <= 0:
+		if population_manager.command_gather([villager_id], cell, true) <= 0:
 			return false
 		var list: Array = _assigned.get(int(area["id"]), [])
 		list.append(villager_id)
@@ -402,7 +402,7 @@ func _send(area: Dictionary, villager_id: int) -> bool:
 	if HAND_KINDS.has(String(area["kind"])):
 		var node: Villager = population_manager.get_villager_node(villager_id)
 		var deposit: Vector2i = nearest_deposit(area, node.global_position if node != null else area["center"] as Vector2)
-		if deposit.x >= 0 and population_manager.command_mine([villager_id], deposit, String(HAND_KINDS[String(area["kind"])])) > 0:
+		if deposit.x >= 0 and population_manager.command_mine([villager_id], deposit, String(HAND_KINDS[String(area["kind"])]), true) > 0:
 			var list: Array = _assigned.get(int(area["id"]), [])
 			list.append(villager_id)
 			_assigned[int(area["id"])] = list

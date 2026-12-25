@@ -100,7 +100,7 @@ func _sample(data: VillagerData, step: float) -> void:
 	var state: String = state_of(data)
 	if track.is_empty():
 		track = {"state": state, "previous": "-", "reason": "first seen", "since": clock, "time_in": {}, "history": [],
-			"doors": [], "doors_all": [], "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
+			"doors": [], "doors_all": [], "jobs": [], "job": data.workplace_id, "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
 		tracks[data.id] = track
 	var time_in: Dictionary = track["time_in"]
 	time_in[state] = float(time_in.get(state, 0.0)) + step
@@ -128,6 +128,14 @@ func _sample(data: VillagerData, step: float) -> void:
 		if data.inside_id >= 0 and _midday():
 			(track["doors"] as Array).append(clock)
 		track["inside"] = data.inside_id
+	# Being moved between workplaces over and over (stock limits shuffling the crews) looks like
+	# walking back and forth between the job, the village centre and home.
+	if data.workplace_id != int(track["job"]):
+		(track["jobs"] as Array).append(clock)
+		track["job"] = data.workplace_id
+	_trim(track["jobs"] as Array, _day_seconds() * 3.0)
+	if (track["jobs"] as Array).size() >= 5:
+		_warn(data, track, "job_shuffle", "changed workplace %d times in three days" % (track["jobs"] as Array).size())
 	_trim(track["doors"] as Array, _day_seconds() * 2.0)
 	_trim(track["doors_all"] as Array, _day_seconds() * 1.5)
 	# A normal day has one night indoors (and perhaps a meal). Four entries in a day and a half is the

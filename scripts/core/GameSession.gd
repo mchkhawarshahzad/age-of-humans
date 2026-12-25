@@ -383,6 +383,7 @@ func _build_systems() -> void:
 	behavior_recorder.name = "BehaviorRecorder"
 	add_child(behavior_recorder)
 	behavior_recorder.setup(population_manager, building_manager, calendar_manager, daily_life)
+	population_manager.bedtime_check = Callable(daily_life, "is_bed_bound")
 	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
 		behavior_recorder.enabled = true
 		behavior_recorder.live_log = true

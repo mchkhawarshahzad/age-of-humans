@@ -24,6 +24,8 @@ var nodes: Dictionary = {}
 var _needs_cursor: int = 0
 var _needs_batch: int = 8
 var _path_retry_countdown: Dictionary = {}
+## Optional `(villager_id) -> bool`: true when the villager should be heading to bed (set by the game session).
+var bedtime_check: Callable = Callable()
 var _path_retry_cursor: int = 0
 var _adult_age: int = 16
 var _old_age: int = 60
@@ -259,7 +261,11 @@ func is_off_duty(villager_id: int) -> bool:
 	var data: VillagerData = get_villager_data(villager_id)
 	if data == null:
 		return false
-	return data.inside_id >= 0 or DailyLifeSystem.OFF_DUTY_STATES.has(data.life_state)
+	if data.inside_id >= 0 or DailyLifeSystem.OFF_DUTY_STATES.has(data.life_state):
+		return true
+	# Bedtime has come: no new errands, or the walk home is never allowed to start while
+	# work areas and hauling keep handing out the next job.
+	return bedtime_check.is_valid() and bool(bedtime_check.call(villager_id))
 
 
 ## `automatic` marks a job handed out by a work system (not a player order): it is refused for

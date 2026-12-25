@@ -8,6 +8,10 @@ var n := 0
 var session
 var years := 4
 var lords := 0
+var trace_id := -1
+var drain := false
+var limit_value := 0
+var areas_on := false
 var scale := 1
 var army := 0
 var research_on := false
@@ -32,6 +36,10 @@ func _init() -> void:
 		if a.begins_with("army="): army = int(a.substr(5))
 		if a.begins_with("research=1"): research_on = true
 		if a.begins_with("scale="): scale = int(a.substr(6))
+		if a.begins_with("limit="): limit_value = int(a.substr(6))
+		if a.begins_with("areas=1"): areas_on = true
+		if a.begins_with("drain=1"): drain = true
+		if a.begins_with("trace="): trace_id = int(a.substr(6))
 		if a.begins_with("lords="): lords = int(a.substr(6))
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
@@ -93,11 +101,36 @@ func _process(_d) -> bool:
 								session.building_manager.complete_building(d.id); docked = true; print("DOCK placed at ", c, " order=", session.ship_system.order(d.id, "fishing_boat"))
 							break
 			if not docked: print("DOCK none valid")
+		if limit_value > 0:
+			for rid in session.resource_manager.definitions.keys():
+				session.workplace_system.limits.set_mode(String(rid), 1)
+				session.workplace_system.limits.set_target(String(rid), limit_value)
+		if areas_on:
+			var wa = session.work_area_system
+			for k in wa.KINDS.keys():
+				var cc: Vector2 = session.world_manager.grid.cell_to_world(centre + Vector2i(randi_range(-12, 12), randi_range(-12, 12)))
+				print("AREA ", k, " id=", wa.add_area(String(k), cc))
 		session.workplace_system.auto_staff()
 	if n > 5:
 		_sim.advance_real_seconds(1.0 / 60.0)  # movement runs per physics frame, so the clock must keep pace
+		if trace_id >= 0 and n % 12 == 0:
+			var tn = session.population_manager.get_villager_node(trace_id)
+			if tn != null and tn.data.life_state != "":
+				var tt = tn.data.current_task
+				print("TRACE p=%.2f %s pos=(%d,%d) dest=%s act=%d path=%d" % [session.daily_life.day_progress(), tn.data.life_state, tn.global_position.x, tn.global_position.y, (tt.destination if tt != null else "-"), tn.data.activity, tn.remaining_path().size()])
+		if drain and n % 300 == 0:
+			for rid in ["wood", "stone", "iron", "food", "meat", "fish", "apples"]:
+				session.resource_manager.debit(rid, mini(session.resource_manager.get_quantity(rid), 6), "drain:%d" % n)
 		if n % 1800 == 0:
 			session.workplace_system.auto_staff()
+			if areas_on:
+				var ids: Array = []
+				for node in session.population_manager.get_all_nodes():
+					if node.data.life_stage == GameEnums.LifeStage.ADULT and node.data.profession_id != "soldier": ids.append(node.data.id)
+				var wa2 = session.work_area_system
+				for i in range(mini(6, ids.size())):
+					session.workplace_system.unassign(int(ids[i]))
+					wa2.assign_villagers(1 if i % 2 == 0 else 2, [int(ids[i])])
 			_grow_army_and_research()
 			var cal = session.calendar_manager
 			var rv := []

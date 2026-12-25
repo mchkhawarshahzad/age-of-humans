@@ -38,6 +38,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(not population.is_off_duty(id), "resting at the fire is not off duty (jobless people are put to work)")
 	data.life_state = ""
 
+	var original_check: Callable = population.bedtime_check
+	population.bedtime_check = func(_id: int) -> bool: return true
+	a.check(population.is_off_duty(id), "someone whose bedtime has come is off duty")
+	if tree_cell.x >= 0:
+		a.equal(population.command_gather([id], tree_cell, true), 0, "work areas and woodcutters send nobody to work at bedtime")
+	population.bedtime_check = func(_id: int) -> bool: return false
+	a.check(not population.is_off_duty(id), "in the daytime the same villager is on duty")
+	population.bedtime_check = original_check
+
 	a.section("A sleeping farm worker is not woken to tend the field")
 	session.hauling_system.instant = false
 	var farm_cell: Vector2i = _free_cell(session, "farm")
