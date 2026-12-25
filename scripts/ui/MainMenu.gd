@@ -514,11 +514,10 @@ func _on_continue() -> void:
 func _on_load_slot(slot: String) -> void:
 	if slot.is_empty():
 		return
-	SaveManager.current_slot = slot
+	if GameManager.loading:
+		return
 	_was_paused = false
-	if GameManager.load_game():
-		close()
-	else:
+	if not await GameManager.load_game_with_screen(slot, close):
 		_was_paused = true
 
 

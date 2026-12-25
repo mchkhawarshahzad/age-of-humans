@@ -1510,6 +1510,22 @@
     "t:– steady": "– estable",
     "t:\nThe gate is open.": "\nLa puerta está abierta.",
     "t:\nThe gate is closed.": "\nLa puerta está cerrada.",
-    "t: (new buildings)": " (edificios nuevos)"
+    "t: (new buildings)": " (edificios nuevos)",
+    "t:Checking the saved game…": "Comprobando la partida guardada…",
+    "t:Clearing the previous settlement…": "Despejando el asentamiento anterior…",
+    "t:Generating terrain…": "Generando el terreno…",
+    "t:Restoring resources and calendar…": "Restaurando recursos y calendario…",
+    "t:Restoring buildings…": "Restaurando edificios…",
+    "t:Restoring villagers…": "Restaurando aldeanos…",
+    "t:Restoring work, farms and daily life…": "Restaurando trabajos, granjas y vida diaria…",
+    "t:Restoring soldiers, ships and defences…": "Restaurando soldados, barcos y defensas…",
+    "t:Restoring raids and rival civilizations…": "Restaurando incursiones y civilizaciones rivales…",
+    "t:Preparing the world…": "Preparando el mundo…",
+    "t:Loading saved game…": "Cargando la partida guardada…",
+    "t:Loading saved game": "Cargando la partida guardada",
+    "t:Building the view…": "Construyendo la vista…",
+    "t:Ready": "Listo",
+    "t:Preparing…": "Preparando…",
+    "t:Founding your settlement": "Fundando tu asentamiento"
   }
 }

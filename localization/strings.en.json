@@ -1510,6 +1510,22 @@
     "t:– steady": "– steady",
     "t:\nThe gate is open.": "\nThe gate is open.",
     "t:\nThe gate is closed.": "\nThe gate is closed.",
-    "t: (new buildings)": " (new buildings)"
+    "t: (new buildings)": " (new buildings)",
+    "t:Checking the saved game…": "Checking the saved game…",
+    "t:Clearing the previous settlement…": "Clearing the previous settlement…",
+    "t:Generating terrain…": "Generating terrain…",
+    "t:Restoring resources and calendar…": "Restoring resources and calendar…",
+    "t:Restoring buildings…": "Restoring buildings…",
+    "t:Restoring villagers…": "Restoring villagers…",
+    "t:Restoring work, farms and daily life…": "Restoring work, farms and daily life…",
+    "t:Restoring soldiers, ships and defences…": "Restoring soldiers, ships and defences…",
+    "t:Restoring raids and rival civilizations…": "Restoring raids and rival civilizations…",
+    "t:Preparing the world…": "Preparing the world…",
+    "t:Loading saved game…": "Loading saved game…",
+    "t:Loading saved game": "Loading saved game",
+    "t:Building the view…": "Building the view…",
+    "t:Ready": "Ready",
+    "t:Preparing…": "Preparing…",
+    "t:Founding your settlement": "Founding your settlement"
   }
 }

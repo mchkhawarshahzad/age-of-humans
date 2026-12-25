@@ -52,6 +52,8 @@ const SLEEPING: String = "sleeping"
 const WAKING: String = "waking"
 ## VillagerTask.target_id of the move tasks this system creates (so status code can name them).
 const MOVE_MARK: int = 7002
+## Routines that own a villager: automated work must not hand them a job meanwhile.
+const OFF_DUTY_STATES: Array[String] = [TO_EAT, EATING, TO_DRINK, DRINKING, TO_STORE_WATER, TO_BED, SLEEPING]
 
 signal slept(villager_id: int, building_id: int)
 signal door_used(building_id: int, entering: bool)
@@ -592,7 +594,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			if data.inside_id >= 0:
 				_exit_house(data, node)
 			_release_slot(data)
-			_set_state(data, "", "order: player or another system took over")
+			_set_state(data, "", "order: player or another system took over (%s)" % (current.label if current != null else "none"))
 			data.held = ""
 			data.resume = {}
 			data.pose = ""
@@ -791,8 +793,15 @@ func _wants_sleep(data: VillagerData, progress: float, lead: float = 0.0) -> boo
 	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 - lead or (progress < NIGHT_END - 0.04 and data.fatigue >= 10.0)
 
 
-const MAX_LEAD: float = 0.3
+## The walk home may start at most this much of a day before bedtime. A longer lead meant people
+## left in the afternoon and slept through most of the day (and the learned commute below fed back
+## into it, so the lead kept growing); a longer commute simply means arriving a little after bedtime.
+const MAX_LEAD: float = 0.2
 const ESTIMATE_LEAD: float = 0.2
+const DETOUR: float = 1.35  ## paths wind round trees, water and buildings
+## What the last walk really took may exceed the straight-line estimate by this factor (detours),
+## never more: a walk that was held up must not make tomorrow's departure earlier.
+const COMMUTE_SLACK: float = 1.5
 var _commute: Dictionary = {}  ## villager id -> days the last walk home took (learned, not saved)
 
 
@@ -801,10 +810,11 @@ func _home_lead(data: VillagerData, node: Villager) -> float:
 	if not _home_valid(data.home_id):
 		return 0.0
 	var door: Vector2 = door_position(data.home_id)
-	var seconds: float = node.global_position.distance_to(door) * 1.25 / 96.0
+	var speed: float = node.move_speed * clampf(world_manager.get_move_factor_at(node.global_position), 0.3, 1.5)
+	var seconds: float = node.global_position.distance_to(door) * DETOUR / maxf(10.0, speed)
 	var lead: float = clampf(seconds / _seconds_per_day(), 0.0, ESTIMATE_LEAD)
 	# What the walk really took last time beats the straight-line guess (trees, water and detours).
-	return clampf(maxf(lead, float(_commute.get(data.id, 0.0)) * 1.15), 0.0, MAX_LEAD)
+	return clampf(minf(maxf(lead, float(_commute.get(data.id, 0.0)) * 1.15), lead * COMMUTE_SLACK + 0.01), 0.0, MAX_LEAD)
 
 
 ## Bedtime counts from the start of the walk home (`lead` before the villager's bedtime).

@@ -125,7 +125,7 @@ func man(building_id: int, count: int = 1) -> int:
 		var id: int = int(entry[1])
 		heading[id] = {"building": building_id, "waited": 0.0}
 		military_system.orders.erase(id)
-		population_manager.start_walking_task(id, VillagerTask.move(id, _door(instance)))
+		population_manager.start_walking_task(id, VillagerTask.move(id, _door(instance)), true)
 		sent += 1
 	if sent > 0:
 		posts_changed.emit(building_id)
@@ -234,7 +234,7 @@ func on_simulation_tick(step: float) -> void:
 			continue
 		var data: VillagerData = population_manager.get_villager_data(int(id))
 		if data != null and data.activity == GameEnums.Activity.IDLE and node.path.is_empty():
-			population_manager.start_walking_task(int(id), VillagerTask.move(int(id), door))
+			population_manager.start_walking_task(int(id), VillagerTask.move(int(id), door), true)
 	# Soldiers who died, were re-tasked by the player, or whose post fell.
 	for building_id: Variant in posted.keys():
 		var instance: BuildingInstance = building_manager.get_instance(int(building_id))

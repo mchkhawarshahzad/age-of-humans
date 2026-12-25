@@ -107,10 +107,11 @@ func _on_row_pressed(slot: String, display_name: String) -> void:
 
 
 func _load(slot: String) -> void:
+	if GameManager.loading:
+		return
 	SaveManager.current_slot = slot
 	close_modal()
-	if not GameManager.load_game():
-		return
+	GameManager.load_game_with_screen()
 
 
 func _on_save_pressed() -> void:

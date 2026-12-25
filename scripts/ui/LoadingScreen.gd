@@ -1,8 +1,10 @@
 class_name LoadingScreen
 extends CanvasLayer
 
-## Full-screen "founding your settlement" screen with a progress bar, shown while a new game
-## is generated. `set_progress` redraws immediately so the bar moves during the blocking work.
+## Full-screen loading screen with a progress bar, percentage, current stage and a spinning
+## indicator, shown while a new game is generated or a saved game is restored. It swallows all
+## clicks, so nothing can be pressed twice while it is up. `set_progress` redraws immediately so
+## the bar moves during the blocking work; every call comes from a real stage of that work.
 
 const TIPS: Array[String] = [
 	"Build a granary near the keep so workers have somewhere to carry food.",
@@ -12,8 +14,12 @@ const TIPS: Array[String] = [
 	"Farmers plough, sow and harvest wheat; bakers turn flour into bread.",
 ]
 
+var title_text: String = "Founding your settlement"
 var bar: ProgressBar = null
 var status: Label = null
+var percent_label: Label = null
+var spinner: Control = null
+var _back: ColorRect = null
 var value: float = 0.0
 var _fill: StyleBoxFlat = null
 
@@ -22,6 +28,7 @@ func _ready() -> void:
 	layer = 180
 	name = "LoadingScreen"
 	var back := ColorRect.new()
+	_back = back
 	back.color = Color("#0c0a07")
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -37,7 +44,11 @@ func _ready() -> void:
 	emblem.custom_minimum_size = Vector2(150, 150)
 	emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(emblem)
-	column.add_child(_label("Founding your settlement", 30, Color("#f2c24e")))
+	column.add_child(_label(Tx.t(title_text), 30, Color("#f2c24e")))
+	spinner = Spinner.new()
+	spinner.custom_minimum_size = Vector2(44, 44)
+	spinner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(spinner)
 	bar = ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 1.0
@@ -53,7 +64,9 @@ func _ready() -> void:
 	bar.add_theme_stylebox_override("background", trough)
 	bar.add_theme_stylebox_override("fill", _fill)
 	column.add_child(bar)
-	status = _label("Preparing…", 16, Color("#cfc2a0"))
+	percent_label = _label("0%", 20, Color("#f2c24e"))
+	column.add_child(percent_label)
+	status = _label(Tx.t("Preparing…"), 16, Color("#cfc2a0"))
 	column.add_child(status)
 	var tip := _label(TIPS[randi() % TIPS.size()], 14, Color("#9d927a"))
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -77,7 +90,40 @@ func set_progress(amount: float, text: String = "") -> void:
 	value = clampf(amount, 0.0, 1.0)
 	if bar != null:
 		bar.value = value
+	if percent_label != null:
+		percent_label.text = "%d%%" % roundi(value * 100.0)
+	if spinner != null:
+		spinner.queue_redraw()
 	if status != null and not text.is_empty():
 		status.text = text
 	if DisplayServer.get_name() != "headless" and is_inside_tree():
 		RenderingServer.force_draw(false)
+
+
+## Fades out and removes the screen once the world underneath is ready.
+func finish() -> void:
+	set_progress(1.0, Tx.t("Ready"))
+	if _back == null or not is_inside_tree() or DisplayServer.get_name() == "headless":
+		queue_free()
+		return
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tween: Tween = create_tween()
+	tween.tween_property(_back, "modulate:a", 0.0, 0.4)
+	await tween.finished
+	queue_free()
+
+
+## A ring with a bright arc that turns every time it is redrawn (the screen redraws at each
+## stage and at frame rate whenever the main loop runs).
+class Spinner:
+	extends Control
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var centre: Vector2 = size * 0.5
+		var radius: float = minf(size.x, size.y) * 0.45
+		draw_arc(centre, radius, 0.0, TAU, 48, Color("#3a2c14"), 4.0, true)
+		var start: float = float(Time.get_ticks_msec()) / 1000.0 * 4.0
+		draw_arc(centre, radius, start, start + 1.6, 24, Color("#f2c24e"), 4.0, true)

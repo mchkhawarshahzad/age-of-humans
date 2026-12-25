@@ -59,7 +59,46 @@ func autosave() -> bool:
 	return false
 
 
+## True while a saved game is being restored: a second Continue/Load click is ignored.
+var loading: bool = false
+
+
+## Continue / Load Game as the player sees it: a loading screen with a real progress bar goes up
+## at once, the world is restored behind it stage by stage, and it fades out when the 3D view has
+## caught up. Returns false (and does nothing) when a load is already running or fails.
+func load_game_with_screen(slot: String = "", on_loaded: Callable = Callable()) -> bool:
+	if loading or session == null:
+		return false
+	if slot != "":
+		SaveManager.current_slot = slot
+	loading = true
+	var screen: LoadingScreen = null
+	if DisplayServer.get_name() != "headless":
+		screen = LoadingScreen.new()
+		screen.title_text = "Loading saved game"
+		session.add_child(screen)
+		screen.set_progress(0.0, Tx.t("Loading saved game…"))
+		session.load_progress = screen.set_progress
+		# Let the screen appear before the blocking restore starts.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var ok: bool = load_game()
+	if ok and on_loaded.is_valid():
+		on_loaded.call()
+	if screen != null:
+		session.load_progress = Callable()
+		if ok:
+			screen.set_progress(0.96, Tx.t("Building the view…"))
+			await get_tree().process_frame
+			await get_tree().process_frame
+		screen.finish()
+	loading = false
+	return ok
+
+
 func load_game() -> bool:
+	if session != null and session.has_method("_report_progress"):
+		session.call("_report_progress", 0.02, Tx.t("Loading saved game…"))
 	var result: Dictionary = SaveManager.load_state()
 	if not bool(result.get("ok", false)):
 		EventBus.notify(

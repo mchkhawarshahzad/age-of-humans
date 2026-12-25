@@ -1,0 +1,132 @@
+class_name TestBehavior
+extends RefCounted
+
+## Regression tests for villager behaviour bugs found by the behaviour recorder (tools/soak.gd):
+## work systems used to hand jobs to villagers who were asleep or walking to bed, so people went
+## home, were sent back to the fields, and walked home again. Also covers the recorder itself.
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Off-duty villagers are left alone by work systems")
+	session.start_new_game(4242)
+	var population: PopulationManager = session.population_manager
+	var id: int = population.get_all_nodes()[0].data.id
+	var data: VillagerData = population.get_villager_data(id)
+	a.check(not population.is_off_duty(id), "a free villager is on duty")
+	var tree_cell: Vector2i = Vector2i(-1, -1)
+	for tree: ResourceNode in session.world_manager.get_all_trees():
+		tree_cell = tree.cell
+		break
+	for state: String in DailyLifeSystem.OFF_DUTY_STATES:
+		data.life_state = state
+		data.activity = GameEnums.Activity.IDLE
+		a.check(population.is_off_duty(id), "%s is off duty" % state)
+		a.equal(population.command_gather([id], tree_cell, true) if tree_cell.x >= 0 else 0, 0, "a work system cannot send a villager who is %s" % state)
+		a.check(not population.start_walking_task(id, VillagerTask.move(id, data.position + Vector2(64, 0))), "an errand is refused while %s" % state)
+		a.check(population.start_walking_task(id, VillagerTask.move(id, data.position + Vector2(64, 0)), true), "an emergency order may override %s" % state)
+		population.cancel_tasks([id])
+	data.life_state = DailyLifeSystem.SLEEPING
+	data.activity = GameEnums.Activity.IDLE
+	if tree_cell.x >= 0:
+		a.equal(population.command_gather([id], tree_cell), 1, "the player's own order still works on a sleeper")
+	population.cancel_tasks([id])
+	data.life_state = ""
+	data.inside_id = data.home_id
+	a.check(population.is_off_duty(id), "someone indoors is off duty")
+	data.inside_id = -1
+	data.life_state = DailyLifeSystem.AT_FIRE
+	a.check(not population.is_off_duty(id), "resting at the fire is not off duty (jobless people are put to work)")
+	data.life_state = ""
+
+	a.section("A sleeping farm worker is not woken to tend the field")
+	session.hauling_system.instant = false
+	var farm_cell: Vector2i = _free_cell(session, "farm")
+	if farm_cell.x >= 0:
+		var farm: BuildingInstance = session.building_manager.add_building("farm", farm_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		session.workplace_system._register_building(farm)
+		session.workplace_system.assign(farm.id, id)
+		population.cancel_tasks([id])
+		data.life_state = DailyLifeSystem.SLEEPING
+		data.inside_id = data.home_id
+		data.activity = GameEnums.Activity.IDLE
+		for _i: int in range(60):
+			session.hauling_system._tend_timer = 0.0
+			session.hauling_system._tend_fields(2.0)
+		a.equal(data.activity, GameEnums.Activity.IDLE, "the sleeper was given no walking job over 60 field sweeps")
+		a.equal(data.current_task.type, GameEnums.TaskType.NONE, "the sleeper's task is still empty")
+		data.life_state = ""
+		data.inside_id = -1
+		var woke: bool = false
+		for _i: int in range(80):
+			session.hauling_system._tend_timer = 0.0
+			session.hauling_system._tend_fields(2.0)
+			if data.activity == GameEnums.Activity.MOVING:
+				woke = true
+				break
+		a.check(woke, "once awake, the same worker is sent into the field")
+		population.cancel_tasks([id])
+	session.hauling_system.instant = true
+
+	a.section("Behaviour recorder")
+	var recorder := BehaviorRecorder.new()
+	recorder.enabled = true
+	session.add_child(recorder)
+	recorder.setup(population, session.building_manager, session.calendar_manager, session.daily_life)
+	recorder.reset()
+	var worker := VillagerData.new()
+	worker.id = 9001
+	worker.villager_name = "Test"
+	worker.profession_id = "farmer"
+	worker.workplace_id = 5
+	worker.home_id = 6
+	worker.current_task = VillagerTask.idle(9001)
+	# Go home and back to the field four times in a few game days: the bug shape.
+	for round_number: int in range(4):
+		worker.life_state = DailyLifeSystem.TO_BED
+		worker.transition_reason = "bedtime: walk home"
+		for _step: int in range(8):
+			recorder.clock += 0.5
+			recorder._sample(worker, 0.5)
+		worker.life_state = ""
+		worker.current_task = VillagerTask.gather(9001, Vector2i(3, 3), Vector2(50, 50))
+		for _step: int in range(8):
+			recorder.clock += 0.5
+			recorder._sample(worker, 0.5)
+		worker.current_task = VillagerTask.idle(9001)
+	a.check(recorder.warnings_of("ping_pong").size() >= 1, "going home and back to work over and over raises a ping-pong warning")
+	var warning: Dictionary = recorder.warnings_of("ping_pong")[0]
+	a.equal(int(warning["id"]), 9001, "the warning names the villager")
+	a.check(String(warning["history"] if warning.has("history") else warning["recent"]).contains("to_bed"), "the warning carries the recent states")
+	a.check(float((recorder.tracks[9001]["time_in"] as Dictionary).get("to_bed", 0.0)) > 10.0, "time spent in each state is recorded")
+	recorder.reset()
+	var steady := VillagerData.new()
+	steady.id = 9002
+	steady.profession_id = "farmer"
+	steady.workplace_id = 5
+	steady.current_task = VillagerTask.gather(9002, Vector2i(3, 3), Vector2(50, 50))
+	for _step: int in range(400):
+		recorder.clock += 0.5
+		recorder._sample(steady, 0.5)
+	a.equal(recorder.warnings.size(), 0, "a worker who just works raises no warning")
+	var idle_worker := VillagerData.new()
+	idle_worker.id = 9003
+	idle_worker.profession_id = "farmer"
+	idle_worker.current_task = VillagerTask.move(9003, Vector2(500, 500))
+	idle_worker.position = Vector2(100, 100)
+	idle_worker.activity = GameEnums.Activity.MOVING
+	for _step: int in range(100):
+		recorder.clock += 0.5
+		recorder._sample(idle_worker, 0.5)
+	a.check(recorder.warnings_of("stuck").size() >= 1, "a unit with a move order that never moves raises a stuck warning")
+	recorder.queue_free()
+
+
+func _free_cell(session: GameSession, definition_id: String) -> Vector2i:
+	var center: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	for radius: int in range(3, 28):
+		for y: int in range(center.y - radius, center.y + radius + 1):
+			for x: int in range(center.x - radius, center.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if bool(session.building_manager.validate_placement(definition_id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
+					return cell
+	return Vector2i(-1, -1)

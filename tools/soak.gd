@@ -1,0 +1,99 @@
+extends SceneTree
+## Behaviour soak: grows a developed colony by running the real simulation for several in-game years with the
+## player's economy on auto-staff, then writes it to the "bench" save slot. Used to benchmark
+## loading and to feed behaviour soaks. Usage:
+##   godot4 --headless --rendering-method dummy --path . --script tools/build_colony.gd -- years=4 seed=7 [save=1]
+## Prints the behaviour recorder's report, periodic population and a death/notification log.
+var n := 0
+var session
+var years := 4
+var map_seed := 7
+var _sim: Node
+var _built := false
+var save_at_end := false
+var days_limit := -1
+var speed := 8.0
+var dump := false
+var log_id := -1
+var log_lines: Array = []
+var deaths := 0
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("years="): years = int(a.substr(6))
+		if a.begins_with("seed="): map_seed = int(a.substr(5))
+		if a == "save=1": save_at_end = true
+		if a.begins_with("days="): days_limit = int(a.substr(5))
+		if a == "dump=1": dump = true
+		if a.begins_with("log="): log_id = int(a.substr(4))
+		if a.begins_with("speed="): speed = float(a.substr(6))
+
+func _free_cell(id: String, around: Vector2i, from_radius: int = 3) -> Vector2i:
+	for radius in range(from_radius, 30):
+		for y in range(around.y - radius, around.y + radius + 1):
+			for x in range(around.x - radius, around.x + radius + 1):
+				var cell := Vector2i(x, y)
+				if (x - around.x) % 5 != 0 or (y - around.y) % 5 != 0: continue
+				if bool(session.building_manager.validate_placement(id, cell, 0).get("ok", false)) and not session.world_manager.has_tree(cell):
+					return cell
+	return Vector2i(-1, -1)
+
+func _process(_d) -> bool:
+	n += 1
+	if n == 1: root.add_child(load("res://scenes/main/Main.tscn").instantiate())
+	if n == 3:
+		for c in root.get_children():
+			if c.get("session") != null: session = c.get("session")
+		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
+		session.start_new_game(map_seed)
+		_sim = root.get_node("SimulationManager")
+		session.behavior_recorder.enabled = true
+		Signal(root.get_node("EventBus"), "notification").connect(func(text, kind): if String(text).findn("die") >= 0 or String(text).findn("starv") >= 0 or String(text).findn("fell") >= 0 or String(text).findn("lost") >= 0 or String(text).findn("raid") >= 0 or String(text).findn("attack") >= 0: log_lines.append("day %d: %s" % [session.calendar_manager.clock.total_days, text]))
+		session.autosave_suspended = true
+		_sim.set_speed(speed)
+	if n == 5 and not _built:
+		_built = true
+		var centre: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+		session.peaceful = false
+		for r in ["wood", "stone", "iron", "gold", "food", "bread", "wheat", "flour", "tools"]:
+			session.resource_manager.credit(r, 4000, "bench:" + r)
+		var plan := {"house": 8, "farm": 3, "woodcutter": 2, "storage": 1, "granary": 1, "quarry": 1, "market": 1, "tavern": 1, "chapel": 1, "well": 2, "bakery": 1, "mill": 1, "barracks": 1, "tower": 3}
+		for id in plan.keys():
+			for i in range(int(plan[id])):
+				var cell := _free_cell(id, centre)
+				if cell.x < 0: continue
+				var placed = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+				if placed != null: session.building_manager.complete_building(placed.id)
+		session.workplace_system.auto_staff()
+	if n > 5:
+		_sim.advance_real_seconds(1.0 / 60.0)  # movement runs per physics frame, so the clock must keep pace
+		if n % 1800 == 0:
+			session.workplace_system.auto_staff()
+			var cal = session.calendar_manager
+			print("BUILD day=", cal.clock.total_days, " pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count())
+		var target_days: int = days_limit if days_limit > 0 else years * 4 * session.calendar_manager.days_per_season
+		if session.calendar_manager.clock.total_days >= target_days:
+			if dump: _dump()
+			if log_id >= 0:
+				for e in session.daily_life.transition_log:
+					if int(e["id"]) == log_id: print("TL day=%d p=%.3f %s -> %s : %s" % [e["day"], e["progress"], e["from"], e["to"], e["reason"]])
+			print("RECORDER ", session.behavior_recorder.report(25))
+			print("TIME_BY_STATE ", session.behavior_recorder.time_by_state().slice(0, 8))
+			print("LOG ", "\n".join(log_lines.slice(0, 40)))
+			if save_at_end:
+				var sm = root.get_node("SaveManager"); sm.current_slot = "bench"
+				var res: Dictionary = sm.save_state(session.serialize(), "bench")
+				print("SAVED ", res.get("ok"))
+			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)
+			quit(); return true
+	return false
+
+
+func _dump() -> void:
+	for node in session.population_manager.get_all_nodes():
+		var d = node.data
+		var t = d.current_task
+		print("V#%d %s age=%d state=%s task=%s(%d) dest=(%d,%d) pos=(%d,%d) work=%d home=%d inside=%d hunger=%.0f thirst=%.0f fat=%.0f hp=%.0f" % [d.id, d.profession_id, d.age, session.behavior_recorder.state_of(d), t.label if t else "-", t.type if t else -1, t.destination.x if t else 0, t.destination.y if t else 0, d.position.x, d.position.y, d.workplace_id, d.home_id, d.inside_id, d.hunger, d.thirst, d.fatigue, d.health])
+	for b in session.building_manager.get_all():
+		print("B#%d %s state=%d workers=%s" % [b.id, b.definition_id, b.state, str(b.assigned_workers) if "assigned_workers" in b else "?"])
+	print("RES ", session.resource_manager.get_snapshot())

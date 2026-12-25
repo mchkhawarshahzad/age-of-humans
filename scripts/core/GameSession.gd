@@ -29,6 +29,8 @@ var rally_all_of_type: bool = false  ## Shift held: a rally point applies to eve
 var subsistence_system: SubsistenceSystem = null
 var military_system: MilitarySystem = null
 var daily_life: DailyLifeSystem = null
+## Debug recorder of villager states and abnormal-behaviour warnings (off unless enabled).
+var behavior_recorder: BehaviorRecorder = null
 var area_kind: String = ""  ## kind placed by the next area-tool click
 var area_move_id: int = -1
 var growth_system: GrowthSystem = null
@@ -377,6 +379,10 @@ func _build_systems() -> void:
 	add_child(daily_life)
 	daily_life.setup(population_manager, building_manager, world_manager, resource_manager, military_system, subsistence_system, calendar_manager)
 	building_manager.building_removed.connect(func(building_id: Variant) -> void: daily_life.on_building_removed(int(building_id)))
+	behavior_recorder = BehaviorRecorder.new()
+	behavior_recorder.name = "BehaviorRecorder"
+	add_child(behavior_recorder)
+	behavior_recorder.setup(population_manager, building_manager, calendar_manager, daily_life)
 	projectile_system = ProjectileSystem.new()
 	projectile_system.setup(military_system, population_manager)
 	defense_system = DefenseSystem.new()
@@ -777,9 +783,28 @@ func _connect_signals() -> void:
 var load_progress: Callable = Callable()
 
 
+## Wall-clock cost of each reported stage of the latest new game or load: [[text, milliseconds], ...].
+## Measured, never estimated: the loading screen's bar follows the same calls.
+var load_timings: Array = []
+var _stage_text: String = ""
+var _stage_started: int = 0
+
+
 func _report_progress(amount: float, text: String) -> void:
+	var now: int = Time.get_ticks_usec()
+	if _stage_text != "":
+		load_timings.append([_stage_text, float(now - _stage_started) / 1000.0])
+	_stage_text = text
+	_stage_started = now
 	if load_progress.is_valid():
 		load_progress.call(amount, text)
+
+
+## Closes the last stage so its time is recorded too.
+func finish_load_timings() -> void:
+	if _stage_text != "":
+		load_timings.append([_stage_text, float(Time.get_ticks_usec() - _stage_started) / 1000.0])
+	_stage_text = ""
 
 
 func start_new_game(seed_value: int) -> bool:
@@ -1620,7 +1645,7 @@ func _on_save_game() -> void:
 
 
 func _on_load_game() -> void:
-	GameManager.load_game()
+	GameManager.load_game_with_screen()
 
 
 func _on_center_selection() -> void:
@@ -2138,12 +2163,16 @@ func serialize() -> Dictionary:
 
 
 func restore_state(state: Dictionary) -> bool:
+	load_timings.clear()
+	_stage_text = ""
+	_report_progress(0.08, Tx.t("Checking the saved game…"))
 	var validation: Dictionary = SaveValidator.validate(state)
 	if not bool(validation.get("ok", false)):
 		push_warning(
 			"GameSession: rejected invalid save: " + String(validation.get("error", "unknown"))
 		)
 		return false
+	_report_progress(0.14, Tx.t("Clearing the previous settlement…"))
 	placement_manager.cancel()
 	selection_controller.clear_selection()
 	population_manager.clear()
@@ -2156,16 +2185,20 @@ func restore_state(state: Dictionary) -> bool:
 	building_manager.clear()
 	construction_manager.reset()
 	id_generator.restore(maxi(1, int(state.get("next_id", 1))))
+	_report_progress(0.22, Tx.t("Generating terrain…"))
 	if not world_manager.restore(state["world"]):
 		return false
+	_report_progress(0.38, Tx.t("Restoring resources and calendar…"))
 	if not resource_manager.restore(state["resources"]):
 		return false
 	if not SimulationManager.restore(state["simulation"]):
 		return false
 	if not calendar_manager.restore(state["calendar"]):
 		return false
+	_report_progress(0.46, Tx.t("Restoring buildings…"))
 	if not building_manager.restore(state["buildings"]):
 		return false
+	_report_progress(0.58, Tx.t("Restoring villagers…"))
 	var population_state: Dictionary = {
 		"villagers": state["villagers"],
 		"needs_cursor": int((state.get("population", {}) as Dictionary).get("needs_cursor", 0)),
@@ -2173,6 +2206,7 @@ func restore_state(state: Dictionary) -> bool:
 	if not population_manager.restore(population_state):
 		return false
 	construction_manager.reconcile_assignments()
+	_report_progress(0.66, Tx.t("Restoring work, farms and daily life…"))
 	var workplace_state: Variant = state.get("workplaces", {})
 	if typeof(workplace_state) == TYPE_DICTIONARY:
 		workplace_system.restore(workplace_state)
@@ -2193,6 +2227,7 @@ func restore_state(state: Dictionary) -> bool:
 		banner_system.restore(banner_state)
 	else:
 		banner_system.reset()
+	_report_progress(0.74, Tx.t("Restoring soldiers, ships and defences…"))
 	var military_state: Variant = state.get("military", {})
 	if typeof(military_state) == TYPE_DICTIONARY:
 		military_system.restore(military_state)
@@ -2232,6 +2267,7 @@ func restore_state(state: Dictionary) -> bool:
 		defense_system.reset()
 	building_manager.clamp_all_health()
 	ending_system.reset()
+	_report_progress(0.84, Tx.t("Restoring raids and rival civilizations…"))
 	var raid_state: Variant = state.get("raids", {})
 	if typeof(raid_state) == TYPE_DICTIONARY:
 		raid_system.restore(raid_state)
@@ -2290,6 +2326,7 @@ func restore_state(state: Dictionary) -> bool:
 		if typeof(tally) == TYPE_DICTIONARY:
 			enemies_defeated = int((tally as Dictionary).get("enemies", 0))
 			villagers_lost = int((tally as Dictionary).get("lost", 0))
+	_report_progress(0.92, Tx.t("Preparing the world…"))
 	var hauling_state: Variant = state.get("hauling", {})
 	if typeof(hauling_state) == TYPE_DICTIONARY:
 		hauling_system.restore(hauling_state)
@@ -2311,6 +2348,7 @@ func restore_state(state: Dictionary) -> bool:
 	selection_controller.clear_selection()
 	hud.set_active_building("")
 	hud.refresh()
+	finish_load_timings()
 	return true
 
 

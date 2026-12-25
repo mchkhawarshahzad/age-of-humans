@@ -252,7 +252,19 @@ func command_move(villager_ids: Array, destination: Vector2, skip_ferry: bool = 
 	return commanded
 
 
-func command_gather(villager_ids: Array, cell: Vector2i) -> int:
+## True while daily life owns the villager (asleep, walking to bed, eating, drinking, indoors).
+## Work systems that hand out jobs on their own must leave such people alone; only the player,
+## or an emergency that passes `override_routine`, may give them an order.
+func is_off_duty(villager_id: int) -> bool:
+	var data: VillagerData = get_villager_data(villager_id)
+	if data == null:
+		return false
+	return data.inside_id >= 0 or DailyLifeSystem.OFF_DUTY_STATES.has(data.life_state)
+
+
+## `automatic` marks a job handed out by a work system (not a player order): it is refused for
+## off-duty villagers, so a sleeper is not woken to walk to a field in the middle of the night.
+func command_gather(villager_ids: Array, cell: Vector2i, automatic: bool = false) -> int:
 	if not world_manager.has_tree(cell):
 		EventBus.notify("No tree at that location.", GameEnums.NotificationKind.WARNING)
 		return 0
@@ -262,7 +274,7 @@ func command_gather(villager_ids: Array, cell: Vector2i) -> int:
 		var villager_id: int = int(value)
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null:
+		if node == null or data == null or (automatic and is_off_duty(villager_id)):
 			continue
 		var offset: Vector2i = _adjacent_offset(index)
 		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + offset)
@@ -281,13 +293,13 @@ func command_gather(villager_ids: Array, cell: Vector2i) -> int:
 
 
 ## Sends villagers to hand-mine the deposit at `cell` (stone, iron or gold) from the nearest standing spot.
-func command_mine(villager_ids: Array, cell: Vector2i, profession_id: String) -> int:
+func command_mine(villager_ids: Array, cell: Vector2i, profession_id: String, automatic: bool = false) -> int:
 	var commanded: int = 0
 	for value: Variant in villager_ids:
 		var villager_id: int = int(value)
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null:
+		if node == null or data == null or (automatic and is_off_duty(villager_id)):
 			continue
 		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + _adjacent_offset(commanded))
 		var work_position: Vector2 = navigation.get_nearest_walkable_world(world_manager.grid.cell_to_world(work_cell))
@@ -459,10 +471,14 @@ func unblock_area(origin: Vector2i, footprint: Vector2i) -> int:
 
 
 ## Starts a walking task (move or deliver) for one villager.
-func start_walking_task(villager_id: int, task: VillagerTask) -> bool:
+func start_walking_task(villager_id: int, task: VillagerTask, override_routine: bool = false) -> bool:
 	var node: Villager = get_villager_node(villager_id)
 	var data: VillagerData = get_villager_data(villager_id)
 	if node == null or data == null or task == null:
+		return false
+	# Daily life's own walks and emergency orders (garrison, posts) may interrupt a routine; the
+	# work systems' errands may not.
+	if not override_routine and task.target_id != DailyLifeSystem.MOVE_MARK and is_off_duty(villager_id):
 		return false
 	_path_retry_countdown.erase(villager_id)
 	data.current_task = task

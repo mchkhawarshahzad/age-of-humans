@@ -141,7 +141,7 @@ func send_to(villager_ids: Array, building_id: int) -> int:
 		saved_tasks[id] = data.current_task if _worth_resuming(data.current_task) else null
 		heading[id] = {"building": building_id, "waited": 0.0}
 		var door: Vector2 = _door(instance)
-		population_manager.start_walking_task(id, VillagerTask.move(id, door))
+		population_manager.start_walking_task(id, VillagerTask.move(id, door), true)
 		accepted += 1
 	return accepted
 
@@ -257,7 +257,7 @@ func _resume(villager_id: int) -> void:
 	var task: VillagerTask = saved_tasks.get(villager_id, null) as VillagerTask
 	saved_tasks.erase(villager_id)
 	if task != null:
-		population_manager.start_walking_task(villager_id, task)
+		population_manager.start_walking_task(villager_id, task, true)
 	elif data.workplace_id >= 0 and hauling_system != null:
 		hauling_system.send_to_workplace(villager_id, data.workplace_id)
 	else:
@@ -310,7 +310,7 @@ func on_simulation_tick(step: float) -> void:
 		var data: VillagerData = population_manager.get_villager_data(int(id))
 		if data != null and data.activity == GameEnums.Activity.IDLE:
 			# The walk ended (blocked path?): try again.
-			population_manager.start_walking_task(int(id), VillagerTask.move(int(id), _door(instance)))
+			population_manager.start_walking_task(int(id), VillagerTask.move(int(id), _door(instance)), true)
 	# A shelter that has taken heavy damage turns everyone out.
 	for building_id: Variant in garrisons.keys():
 		var hurt: BuildingInstance = building_manager.get_instance(int(building_id))

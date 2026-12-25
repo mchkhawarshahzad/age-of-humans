@@ -267,7 +267,7 @@ func _tend_fields(step: float) -> void:
 			var villager_id: int = int(value)
 			var data: VillagerData = population_manager.get_villager_data(villager_id)
 			var node: Villager = population_manager.get_villager_node(villager_id)
-			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty():
+			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty() or population_manager.is_off_duty(villager_id):
 				continue
 			if randf() > 0.6:
 				continue
@@ -312,7 +312,7 @@ func _station_quarry_workers(grid: GridManager) -> void:
 			index += 1
 			var data: VillagerData = population_manager.get_villager_data(villager_id)
 			var node: Villager = population_manager.get_villager_node(villager_id)
-			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty():
+			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty() or population_manager.is_off_duty(villager_id):
 				continue
 			if get_load_amount(villager_id) > 0:
 				continue
@@ -343,7 +343,7 @@ func _send_woodcutters(grid: GridManager) -> void:
 			var villager_id: int = int(value)
 			var data: VillagerData = population_manager.get_villager_data(villager_id)
 			var node: Villager = population_manager.get_villager_node(villager_id)
-			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty():
+			if data == null or node == null or data.activity != GameEnums.Activity.IDLE or not node.path.is_empty() or population_manager.is_off_duty(villager_id):
 				continue
 			if get_load_amount(villager_id) > 0:
 				continue
@@ -354,7 +354,7 @@ func _send_woodcutters(grid: GridManager) -> void:
 				if found.x >= 0 and (not targeted.has(found) or attempt == 3):
 					tree_cell = found
 					break
-			if tree_cell.x >= 0 and population_manager.command_gather([villager_id], tree_cell) > 0:
+			if tree_cell.x >= 0 and population_manager.command_gather([villager_id], tree_cell, true) > 0:
 				targeted[tree_cell] = true
 
 
@@ -390,7 +390,7 @@ func _on_delivery_arrived(villager_id: int) -> void:
 		var cell := Vector2i(int(raw[0]), int(raw[1]))
 		if not world_manager.has_tree(cell) or world_manager.get_tree_remaining(cell) <= 0:
 			cell = woodcutting_system.find_nearest_tree(cell, WoodcuttingSystem.SEARCH_RADIUS)
-		if cell.x >= 0 and population_manager.command_gather([villager_id], cell) > 0:
+		if cell.x >= 0 and population_manager.command_gather([villager_id], cell, true) > 0:
 			return
 	population_manager.complete_task(villager_id)
 
