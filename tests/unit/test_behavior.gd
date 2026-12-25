@@ -176,6 +176,7 @@ func run_unreachable_home(a: TestAssertions, session: GameSession) -> void:
 	var population: PopulationManager = session.population_manager
 	var life: DailyLifeSystem = session.daily_life
 	life.auto_home_visits = true
+	life.sleep_enabled = true
 	var centre: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
 	var houses: Array[BuildingInstance] = []
 	for radius: int in range(4, 24, 4):

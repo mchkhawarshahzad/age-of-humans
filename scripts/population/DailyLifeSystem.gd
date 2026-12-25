@@ -73,6 +73,11 @@ var hauling: HaulingSystem = null
 const HOME_VISITS_PREFERENCE: String = "auto_home_visits"
 var auto_home_visits: bool = false
 
+## Whether villagers sleep at night at all. Off by default (the player switches it on in Settings):
+## nobody goes to bed, fatigue stays at zero, and the night is just another working shift.
+const SLEEP_PREFERENCE: String = "villagers_sleep"
+var sleep_enabled: bool = false
+
 var fire_pit_cell: Vector2i = Vector2i(-1, -1)
 var fire_pit_position: Vector2 = Vector2.ZERO
 var household_food: Dictionary = {}  ## house id -> {resource id -> units}
@@ -557,7 +562,11 @@ func on_simulation_tick(step: float) -> void:
 		var data: VillagerData = population_manager.villagers[id] as VillagerData
 		if data == null or data.life_stage == GameEnums.LifeStage.CHILD:
 			continue
-		if data.life_state == SLEEPING:
+		if not sleep_enabled:
+			data.fatigue = 0.0
+			data.thirst = minf(100.0, data.thirst + THIRST_PER_DAY * per_day)
+			data.hunger = minf(100.0, data.hunger + HUNGER_PER_DAY * per_day * rations_each)
+		elif data.life_state == SLEEPING:
 			data.fatigue = maxf(0.0, data.fatigue - SLEEP_RECOVERY_PER_DAY * per_day)
 			data.thirst = minf(100.0, data.thirst + THIRST_PER_DAY * per_day * 0.2)
 			data.hunger = minf(100.0, data.hunger + HUNGER_PER_DAY * per_day * rations_each * 0.3)
@@ -615,6 +624,13 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			_exit_house(data, node)
 			_set_state(data, "", "home visits are off: leaving the house")
 			data.pose = ""
+	# Sleep is off: anyone asleep or on the way to bed gets up and goes back to the job.
+	if not sleep_enabled and (data.life_state == SLEEPING or data.life_state == TO_BED):
+		if data.inside_id >= 0:
+			_exit_house(data, node)
+		data.pose = ""
+		_resume(data, "sleep is off: back to the job")
+		return
 	# A player order (or another system's job) overrides any routine in progress.
 	if data.life_state != "" and data.life_state != WAKING and data.activity != GameEnums.Activity.IDLE:
 		var current: VillagerTask = data.current_task
@@ -842,6 +858,8 @@ func is_bed_bound(villager_id: int) -> bool:
 
 
 func _wants_sleep(data: VillagerData, progress: float, lead: float = 0.0) -> bool:
+	if not sleep_enabled:
+		return false
 	# Only turn in when tired, or when the night is well under way: the day's chores come first.
 	return data.fatigue >= 25.0 or progress >= NIGHT_START + 0.04 - lead or (progress < NIGHT_END - 0.04 and data.fatigue >= 10.0)
 

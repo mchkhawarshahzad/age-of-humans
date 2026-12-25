@@ -379,6 +379,7 @@ func _build_systems() -> void:
 	add_child(daily_life)
 	daily_life.setup(population_manager, building_manager, world_manager, resource_manager, military_system, subsistence_system, calendar_manager)
 	daily_life.auto_home_visits = bool(GameSettings.preferences.get_value(DailyLifeSystem.HOME_VISITS_PREFERENCE, false))
+	daily_life.sleep_enabled = bool(GameSettings.preferences.get_value(DailyLifeSystem.SLEEP_PREFERENCE, false))
 	building_manager.building_removed.connect(func(building_id: Variant) -> void: daily_life.on_building_removed(int(building_id)))
 	behavior_recorder = BehaviorRecorder.new()
 	behavior_recorder.name = "BehaviorRecorder"
@@ -550,6 +551,10 @@ func _connect_signals() -> void:
 	EventBus.command_new_game.connect(_on_new_game)
 	EventBus.command_save_game.connect(_on_save_game)
 	EventBus.command_set_player_color.connect(func(index: Variant) -> void: player_color = int(index))
+	EventBus.command_set_sleep.connect(func(enabled: Variant) -> void:
+		GameSettings.preferences.set_value(DailyLifeSystem.SLEEP_PREFERENCE, bool(enabled))
+		if daily_life != null:
+			daily_life.sleep_enabled = bool(enabled))
 	EventBus.command_set_home_visits.connect(func(enabled: Variant) -> void:
 		GameSettings.preferences.set_value(DailyLifeSystem.HOME_VISITS_PREFERENCE, bool(enabled))
 		if daily_life != null:

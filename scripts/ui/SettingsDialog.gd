@@ -9,6 +9,7 @@ var graphics_selector: OptionButton = null
 var speed_selector: OptionButton = null
 var wall_toggle: CheckButton = null
 var home_toggle: CheckButton = null
+var sleep_toggle: CheckButton = null
 var cursor_selector: OptionButton = null
 var name_edit: LineEdit = null
 var color_selector: OptionButton = null
@@ -72,6 +73,14 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	home_toggle.focus_mode = Control.FOCUS_NONE
 	home_toggle.toggled.connect(func(on: bool) -> void: EventBus.command_set_home_visits.emit(on))
 	body.add_child(home_toggle)
+	sleep_toggle = CheckButton.new()
+	sleep_toggle.name = "SleepToggle"
+	sleep_toggle.theme = theme
+	sleep_toggle.text = Tx.t("Villagers sleep at night")
+	sleep_toggle.tooltip_text = Tx.t("Off: nobody goes to bed and fatigue is not tracked. On: villagers get tired and sleep through the night.")
+	sleep_toggle.focus_mode = Control.FOCUS_NONE
+	sleep_toggle.toggled.connect(func(on: bool) -> void: EventBus.command_set_sleep.emit(on))
+	body.add_child(sleep_toggle)
 	_heading(body, "Player")
 	name_edit = LineEdit.new()
 	name_edit.name = "PlayerNameEdit"
@@ -161,6 +170,7 @@ func refresh() -> void:
 	speed_selector.select(maxi(0, SPEEDS.find(speed)))
 	graphics_selector.select(GraphicsQuality.saved_level())
 	wall_toggle.set_pressed_no_signal(bool(hud.get("wall_repeat_on")))
+	sleep_toggle.set_pressed_no_signal(bool(GameSettings.preferences.get_value(DailyLifeSystem.SLEEP_PREFERENCE, false)))
 	home_toggle.set_pressed_no_signal(bool(GameSettings.preferences.get_value(DailyLifeSystem.HOME_VISITS_PREFERENCE, false)))
 	cursor_selector.select(maxi(0, CursorStyles.STYLES.find(CursorStyles.current())))
 	color_selector.select(int(hud.get("player_color_index")))
