@@ -283,16 +283,33 @@ func assign_homes() -> int:
 			homeless.append(data)
 	for data: VillagerData in homeless:
 		var best: int = -1
+		var best_distance: float = INF
+		# The house nearest the job (or where the villager stands, if jobless): short walks home.
+		var anchor: Vector2 = _home_anchor(data)
 		for house_id: Variant in capacity.keys():
 			var free: int = int(capacity[house_id]) - int(load[house_id])
-			if free > 0 and (best < 0 or free > int(capacity[best]) - int(load[best])):
+			if free <= 0:
+				continue
+			var house: BuildingInstance = building_manager.get_instance(int(house_id))
+			var distance: float = anchor.distance_to(world_manager.grid.cell_to_world(house.origin)) if house != null else INF
+			if best < 0 or distance < best_distance - 0.5 or (absf(distance - best_distance) <= 0.5 and int(house_id) < best):
 				best = int(house_id)
+				best_distance = distance
 		if best >= 0:
 			load[best] = int(load[best]) + 1
 		if data.home_id != best:
 			data.home_id = best
 			changed += 1
 	return changed
+
+
+func _home_anchor(data: VillagerData) -> Vector2:
+	if data.workplace_id >= 0:
+		var work: BuildingInstance = building_manager.get_instance(data.workplace_id)
+		if work != null:
+			return world_manager.grid.cell_to_world(work.origin)
+	var node: Villager = population_manager.get_villager_node(data.id)
+	return node.global_position if node != null else Vector2.ZERO
 
 
 ## The spot in front of a building's door (south side), on walkable ground.
