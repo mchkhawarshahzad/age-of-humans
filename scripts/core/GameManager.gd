@@ -77,6 +77,8 @@ func load_game_with_screen(slot: String = "", on_loaded: Callable = Callable()) 
 		screen = LoadingScreen.new()
 		screen.title_text = "Loading saved game"
 		session.add_child(screen)
+		# The screen is opaque, so the world underneath need not be drawn on every progress update.
+		get_viewport().disable_3d = true
 		screen.set_progress(0.0, Tx.t("Loading saved game…"))
 		session.load_progress = screen.set_progress
 		# Let the screen appear before the blocking restore starts.
@@ -93,6 +95,7 @@ func load_game_with_screen(slot: String = "", on_loaded: Callable = Callable()) 
 			screen.set_progress(0.96, Tx.t("Building the view…"))
 			await get_tree().process_frame
 			await get_tree().process_frame
+		get_viewport().disable_3d = false
 		screen.finish()
 	# One line a player can send along when a load feels slow: where the time went.
 	print("[load] logic %d ms, view %d ms, total %d ms" % [logic_ms, Time.get_ticks_msec() - started - logic_ms, Time.get_ticks_msec() - started])
