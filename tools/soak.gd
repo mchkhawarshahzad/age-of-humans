@@ -7,6 +7,8 @@ extends SceneTree
 var n := 0
 var session
 var years := 4
+var lords := 0
+var level := 1
 var map_seed := 7
 var _sim: Node
 var _built := false
@@ -20,6 +22,8 @@ var deaths := 0
 
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("lords="): lords = int(a.substr(6))
+		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
 		if a.begins_with("seed="): map_seed = int(a.substr(5))
 		if a == "save=1": save_at_end = true
@@ -45,7 +49,8 @@ func _process(_d) -> bool:
 		for c in root.get_children():
 			if c.get("session") != null: session = c.get("session")
 		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
-		session.start_new_game(map_seed)
+		if lords > 0: session.start_rival_game(map_seed, level, lords)
+		else: session.start_new_game(map_seed)
 		_sim = root.get_node("SimulationManager")
 		session.behavior_recorder.enabled = true
 		Signal(root.get_node("EventBus"), "notification").connect(func(text, kind): if String(text).findn("die") >= 0 or String(text).findn("starv") >= 0 or String(text).findn("fell") >= 0 or String(text).findn("lost") >= 0 or String(text).findn("raid") >= 0 or String(text).findn("attack") >= 0 or String(text).findn("left the") >= 0 or String(text).findn("age.") >= 0 or String(text).findn("born") >= 0 or String(text).findn("starv") >= 0: log_lines.append("day %d: %s" % [session.calendar_manager.clock.total_days, text]))
@@ -70,6 +75,10 @@ func _process(_d) -> bool:
 		if n % 1800 == 0:
 			session.workplace_system.auto_staff()
 			var cal = session.calendar_manager
+			var rv := []
+			for lord in session.rival_council.lords:
+				if lord.active: rv.append("%s: structures=%d soldiers=%d trained=%d built=%d rebuilt=%d" % [lord.get("lord_name") if lord.get("lord_name") != null else "lord", lord.base.structures.size(), lord.base.soldiers, lord.base.trained_total, lord.base.built_total, lord.base.rebuilt_total])
+			print("RIVALS day=", cal.clock.total_days, " ", rv)
 			print("BUILD day=", cal.clock.total_days, " pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count())
 		var target_days: int = days_limit if days_limit > 0 else years * 4 * session.calendar_manager.days_per_season
 		if session.calendar_manager.clock.total_days >= target_days:
