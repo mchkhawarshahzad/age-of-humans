@@ -85,6 +85,7 @@ signal command_open_save_dialog
 signal command_open_load_dialog
 signal command_set_player_color(index)
 signal command_set_home_visits(enabled)
+signal command_set_sleep(enabled)
 signal command_load_game
 signal command_center_selection
 signal command_center_keep

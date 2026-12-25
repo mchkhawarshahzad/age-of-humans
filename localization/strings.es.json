@@ -1459,6 +1459,8 @@
     "t:Idle: 0": "Ociosos: 0",
     "t:Automatic villager home visits": "Visitas automáticas de aldeanos a casa",
     "t:Off: villagers eat, drink and rest where they work or at the fire. On: they walk home for meals, water and sleep.": "Desactivado: los aldeanos comen, beben y descansan donde trabajan o junto a la hoguera. Activado: vuelven a casa para comer, beber y dormir.",
+    "t:Villagers sleep at night": "Los aldeanos duermen por la noche",
+    "t:Off: nobody goes to bed and fatigue is not tracked. On: villagers get tired and sleep through the night.": "Desactivado: nadie se acuesta y no se controla la fatiga. Activado: los aldeanos se cansan y duermen toda la noche.",
     "t:Keep placing wall segments": "Seguir colocando tramos de muro",
     "t:Load Game": "Cargar partida",
     "t:Mood of your people": "Ánimo de tu gente",

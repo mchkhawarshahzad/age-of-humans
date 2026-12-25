@@ -25,6 +25,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_world_objects(a, session)
 	await _test_daily_life(a, session)
 	await _test_home_visits_off(a, session)
+	await _test_sleep_off(a, session)
 	await _test_hand_mining(a, session)
 	_test_age_upgrades(a, session)
 	_test_banners(a, session)
@@ -879,7 +880,9 @@ func _test_home_visits_off(a: TestAssertions, session: GameSession) -> void:
 	var life: DailyLifeSystem = session.daily_life
 	var pm: PopulationManager = session.population_manager
 	a.check(not DailyLifeSystem.new().auto_home_visits, "automatic home visits are off by default")
+	a.check(not DailyLifeSystem.new().sleep_enabled, "sleeping is off by default")
 	life.auto_home_visits = false
+	life.sleep_enabled = true  # resting at the workplace or fire needs sleep switched on
 	SimulationManager.set_speed(1.0)
 	var doors: Array = []
 	life.door_used.connect(func(building: int, entering: bool) -> void: doors.append([building, entering]))
@@ -947,11 +950,52 @@ func _test_home_visits_off(a: TestAssertions, session: GameSession) -> void:
 	life.auto_home_visits = false
 
 
+func _test_sleep_off(a: TestAssertions, session: GameSession) -> void:
+	a.section("Sleep off (default): nobody goes to bed, fatigue stays at zero")
+	session.start_new_game(1)
+	var life: DailyLifeSystem = session.daily_life
+	var pm: PopulationManager = session.population_manager
+	life.auto_home_visits = false
+	life.sleep_enabled = false
+	session.behavior_recorder.enabled = true
+	var someone: VillagerData = pm.villagers[pm.villagers.keys()[0]] as VillagerData
+	# A save from before: asleep indoors and mid-walk to bed are both undone.
+	someone.life_state = DailyLifeSystem.SLEEPING
+	someone.fatigue = 80.0
+	SimulationManager.set_speed(8.0)
+	session.calendar_manager.clock.restore(0, 0.35)
+	var asleep: int = 0
+	var bed_walks: int = 0
+	var max_fatigue: float = 0.0
+	var worked: bool = false
+	for frame: int in range(800):
+		await session.get_tree().physics_frame
+		SimulationManager.advance_real_seconds(1.0 / 60.0)
+		if frame % 6 != 0 or frame < 12:  # the first slices undo the preset sleeper
+			continue
+		for id: Variant in pm.villagers.keys():
+			var data: VillagerData = pm.villagers[id] as VillagerData
+			if data == null:
+				continue
+			asleep += 1 if data.life_state == DailyLifeSystem.SLEEPING else 0
+			bed_walks += 1 if data.life_state == DailyLifeSystem.TO_BED else 0
+			max_fatigue = maxf(max_fatigue, data.fatigue)
+			worked = worked or data.activity != GameEnums.Activity.IDLE
+	SimulationManager.set_speed(1.0)
+	a.check(session.calendar_manager.clock.total_days >= 2, "several days and nights passed")
+	a.equal(asleep, 0, "nobody was ever asleep")
+	a.equal(bed_walks, 0, "nobody ever walked to bed")
+	a.check(max_fatigue <= 0.01, "fatigue stays at zero")
+	a.check(worked, "villagers kept working through the nights")
+	a.check(session.behavior_recorder.warnings.is_empty(), "no stuck or in-and-out behaviour recorded")
+
+
 func _test_daily_life(a: TestAssertions, session: GameSession) -> void:
 	a.section("Daily life: fire pit, meals, water, sleep")
 	session.start_new_game(1)
 	var life: DailyLifeSystem = session.daily_life
 	life.auto_home_visits = true  # the home routine, as the player can switch it on in Settings
+	life.sleep_enabled = true
 	var pm: PopulationManager = session.population_manager
 	a.check(life.has_fire_pit(), "a fire pit stands in front of the keep")
 	var keep: BuildingInstance = null

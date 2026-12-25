@@ -14,6 +14,9 @@ var drain := false
 var limit_value := 0
 var areas_on := false
 var home_visits := false
+var sleep_on := false
+var watch_id := -1
+var watch_from := 0
 var scale := 1
 var army := 0
 var research_on := false
@@ -41,6 +44,9 @@ func _init() -> void:
 		if a.begins_with("limit="): limit_value = int(a.substr(6))
 		if a.begins_with("areas=1"): areas_on = true
 		if a.begins_with("home=1"): home_visits = true
+		if a.begins_with("sleep=1"): sleep_on = true
+		if a.begins_with("watch="): watch_id = int(a.substr(6))
+		if a.begins_with("from="): watch_from = int(a.substr(5))
 		if a.begins_with("drain=1"): drain = true
 		if a.begins_with("trace="): trace_id = int(a.substr(6))
 		if a.begins_with("stride="): stride = int(a.substr(7))
@@ -77,6 +83,7 @@ func _process(_d) -> bool:
 		_sim = root.get_node("SimulationManager")
 		session.behavior_recorder.enabled = true
 		session.daily_life.auto_home_visits = home_visits
+		session.daily_life.sleep_enabled = sleep_on
 		Signal(root.get_node("EventBus"), "notification").connect(func(text, kind): if String(text).findn("die") >= 0 or String(text).findn("starv") >= 0 or String(text).findn("fell") >= 0 or String(text).findn("lost") >= 0 or String(text).findn("raid") >= 0 or String(text).findn("attack") >= 0 or String(text).findn("left the") >= 0 or String(text).findn("age.") >= 0 or String(text).findn("born") >= 0 or String(text).findn("starv") >= 0: log_lines.append("day %d: %s" % [session.calendar_manager.clock.total_days, text]))
 		session.autosave_suspended = true
 		_sim.set_speed(speed)
@@ -123,6 +130,11 @@ func _process(_d) -> bool:
 			if tn != null and tn.data.life_state != "":
 				var tt = tn.data.current_task
 				print("TRACE p=%.2f %s pos=(%d,%d) dest=%s act=%d path=%d" % [session.daily_life.day_progress(), tn.data.life_state, tn.global_position.x, tn.global_position.y, (tt.destination if tt != null else "-"), tn.data.activity, tn.remaining_path().size()])
+		if watch_id >= 0 and n % 30 == 0 and session.calendar_manager.clock.total_days >= watch_from and session.calendar_manager.clock.total_days < watch_from + 1:
+			var wn = session.population_manager.get_villager_node(watch_id)
+			if wn != null:
+				var wt = wn.data.current_task
+				print("WATCH d=%d p=%.3f act=%d task=%s tgt=%s pos=(%d,%d) path=%d vis=%s wp=%d" % [session.calendar_manager.clock.total_days, session.daily_life.day_progress(), wn.data.activity, (wt.label if wt != null else "-"), (wt.target_cell if wt != null else "-"), wn.global_position.x, wn.global_position.y, wn.remaining_path().size(), wn.visible, wn.data.workplace_id])
 		if drain and n % 300 == 0:
 			for rid in ["wood", "stone", "iron", "food", "meat", "fish", "apples"]:
 				session.resource_manager.debit(rid, mini(session.resource_manager.get_quantity(rid), 6), "drain:%d" % n)
