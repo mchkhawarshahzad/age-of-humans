@@ -100,7 +100,7 @@ func _sample(data: VillagerData, step: float) -> void:
 	var state: String = state_of(data)
 	if track.is_empty():
 		track = {"state": state, "previous": "-", "reason": "first seen", "since": clock, "time_in": {}, "history": [],
-			"doors": [], "doors_all": [], "jobs": [], "job": data.workplace_id, "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
+			"doors": [], "doors_all": [], "beds": [], "hides": [], "hidden": false, "jobs": [], "job": data.workplace_id, "inside": data.inside_id, "pos": data.position, "still": 0.0, "idle_work": 0.0, "changes": []}
 		tracks[data.id] = track
 	var time_in: Dictionary = track["time_in"]
 	time_in[state] = float(time_in.get(state, 0.0)) + step
@@ -115,6 +115,8 @@ func _sample(data: VillagerData, step: float) -> void:
 		track["state"] = state
 		track["since"] = clock
 		track["dest"] = destination_of(data)
+		if state == DailyLifeSystem.TO_BED:
+			(track["beds"] as Array).append(clock)
 		track["reason"] = data.transition_reason if data.life_state != "" else "task: " + (data.current_task.label if data.current_task != null else "-")
 		transitions_total += 1
 		_check_pingpong(data, track)
@@ -136,6 +138,22 @@ func _sample(data: VillagerData, step: float) -> void:
 	_trim(track["jobs"] as Array, _day_seconds() * 3.0)
 	if (track["jobs"] as Array).size() >= 5:
 		_warn(data, track, "job_shuffle", "changed workplace %d times in three days" % (track["jobs"] as Array).size())
+	# Setting off for bed again and again is the "go home, go back to work, go home" loop, whether or
+	# not the villager ever reaches the door.
+	_trim(track["beds"] as Array, _day_seconds() * 1.5)
+	if (track["beds"] as Array).size() >= 3:
+		_warn(data, track, "bed_walks", "set off for bed %d times in a day and a half" % (track["beds"] as Array).size())
+	# Indoor workers vanish into their building each time they arrive: many arrivals in a short
+	# time is the same "in and out" loop seen at the workplace.
+	var node_now: Villager = population_manager.get_villager_node(data.id) if population_manager != null else null
+	if node_now != null:
+		var hidden_now: bool = not node_now.visible
+		if hidden_now and not bool(track["hidden"]):
+			(track["hides"] as Array).append(clock)
+		track["hidden"] = hidden_now
+	_trim(track["hides"] as Array, _day_seconds() * 1.5)
+	if (track["hides"] as Array).size() >= 10:
+		_warn(data, track, "workplace_in_and_out", "went indoors at the workplace %d times in a day and a half" % (track["hides"] as Array).size())
 	_trim(track["doors"] as Array, _day_seconds() * 2.0)
 	_trim(track["doors_all"] as Array, _day_seconds() * 1.5)
 	# A normal day has one night indoors (and perhaps a meal). Four entries in a day and a half is the
