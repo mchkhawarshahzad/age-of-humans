@@ -48,7 +48,7 @@ func _process(_d) -> bool:
 		session.start_new_game(map_seed)
 		_sim = root.get_node("SimulationManager")
 		session.behavior_recorder.enabled = true
-		Signal(root.get_node("EventBus"), "notification").connect(func(text, kind): if String(text).findn("die") >= 0 or String(text).findn("starv") >= 0 or String(text).findn("fell") >= 0 or String(text).findn("lost") >= 0 or String(text).findn("raid") >= 0 or String(text).findn("attack") >= 0: log_lines.append("day %d: %s" % [session.calendar_manager.clock.total_days, text]))
+		Signal(root.get_node("EventBus"), "notification").connect(func(text, kind): if String(text).findn("die") >= 0 or String(text).findn("starv") >= 0 or String(text).findn("fell") >= 0 or String(text).findn("lost") >= 0 or String(text).findn("raid") >= 0 or String(text).findn("attack") >= 0 or String(text).findn("left the") >= 0 or String(text).findn("age.") >= 0 or String(text).findn("born") >= 0 or String(text).findn("starv") >= 0: log_lines.append("day %d: %s" % [session.calendar_manager.clock.total_days, text]))
 		session.autosave_suspended = true
 		_sim.set_speed(speed)
 	if n == 5 and not _built:
@@ -79,11 +79,12 @@ func _process(_d) -> bool:
 					if int(e["id"]) == log_id: print("TL day=%d p=%.3f %s -> %s : %s" % [e["day"], e["progress"], e["from"], e["to"], e["reason"]])
 			print("RECORDER ", session.behavior_recorder.report(25))
 			print("TIME_BY_STATE ", session.behavior_recorder.time_by_state().slice(0, 8))
-			print("LOG ", "\n".join(log_lines.slice(0, 40)))
+			print("LOG ", "\n".join(log_lines.filter(func(l): return not String(l).contains("defeated")).slice(0, 60)))
 			if save_at_end:
 				var sm = root.get_node("SaveManager"); sm.current_slot = "bench"
 				var res: Dictionary = sm.save_state(session.serialize(), "bench")
 				print("SAVED ", res.get("ok"))
+			print("LOST_TO_RAIDS ", session.villagers_lost)
 			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)
 			quit(); return true
 	return false
