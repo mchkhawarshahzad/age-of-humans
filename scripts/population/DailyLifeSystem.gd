@@ -67,6 +67,12 @@ var subsistence: SubsistenceSystem = null
 var calendar: CalendarManager = null
 var hauling: HaulingSystem = null
 
+## Whether villagers walk home to eat, drink, stock the larder and sleep. Off by default (the player
+## switches it on in Settings): people then eat and drink where they work or at the fire, and rest at
+## their workplace or by the fire at night. House ownership, capacity and families are unaffected.
+const HOME_VISITS_PREFERENCE: String = "auto_home_visits"
+var auto_home_visits: bool = false
+
 var fire_pit_cell: Vector2i = Vector2i(-1, -1)
 var fire_pit_position: Vector2 = Vector2.ZERO
 var household_food: Dictionary = {}  ## house id -> {resource id -> units}
@@ -603,6 +609,12 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	if data.profession_id == "soldier" or data.activity == GameEnums.Activity.GARRISONED:
 		_clear_if_stuck(data, node)
 		return
+	# Home visits are off: nobody stays indoors, and a walk home left over from before is dropped.
+	if not auto_home_visits:
+		if data.inside_id >= 0:
+			_exit_house(data, node)
+			_set_state(data, "", "home visits are off: leaving the house")
+			data.pose = ""
 	# A player order (or another system's job) overrides any routine in progress.
 	if data.life_state != "" and data.life_state != WAKING and data.activity != GameEnums.Activity.IDLE:
 		var current: VillagerTask = data.current_task
@@ -617,9 +629,12 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			data.pose = ""
 	# A routine walk the path finder gave up on: never count it as arrived. A blocked home is replaced.
 	if data.life_state != "" and data.current_task != null and data.current_task.unreachable and data.current_task.target_id == MOVE_MARK:
-		if data.life_state == TO_BED:
+		var was_bed_walk: bool = data.life_state == TO_BED
+		if was_bed_walk and auto_home_visits:
 			_rehome(data, node)
 		_abort(data, "no path to the destination")
+		if was_bed_walk and not auto_home_visits:
+			_sleep_here(data, node, "night: no path to the rest spot, resting here")
 		return
 	var child: bool = data.life_stage == GameEnums.LifeStage.CHILD
 	var on_routine: bool = data.life_state == SLEEPING or data.life_state == TO_BED or data.life_state == WAKING
@@ -655,7 +670,10 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 			if _arrived(data, node):
 				_commute[data.id] = data.life_timer / _seconds_per_day()
 				if _may_sleep(data, progress):
-					_enter_house(data, node)
+					if auto_home_visits:
+						_enter_house(data, node)
+					else:
+						_sleep_here(data, node, "night: resting where the walk ended")
 				else:
 					# The walk home outlasted the evening decision: no reason left to go in.
 					_resume(data, "arrived home but it is not time to sleep: back to the job")
@@ -842,7 +860,7 @@ var _commute: Dictionary = {}  ## villager id -> days the last walk home took (l
 
 ## How much of a day the walk home takes: people set off early enough to be in bed at bedtime.
 func _home_lead(data: VillagerData, node: Villager) -> float:
-	if not _home_valid(data.home_id):
+	if not auto_home_visits or not _home_valid(data.home_id):
 		return 0.0
 	var door: Vector2 = door_position(data.home_id)
 	var speed: float = node.move_speed * clampf(world_manager.get_move_factor_at(node.global_position), 0.3, 1.5)
@@ -1007,7 +1025,7 @@ func _at_fire(data: VillagerData, node: Villager) -> void:
 
 
 func _go_to_eat(data: VillagerData, node: Villager) -> bool:
-	var house: int = data.home_id if _home_valid(data.home_id) else -1
+	var house: int = _visit_home(data)
 	if not food_available(house):
 		return false
 	var at_home: bool = house >= 0 and (food_of(house) > 0 or not has_fire_pit())
@@ -1032,7 +1050,7 @@ func _eating(data: VillagerData, node: Villager) -> void:
 	data.life_timer -= SLICE
 	if data.life_timer > 0.0:
 		return
-	var house: int = data.home_id if _home_valid(data.home_id) else -1
+	var house: int = _visit_home(data)
 	var near_home: bool = house >= 0 and node.global_position.distance_to(door_position(house)) < world_manager.grid.cell_size * 3.0
 	var paid: int = pay_meal(house if near_home else -1, meal_rations(_rations_per_villager()))
 	if paid > 0:
@@ -1054,7 +1072,7 @@ func _rations_per_villager() -> float:
 
 
 func _go_to_drink(data: VillagerData, node: Villager) -> bool:
-	var house: int = data.home_id if _home_valid(data.home_id) else -1
+	var house: int = _visit_home(data)
 	if house >= 0 and water_of(house) > 0 and node.global_position.distance_to(door_position(house)) < world_manager.grid.cell_size * 25.0:
 		_save_resume(data)
 		if _walk(data, door_position(house), TO_DRINK):
@@ -1086,7 +1104,7 @@ func _drinking(data: VillagerData, node: Villager) -> void:
 	var source: String = data.held
 	data.thirst = 0.0
 	drinks_total += 1
-	var house: int = data.home_id if _home_valid(data.home_id) else -1
+	var house: int = _visit_home(data)
 	if source == "home":
 		household_water[house] = maxi(0, water_of(house) - 1)
 		_resume(data)
@@ -1111,7 +1129,7 @@ func _drinking(data: VillagerData, node: Villager) -> void:
 
 
 func _store_water(data: VillagerData) -> void:
-	var house: int = data.home_id if _home_valid(data.home_id) else -1
+	var house: int = _visit_home(data)
 	var amount: int = int(data.held.split(":")[1]) if data.held.begins_with("water:") else 0
 	if house >= 0:
 		household_water[house] = mini(HOUSE_WATER_CAPACITY, water_of(house) + amount)
@@ -1187,7 +1205,53 @@ func _rehome(data: VillagerData, node: Villager) -> bool:
 	return false
 
 
+## The house a villager takes meals and water from, or -1 when automatic home visits are off.
+func _visit_home(data: VillagerData) -> int:
+	return data.home_id if auto_home_visits and _home_valid(data.home_id) else -1
+
+
+## Where a villager rests at night when not going home: the workplace door, else a place by the fire.
+## Returns Vector2.INF when there is nowhere to go (they rest where they stand).
+func _rest_spot(data: VillagerData) -> Vector2:
+	if data.workplace_id >= 0 and building_manager.get_instance(data.workplace_id) != null:
+		return door_position(data.workplace_id)
+	if has_fire_pit():
+		if data.slot < 0:
+			data.slot = _claim_slot(data.id)
+		if data.slot >= 0:
+			return world_manager.navigation.get_nearest_walkable_world(slot_position(data.slot))
+	return Vector2.INF
+
+
+## Night rest without going indoors: walk to the workplace or the fire, then sleep there.
+func _go_to_rest(data: VillagerData, node: Villager) -> void:
+	_save_resume(data)
+	# Someone in the middle of a job (building, felling, mining) beds down at the work site.
+	if not data.resume.is_empty():
+		_sleep_here(data, node, "night: resting at the work site")
+		return
+	var spot: Vector2 = _rest_spot(data)
+	if spot == Vector2.INF or node.global_position.distance_to(spot) <= world_manager.grid.cell_size * 3.0 or not _reachable(node, spot):
+		_sleep_here(data, node, "night: resting at the workplace" if data.workplace_id >= 0 else "night: resting by the fire")
+		return
+	if _walk(data, spot, TO_BED, "night: walk to the workplace" if data.workplace_id >= 0 else "night: walk to the fire"):
+		return
+	_release_slot(data)
+
+
+func _sleep_here(data: VillagerData, node: Villager, reason: String) -> void:
+	_set_state(data, SLEEPING, reason)
+	data.pose = "sleep"
+	data.inside_id = -1
+	data.held = ""
+	node.set_path(PackedVector2Array())
+	population_manager.cancel_tasks([data.id])
+
+
 func _go_to_bed(data: VillagerData, node: Villager) -> void:
+	if not auto_home_visits:
+		_go_to_rest(data, node)
+		return
 	if _home_valid(data.home_id) and not _reachable(node, door_position(data.home_id)):
 		_rehome(data, node)
 	if _home_valid(data.home_id):
@@ -1276,7 +1340,7 @@ func _employed(data: VillagerData) -> void:
 
 
 func _meet_needs_in_place(data: VillagerData) -> void:
-	var house: int = data.home_id if _home_valid(data.home_id) else -1
+	var house: int = _visit_home(data)
 	if data.hunger >= EAT_AT and food_available(house):
 		if pay_meal(house, meal_rations(_rations_per_villager())) > 0:
 			data.hunger = maxf(0.0, data.hunger - EAT_RELIEF)

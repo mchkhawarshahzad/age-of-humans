@@ -1457,6 +1457,8 @@
     "t:Help": "Ayuda",
     "t:Hold a festival": "Celebrar una fiesta",
     "t:Idle: 0": "Ociosos: 0",
+    "t:Automatic villager home visits": "Visitas automáticas de aldeanos a casa",
+    "t:Off: villagers eat, drink and rest where they work or at the fire. On: they walk home for meals, water and sleep.": "Desactivado: los aldeanos comen, beben y descansan donde trabajan o junto a la hoguera. Activado: vuelven a casa para comer, beber y dormir.",
     "t:Keep placing wall segments": "Seguir colocando tramos de muro",
     "t:Load Game": "Cargar partida",
     "t:Mood of your people": "Ánimo de tu gente",

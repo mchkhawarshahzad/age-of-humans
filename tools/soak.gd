@@ -13,6 +13,7 @@ var trace_id := -1
 var drain := false
 var limit_value := 0
 var areas_on := false
+var home_visits := false
 var scale := 1
 var army := 0
 var research_on := false
@@ -39,6 +40,7 @@ func _init() -> void:
 		if a.begins_with("scale="): scale = int(a.substr(6))
 		if a.begins_with("limit="): limit_value = int(a.substr(6))
 		if a.begins_with("areas=1"): areas_on = true
+		if a.begins_with("home=1"): home_visits = true
 		if a.begins_with("drain=1"): drain = true
 		if a.begins_with("trace="): trace_id = int(a.substr(6))
 		if a.begins_with("stride="): stride = int(a.substr(7))
@@ -74,6 +76,7 @@ func _process(_d) -> bool:
 		else: session.start_new_game(map_seed)
 		_sim = root.get_node("SimulationManager")
 		session.behavior_recorder.enabled = true
+		session.daily_life.auto_home_visits = home_visits
 		Signal(root.get_node("EventBus"), "notification").connect(func(text, kind): if String(text).findn("die") >= 0 or String(text).findn("starv") >= 0 or String(text).findn("fell") >= 0 or String(text).findn("lost") >= 0 or String(text).findn("raid") >= 0 or String(text).findn("attack") >= 0 or String(text).findn("left the") >= 0 or String(text).findn("age.") >= 0 or String(text).findn("born") >= 0 or String(text).findn("starv") >= 0: log_lines.append("day %d: %s" % [session.calendar_manager.clock.total_days, text]))
 		session.autosave_suspended = true
 		_sim.set_speed(speed)
@@ -162,6 +165,16 @@ func _process(_d) -> bool:
 				if lord.active: print("LORD fleets_sent=", lord.fleets_sent, " yard=", lord.shipyard, " strength=", snappedf(lord.strength, 0.1), " peace=", lord.at_peace(), " next=", lord.fleet_next_day, " days=", lord.days)
 			print("DOCKS ", nv._docks(), " ships=", nv.ships.ships.keys(), " routes=", nv.ships.ships.keys().map(func(k): return nv.ships.route_for(int(k))))
 			print("SOLDIERS ", session.military_system.get_soldier_ids().size(), " RESEARCH_DONE ", session.research_system.technologies.filter(func(t): return session.research_system.is_done(String(t["id"]))).size(), "/", session.research_system.technologies.size())
+			var hunger_max := 0.0; var thirst_max := 0.0; var fatigue_max := 0.0; var indoors := 0
+			for vid in session.population_manager.villagers.keys():
+				var vd = session.population_manager.villagers[vid]
+				hunger_max = maxf(hunger_max, vd.hunger); thirst_max = maxf(thirst_max, vd.thirst); fatigue_max = maxf(fatigue_max, vd.fatigue)
+				if vd.inside_id >= 0: indoors += 1
+			print("NEEDS_MAX hunger=", int(hunger_max), " thirst=", int(thirst_max), " fatigue=", int(fatigue_max), " indoors_now=", indoors, " home_visits=", session.daily_life.auto_home_visits)
+			var stock := {}
+			for rid in ["wood", "stone", "iron", "food", "bread", "wheat", "flour", "tools", "meat", "fish"]:
+				stock[rid] = session.resource_manager.get_quantity(rid)
+			print("STOCK_END ", stock, " eaten=", session.daily_life.meals_total, " drinks=", session.daily_life.drinks_total)
 			print("PERF wall_s=", snappedf((Time.get_ticks_msec() - _t_start) / 1000.0, 0.1), " static_mem_mb=", snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), " nodes=", int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), " objects=", int(Performance.get_monitor(Performance.OBJECT_COUNT)), " orphans=", int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
 			print("LOST_TO_RAIDS ", session.villagers_lost)
 			print("END pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " day=", session.calendar_manager.clock.total_days)

@@ -28,6 +28,7 @@ func _test_multi_day(a: TestAssertions, session: GameSession) -> void:
 	a.section("Schedule: several day/night cycles")
 	session.start_new_game(1)
 	var life: DailyLifeSystem = session.daily_life
+	life.auto_home_visits = true  # the home routine, as the player can switch it on in Settings
 	var simulation: Node = session.get_tree().root.get_node("SimulationManager")
 	simulation.call("set_speed", 1.0)
 	simulation.call("set_paused", false)
