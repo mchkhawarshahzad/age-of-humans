@@ -169,6 +169,7 @@ func _run() -> void:
 	TestHaulingScript.new().run(assertions, session)
 	TestBehaviorScript.new().run(assertions, session)
 	TestBehaviorScript.new().run_docks(assertions, session)
+	TestBehaviorScript.new().run_unreachable_home(assertions, session)
 	TestLoadingScript.new().run(assertions, session)
 	TestPopularityScript.new().run(assertions, session)
 	TestAdvisorScript.new().run(assertions, session)

@@ -168,3 +168,41 @@ func run_docks(a: TestAssertions, session: GameSession) -> void:
 			break
 	a.check(checked > 0, "found dock sites on the map (%d)" % checked)
 	a.equal(bad, 0, "no allowed dock lacks a berth")
+
+
+func run_unreachable_home(a: TestAssertions, session: GameSession) -> void:
+	a.section("A home whose door cannot be reached is replaced, not walked at all night")
+	session.start_new_game(515)
+	var population: PopulationManager = session.population_manager
+	var life: DailyLifeSystem = session.daily_life
+	var centre: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65))
+	var houses: Array[BuildingInstance] = []
+	for radius: int in range(4, 24, 4):
+		for dx: int in [-radius, radius]:
+			var cell := Vector2i(centre.x + dx, centre.y + radius / 2)
+			if houses.size() < 2 and bool(session.building_manager.validate_placement("house", cell, 0).get("ok", false)):
+				var house: BuildingInstance = session.building_manager.add_building("house", cell, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+				if house != null:
+					session.building_manager.complete_building(house.id)
+					houses.append(house)
+	a.check(houses.size() == 2, "two houses were built")
+	if houses.size() < 2:
+		return
+	var id: int = population.get_all_nodes()[0].data.id
+	var data: VillagerData = population.get_villager_data(id)
+	var node: Villager = population.get_villager_node(id)
+	data.workplace_id = -1
+	var door: Vector2 = life.door_position(houses[0].id)
+	var door_cell: Vector2i = session.world_manager.grid.world_to_cell(door)
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if dx != 0 or dy != 0:
+				session.navigation.set_solid(door_cell + Vector2i(dx, dy), true)
+	data.home_id = houses[0].id
+	node.global_position = session.world_manager.grid.cell_to_world(centre)
+	a.check(not life._reachable(node, door), "the walled-in door is reported unreachable")
+	life._budget = 8
+	life._go_to_bed(data, node)
+	a.equal(data.home_id, houses[1].id, "the villager is rehomed to the reachable house")
+	a.equal(data.life_state, DailyLifeSystem.TO_BED, "and sets off for it")
+	a.check(life._is_blocked_home(id, houses[0].id), "the unreachable house is remembered as blocked")

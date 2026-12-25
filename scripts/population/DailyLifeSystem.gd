@@ -288,7 +288,7 @@ func assign_homes() -> int:
 		var anchor: Vector2 = _home_anchor(data)
 		for house_id: Variant in capacity.keys():
 			var free: int = int(capacity[house_id]) - int(load[house_id])
-			if free <= 0:
+			if free <= 0 or _is_blocked_home(data.id, int(house_id)):
 				continue
 			var house: BuildingInstance = building_manager.get_instance(int(house_id))
 			var distance: float = anchor.distance_to(world_manager.grid.cell_to_world(house.origin)) if house != null else INF
@@ -1120,7 +1120,68 @@ func _home_valid(home_id: int) -> bool:
 	return instance != null and housing_capacity_of(instance) > 0
 
 
+## Homes a villager could not find a path to (behind walls or water), per villager. Forgotten when
+## the number of buildings changes, since a new gate or road may open the way.
+var _blocked_homes: Dictionary = {}
+var _blocked_stamp: int = -1
+
+
+func _is_blocked_home(villager_id: int, house_id: int) -> bool:
+	_refresh_blocked()
+	return (_blocked_homes.get(villager_id, []) as Array).has(house_id)
+
+
+func _refresh_blocked() -> void:
+	var stamp: int = building_manager.get_count()
+	if stamp != _blocked_stamp:
+		_blocked_stamp = stamp
+		_blocked_homes.clear()
+
+
+## A path from the villager reaches the spot. A throttled path request counts as "probably", so
+## nobody is rehomed just because the pathfinder was busy this second.
+func _reachable(node: Villager, spot: Vector2) -> bool:
+	var navigation: Variant = population_manager.navigation
+	if navigation == null or not navigation.can_request_path():
+		return true
+	var path: PackedVector2Array = navigation.find_path(node.global_position, spot)
+	if path.is_empty():
+		return node.global_position.distance_to(spot) <= world_manager.grid.cell_size * 1.5
+	return path[path.size() - 1].distance_to(spot) <= world_manager.grid.cell_size * 1.5
+
+
+## The home door cannot be reached: move the villager into the nearest house with room that can be.
+## Returns true when a reachable house was found (home_id is updated).
+func _rehome(data: VillagerData, node: Villager) -> bool:
+	_refresh_blocked()
+	var blocked: Array = _blocked_homes.get(data.id, [])
+	if _home_valid(data.home_id) and not blocked.has(data.home_id):
+		blocked.append(data.home_id)
+	_blocked_homes[data.id] = blocked
+	var load: Dictionary = {}
+	for id: Variant in population_manager.villagers.keys():
+		var other: VillagerData = population_manager.villagers[id] as VillagerData
+		if other != null and other.id != data.id:
+			load[other.home_id] = int(load.get(other.home_id, 0)) + 1
+	var options: Array[Dictionary] = []
+	for instance: BuildingInstance in building_manager.get_all():
+		var room: int = housing_capacity_of(instance)
+		if room <= 0 or blocked.has(instance.id) or int(load.get(instance.id, 0)) >= room:
+			continue
+		options.append({"id": instance.id, "distance": node.global_position.distance_to(door_position(instance.id))})
+	options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
+	for option: Dictionary in options.slice(0, 4):
+		if _reachable(node, door_position(int(option["id"]))):
+			data.home_id = int(option["id"])
+			return true
+		blocked.append(int(option["id"]))
+	data.home_id = -1
+	return false
+
+
 func _go_to_bed(data: VillagerData, node: Villager) -> void:
+	if _home_valid(data.home_id) and not _reachable(node, door_position(data.home_id)):
+		_rehome(data, node)
 	if _home_valid(data.home_id):
 		var instance: BuildingInstance = building_manager.get_instance(data.home_id)
 		_save_resume(data)
