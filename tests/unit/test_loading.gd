@@ -37,3 +37,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(is_equal_approx(screen.bar.value, 1.0), "progress is clamped to 100 %")
 	screen.queue_free()
 
+
+	a.section("Save and reload keeps every section identical")
+	var before: Dictionary = session.serialize()
+	a.check(session.restore_state(SaveSerializer.pack(before)), "restore succeeds")
+	var after: Dictionary = session.serialize()
+	var changed: Array = []
+	for key: Variant in before.keys():
+		if JSON.stringify(before[key]) != JSON.stringify(after.get(key)):
+			changed.append(key)
+	a.equal(changed, [], "no section changed over a save/reload round trip")
