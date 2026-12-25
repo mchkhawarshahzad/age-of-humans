@@ -159,6 +159,9 @@ func _check_pingpong(data: VillagerData, track: Dictionary) -> void:
 	var b: String = String(recent[1]["state"])
 	if a == b:
 		return
+	# Gather <-> carry is the work loop itself (fell, carry, fell again), not a flip-flop.
+	if a.begins_with("task:") and b.begins_with("task:"):
+		return
 	for i: int in range(recent.size()):
 		var expected: String = a if i % 2 == 0 else b
 		if String((recent[i] as Dictionary)["state"]) != expected or float((recent[i] as Dictionary)["stayed"]) > SHORT_STAY:
