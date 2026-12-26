@@ -13,12 +13,14 @@ var speed := 8.0
 var home := false
 var sleep := false
 var start_day := 0
+var watch_id := -1
 var stock_start := {}
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("save="): save_path = a.substr(5)
 		if a.begins_with("days="): days = int(a.substr(5))
 		if a.begins_with("speed="): speed = float(a.substr(6))
+		if a.begins_with("watch="): watch_id = int(a.substr(6))
 		if a == "home=1": home = true
 		if a == "sleep=1": sleep = true
 
@@ -52,6 +54,11 @@ func _process(_d) -> bool:
 		print("REPLAY start day=", start_day, " pop=", session.population_manager.get_population_count(), " buildings=", session.building_manager.get_count(), " home_visits=", home, " sleep=", sleep)
 	if n > 3:
 		sim.advance_real_seconds(1.0 / 60.0)
+		if watch_id >= 0 and n % 60 == 0:
+			var wn = session.population_manager.get_villager_node(watch_id)
+			if wn != null:
+				var wt = wn.data.current_task
+				print("WATCH reached=%s countdown=%s fails=%s p=%.3f act=%d task=%s dest=%s pos=(%d,%d) path=%d state=%s wp=%d" % [wn.has_reached_destination(), session.population_manager._path_retry_countdown.get(watch_id, "-"), session.population_manager._path_failures.get(watch_id, {}).get("count", 0), session.daily_life.day_progress(), wn.data.activity, (wt.label if wt != null else "-"), (wt.destination if wt != null else "-"), wn.global_position.x, wn.global_position.y, wn.remaining_path().size(), wn.data.life_state, wn.data.workplace_id])
 		if session.calendar_manager.clock.total_days >= start_day + days:
 			_report()
 			quit()

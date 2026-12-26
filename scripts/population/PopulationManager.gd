@@ -654,7 +654,10 @@ func _note_retry_result(villager_id: int) -> void:
 	if data == null or node == null or data.current_task == null:
 		return
 	# A partial path (the finder's "closest reachable point") ends short of the goal: that is a failure too.
-	var reaches: bool = not node.path.is_empty() and node.path[node.path.size() - 1].distance_to(data.current_task.destination) <= node.arrival_distance * 2.0 + world_manager.grid.cell_size
+	# The same distance the retry loop uses to decide a villager has not arrived, so a path that ends
+	# short of it can never be mistaken for success (it used to allow a whole cell of slack, which hid
+	# a stone miner standing 45 px from the quarry door for three days).
+	var reaches: bool = not node.path.is_empty() and node.path[node.path.size() - 1].distance_to(data.current_task.destination) <= node.arrival_distance * 2.0
 	if reaches:
 		_path_failures.erase(villager_id)
 		return
@@ -666,7 +669,9 @@ func _note_retry_result(villager_id: int) -> void:
 	if int(entry["count"]) >= MAX_PATH_RETRIES:
 		_path_failures.erase(villager_id)
 		data.current_task.completed = true
-		data.current_task.unreachable = true
+		# Standing at the closest reachable spot, a few cells from a door that is walled in, counts as
+		# arrived (a worker simply works from there); anywhere farther the walk really failed.
+		data.current_task.unreachable = node.global_position.distance_to(data.current_task.destination) > world_manager.grid.cell_size * 3.0
 		set_activity(villager_id, GameEnums.Activity.IDLE)
 		path_gave_up.emit(villager_id)
 

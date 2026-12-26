@@ -266,3 +266,42 @@ func run_fire_trips(a: TestAssertions, session: GameSession) -> void:
 	life._set_state(data, "", "order: taken over")
 	a.check(not life._fire_backoff.has(id), "a proper rest at the fire resets it")
 	a.equal(life.fire_interruptions, 2, "two interruptions were counted")
+
+
+func run_soldier_needs(a: TestAssertions, session: GameSession) -> void:
+	a.section("Soldiers eat and drink at their post")
+	session.start_new_game(818)
+	var life: DailyLifeSystem = session.daily_life
+	var population: PopulationManager = session.population_manager
+	var id: int = population.get_all_nodes()[0].data.id
+	var data: VillagerData = population.get_villager_data(id)
+	data.profession_id = "soldier"
+	data.hunger = 90.0
+	data.thirst = 90.0
+	session.resource_manager.credit("food", 50, "test")
+	session.resource_manager.credit("bread", 20, "test")
+	var node: Villager = population.get_villager_node(id)
+	life._budget = 8
+	life._think(data, node, 0.5, false)
+	a.check(data.thirst < 1.0, "a thirsty soldier drinks")
+	a.check(data.hunger < 90.0, "a hungry soldier eats from the stores")
+
+
+func run_short_path(a: TestAssertions, session: GameSession) -> void:
+	a.section("A walk whose path ends short of a walled-in door is settled, not retried for ever")
+	session.start_new_game(919)
+	var population: PopulationManager = session.population_manager
+	var id: int = population.get_all_nodes()[0].data.id
+	var data: VillagerData = population.get_villager_data(id)
+	var node: Villager = population.get_villager_node(id)
+	data.workplace_id = -1
+	var spot: Vector2 = node.global_position + Vector2(40, 32)  # ~51 px away: the real stuck case
+	var task: VillagerTask = VillagerTask.move(id, spot)
+	data.current_task = task
+	data.activity = GameEnums.Activity.MOVING
+	for _i: int in range(PopulationManager.MAX_PATH_RETRIES):
+		node.set_path(PackedVector2Array([node.global_position + Vector2(8, 0)]))  # "closest reachable point"
+		population._note_retry_result(id)
+	a.check(task.completed, "the walk is settled after repeated short paths")
+	a.check(not task.unreachable, "standing within a few cells counts as arrived")
+	a.equal(data.activity, GameEnums.Activity.IDLE, "and the villager is free for work")
