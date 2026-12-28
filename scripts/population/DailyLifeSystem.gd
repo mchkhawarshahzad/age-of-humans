@@ -630,6 +630,9 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	# Soldiers stand their watch. Everyone else (workers, gatherers, children) goes home at night.
 	if data.profession_id == "soldier" or data.activity == GameEnums.Activity.GARRISONED:
 		_clear_if_stuck(data, node)
+		# Soldiers eat and drink at their post (rations from the stores, water from the camp): they never
+		# left their watch to do it, so their hunger and thirst used to sit at 100 for the whole game.
+		_meet_needs_in_place(data)
 		return
 	# Home visits are off: nobody stays indoors, and a walk home left over from before is dropped.
 	if not auto_home_visits:

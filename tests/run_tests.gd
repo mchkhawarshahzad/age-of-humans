@@ -172,6 +172,8 @@ func _run() -> void:
 	TestBehaviorScript.new().run_unreachable_home(assertions, session)
 	TestBehaviorScript.new().run_unreachable_walk(assertions, session)
 	TestBehaviorScript.new().run_fire_trips(assertions, session)
+	TestBehaviorScript.new().run_soldier_needs(assertions, session)
+	TestBehaviorScript.new().run_short_path(assertions, session)
 	TestLoadingScript.new().run(assertions, session)
 	TestPopularityScript.new().run(assertions, session)
 	TestAdvisorScript.new().run(assertions, session)

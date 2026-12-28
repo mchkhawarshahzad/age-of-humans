@@ -199,6 +199,10 @@ func _check_pingpong(data: VillagerData, track: Dictionary) -> void:
 	var b: String = String(recent[1]["state"])
 	if a == b:
 		return
+	# A soldier moving, pausing and moving again is a patrol, a chase or a formation settling: orders
+	# the player gave, not the villager flip-flop this detector exists for.
+	if data.profession_id == "soldier":
+		return
 	# Gather <-> carry is the work loop itself (fell, carry, fell again), not a flip-flop.
 	if (a.begins_with("task:") or a == "working") and (b.begins_with("task:") or b == "working"):
 		return
