@@ -29,9 +29,12 @@ func _process(_d) -> bool:
 		for c in root.get_children():
 			if c.get("session") != null: session = c.get("session")
 		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
-		DirAccess.make_dir_recursive_absolute("user://saves")
+		DirAccess.make_dir_recursive_absolute("user://saves/named")
 		var src := FileAccess.open(save_path, FileAccess.READ)
-		var dst := FileAccess.open("user://saves/shot.json", FileAccess.WRITE)
+		if src == null:
+			print("CANNOT OPEN ", save_path)
+			quit(); return true
+		var dst := FileAccess.open("user://saves/named/shot.json", FileAccess.WRITE)
 		dst.store_string(src.get_as_text()); dst.close(); src.close()
 		_load()
 	if _loaded and n == 200:
@@ -55,7 +58,7 @@ func _process(_d) -> bool:
 	return false
 
 func _load() -> void:
-	var ok: bool = await root.get_node("GameManager").load_game_with_screen("shot")
+	var ok: bool = await root.get_node("GameManager").load_game_with_screen("named:shot")
 	print("LOAD ", ok)
 	_loaded = true
 	n = 150
