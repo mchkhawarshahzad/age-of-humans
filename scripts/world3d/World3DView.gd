@@ -1327,6 +1327,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"base_cells": Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation),
 		"signature": signature,
 		"sails": built.get("sails", null),
+		"animals": built.get("animals", []),
+		"pen_size": built.get("pen_size", Vector2.ZERO),
 		"wheel": wheel,
 		"leaves": built.get("leaves", null),
 		"gate_t": 1.0 if instance.gate_open else 0.0,
@@ -2732,6 +2734,12 @@ func _animate_buildings() -> void:
 				entry["gate_t"] = gate_now
 				# Ease in/out so the leaves start and stop gently.
 				Models3D.swing_gate_leaves(leaves, smoothstep(0.0, 1.0, gate_now))
+		var herd: Array = entry.get("animals", []) as Array
+		if not herd.is_empty():
+			var pen_at: Vector2 = grid.cell_to_world(building_manager.get_instance(int(id)).origin) if building_manager.get_instance(int(id)) != null else _view_center
+			if pen_at.distance_to(_view_center) < 900.0 / maxf(0.4, _shown_zoom):
+				var pen: Vector2 = entry.get("pen_size", Vector2.ZERO)
+				PenLife.tick(herd, get_process_delta_time(), PenLife.wants_shelter(_season_id, _weather_id), pen.x, pen.y)
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
 			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))

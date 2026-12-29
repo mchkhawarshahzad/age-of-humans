@@ -2280,9 +2280,11 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_cottage(st, width, depth, Color("#c8b890"), Color("#7a5a3a"))
 	root.add_child(mesh_instance(LowPoly.finish(st)))
 	if definition_id == "sheep_pen":
-		_add_pen_animals(root, width, depth)
+		result["animals"] = _add_pen_animals(root, width, depth)
+		result["pen_size"] = Vector2(width, depth)
 	elif definition_id == "pasture":
-		_add_pasture_animals(root, width, depth)
+		result["animals"] = _add_pasture_animals(root, width, depth)
+		result["pen_size"] = Vector2(width, depth)
 	elif definition_id == "fishing_hut":
 		var boat: Node3D = prop_fit("Boat", 2.3)
 		if boat != null:
@@ -2487,6 +2489,7 @@ static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(-w * 0.32, 0.2, d * 0.36), Vector3(1.0, 0.4, 0.4), Color("#6e4a2a"))
 	LowPoly.box(st, Vector3(-w * 0.32, 0.38, d * 0.36), Vector3(0.84, 0.06, 0.26), Color("#3f7a96"))
 	LowPoly.sphere(st, Vector3(w * 0.34, 0.45, d * 0.34), 0.7, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
+	_animal_shed(st, w, d)
 	if prop_exists("Cow"):
 		return
 	for spot: Vector2 in [Vector2(-0.2, 0.05), Vector2(0.2, 0.2), Vector2(0.0, -0.15)]:
@@ -2498,9 +2501,21 @@ static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
 				LowPoly.box(st, p + Vector3(lx, 0.12, lz), Vector3(0.12, 0.3, 0.12), Color("#3a2f2a"))
 
 
-static func _add_pasture_animals(root: Node3D, w: float, d: float) -> void:
+## The open-fronted shelter at the back of a pen: the herd goes in here when it is cold or stormy.
+static func _animal_shed(st: SurfaceTool, w: float, d: float) -> void:
+	var back: float = -d * 0.46
+	var width: float = minf(w * 0.5, 3.0)
+	LowPoly.box(st, Vector3(0, 0.5, back), Vector3(width, 1.0, 0.12), Color("#7d5c38"))  # back wall
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * width * 0.5, 0.5, back + 0.45), Vector3(0.12, 1.0, 0.9), Color("#7d5c38"))  # side walls
+	LowPoly.box(st, Vector3(0, 1.05, back + 0.4), Vector3(width + 0.3, 0.1, 1.2), Color("#9a3f2c"))  # roof
+	LowPoly.box(st, Vector3(0, 0.07, back + 0.45), Vector3(width - 0.2, 0.06, 0.8), Color("#d4b45a"))  # straw
+
+
+static func _add_pasture_animals(root: Node3D, w: float, d: float) -> Array:
+	var living: Array = []
 	if not prop_exists("Cow"):
-		return
+		return living
 	var spots: Array = [
 		["Cow", Vector2(-0.2, 0.05), 1.7, 0.3], ["Cow", Vector2(0.2, 0.22), 1.7, 2.4],
 		["Horse", Vector2(0.05, -0.18), 1.9, 4.2], ["Cow", Vector2(-0.12, 0.3), 1.6, 5.5],
@@ -2514,11 +2529,14 @@ static func _add_pasture_animals(root: Node3D, w: float, d: float) -> void:
 		animal.rotation.y = float(spot[3])
 		root.add_child(animal)
 		play_any(animal, ["eat", "idle"])
+		living.append(PenLife.make(animal, living.size()))
+	return living
 
 
-static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:
+static func _add_pen_animals(root: Node3D, w: float, d: float) -> Array:
+	var living: Array = []
 	if not prop_exists("Sheep"):
-		return
+		return living
 	var spots: Array = [
 		["Sheep", Vector2(-0.25, -0.2), 1.1, 0.4], ["Sheep", Vector2(0.2, 0.1), 1.1, 2.1],
 		["Sheep", Vector2(-0.05, 0.28), 1.0, 4.0], ["Pig", Vector2(0.28, -0.25), 1.1, 5.2],
@@ -2532,6 +2550,8 @@ static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:
 		animal.rotation.y = float(spot[3])
 		root.add_child(animal)
 		play_any(animal, ["eat", "idle"])
+		living.append(PenLife.make(animal, living.size()))
+	return living
 
 
 static func _fence_ring(st: SurfaceTool, w: float, d: float, height: float, color: Color) -> void:
@@ -2722,6 +2742,9 @@ static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
 			LowPoly.box(st, p + Vector3(lx, 0.15, 0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 			LowPoly.box(st, p + Vector3(lx, 0.15, -0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 	LowPoly.box(st, Vector3(w * 0.35, 0.25, d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
+	_animal_shed(st, w, d)
+	LowPoly.box(st, Vector3(-w * 0.32, 0.18, d * 0.36), Vector3(0.9, 0.36, 0.36), Color("#6e4a2a"))  # water trough
+	LowPoly.box(st, Vector3(-w * 0.32, 0.34, d * 0.36), Vector3(0.76, 0.05, 0.24), Color("#3f7a96"))
 
 
 static func _dock(st: SurfaceTool, w: float, d: float) -> void:
