@@ -1597,6 +1597,9 @@
     "menu.start.choice.clear": "Clear",
     "menu.start.choice.rain": "Rain",
     "menu.start.choice.storm": "Storm",
-    "menu.start.choice.snow": "Snow"
+    "menu.start.choice.snow": "Snow",
+    "menu.start.distance": "Rival distance",
+    "menu.start.choice.near": "Near",
+    "menu.start.choice.far": "Far"
   }
 }

@@ -37,6 +37,7 @@ var _start_pickers: Dictionary = {}
 const START_CHOICES: Array = [
 	["season", "Starting season", [["default", "Default", ""], ["spring", "Spring", "spring"], ["summer", "Summer", "summer"], ["autumn", "Autumn", "autumn"], ["winter", "Winter", "winter"]]],
 	["time", "Time of day", [["default", "Default", -1.0], ["dawn", "Dawn", 0.27], ["noon", "Noon", 0.5], ["dusk", "Dusk", 0.72], ["night", "Night", 0.9]]],
+	["distance", "Rival distance", [["default", "Default", 1], ["near", "Near", 0], ["far", "Far", 2]]],
 	["weather", "Starting weather", [["default", "Default", ""], ["clear", "Clear", "clear"], ["rain", "Rain", "rain"], ["storm", "Storm", "storm"], ["snow", "Snow", "snow"]]],
 ]
 const MAP_OPTION_NAMES: Dictionary = {"forest": "Forest density", "water": "Water", "resources": "Resource abundance", "roughness": "Terrain roughness"}
@@ -654,6 +655,7 @@ func _start_skirmish_now() -> void:
 		session.next_start_season = String(_start_choice("season", ""))
 		session.next_start_time = float(_start_choice("time", -1.0))
 		session.next_start_weather = String(_start_choice("weather", ""))
+		session.next_rival_distance = int(_start_choice("distance", 1))
 	var mode_id: String = ModeSystem.IDS[_mode.selected] if _mode != null else ModeSystem.CUSTOM
 	if mode_id != ModeSystem.CUSTOM:
 		var chosen_lords: int = (_lords.selected + 1) if _lords != null else 2

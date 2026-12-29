@@ -50,6 +50,9 @@ var next_map_options: Dictionary = {}
 var next_start_season: String = ""
 var next_start_time: float = -1.0
 var next_start_weather: String = ""
+## How far rival lords build from you in the next rival game: 0 near, 1 normal, 2 far.
+var next_rival_distance: int = 1
+const RIVAL_EDGE: Array[float] = [0.3, 0.14, 0.06]
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
 var campaign := CampaignSystem.new()
@@ -1170,6 +1173,8 @@ func _land_site_near(target: Vector2, keep: Vector2) -> Vector2:
 ## Skirmish against a computer-controlled rival lord: its fortress stands in the
 ## far corner of the map, raid waves are off, and destroying the fortress wins.
 func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_level: int = -1, personality: String = "") -> bool:
+	var edge: float = RIVAL_EDGE[clampi(next_rival_distance, 0, RIVAL_EDGE.size() - 1)]
+	next_rival_distance = 1
 	if not GameManager.start_new_game(seed_value):
 		return false
 	raid_system.set_difficulty(level)
@@ -1178,8 +1183,8 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	var bounds: Rect2 = grid.world_bounds()
 	# Map corners, the farthest from the keep first: each lord takes one.
 	var corners: Array[Vector2] = []
-	for fx: float in [0.14, 0.86]:
-		for fy: float in [0.14, 0.86]:
+	for fx: float in [edge, 1.0 - edge]:
+		for fy: float in [edge, 1.0 - edge]:
 			corners.append(_land_site_near(bounds.position + bounds.size * Vector2(fx, fy), keep))
 	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(keep) > b.distance_to(keep))
 	var sites: Array[Vector2] = []
