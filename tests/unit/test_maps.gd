@@ -122,6 +122,21 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				wrong += 1
 		a.equal(wrong, 0, "biome %d grows only its own tree kinds" % int(entry[0]))
 	view._biomes = saved_biomes
+	# houses are not clones: walls vary in style and every building gets its own tone
+	var house_definition: BuildingDefinition = session.building_manager.get_definition("house")
+	var styles: Dictionary = {}
+	var low: float = 9.0
+	var high: float = 0.0
+	for i: int in range(40):
+		var sample := BuildingInstance.new()
+		sample.definition_id = "house"
+		sample.origin = Vector2i(5 + i * 3, 9 + i % 5)
+		styles[view._wall_style_of(sample, house_definition)] = true
+		var tone: Color = view._building_tone(sample)
+		low = minf(low, tone.g)
+		high = maxf(high, tone.g)
+	a.check(styles.size() >= 3, "houses come in several wall styles (%d)" % styles.size())
+	a.check(high - low > 0.1 and low > 0.85 and high < 1.15, "building tones differ a little (%.2f..%.2f)" % [low, high])
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}

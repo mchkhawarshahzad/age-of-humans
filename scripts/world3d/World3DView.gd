@@ -1190,7 +1190,22 @@ func defense_level(definition_id: String) -> int:
 func _wall_style_of(instance: BuildingInstance, definition: BuildingDefinition) -> int:
 	var tier: int = building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0
 	var style: int = int(building_manager.upgrades.tier_info(tier).get("wall_style", -1)) if tier > 0 else -1
-	return style if style >= 0 else Models3D.wall_style_for(instance.definition_id, definition.category)
+	if style >= 0:
+		return style
+	var base_style: int = Models3D.wall_style_for(instance.definition_id, definition.category)
+	if definition.category == "housing" and instance.definition_id != "keep":
+		# Houses are not clones: most are lime-washed plaster, some limestone or sandstone.
+		var roll: float = _hash01(instance.origin.x, instance.origin.y, 211)
+		return 2 if roll < 0.5 else (1 if roll < 0.78 else 0)
+	return base_style
+
+
+## A small, stable brightness and warmth difference per building, so a street of one type reads as
+## separate hand-built houses rather than copies.
+func _building_tone(instance: BuildingInstance) -> Color:
+	var tone: float = 0.9 + 0.2 * _hash01(instance.origin.x, instance.origin.y, 223)
+	var warmth: float = _hash01(instance.origin.x, instance.origin.y, 227) - 0.5
+	return Color(tone * (1.0 + 0.08 * warmth), tone, tone * (1.0 - 0.1 * warmth))
 
 
 func _wall_level_of(instance: BuildingInstance) -> int:
@@ -1210,6 +1225,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	holder.position = Vector3(center.x * S, ground_y(center.x * S, center.y * S), center.y * S)
 	holder.add_child(model)
 	Models3D.set_wall_style(model, _wall_style_of(instance, definition), _wall_level_of(instance))
+	if definition.category != "defense" and instance.definition_id != "keep":
+		Models3D.tint_team(model, _building_tone(instance))
 	if instance.state != GameEnums.BuildingState.COMPLETE:
 		var progress: float = clampf(instance.progress, 0.02, 1.0)
 		holder.add_child(Models3D.scaffold(cells))
