@@ -128,6 +128,14 @@ void fragment() {
 	float cliff = smoothstep(0.1, 0.28, steep);
 	vec3 strata = vec3(0.5, 0.47, 0.43) * (0.78 + 0.3 * vnoise(vec2(p.x * 0.9 + p.y * 0.7, world_pos.y * 7.0)) + 0.2 * vnoise(p * 5.0));
 	col = mix(col, strata, cliff * 0.8 * (1.0 - sand_mix));
+	// Erosion: ridged noise stretched down the slope cuts gullies into steep ground; the gully floors
+	// are darker, washed-out soil. Only slopes show it, so flat fields stay clean.
+	vec2 down = normalize(wnormal.xz + vec2(0.0001));
+	float along = dot(p, down);
+	float across = dot(p, vec2(-down.y, down.x));
+	float rills = 1.0 - abs(vnoise(vec2(across * 2.6, along * 0.3)) * 2.0 - 1.0);
+	rills = pow(rills, 3.0) * smoothstep(0.05, 0.2, steep) * (1.0 - sand_mix) * (1.0 - smoothstep(0.0, 0.04, depth));
+	col = mix(col, col * vec3(0.6, 0.53, 0.47), rills * 0.5);
 	// Rain: damp ground is darker, and shallow puddles collect in the low open spots.
 	float damp = rain_wet * (1.0 - clamp(snow_cover, 0.0, 1.0)) * (1.0 - cliff * 0.5);
 	float puddle_n = vnoise(p * 0.55 + vec2(5.0, 9.0)) * 0.6 + vnoise(p * 1.6) * 0.4;
@@ -161,6 +169,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 uniform vec4 shallow : source_color = vec4(0.22, 0.76, 0.80, 1.0);
 uniform vec4 deep : source_color = vec4(0.03, 0.30, 0.62, 1.0);
 uniform float rain_wet = 0.0;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
 float waves(vec2 p, float t, out vec2 slope) {
@@ -185,10 +194,23 @@ void fragment() {
 	float depth = -0.14 - (-0.62 * smoothstep(0.36, 0.64, w));
 	vec2 slope;
 	float h = waves(p, TIME, slope);
+	// Flow map: a slowly turning current (noise direction field) carries a fine ripple layer; two
+	// phase-shifted copies cross-fade so the drift never visibly loops.
+	vec2 current = (vec2(vnoise(p * 0.05 + vec2(3.0, 1.0)), vnoise(p * 0.05 + vec2(9.0, 5.0))) - 0.5) * 0.9;
+	float phase_a = fract(TIME * 0.12);
+	float phase_b = fract(TIME * 0.12 + 0.5);
+	vec2 ripple_a;
+	vec2 ripple_b;
+	waves(p * 2.3 - current * phase_a * 6.0, TIME * 0.7, ripple_a);
+	waves(p * 2.3 - current * phase_b * 6.0, TIME * 0.7, ripple_b);
+	slope += mix(ripple_a, ripple_b, abs(phase_a * 2.0 - 1.0)) * 0.45;
 	vec3 n = normalize(vec3(-slope.x * 0.2, 1.0, -slope.y * 0.2));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float t = smoothstep(0.0, 0.5, depth);
 	vec3 col = mix(shallow.rgb, deep.rgb, t);
+	// Refraction: the bed seen through the surface is shifted by the ripples and tinted by depth.
+	vec2 refracted_uv = clamp(SCREEN_UV + NORMAL.xy * 0.035 * smoothstep(0.0, 0.3, depth), vec2(0.001), vec2(0.999));
+	vec3 bed_seen = textureLod(screen_tex, refracted_uv, 0.0).rgb * mix(vec3(0.85, 1.0, 1.0), deep.rgb * 1.6, t);
 	float blotch = vnoise(p * 0.16 + vec2(TIME * 0.015, 0.0)) * 0.6 + vnoise(p * 0.5) * 0.4;
 	col *= 0.78 + 0.45 * blotch;
 	col += vec3(0.05, 0.08, 0.09) * (0.5 + 0.5 * h);
@@ -225,8 +247,10 @@ void fragment() {
 		col = mix(col, col * 0.85 + vec3(0.05, 0.06, 0.07), rain_wet * 0.5);
 		col += vec3(0.55, 0.62, 0.68) * ripples * 0.5;
 	}
+	float opacity = mix(0.5, 0.94, smoothstep(0.0, 0.45, depth));
+	col = mix(bed_seen, col, clamp(opacity + foam * 0.5, 0.0, 1.0));
 	ALBEDO = col;
-	ALPHA = smoothstep(0.0, 0.05, depth) * mix(0.62, 0.96, smoothstep(0.0, 0.4, depth));
+	ALPHA = smoothstep(0.0, 0.05, depth);
 	ROUGHNESS = 0.06;
 	METALLIC = 0.1;
 	SPECULAR = 0.95;

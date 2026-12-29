@@ -173,6 +173,7 @@ func _run() -> void:
 	military_tests.run(assertions, session)
 	military_tests.check_queue_controls(assertions)
 	military_tests.check_cavalry(assertions, session)
+	military_tests.check_siege(assertions, session)
 	TestGrowthScript.new().run(assertions, session)
 	TestHaulingScript.new().run(assertions, session)
 	TestBehaviorScript.new().run(assertions, session)

@@ -52,6 +52,7 @@ signal command_train_villager
 signal command_train_villagers(count)
 signal command_train_soldier(building_id, archer)
 signal command_cancel_training(building_id, index)
+signal command_train_unit(building_id, kind)
 signal command_queue_pause(building_id, value)
 signal command_queue_repeat(building_id, value)
 signal command_rally_mode(building_id)

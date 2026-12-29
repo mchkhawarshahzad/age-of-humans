@@ -131,6 +131,8 @@ var recruit_button: Button = null
 var train_spear_button: Button = null
 var train_archer_button: Button = null
 var train_horse_button: Button = null
+var train_ram_button: Button = null
+var train_catapult_button: Button = null
 var rally_button: Button = null
 var rally_clear_button: Button = null
 var gate_button: Button = null
@@ -1115,6 +1117,18 @@ func _build_ui() -> void:
 	train_horse_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	train_horse_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, false))
 	card_buttons.add_child(train_horse_button)
+	for engine: String in ["ram", "catapult"]:
+		var engine_button := Button.new()
+		engine_button.name = "Train%sButton" % engine.capitalize()
+		engine_button.theme = theme
+		engine_button.visible = false
+		engine_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		engine_button.pressed.connect(func() -> void: EventBus.command_train_unit.emit(_selected_building_id, engine))
+		card_buttons.add_child(engine_button)
+		if engine == "ram":
+			train_ram_button = engine_button
+		else:
+			train_catapult_button = engine_button
 	rally_button = Button.new()
 	rally_button.name = "RallyPointButton"
 	rally_button.theme = theme
@@ -1286,6 +1300,8 @@ func _build_ui() -> void:
 	_style_command(train_spear_button, "train_spear")
 	_style_command(train_archer_button, "train_archer")
 	_style_command(train_horse_button, "train_horse")
+	_style_command(train_ram_button, "train_ram")
+	_style_command(train_catapult_button, "train_catapult")
 	_style_command(rally_button, "rally")
 	_style_command(upgrade_button, "upgrade")
 	_style_command(gate_button, "gate")
@@ -3102,6 +3118,20 @@ func _update_building_card() -> void:
 	train_spear_button.visible = is_barracks
 	train_archer_button.visible = is_range
 	var is_stable: bool = instance.definition_id == "stable" and instance.is_complete()
+	var is_workshop: bool = instance.definition_id == "siege_workshop" and instance.is_complete()
+	train_ram_button.visible = is_workshop
+	train_catapult_button.visible = is_workshop
+	if is_workshop:
+		for engine: String in ["ram", "catapult"]:
+			var costs: Dictionary = MilitarySystem.costs_of(engine)
+			var parts: PackedStringArray = PackedStringArray()
+			for resource_id: Variant in costs.keys():
+				parts.append("%d %s" % [int(costs[resource_id]), String(resource_id)])
+			var engine_button: Button = train_ram_button if engine == "ram" else train_catapult_button
+			var blurb: String = ("Battering ram: crewed by one soldier. Smashes walls, gates and buildings (x%d) but barely scratches people. Slow." % int(MilitarySystem.SIEGE_STRUCTURE_FACTOR[engine])) if engine == "ram" else ("Catapult: crewed by one soldier. Hurls stones from %d range at buildings (x%.1f) and weakly at people. Very slow." % [int(MilitarySystem.CATAPULT_RANGE), float(MilitarySystem.SIEGE_STRUCTURE_FACTOR[engine])])
+			var tip: String = "%s\nCost: %s and 1 free housing slot. Takes %d s." % [blurb, ", ".join(parts), int(TrainingQueue.RAM_SECONDS if engine == "ram" else TrainingQueue.CATAPULT_SECONDS)]
+			_set_command_text(engine_button, String(parts[0]), tip)
+			engine_button.modulate = Color.WHITE if resource_manager.can_afford(costs) else Color(1, 0.7, 0.65)
 	train_horse_button.visible = is_stable
 	if is_stable:
 		_set_command_text(

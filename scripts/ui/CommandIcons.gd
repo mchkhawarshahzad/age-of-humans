@@ -43,6 +43,18 @@ static func make(id: String) -> Texture2D:
 			_person(image, Vector2(24, 40), GOLD, 0.7)
 		"train_archer":
 			_bow(image)
+		"train_ram":
+			_poly(image, [Vector2(8, 40), Vector2(8, 30), Vector2(40, 30), Vector2(40, 40)], WOOD)
+			_seg(image, Vector2(12, 26), Vector2(56, 26), 5.0, Color("#6a4a2e"))
+			_poly(image, [Vector2(54, 20), Vector2(62, 26), Vector2(54, 32)], STEEL)
+			_disc(image, Vector2(16, 46), 6.0, DARK)
+			_disc(image, Vector2(34, 46), 6.0, DARK)
+		"train_catapult":
+			_poly(image, [Vector2(8, 44), Vector2(8, 38), Vector2(46, 38), Vector2(46, 44)], WOOD)
+			_seg(image, Vector2(24, 40), Vector2(40, 10), 4.0, Color("#6a4a2e"))
+			_disc(image, Vector2(42, 9), 6.0, Color("#8a8a8a"))
+			_disc(image, Vector2(14, 50), 5.0, DARK)
+			_disc(image, Vector2(38, 50), 5.0, DARK)
 		"train_horse":
 			_poly(image, [Vector2(14, 54), Vector2(18, 30), Vector2(30, 14), Vector2(42, 8), Vector2(50, 16), Vector2(58, 30), Vector2(48, 32), Vector2(44, 26), Vector2(36, 34), Vector2(34, 54)], Color("#c89460"))
 			_poly(image, [Vector2(30, 14), Vector2(26, 6), Vector2(36, 10)], Color("#c89460"))

@@ -1652,6 +1652,10 @@
     "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.",
     "t:A finished barracks, archery range or stable is needed to train soldiers.": "A finished barracks, archery range or stable is needed to train soldiers.",
     "t:Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable.": "Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable.",
-    "t:Horseman": "Horseman"
+    "t:Horseman": "Horseman",
+    "t:Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop.": "Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop.",
+    "t:Not enough resources for a siege engine.": "Not enough resources for a siege engine.",
+    "t:Battering ram": "Battering ram",
+    "t:Catapult": "Catapult"
   }
 }
