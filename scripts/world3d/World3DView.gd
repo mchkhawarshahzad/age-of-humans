@@ -1328,6 +1328,7 @@ func _process(delta: float) -> void:
 	if _dirty_buildings:
 		_rebuild_buildings()
 	_animate_buildings()
+	_update_damage_effects(delta)
 	_update_interior()
 	_update_fire_pit()
 	_update_hover()
@@ -1858,6 +1859,39 @@ func _animate_door(entry: Dictionary, delta: float) -> void:
 	var now: float = move_toward(float(entry.get("door_open", 0.0)), target, delta / 0.35)
 	entry["door_open"] = now
 	pivot.rotation.y = -smoothstep(0.0, 1.0, now) * 1.55
+
+
+## Damaged buildings show it: below 60% health a building puffs dust from the roof now and then,
+## below 30% it also throws sparks. Only buildings near the camera are looked at.
+var _damage_timer: float = 0.0
+const DAMAGE_PERIOD: float = 0.9
+const DAMAGE_VIEW_RANGE: float = 110.0
+
+
+func _update_damage_effects(delta: float) -> void:
+	_damage_timer += delta
+	if _damage_timer < DAMAGE_PERIOD or building_manager == null or _effects == null:
+		return
+	_damage_timer = 0.0
+	var centre := Vector3(_view_center.x * S, 0.0, _view_center.y * S)
+	for id: Variant in _building_nodes.keys():
+		var entry: Dictionary = _building_nodes[id]
+		var instance: BuildingInstance = building_manager.get_instance(int(id))
+		if instance == null or not instance.is_complete() or not entry.has("root"):
+			continue
+		var ratio: float = instance.health / maxf(1.0, building_manager.max_health_of(instance.definition_id))
+		if ratio >= 0.6 or ratio <= 0.0:
+			continue
+		var holder: Node3D = entry["root"] as Node3D
+		if holder.position.distance_to(centre) > DAMAGE_VIEW_RANGE:
+			continue
+		if not entry.has("top"):
+			entry["top"] = _model_top(entry["model"] as Node3D)
+		var roof: Vector3 = holder.position + Vector3(randf_range(-0.8, 0.8), float(entry["top"]) * 0.9, randf_range(-0.8, 0.8))
+		if randf() < (0.45 if ratio >= 0.3 else 0.8):
+			_effects.burst("dust", roof, 0.6 if ratio >= 0.3 else 0.9)
+		if ratio < 0.3 and randf() < 0.5:
+			_effects.burst("spark", roof, 0.8)
 
 
 ## Cut a house open so the inside shows (roof and upper walls hidden, beds and table in view).
