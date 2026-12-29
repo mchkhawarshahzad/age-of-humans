@@ -129,6 +129,15 @@ func role_weights(map: DefenceMap, available: Array[String]) -> Dictionary:
 		# Barely defended: fast raiders and cheap men are enough.
 		_scale(weights, UnitRoles.LIGHT_CAVALRY, 1.0 + 1.5 * counter)
 		_scale(weights, UnitRoles.MILITIA, 1.0 + 0.5 * counter)
+	if map.cavalry >= 2:
+		# Horsemen on the other side: braced spears and shields stop a charge, our own riders do not.
+		_scale(weights, UnitRoles.SPEARMAN, 1.0 + 2.0 * counter)
+		_scale(weights, UnitRoles.SHIELD, 1.0 + 1.0 * counter)
+		_scale(weights, UnitRoles.LIGHT_CAVALRY, 1.0 - 0.5 * counter)
+	if map.siege >= 1:
+		# Rams and catapults are slow and fragile up close: fast riders and archers cut them down.
+		_scale(weights, UnitRoles.LIGHT_CAVALRY, 1.0 + 2.0 * counter)
+		_scale(weights, UnitRoles.ARCHER, 1.0 + 1.0 * counter)
 	if map.fortification() >= 12.0:
 		_scale(weights, UnitRoles.HEAVY, 1.0 + 1.5 * counter)
 		_scale(weights, UnitRoles.SHIELD, 1.0 + 1.0 * counter)

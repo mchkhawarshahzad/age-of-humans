@@ -48,7 +48,7 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
-	for bed_name: String in ["wind", "water", "rain"]:
+	for bed_name: String in ["wind", "water", "rain", "leaves"]:
 		var bed := AudioStreamPlayer.new()
 		bed.stream = SfxBank.bed(bed_name)
 		bed.volume_db = -80.0
@@ -80,6 +80,9 @@ var _next_wave: float = 5.0
 var workshop_probe: Callable = Callable()
 var _next_shop: float = 3.0
 var _next_wind: float = 12.0
+var _next_night: float = 6.0
+## Optional Callable returning how much forest is near the camera (0..1).
+var forest_probe: Callable = Callable()
 
 
 func _process(delta: float) -> void:
@@ -91,10 +94,18 @@ func _process(delta: float) -> void:
 	if _bed_clock >= 0.5:
 		_bed_clock = 0.0
 		_update_beds()
-	# Occasional birdsong in the background.
+	# Birdsong by day, and only when it is not pouring; crickets, owls and frogs after dark.
+	var night_now: float = float(night_probe.call()) if night_probe.is_valid() else 0.0
+	var wet_now: float = float(weather_probe.call()) if weather_probe.is_valid() else 0.0
 	if _clock >= _next_bird:
 		_next_bird = _clock + randf_range(7.0, 20.0)
-		play("bird" if randf() < 0.5 else "bird2", -8.0)
+		if randf() < bird_chance(night_now, wet_now):
+			play("bird" if randf() < 0.5 else "bird2", -8.0)
+	if _clock >= _next_night:
+		_next_night = _clock + randf_range(3.0, 8.0)
+		var voice: String = night_voice(night_now, wet_now, float(water_probe.call()) if water_probe.is_valid() else 0.0, randf())
+		if voice != "":
+			play(voice, -17.0 if voice == "cricket" else -13.0)
 	if _clock >= _next_wave:
 		_next_wave = _clock + randf_range(4.0, 8.0)
 		# Shore waves only when water is near the camera (probe returns 0..1).
@@ -113,7 +124,8 @@ func _process(delta: float) -> void:
 				play("creak", -16.0)
 	if _clock >= _next_wind:
 		_next_wind = _clock + randf_range(14.0, 30.0)
-		play("wind", -16.0)
+		var gust_forest: float = float(forest_probe.call()) if forest_probe.is_valid() else 0.0
+		play("leaves_gust" if gust_forest > 0.3 and randf() < 0.6 else "wind", -16.0 + 6.0 * wet_now)
 
 
 ## Optional Callables: rain wetness 0..1, danger 0..1 (raiders near the settlement), night 0..1.
@@ -132,19 +144,48 @@ static func music_adapt_db(danger: float, night: float, wet: float) -> float:
 	return -9.0 * clampf(danger, 0.0, 1.0) - 3.0 * clampf(night, 0.0, 1.0) - 2.0 * clampf(wet, 0.0, 1.0)
 
 
+## How likely a birdsong is right now: full by day, none at night, thinning out in heavy rain.
+static func bird_chance(night: float, wet: float) -> float:
+	return clampf(1.0 - 1.4 * clampf(night, 0.0, 1.0), 0.0, 1.0) * clampf(1.0 - 0.9 * clampf(wet, 0.0, 1.0), 0.0, 1.0)
+
+
+## The night animal to call, if any: nothing by day or in the rain, owls and crickets in the dark,
+## frogs when water is close. `roll` is a random 0..1.
+static func night_voice(night: float, wet: float, water: float, roll: float) -> String:
+	if night < 0.5 or wet > 0.35:
+		return ""
+	if water > 0.2 and roll < 0.3:
+		return "frog"
+	if roll < 0.55:
+		return "cricket"
+	if roll < 0.7:
+		return "owl"
+	return ""
+
+
+## Thunder lags the flash by distance (about 1 s per 340 m) and gets quieter and duller with it.
+static func thunder_delay(distance_m: float) -> float:
+	return clampf(distance_m / 340.0, 0.3, 6.0)
+
+
 ## A strike was seen: the thunder arrives after a delay that grows with distance (here random).
 func on_lightning() -> void:
-	var delay: float = randf_range(0.4, 2.4)
-	get_tree().create_timer(delay).timeout.connect(func() -> void: play("thunder", -4.0 - delay * 2.0))
+	var distance: float = randf_range(140.0, 800.0)
+	var delay: float = thunder_delay(distance)
+	get_tree().create_timer(delay).timeout.connect(func() -> void: play("thunder", -3.0 - distance / 110.0))
 
 
 ## Ambient beds: a soft wind always, lapping water when the camera is near a shore or river.
 func _update_beds() -> void:
 	var nearby: float = float(water_probe.call()) if water_probe.is_valid() else 0.0
 	var quiet: bool = muted or effects_level <= 0.001
-	if _beds.has("wind"):
-		(_beds["wind"] as AudioStreamPlayer).volume_db = -80.0 if quiet else volume_db - 17.0
 	var wet: float = float(weather_probe.call()) if weather_probe.is_valid() else 0.0
+	if _beds.has("wind"):
+		# Wind picks up in rain and storms.
+		(_beds["wind"] as AudioStreamPlayer).volume_db = -80.0 if quiet else volume_db - 17.0 + 7.0 * wet
+	if _beds.has("leaves"):
+		var forest: float = float(forest_probe.call()) if forest_probe.is_valid() else 0.0
+		(_beds["leaves"] as AudioStreamPlayer).volume_db = -80.0 if (quiet or forest <= 0.02) else volume_db - 27.0 + 11.0 * forest + 4.0 * wet
 	if _beds.has("rain"):
 		(_beds["rain"] as AudioStreamPlayer).volume_db = -80.0 if quiet else rain_bed_db(volume_db, wet)
 	if music_player != null:

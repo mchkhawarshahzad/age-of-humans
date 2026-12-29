@@ -21,6 +21,8 @@ var archers: int = 0
 var towers: int = 0
 var walls: int = 0
 var workers: int = 0
+var cavalry: int = 0
+var siege: int = 0
 
 
 static func sector_of(point: Vector2, centre: Vector2) -> int:
@@ -65,6 +67,8 @@ static func assess(military: MilitarySystem) -> DefenceMap:
 		for sector: int in range(SECTORS):
 			map.defence[sector] += power * 0.4 / float(SECTORS)
 		map.defence[sector_of(node.global_position, map.keep)] += power * 0.6
+	map.cavalry = military.cavalry.size()
+	map.siege = military.siege.size()
 	map.workers = military.population_manager.get_population_count() - map.soldiers
 	return map
 
@@ -94,4 +98,4 @@ func fortification() -> float:
 
 
 func to_dictionary() -> Dictionary:
-	return {"defence": defence.duplicate(), "economy": economy.duplicate(), "soldiers": soldiers, "archers": archers, "towers": towers, "walls": walls}
+	return {"defence": defence.duplicate(), "economy": economy.duplicate(), "soldiers": soldiers, "archers": archers, "towers": towers, "walls": walls, "cavalry": cavalry, "siege": siege}

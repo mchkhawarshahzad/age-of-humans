@@ -28,6 +28,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	var view: World3DView = session.view3d
 	_check_trade_tools(a, view)
 	_check_signatures(a)
+	_check_animation_range(a)
 	a.check(GraphicsQuality.NAMES.size() == 6, "six quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
 	view.apply_quality(GraphicsQuality.LOW)
@@ -259,6 +260,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	session.deactivate_3d()
 	session.start_new_game(1)
+
+
+func _check_animation_range(a: TestAssertions) -> void:
+	a.section("View animation range")
+	a.check(World3DView.in_animation_range(300.0, 1.0), "things near the view are animated")
+	a.check(not World3DView.in_animation_range(5000.0, 1.0), "things far outside it are not")
+	a.check(World3DView.in_animation_range(2000.0, 0.5) and not World3DView.in_animation_range(2000.0, 1.5), "zooming out widens the range")
+	a.check(World3DView.in_animation_range(1500.0, 1.0, 1.6) and not World3DView.in_animation_range(1500.0, 1.0), "the margin widens it")
 
 
 func _check_signatures(a: TestAssertions) -> void:
