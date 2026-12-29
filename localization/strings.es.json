@@ -1656,6 +1656,7 @@
     "t:Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop.": "Los arqueros se entrenan en el campo de tiro, los lanceros en el cuartel, los jinetes en la cuadra y las máquinas de asedio en el taller.",
     "t:Not enough resources for a siege engine.": "Recursos insuficientes para una máquina de asedio.",
     "t:Battering ram": "Ariete",
-    "t:Catapult": "Catapulta"
+    "t:Catapult": "Catapulta",
+    "t:Empty queue slot. Train units to fill it.": "Hueco de cola libre. Entrena unidades para llenarlo."
   }
 }

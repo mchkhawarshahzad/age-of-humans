@@ -140,7 +140,7 @@ func refresh() -> void:
 			seconds.text = ""
 			bar.visible = false
 			slot.disabled = true
-			slot.tooltip_text = ""
+			slot.tooltip_text = Tx.t("Empty queue slot. Train units to fill it.")
 			continue
 		var job: Dictionary = jobs[i] as Dictionary
 		var kind: String = String(job["kind"])
