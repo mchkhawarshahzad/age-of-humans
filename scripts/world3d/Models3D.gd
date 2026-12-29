@@ -435,6 +435,14 @@ static func set_wall_style(node: Node, style: int, level: int = 1) -> void:
 		set_wall_style(child, style, level)
 
 
+## Battle damage look: 0 sound .. 1 wrecked (scorch and grime in the building shader).
+static func set_damage(node: Node, amount: float) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("damage", clampf(amount, 0.0, 1.0))
+	for child: Node in node.get_children():
+		set_damage(child, amount)
+
+
 ## Architectural style per building category (and a few individual buildings).
 static func wall_style_for(definition_id: String, category: String) -> int:
 	match definition_id:
@@ -542,12 +550,17 @@ instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
 instance uniform float wall_style = 0.0;
 instance uniform float wall_level = 1.0;
 instance uniform float build_cut = 100000.0;
+// 0 sound .. 1 wrecked: scorch blotches and grime spread over the walls and roof
+instance uniform float damage : hint_range(0.0, 1.0) = 0.0;
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
 varying float world_y;
+varying vec3 world_at;
 void vertex() {
-	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_y = wp.y;
+	world_at = wp;
 }
 void fragment() {
 	if (world_y > build_cut) {
@@ -606,6 +619,13 @@ void fragment() {
 		float shade = mix(0.78, 1.0, clamp(vl / 0.3, 0.0, 1.0));
 		float tier = 0.93 + 0.05 * clamp(wall_level - 1.0, 0.0, 3.0);
 		base = mix(base, min(stone_col * detail * shade * tier, vec3(1.0)), 0.88);
+	}
+	if (damage > 0.0) {
+		vec2 blot = floor(world_at.xz * 2.5 + vec2(world_at.y * 2.0, world_at.y * 1.3));
+		float soot = fract(sin(dot(blot, vec2(12.9898, 78.233))) * 43758.5453);
+		float scorch = smoothstep(0.5, 0.88, soot) * damage;
+		float grime = damage * (0.16 + 0.2 * clamp(world_at.y * 0.12, 0.0, 1.0));
+		base = mix(base, base * vec3(0.3, 0.26, 0.24), clamp(scorch * 1.4 + grime, 0.0, 0.85));
 	}
 	ALBEDO = base * team_tint;
 	vec4 p = surface_params[id];

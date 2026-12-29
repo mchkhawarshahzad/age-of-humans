@@ -108,7 +108,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		view._update_damage_effects(0.0)
 		puffs = view._effects.burst_count
 	a.check(puffs > 0, "a wrecked building shows damage effects (%d bursts)" % puffs)
+	var keep_entry: Dictionary = view._building_nodes[keep_instance.id]
+	a.check(float(keep_entry.get("worn", 0.0)) > 0.6, "a wrecked keep is marked worn (%.2f)" % float(keep_entry.get("worn", 0.0)))
+	a.check(Models3D._aoh_shader(5, 4).code.contains("instance uniform float damage"), "the building shader has a damage look")
 	keep_instance.health = session.building_manager.max_health_of("keep")
+	view._damage_timer = 10.0
+	view._update_damage_effects(0.0)
+	a.equal(float(keep_entry.get("worn", 1.0)), 0.0, "repair clears the scorch")
 
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller

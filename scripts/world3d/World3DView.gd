@@ -1907,11 +1907,16 @@ func _update_damage_effects(delta: float) -> void:
 		var instance: BuildingInstance = building_manager.get_instance(int(id))
 		if instance == null or not instance.is_complete() or not entry.has("root"):
 			continue
-		var ratio: float = instance.health / maxf(1.0, building_manager.max_health_of(instance.definition_id))
-		if ratio >= 0.6 or ratio <= 0.0:
-			continue
 		var holder: Node3D = entry["root"] as Node3D
 		if holder.position.distance_to(centre) > DAMAGE_VIEW_RANGE:
+			continue
+		var ratio: float = instance.health / maxf(1.0, building_manager.max_health_of(instance.definition_id))
+		# Scorch and grime in the shader grow as health falls under 60% (and clear again after repair).
+		var worn: float = snappedf(clampf((0.6 - ratio) / 0.6, 0.0, 1.0), 0.05)
+		if not is_equal_approx(worn, float(entry.get("worn", 0.0))):
+			entry["worn"] = worn
+			Models3D.set_damage(entry["model"] as Node3D, worn)
+		if ratio >= 0.6 or ratio <= 0.0:
 			continue
 		if not entry.has("top"):
 			entry["top"] = _model_top(entry["model"] as Node3D)
