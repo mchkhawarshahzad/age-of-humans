@@ -2428,6 +2428,10 @@ const DAY_CYCLE: float = 300.0
 
 ## Time of day on the visual clock: dawn at 0.25, noon at 0.5, dusk at 0.75.
 func day_phase() -> float:
+	# The sun follows the game calendar, so it is dark when villagers' night begins (and the day pauses
+	# and speeds up with the game). The standalone loop only runs before a game exists.
+	if daily_life != null and daily_life.calendar != null:
+		return daily_life.day_progress()
 	return fposmod(_time / DAY_CYCLE + 0.4, 1.0)
 
 
