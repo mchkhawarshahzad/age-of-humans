@@ -35,6 +35,9 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view.apply_quality(GraphicsQuality.HIGH)
 	a.equal(view.get_viewport().scaling_3d_scale, 1.0, "High renders at full scale")
 
+	# shingle roofs keep a softened normal map (the full-strength one made them black under any light)
+	a.check(Models3D._aoh_shader(5, 4).code.contains("id == 5") and Models3D._aoh_shader(5, 4).code.contains("0.35"), "the building shader softens the shingle relief")
+
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller
 	view.smooth_camera = false
