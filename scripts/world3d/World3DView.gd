@@ -3806,16 +3806,10 @@ func _play_clip(rig: Dictionary, wanted: String) -> void:
 
 
 func _tool_for(profession: String, activity: int) -> String:
-	match profession:
-		"builder":
-			return "hammer"
-		"woodcutter":
-			return "axe"
-		"stone_miner", "iron_miner", "gold_miner":
-			return "pick"
-		_:
-			# Anyone building a site carries a hammer.
-			return "hammer" if activity == GameEnums.Activity.BUILDING else ""
+	if Models3D.TRADE_TOOLS.has(profession):
+		return String(Models3D.TRADE_TOOLS[profession])
+	# Anyone building a site carries a hammer.
+	return "hammer" if activity == GameEnums.Activity.BUILDING else ""
 
 
 func _show_tool(rig: Dictionary, wanted: String) -> void:

@@ -1314,7 +1314,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 		loads[kind] = holder
 	# Tools held in the right hand.
 	var tools: Dictionary = {}
-	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
+	for tool_kind: String in TOOL_KINDS:
 		var tool_node: Node3D = null
 		if tool_kind == "hammer":
 			tool_node = weapon("Hammer_Small", 0.9, Vector3.DOWN, Vector3(0, 0.1, 0.02))
@@ -1613,7 +1613,7 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 	grip.top_level = true
 	(rig["root"] as Node3D).add_child(grip)
 	var tools: Dictionary = {}
-	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
+	for tool_kind: String in TOOL_KINDS:
 		var tool_node: Node3D = null
 		if tool_kind == "hammer":
 			tool_node = weapon("Hammer_Small", 0.9, head_direction, grip_point)
@@ -1767,6 +1767,14 @@ static func _load_mesh(kind: String) -> ArrayMesh:
 		return LowPoly.finish(st))
 
 
+## Every hand tool a worker can hold, and which trade holds which while working.
+const TOOL_KINDS: Array[String] = ["hammer", "axe", "pick", "hoe", "scythe", "crook", "rod", "basket"]
+const TRADE_TOOLS: Dictionary = {
+	"builder": "hammer", "woodcutter": "axe", "stone_miner": "pick", "iron_miner": "pick", "gold_miner": "pick",
+	"shepherd": "crook", "fisherman": "rod", "orchardist": "basket",
+}
+
+
 ## Hand tools. Origin is the hand; the handle continues along the arm (-Y).
 static func _tool_mesh(kind: String) -> ArrayMesh:
 	return cached("tool_" + kind, func() -> ArrayMesh:
@@ -1788,6 +1796,18 @@ static func _tool_mesh(kind: String) -> ArrayMesh:
 				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.2, 0.05), wood)
 				LowPoly.box(st, Vector3(0, -1.3, 0.22), Vector3(0.03, 0.05, 0.5), steel)
 				LowPoly.box(st, Vector3(0, -1.34, 0.5), Vector3(0.03, 0.06, 0.2), steel)
+			"crook":
+				LowPoly.box(st, Vector3(0, -0.75, 0.02), Vector3(0.045, 1.5, 0.045), wood)
+				LowPoly.box(st, Vector3(0, -1.5, 0.1), Vector3(0.045, 0.05, 0.2), wood)
+				LowPoly.box(st, Vector3(0, -1.42, 0.2), Vector3(0.045, 0.16, 0.05), wood)
+			"rod":
+				LowPoly.box(st, Vector3(0, -0.9, 0.02), Vector3(0.025, 1.8, 0.025), wood)
+				LowPoly.box(st, Vector3(0, -1.9, 0.3), Vector3(0.012, 0.012, 0.6), Color("#d8d4c0"))
+				LowPoly.box(st, Vector3(0, -2.1, 0.58), Vector3(0.05, 0.05, 0.05), Color("#c8322a"))
+			"basket":
+				LowPoly.box(st, Vector3(0, -0.25, 0.12), Vector3(0.34, 0.22, 0.3), Color("#a8844a"))
+				LowPoly.box(st, Vector3(0, -0.14, 0.12), Vector3(0.28, 0.05, 0.24), Color("#c8322a"))
+				LowPoly.box(st, Vector3(0, -0.42, 0.12), Vector3(0.3, 0.05, 0.26), Color("#7a5a30"))
 			"pick":
 				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
 				LowPoly.box(st, Vector3(0, -1.14, 0.02), Vector3(0.06, 0.1, 0.62), steel)
