@@ -73,4 +73,19 @@ func test_children(a: TestAssertions, session: GameSession) -> void:
 	var census: Dictionary = population.census(0)
 	a.check(int(census["children"]) >= 1, "the census counts the child")
 	a.equal(int(census["adults"]) + int(census["children"]) + int(census["elders"]), int(census["total"]), "adults, children and elders add up to the population")
+	# Children play: after a pause they wander off near home instead of standing about.
+	var kid_node: Villager = population.get_villager_node(kid)
+	var life: DailyLifeSystem = session.daily_life
+	kid_data.activity = GameEnums.Activity.IDLE
+	life._next_play.erase(kid)
+	var start: Vector2 = kid_node.global_position
+	life._child_play(kid_data, kid_node, false)
+	a.check(kid_data.activity == GameEnums.Activity.MOVING or not kid_node.path.is_empty(), "an idle child goes off to play")
+	a.check(float(life._next_play.get(kid, 0.0)) > 0.0, "the next outing is scheduled")
+	var first_outing: float = float(life._next_play[kid])
+	life._child_play(kid_data, kid_node, false)
+	a.equal(float(life._next_play[kid]), first_outing, "a child does not set off again before the pause is over")
 	kid_data.life_stage = saved_stage
+	kid_data.activity = GameEnums.Activity.IDLE
+	kid_node.path = PackedVector2Array()
+	population.cancel_tasks([kid])
