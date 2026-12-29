@@ -1,0 +1,100 @@
+class_name TestMaps
+extends RefCounted
+## Map types: every type builds, is reproducible from its seed, passes the start validation and
+## differs from the others; player options scale the result; saves keep their map.
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Map types")
+	a.equal(MapTypes.MENU.size(), 21, "classic plus the 20 requested map types are in the menu")
+	for id: String in MapTypes.IDS:
+		a.check(MapTypes.NAMES.has(id) and MapTypes.DESCRIPTIONS.has(id) and MapTypes.OVERRIDES.has(id), "%s is fully defined" % id)
+	var water_share: Dictionary = {}
+	var failures: Array[String] = []
+	var world: WorldManager = session.world_manager
+	for id: String in MapTypes.MENU:
+		var water_total: float = 0.0
+		for seed_value: int in [3, 11, 42]:
+			session.next_map_type = id
+			session.start_new_game(seed_value)
+			var verdict: Dictionary = MapValidator.check(session.grid.size, world.terrain, world.trees, world.stones, session.config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
+			if not bool(verdict["ok"]):
+				failures.append("%s/%d %s" % [id, seed_value, str(verdict["problems"])])
+			var water: int = 0
+			for value: int in world.terrain:
+				if value == GameEnums.Terrain.WATER:
+					water += 1
+			water_total += float(water) / float(world.terrain.size())
+		water_share[id] = water_total / 3.0
+	a.equal(failures.size(), 0, "every map type passes start validation on 3 seeds (%s)" % str(failures.slice(0, 3)))
+	a.check(float(water_share["islands"]) > 0.2 and float(water_share["archipelago"]) > 0.2, "island maps are mostly sea (%.2f / %.2f)" % [float(water_share["islands"]), float(water_share["archipelago"])])
+	a.check(float(water_share["continental"]) > 0.15, "continental has an ocean ring (%.2f)" % float(water_share["continental"]))
+	a.check(float(water_share["arabia"]) < 0.08 and float(water_share["great_plains"]) < 0.08, "dry maps have little water")
+	# reproducible
+	session.next_map_type = "highland"
+	session.start_new_game(77)
+	var first: PackedByteArray = world.terrain.duplicate()
+	session.next_map_type = "highland"
+	session.start_new_game(77)
+	a.check(world.terrain == first, "the same type and seed give the same map")
+	session.next_map_type = "highland"
+	session.start_new_game(78)
+	a.check(world.terrain != first, "another seed gives another map")
+	# climates
+	session.next_map_type = "snowlands"
+	session.start_new_game(5)
+	var snow: int = 0
+	for value: int in world.biomes:
+		if value == BiomeMap.SNOW:
+			snow += 1
+	a.check(snow > world.biomes.size() / 2, "snowlands are snow-covered")
+	session.next_map_type = "volcanic"
+	session.start_new_game(5)
+	a.check(world.get_biome(Vector2i(10, 10)) == BiomeMap.VOLCANIC or world.get_biome(Vector2i(100, 100)) == BiomeMap.VOLCANIC, "volcanic lands are volcanic")
+	# random world differs by seed in its resolved type
+	var kinds: Dictionary = {}
+	for seed_value: int in range(1, 30):
+		kinds[MapTypes.resolve("random_world", seed_value)] = true
+	a.check(kinds.size() >= 5, "Random World picks varied map types (%d)" % kinds.size())
+	# options
+	var plain: int = 0
+	var dense: int = 0
+	session.next_map_type = "classic"
+	session.start_new_game(9)
+	plain = world.trees.size()
+	session.next_map_type = "classic"
+	session.next_map_options = {"forest": 1.7}
+	session.start_new_game(9)
+	dense = world.trees.size()
+	a.check(dense > plain, "more forest gives more trees (%d > %d)" % [dense, plain])
+	a.equal(str(world.map_options.get("forest", 0)), "1.7", "the choice is kept for saving")
+	# walls: the fortress valley is ringed by mountains, a pass map has cross-map walls, and the keep stays connected
+	for wall_type: String in ["fortress_valley", "mountain_pass"]:
+		session.next_map_type = wall_type
+		session.start_new_game(14)
+		var peaks: int = 0
+		for value: int in world.terrain:
+			if value == GameEnums.Terrain.MOUNTAIN:
+				peaks += 1
+		a.check(peaks > 250, "%s has real mountain walls (%d peak cells)" % [wall_type, peaks])
+	# the preview is the map you get: same builder, same attempt
+	var base: ConfigRepository = session.config
+	var built: Dictionary = MapBuilder.build(base, session.grid.size, "islands", {}, 33, true)
+	session.next_map_type = "islands"
+	session.start_new_game(33)
+	a.check(built["terrain"] == world.terrain and int(built["attempt"]) == world.map_attempt, "the preview builder matches the real game's map")
+	var picture: Image = MapBuilder.preview_image(base, session.grid.size, built, 2)
+	a.equal(picture.get_width(), session.grid.size.x * 2, "the preview image has the map's size")
+	# save keeps the map
+	session.next_map_type = "mediterranean"
+	session.next_map_options = {"water": 1.5}
+	session.start_new_game(21)
+	var saved: Dictionary = world.serialize()
+	var terrain_before: PackedByteArray = world.terrain.duplicate()
+	session.start_new_game(2)
+	world.restore(saved)
+	a.check(world.terrain == terrain_before and world.map_type == "mediterranean", "a saved map is rebuilt exactly (type, options, attempt)")
+	var old_state: Dictionary = {"seed": 21, "map_type": "lakes"}
+	world.restore(old_state)
+	a.equal(world.map_type, "lakes", "an old save without the new fields still loads")
+	session.start_new_game(1)

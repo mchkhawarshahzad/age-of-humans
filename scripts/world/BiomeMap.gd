@@ -13,13 +13,16 @@ const TEMPERATE: int = 0
 const STEPPE: int = 1
 const BOREAL: int = 2
 const LUSH: int = 3
+const DESERT: int = 4
+const SNOW: int = 5
+const VOLCANIC: int = 6
 
-const IDS: Array[String] = ["temperate", "steppe", "boreal", "lush"]
-const NAMES: Dictionary = {"temperate": "Temperate", "steppe": "Steppe", "boreal": "Boreal", "lush": "Lush"}
+const IDS: Array[String] = ["temperate", "steppe", "boreal", "lush", "desert", "snow", "volcanic"]
+const NAMES: Dictionary = {"temperate": "Temperate", "steppe": "Steppe", "boreal": "Boreal", "lush": "Lush", "desert": "Desert", "snow": "Snow", "volcanic": "Volcanic"}
 ## Farm yield multiplier per biome (applied on top of the ground type's own yield).
-const FARM_YIELD: Array[float] = [1.0, 0.8, 0.7, 1.2]
+const FARM_YIELD: Array[float] = [1.0, 0.8, 0.7, 1.2, 0.75, 0.65, 0.7]
 ## Ground tint per biome, multiplied into the terrain colour.
-const TINTS: Array[Color] = [Color(1, 1, 1), Color(1.2, 1.08, 0.72), Color(0.82, 0.95, 1.02), Color(0.88, 1.08, 0.86)]
+const TINTS: Array[Color] = [Color(1, 1, 1), Color(1.2, 1.08, 0.72), Color(0.82, 0.95, 1.02), Color(0.88, 1.08, 0.86), Color(1.28, 1.12, 0.78), Color(1.12, 1.18, 1.3), Color(0.62, 0.56, 0.54)]
 const SAFE_RADIUS: float = 20.0
 const LUSH_REACH: int = 4
 
@@ -58,7 +61,9 @@ static func _hash(x: int, y: int, seed_value: int) -> float:
 
 
 ## One biome value per cell. `water_value` is the terrain enum for water.
-static func generate(size: Vector2i, seed_value: int, terrain: PackedByteArray, water_value: int, keep_origin: Vector2i) -> PackedByteArray:
+## `climate` (a biome id, or -1) paints the whole map in one climate, as a map type asks for; green
+## land beside water stays lush there unless the climate is snow or volcanic.
+static func generate(size: Vector2i, seed_value: int, terrain: PackedByteArray, water_value: int, keep_origin: Vector2i, climate: int = -1) -> PackedByteArray:
 	var biomes := PackedByteArray()
 	biomes.resize(size.x * size.y)
 	biomes.fill(TEMPERATE)
@@ -94,7 +99,9 @@ static func generate(size: Vector2i, seed_value: int, terrain: PackedByteArray, 
 				biome = BOREAL
 			elif dryness > 0.62 and temperature > 0.45:
 				biome = STEPPE
-			if near_water[y * size.x + x] == 1 and biome != BOREAL:
+			if climate >= 0:
+				biome = climate
+			if near_water[y * size.x + x] == 1 and biome != BOREAL and biome != SNOW and biome != VOLCANIC:
 				biome = LUSH
 			biomes[y * size.x + x] = biome
 	return biomes

@@ -667,6 +667,12 @@ func _scenery_for(pick: float, biome: int) -> String:
 			return "bush" if pick < 0.45 else ("pebbles" if pick < 0.8 else ("flowers2" if pick < 0.9 else "fern"))
 		BiomeMap.BOREAL:
 			return "fern" if pick < 0.45 else ("mushroom" if pick < 0.65 else ("pebbles" if pick < 0.85 else "bush"))
+		BiomeMap.DESERT:
+			return "pebbles" if pick < 0.6 else ("bush" if pick < 0.85 else "fern")
+		BiomeMap.SNOW:
+			return "pebbles" if pick < 0.5 else ("fern" if pick < 0.8 else "bush")
+		BiomeMap.VOLCANIC:
+			return "pebbles" if pick < 0.85 else "bush"
 		BiomeMap.LUSH:
 			return "flowers" if pick < 0.35 else ("flowers2" if pick < 0.6 else ("bush_flowers" if pick < 0.75 else ("fern" if pick < 0.92 else "bush")))
 	return "flowers" if pick < 0.3 else ("flowers2" if pick < 0.45 else ("bush" if pick < 0.6 else ("bush_flowers" if pick < 0.64 else ("fern" if pick < 0.88 else ("mushroom" if pick < 0.94 else "pebbles")))))

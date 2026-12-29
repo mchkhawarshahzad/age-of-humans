@@ -7,7 +7,7 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	# every preset is valid, distinct and generates a map of the right size
 	var seen: Dictionary = {}
 	for id: String in MapTypes.IDS:
-		seen[JSON.stringify(MapTypes.overrides_for(id))] = true
+		seen[JSON.stringify(MapTypes.OVERRIDES[id])] = true
 	a.equal(seen.size(), MapTypes.IDS.size(), "every map type has its own settings")
 	a.check(MapTypes.is_valid("highlands") and not MapTypes.is_valid("nonsense"), "map type ids are validated")
 	# a 20x20 map: grass, a hill patch and a mountain

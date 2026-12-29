@@ -44,6 +44,8 @@ var training_queue: TrainingQueue = null
 var territory: TerritorySystem = null
 ## Map preset (MapTypes) for the next new game; consumed by start_new_game.
 var next_map_type: String = "classic"
+## Player map choices for the next new game (see MapTypes.scaled): forest, water, resources, roughness.
+var next_map_options: Dictionary = {}
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
 var campaign := CampaignSystem.new()
@@ -839,8 +841,15 @@ func start_new_game(seed_value: int) -> bool:
 	id_generator.restore(1)
 	_report_progress(0.2, "Shaping the land…")
 	world_manager.map_type = next_map_type if MapTypes.is_valid(next_map_type) else "classic"
+	world_manager.map_options = next_map_options.duplicate()
 	next_map_type = "classic"
-	if not world_manager.generate(seed_value):
+	next_map_options = {}
+	# A new map is checked (landmass, timber, ore, farmland, building ground) and rebuilt from a derived
+	# seed until the start is fair; loading a save replays the saved attempt instead.
+	world_manager.validate_new_maps = true
+	var generated: bool = world_manager.generate(seed_value)
+	world_manager.validate_new_maps = false
+	if not generated:
 		return false
 	resource_manager.restore({"inventory": starting_inventory, "applied_sources": []})
 	SimulationManager.set_speed(config.get_float("simulation.default_speed", 1.0))
