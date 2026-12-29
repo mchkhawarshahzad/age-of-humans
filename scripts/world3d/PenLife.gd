@@ -87,7 +87,8 @@ static func _walk(animals: Array, animal: Dictionary, node: Node3D, at: Vector2,
 	var heading: Vector2 = to.normalized()
 	var ahead: Vector2 = at + heading * 0.55
 	for other: Dictionary in animals:
-		if other == animal or String(other["state"]) == INSIDE:
+		# Animals heading for cover never wait on each other (two of them yielding in turn would jam at the door).
+		if other == animal or String(other["state"]) == INSIDE or String(animal["state"]) == GO_SHELTER:
 			continue
 		var other_node: Node3D = other["node"] as Node3D
 		if other_node == null:

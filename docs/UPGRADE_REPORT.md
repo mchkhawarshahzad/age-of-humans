@@ -28,7 +28,7 @@ Phase 4 (this branch, not merged; one pull request):
 
 ## Phase 5: the second upgrade request (own pull request; checked item by item)
 
-Test suite after each step: 4056 checks, 0 failures at the last full run. Renders are software GL on a CPU.
+Test suite after each step: 4069 checks, 0 failures at the last full run. Renders are software GL on a CPU.
 
 | Request item | Status | What was done and how it was checked |
 |---|---|---|
@@ -44,9 +44,17 @@ Test suite after each step: 4056 checks, 0 failures at the last full run. Render
 | 16 Apple orchard | Partly | Rows of varied trees, hundreds of fruit that show blossom in spring, small green apples in summer, ripe red apples in autumn and none in winter; baskets and an apple crate. Not done: a new harvesting animation, new carrying models |
 | 19 Production queues | Partly | The per-building queue limit rose from 5 to 20; units are paid for when they finish, so wood and housing still limit it. Not done: a continuous-production toggle and pause-reason text |
 
+### Added after the first pull request description
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 9 Tower garrison | Partly | A tower now has a Select garrison button; the selected soldiers obey a right-click (they step out by the door, then move or attack) and can be posted again. Unit-tested. Not done: a dedicated garrison interior view with soldiers drawn inside, and arrow-slit visuals |
+| 18 Dock command panel | Partly | The four ship buttons are now drawn icons (fishing boat, trade cog, transport, war galley) with a tooltip giving description, cost, build time, population and the reason a ship is locked (shipyard, resources, dock full, already building). Unit-tested; I could not render it because the test save has no dock. Other panels' text buttons are unchanged |
+| Livestock fix | Fixed | Found while testing: animals heading for the shed could deadlock at the door by yielding to each other; they no longer yield |
+
 ### Not started in this phase
 
-2 terrain and water rendering (authored textures, refraction, depth of field and so on), 9 tower garrison view and exit orders, 11 villager tool animations and attachment points, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), 13 and 17 new distinct building models and the flour-mill redesign and production chain visuals, 18 UI polish, icon-only command buttons and detailed tooltips, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
+2 terrain and water rendering (authored textures, refraction, depth of field and so on), 11 villager tool animations and attachment points, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), 13 and 17 new distinct building models and the flour-mill redesign and production chain visuals, 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 

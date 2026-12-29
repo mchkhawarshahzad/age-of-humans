@@ -125,6 +125,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.selection_controller.tool, GameEnums.Tool.SELECT, "right-click puts the demolish tool away")
 	a.check(not hud.demolish_tool_active and not hud.demolish_button.button_pressed, "the demolish icon resets")
 
+	# Dock commands are icons now; the words and the reason a ship is locked live in the tooltip.
+	for kind: String in ShipSystem.TYPES.keys():
+		var ship_button: Button = hud.ship_buttons[kind] as Button
+		a.check(ship_button.icon != null and ship_button.expand_icon, "the %s button is an icon" % kind)
+	var dock_cell: Vector2i = _free_cell(session, "dock")
+	if dock_cell.x >= 0:
+		var dock: BuildingInstance = session.building_manager.add_building("dock", dock_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		if dock != null:
+			hud._on_selection_changed([], dock.id)
+			var yard_tip: String = (hud.ship_buttons[ShipSystem.WAR_GALLEY] as Button).tooltip_text
+			a.check(yard_tip.contains(Tx.t("Cost")) and yard_tip.contains(Tx.t("Build time")) and yard_tip.contains(Tx.t("Locked: needs a shipyard.")), "a locked galley says why in its tooltip")
+			a.check(ShipSystem.TYPES[ShipSystem.FISHING_BOAT]["info"] in (hud.ship_buttons[ShipSystem.FISHING_BOAT] as Button).tooltip_text, "the tooltip describes the ship")
+			hud._on_selection_changed([], -1)
 	# Barracks commands: icon buttons showing the total cost per soldier.
 	var test_buildings: Array[int] = []
 	var barracks_cell: Vector2i = _free_cell(session, "barracks")
