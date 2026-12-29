@@ -1600,6 +1600,7 @@
     "menu.start.choice.snow": "Nieve",
     "menu.start.distance": "Distancia del rival",
     "menu.start.choice.near": "Cerca",
-    "menu.start.choice.far": "Lejos"
+    "menu.start.choice.far": "Lejos",
+    "t:Cinematic": "Cinematográfico"
   }
 }

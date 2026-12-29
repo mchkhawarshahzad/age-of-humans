@@ -46,7 +46,7 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	graphics_selector.name = "GraphicsSelector"
 	graphics_selector.theme = theme
 	for label: String in GraphicsQuality.NAMES:
-		graphics_selector.add_item(label)
+		graphics_selector.add_item(Tx.t(label))
 	graphics_selector.select(GraphicsQuality.saved_level())
 	graphics_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_graphics.emit(index))
 	_row(body, Tx.t("Quality"), graphics_selector)
