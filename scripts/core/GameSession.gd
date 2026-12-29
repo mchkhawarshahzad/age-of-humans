@@ -177,7 +177,7 @@ func _offer_granary() -> void:
 
 
 func _build_systems() -> void:
-	config = GameSettings.config
+	config = GameSettings.config.with_overrides(MapSizes.overrides(MapSizes.CELLS[MapSizes.saved_index()]))
 	resource_definitions = DefinitionRepository.load_resources()
 	profession_definitions = DefinitionRepository.load_professions()
 	building_definitions = DefinitionRepository.load_buildings()
@@ -2241,6 +2241,10 @@ func restore_state(state: Dictionary) -> bool:
 		push_warning(
 			"GameSession: rejected invalid save: " + String(validation.get("error", "unknown"))
 		)
+		return false
+	var saved_size: Variant = (state["world"] as Dictionary).get("size", null) if typeof(state.get("world", null)) == TYPE_DICTIONARY else null
+	if typeof(saved_size) == TYPE_ARRAY and (saved_size as Array).size() == 2 and (int(saved_size[0]) != grid.size.x or int(saved_size[1]) != grid.size.y):
+		EventBus.notify(Tx.t("This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.") % [int(saved_size[0]), int(saved_size[1]), grid.size.x, grid.size.y], GameEnums.NotificationKind.ERROR)
 		return false
 	_report_progress(0.14, Tx.t("Clearing the previous settlement…"))
 	placement_manager.cancel()

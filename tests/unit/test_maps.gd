@@ -77,6 +77,27 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			if value == GameEnums.Terrain.MOUNTAIN:
 				peaks += 1
 		a.check(peaks > 250, "%s has real mountain walls (%d peak cells)" % [wall_type, peaks])
+	# map sizes: centred keep, scaled feature counts, and every size makes a valid map
+	a.equal(MapSizes.CELLS.size(), MapSizes.NAMES.size(), "every map size has a name")
+	a.equal(MapSizes.CELLS[MapSizes.DEFAULT], 128, "Medium is the classic 128 cells")
+	for index: int in range(MapSizes.CELLS.size()):
+		var cells: int = MapSizes.CELLS[index]
+		var sized: ConfigRepository = session.config.with_overrides(MapSizes.overrides(cells))
+		sized = sized.with_overrides(MapSizes.area_scaled(sized, Vector2i(cells, cells)))
+		var keep_cell: Vector2i = sized.get_vector2i("world.keep_origin", Vector2i.ZERO)
+		a.check(keep_cell.x > cells / 2 - 4 and keep_cell.x < cells / 2, "%d map: the keep is near the centre" % cells)
+		for type_id: String in ["classic", "islands", "mountain_pass", "black_forest"]:
+			for seed_value: int in [7, 21]:
+				var made: Dictionary = MapBuilder.build(sized, Vector2i(cells, cells), type_id, {}, seed_value, true)
+				a.check((made["problems"] as Array).is_empty(), "%s %d map seed %d passes validation (attempt %d)" % [type_id, cells, seed_value, int(made["attempt"])])
+	a.check(int(MapSizes.area_scaled(session.config, Vector2i(256, 256)).get("world.lakes", 0)) == session.config.get_int("world.lakes", 0) * 4, "lakes scale with area")
+	a.check(int(MapSizes.area_scaled(session.config, Vector2i(64, 64)).get("world.lakes", 0)) >= 1, "small maps keep at least one lake")
+	# a save made at another map size is refused, not silently regenerated
+	var foreign: Dictionary = session.serialize()
+	(foreign["world"] as Dictionary)["size"] = [96, 96]
+	a.check(not session.restore_state(SaveSerializer.pack(foreign)), "a save from a different map size is refused")
+	var same: Dictionary = session.serialize()
+	a.check(session.restore_state(SaveSerializer.pack(same)), "a save of this map size still loads")
 	# the preview is the map you get: same builder, same attempt
 	var base: ConfigRepository = session.config
 	var built: Dictionary = MapBuilder.build(base, session.grid.size, "islands", {}, 33, true)

@@ -17,6 +17,7 @@ func _process(_d) -> bool:
 	if n == 1:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("type="): type_id = a.substr(5)
+			if a.begins_with("size="): load("res://scripts/world/MapSizes.gd").forced_index = int(a.substr(5))
 			if a.begins_with("seed="): seed_value = int(a.substr(5))
 			if a.begins_with("out="): out = a.substr(4)
 			if a.begins_with("look="): look = Vector2(float(a.substr(5).split(",")[0]), float(a.substr(5).split(",")[1]))

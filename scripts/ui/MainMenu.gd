@@ -33,6 +33,9 @@ var _map_type: OptionButton = null
 var _map_options: Dictionary = {}
 var _map_preview: TextureRect = null
 var _start_pickers: Dictionary = {}
+var _map_size: OptionButton = null
+var _map_size_note: Label = null
+var _active_map_size: int = 2
 ## [key, label, [[id, text, value]...]]: the first choice of each is the default.
 const START_CHOICES: Array = [
 	["season", "Starting season", [["default", "Default", ""], ["spring", "Spring", "spring"], ["summer", "Summer", "summer"], ["autumn", "Autumn", "autumn"], ["winter", "Winter", "winter"]]],
@@ -398,6 +401,30 @@ func _build_skirmish() -> void:
 	_map_type.item_selected.connect(func(index: int) -> void: _map_type.tooltip_text = _t("map.desc." + MapTypes.MENU[index], String(MapTypes.DESCRIPTIONS[MapTypes.MENU[index]])))
 	map_row.add_child(_map_type)
 	_column.add_child(map_row)
+	# Map size: a preference that applies the next time the game starts.
+	var size_row := HBoxContainer.new()
+	var size_label := Label.new()
+	size_label.text = _t("menu.map_size", "Map size")
+	size_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_row.add_child(size_label)
+	_map_size = OptionButton.new()
+	_map_size.theme = _theme
+	for i: int in range(MapSizes.CELLS.size()):
+		_map_size.add_item("%s (%d x %d)" % [_t("menu.map_size." + String(MapSizes.NAMES[i]).to_lower(), String(MapSizes.NAMES[i])), MapSizes.CELLS[i], MapSizes.CELLS[i]])
+	_map_size.select(MapSizes.saved_index())
+	_active_map_size = MapSizes.saved_index()
+	size_row.add_child(_map_size)
+	_column.add_child(size_row)
+	_map_size_note = Label.new()
+	_map_size_note.add_theme_font_size_override("font_size", 12)
+	_map_size_note.add_theme_color_override("font_color", ThemeFactory.GOLD)
+	_map_size_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_map_size_note.visible = false
+	_map_size.item_selected.connect(func(index: int) -> void:
+		MapSizes.store(index)
+		_map_size_note.visible = index != _active_map_size
+		_map_size_note.text = _t("menu.map_size.restart", "The new size applies after you restart the game."))
+	_column.add_child(_map_size_note)
 	# Four optional scales on top of the map type: each Low / Normal / High.
 	for option: String in MapTypes.OPTION_KEYS:
 		var option_row := HBoxContainer.new()
