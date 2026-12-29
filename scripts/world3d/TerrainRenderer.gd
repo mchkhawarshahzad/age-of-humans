@@ -59,7 +59,11 @@ uniform float far_size = 19.0;
 uniform sampler2D grass_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_n : filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_a : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_a : filter_linear_mipmap, repeat_enable;
+uniform sampler2D dirt_a : filter_linear_mipmap, repeat_enable;
 uniform float material_bump = 1.0;
+uniform float material_colour = 0.75;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
 varying float steep;
@@ -149,14 +153,21 @@ void fragment() {
 	// Drifting cloud shadows.
 	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
 	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
-	ALBEDO = col;
-	// Material layers: each layer has a tileable normal map (grass, rock, dirt; sand and snow reuse dirt
-	// and grass, softer). Two scales per layer hide the tiling. Weights follow what the albedo shows.
+	// Ground material layers. Weights follow what the ground shows (cliffs and rubble rock, yards and sand
+	// dirt, the rest grass). Each layer has a tileable colour map (with ambient occlusion) and normal map,
+	// tiled at two scales to hide the repetition. Colour is multiplied in around 1.0 so the tint above stays.
 	float near_fade = 1.0 - smoothstep(55.0, 150.0, length(VERTEX));
 	float w_rock = clamp(max(cliff * 0.85, rock_mix * 0.7) + rubble * 0.8, 0.0, 1.0);
 	float w_dirt = clamp(soil_amount * 1.6 + yard * 0.85 + sand_mix * 0.7, 0.0, 1.0) * (1.0 - w_rock);
 	float w_grass = clamp(1.0 - w_rock - w_dirt, 0.0, 1.0);
 	float soft = (1.0 - smoothstep(0.0, 0.04, depth)) * (1.0 - 0.6 * clamp(snow_cover, 0.0, 1.0));
+	vec4 ca = texture(grass_a, p / 3.1) * 0.6 + texture(grass_a, p / 11.0 + vec2(0.2, 0.6)) * 0.4;
+	vec4 cr = texture(rock_a, p / 4.0) * 0.6 + texture(rock_a, p / 14.0 + vec2(0.4, 0.1)) * 0.4;
+	vec4 cd = texture(dirt_a, p / 2.6) * 0.6 + texture(dirt_a, p / 9.0 + vec2(0.7, 0.3)) * 0.4;
+	vec4 layer_c = ca * w_grass + cr * w_rock + cd * w_dirt;
+	col *= mix(vec3(1.0), clamp(layer_c.rgb * 2.0, 0.4, 1.6), material_colour * soft);
+	col *= mix(1.0, layer_c.a, 0.7 * soft * near_fade);
+	ALBEDO = col;
 	float bump_k = material_bump * near_fade * soft;
 	float layer_rough = 0.0;
 	if (bump_k > 0.01) {
@@ -355,6 +366,7 @@ func _materials() -> void:
 			_ground_material.set_shader_parameter("strength", 0.0)
 		for layer: String in TerrainMaterials.LAYERS.keys():
 			_ground_material.set_shader_parameter(layer + "_n", TerrainMaterials.normal_map(layer))
+			_ground_material.set_shader_parameter(layer + "_a", TerrainMaterials.albedo_map(layer))
 		_water_material = ShaderMaterial.new()
 		_water_material.shader = _water_shader
 		_water_material.set_shader_parameter("ssr", 1.0 if _reflections else 0.0)

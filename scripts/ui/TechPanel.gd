@@ -256,7 +256,8 @@ func _make_card(tech: Dictionary, has_center: bool) -> Control:
 	row.add_theme_constant_override("separation", 8)
 	card.add_child(row)
 	var icon := TextureRect.new()
-	icon.texture = CommandIcons.make(String(CATEGORY_ICONS.get(String(tech.get("category", "")), "book")))
+	var tech_id: String = String(tech.get("id", ""))
+	icon.texture = TechIcons.make(tech_id) if TechIcons.has_icon(tech_id) else CommandIcons.make(String(CATEGORY_ICONS.get(String(tech.get("category", "")), "book")))
 	icon.custom_minimum_size = Vector2(38, 38)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

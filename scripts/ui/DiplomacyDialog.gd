@@ -94,7 +94,7 @@ func _row(lord: RivalLord) -> Control:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	column.add_child(buttons)
-	_add(buttons, Tx.t("Gift %d gold") % DiplomacySystem.GIFT_STEP, Tx.t("Raises their attitude."), func() -> void: _report(diplomacy.gift(i)))
+	_add(buttons, Tx.t("Gift %d gold") % DiplomacySystem.GIFT_STEP, Tx.t("Raises their attitude."), func() -> void: _report(diplomacy.gift(i)), "gift")
 	var next_kind: String = ""
 	match diplomacy.status_of(i):
 		DiplomacySystem.WAR:
@@ -106,21 +106,25 @@ func _row(lord: RivalLord) -> Control:
 	if next_kind != "":
 		var why: String = diplomacy.blocker(i, next_kind)
 		var label: String = Tx.t("Propose %s (%s)") % [Tx.t(next_kind), Tx.t(diplomacy.mood(i, next_kind))]
-		var button: Button = _add(buttons, label, why if why != "" else Tx.t("Likelihood: %s") % Tx.t(diplomacy.mood(i, next_kind)), func() -> void: _report(diplomacy.propose(i, next_kind)))
+		var button: Button = _add(buttons, label, why if why != "" else Tx.t("Likelihood: %s") % Tx.t(diplomacy.mood(i, next_kind)), func() -> void: _report(diplomacy.propose(i, next_kind)), String(next_kind))
 		button.disabled = why != ""
 	if diplomacy.at_war(i):
-		_add(buttons, Tx.t("Demand tribute"), Tx.t("Works only if you are clearly stronger."), func() -> void: _report(diplomacy.demand_tribute(i)))
+		_add(buttons, Tx.t("Demand tribute"), Tx.t("Works only if you are clearly stronger."), func() -> void: _report(diplomacy.demand_tribute(i)), "tribute")
 	else:
-		_add(buttons, Tx.t("Declare war"), Tx.t("Breaks the treaty; every lord will remember."), func() -> void: _report(diplomacy.declare_war(i)))
+		_add(buttons, Tx.t("Declare war"), Tx.t("Breaks the treaty; every lord will remember."), func() -> void: _report(diplomacy.declare_war(i)), "war")
 	for other: RivalLord in diplomacy.council.lords:
 		if other.index > i and other.started and diplomacy.is_lord_live(other.index) and not diplomacy.lords_at_war(i, other.index):
 			var target: int = other.index
-			_add(buttons, Tx.t("Incite vs %s (%dg)") % [other.lord_name(), DiplomacySystem.INCITE_COST], Tx.t("They stop trading and sharing maps and raid each other."), func() -> void: _report(diplomacy.incite(i, target)))
+			_add(buttons, Tx.t("Incite vs %s (%dg)") % [other.lord_name(), DiplomacySystem.INCITE_COST], Tx.t("They stop trading and sharing maps and raid each other."), func() -> void: _report(diplomacy.incite(i, target)), "incite")
 	return box
 
 
-func _add(parent: Control, text: String, tip: String, action: Callable) -> Button:
+func _add(parent: Control, text: String, tip: String, action: Callable, icon_id: String = "") -> Button:
 	var button: Button = make_button(text)
+	if icon_id != "":
+		button.icon = TechIcons.make(icon_id)
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 22)
 	button.tooltip_text = tip
 	button.pressed.connect(action)
 	parent.add_child(button)
