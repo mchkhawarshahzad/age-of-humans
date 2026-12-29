@@ -77,6 +77,21 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			if value == GameEnums.Terrain.MOUNTAIN:
 				peaks += 1
 		a.check(peaks > 250, "%s has real mountain walls (%d peak cells)" % [wall_type, peaks])
+	# Highland and Marshlands are recognisably different from Classic
+	var shares: Dictionary = {}
+	for type_id: String in ["classic", "highland", "marshlands"]:
+		var rough: int = 0
+		var wet: int = 0
+		for seed_value: int in [7, 21, 33]:
+			var sample: Dictionary = MapBuilder.build(session.config, session.grid.size, type_id, {}, seed_value, true)
+			for value: int in sample["terrain"]:
+				if value == GameEnums.Terrain.MOUNTAIN or value == GameEnums.Terrain.HILLS:
+					rough += 1
+				elif value == GameEnums.Terrain.MARSH:
+					wet += 1
+		shares[type_id] = [rough, wet]
+	a.check(int(shares["highland"][0]) > int(shares["classic"][0]) * 2, "Highland has over twice Classic's hills and mountains (%d vs %d)" % [int(shares["highland"][0]), int(shares["classic"][0])])
+	a.check(int(shares["marshlands"][1]) > int(shares["classic"][1]) * 5 + 500, "Marshlands has far more marsh than Classic (%d vs %d)" % [int(shares["marshlands"][1]), int(shares["classic"][1])])
 	# map sizes: centred keep, scaled feature counts, and every size makes a valid map
 	a.equal(MapSizes.CELLS.size(), MapSizes.NAMES.size(), "every map size has a name")
 	a.equal(MapSizes.CELLS[MapSizes.DEFAULT], 128, "Medium is the classic 128 cells")
