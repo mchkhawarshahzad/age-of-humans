@@ -1902,6 +1902,18 @@ static func build_fort() -> Dictionary:
 	return rig
 
 
+## The crew member of a player's siege engine pushes it: the engine rides in front of the soldier and
+## turns with them. Its own health bar stays hidden (the soldier has one).
+static func attach_siege(rig: Dictionary, kind: String) -> void:
+	var engine: Dictionary = build_siege(kind)
+	var node: Node3D = engine["root"] as Node3D
+	node.scale = Vector3.ONE * 0.8
+	node.position = Vector3(0, 0, 1.5 if kind == "ram" else 1.3)
+	(rig["root"] as Node3D).add_child(node)
+	rig["engine"] = node
+	rig["engine_arm"] = engine.get("moving", null)
+
+
 ## A battering ram or catapult for rival armies.
 static func build_siege(kind: String) -> Dictionary:
 	var root := Node3D.new()

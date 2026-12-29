@@ -2572,6 +2572,7 @@ func apply_quality(level: int) -> void:
 	if world_environment != null and world_environment.environment != null:
 		world_environment.environment.ssao_enabled = bool(preset["ssao"])
 		world_environment.environment.glow_enabled = bool(preset["glow"])
+		_apply_depth_effects(bool(preset.get("depth", false)))
 	if sun != null:
 		sun.shadow_enabled = _quality_shadows
 		match int(preset["splits"]):
@@ -2598,6 +2599,28 @@ func apply_quality(level: int) -> void:
 
 
 var _birds_enabled: bool = true
+
+
+## Ultra and Cinematic only (Forward+/Mobile renderers; the Compatibility renderer ignores both): a gentle
+## far depth-of-field blur so distant hills soften like a tilt-shift photograph, and a thin volumetric haze
+## that picks out the sun. Both are cheap settings but cost GPU time, so the lower levels keep them off.
+func _apply_depth_effects(enabled: bool) -> void:
+	var env: Environment = world_environment.environment
+	env.volumetric_fog_enabled = enabled
+	if enabled:
+		env.volumetric_fog_density = 0.004
+		env.volumetric_fog_albedo = Color("#e8e2d0")
+		env.volumetric_fog_length = 120.0
+		env.volumetric_fog_anisotropy = 0.55
+	if enabled:
+		var attributes := CameraAttributesPractical.new()
+		attributes.dof_blur_far_enabled = true
+		attributes.dof_blur_far_distance = 140.0
+		attributes.dof_blur_far_transition = 160.0
+		attributes.dof_blur_amount = 0.05
+		world_environment.camera_attributes = attributes
+	else:
+		world_environment.camera_attributes = null
 
 
 ## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the
@@ -3171,12 +3194,16 @@ func _sync_people(delta: float) -> void:
 		elif military_system != null and military_system.is_cavalry(id):
 			profession = "knight"
 			riding = true
+		elif military_system != null and military_system.is_siege(id):
+			profession = "siege_" + String(military_system.siege[id])
 		var rig: Dictionary = _people.get(id, {})
 		if rig.is_empty() or String(rig["profession"]) != profession:
 			if not rig.is_empty():
 				(rig["root"] as Node3D).queue_free()
-			rig = Models3D.build_person(profession, id)
+			rig = Models3D.build_person("soldier" if profession.begins_with("siege_") else profession, id)
 			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
+			if profession.begins_with("siege_"):
+				Models3D.attach_siege(rig, profession.trim_prefix("siege_"))
 			if riding:
 				Models3D.mount_horse(rig, Color("#8a5a36") if id % 2 == 0 else Color("#4a3a30"))
 			rig["profession"] = profession

@@ -54,6 +54,10 @@ static func label_for(kind: String) -> String:
 			return "Archer"
 		"horseman":
 			return "Horseman"
+		"ram":
+			return "Battering ram"
+		"catapult":
+			return "Catapult"
 		"spearman":
 			return "Spearman"
 		_:

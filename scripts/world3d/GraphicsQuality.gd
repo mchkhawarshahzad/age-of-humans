@@ -27,12 +27,12 @@ static func vignette_for(level: int) -> float:
 ## index), render scale, share of decorative grass and flowers kept, view-range factor
 ## for scenery and trees, and the share of birds and particles kept.
 const PRESETS: Array[Dictionary] = [
-	{"shadows": false, "splits": 1, "shadow_distance": 40.0, "shadow_range": 40.0, "ssao": false, "glow": false, "msaa": 0, "scale": 0.8, "density": 0.35, "range": 0.55, "birds": false, "particles": 0.4, "small_shadows": false, "lights": 0},
-	{"shadows": true, "splits": 2, "shadow_distance": 60.0, "shadow_range": 60.0, "ssao": false, "glow": true, "msaa": 0, "scale": 1.0, "density": 0.65, "range": 0.8, "birds": true, "particles": 0.7, "small_shadows": false, "lights": 6},
-	{"shadows": true, "splits": 2, "shadow_distance": 90.0, "shadow_range": 60.0, "ssao": true, "glow": true, "msaa": 1, "scale": 1.0, "density": 1.0, "range": 1.0, "birds": true, "particles": 1.0, "small_shadows": false, "lights": 12},
-	{"shadows": true, "splits": 4, "shadow_distance": 140.0, "shadow_range": 110.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.0, "density": 1.0, "range": 1.5, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 20},
+	{"shadows": false, "splits": 1, "shadow_distance": 40.0, "shadow_range": 40.0, "ssao": false, "glow": false, "msaa": 0, "scale": 0.8, "density": 0.35, "range": 0.55, "birds": false, "particles": 0.4, "small_shadows": false, "lights": 0, "depth": false},
+	{"shadows": true, "splits": 2, "shadow_distance": 60.0, "shadow_range": 60.0, "ssao": false, "glow": true, "msaa": 0, "scale": 1.0, "density": 0.65, "range": 0.8, "birds": true, "particles": 0.7, "small_shadows": false, "lights": 6, "depth": false},
+	{"shadows": true, "splits": 2, "shadow_distance": 90.0, "shadow_range": 60.0, "ssao": true, "glow": true, "msaa": 1, "scale": 1.0, "density": 1.0, "range": 1.0, "birds": true, "particles": 1.0, "small_shadows": false, "lights": 12, "depth": false},
+	{"shadows": true, "splits": 4, "shadow_distance": 140.0, "shadow_range": 110.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.0, "density": 1.0, "range": 1.5, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 20, "depth": true},
 	# Screenshots and strong GPUs: longest shadows and view range, most lights, 1.25x supersampling.
-	{"shadows": true, "splits": 4, "shadow_distance": 220.0, "shadow_range": 180.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.25, "density": 1.0, "range": 2.0, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 32},
+	{"shadows": true, "splits": 4, "shadow_distance": 220.0, "shadow_range": 180.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.25, "density": 1.0, "range": 2.0, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 32, "depth": true},
 ]
 
 

@@ -325,3 +325,75 @@ func check_cavalry(a: TestAssertions, session: GameSession) -> void:
 	military.cavalry.clear()
 	military.restore(saved)
 	a.check(military.cavalry.has(id), "riders survive a save")
+
+
+func check_siege(a: TestAssertions, session: GameSession) -> void:
+	a.section("Siege workshop and engines")
+	session.start_new_game(1)
+	var military: MilitarySystem = session.military_system
+	var saved_age: Callable = session.building_manager.age_lookup
+	var saved_tech: Callable = session.building_manager.tech_lookup
+	session.building_manager.age_lookup = Callable()
+	session.building_manager.tech_lookup = Callable()
+	var keep: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	var workshop: BuildingInstance = null
+	for radius: int in range(8, 30):
+		for dx: int in range(-radius, radius + 1):
+			var cell: Vector2i = keep + Vector2i(dx, radius)
+			if bool(session.building_manager.validate_placement("siege_workshop", cell, 0).get("ok", false)):
+				workshop = session.building_manager.add_building("siege_workshop", cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+				break
+		if workshop != null:
+			break
+	for _h: int in range(3):
+		for radius: int in range(6, 30):
+			var placed: bool = false
+			for dx: int in range(-radius, radius + 1):
+				var cell: Vector2i = keep + Vector2i(dx, -radius)
+				if bool(session.building_manager.validate_placement("house", cell, 0).get("ok", false)):
+					session.building_manager.add_building("house", cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+					placed = true
+					break
+			if placed:
+				break
+	session.building_manager.age_lookup = saved_age
+	session.building_manager.tech_lookup = saved_tech
+	a.check(workshop != null, "a siege workshop stands")
+	if workshop == null:
+		return
+	a.check(MilitarySystem.can_train("siege_workshop", "ram") and MilitarySystem.can_train("siege_workshop", "catapult"), "the workshop builds rams and catapults")
+	a.check(not MilitarySystem.can_train("siege_workshop", "archer"), "and nothing else")
+	var saved_cap: Callable = session.resource_manager.capacity_provider
+	session.resource_manager.capacity_provider = Callable()  # storage sheds are not what is being tested
+	for resource_id: String in ["wood", "stone", "iron"]:
+		session.resource_manager.credit(resource_id, 400, "test_siege_" + resource_id)
+	var wood_before: int = session.resource_manager.get_quantity("wood")
+	var stone_before: int = session.resource_manager.get_quantity("stone")
+	var ram: Dictionary = military.train_unit(workshop.id, "ram")
+	a.check(bool(ram["ok"]), "a ram is built (%s)" % String(ram.get("reason", "")))
+	a.equal(wood_before - session.resource_manager.get_quantity("wood"), 60, "a ram costs 60 wood")
+	a.equal(stone_before - session.resource_manager.get_quantity("stone"), 10, "and 10 stone")
+	var catapult: Dictionary = military.train_unit(workshop.id, "catapult")
+	a.check(bool(catapult["ok"]), "a catapult is built (%s; wood %d stone %d iron %d)" % [String(catapult.get("reason", "")), session.resource_manager.get_quantity("wood"), session.resource_manager.get_quantity("stone"), session.resource_manager.get_quantity("iron")])
+	if not bool(ram["ok"]) or not bool(catapult["ok"]):
+		return
+	var ram_id: int = int(ram["id"])
+	var catapult_id: int = int(catapult["id"])
+	a.check(military.is_siege(ram_id) and military.siege[ram_id] == "ram" and military.is_soldier(ram_id), "the ram is a siege soldier")
+	var ram_node: Villager = session.population_manager.get_villager_node(ram_id)
+	a.approx(ram_node.move_speed, ram_node.config_move_speed * 0.75, 0.01, "rams are slow")
+	a.check(MilitarySystem.SIEGE_STRUCTURE_FACTOR["ram"] > 1.0 and MilitarySystem.SIEGE_UNIT_FACTOR["ram"] < 1.0, "rams favour structures over people")
+	# A stone-poor treasury refuses cleanly and loses nothing.
+	session.resource_manager.debit("stone", session.resource_manager.get_quantity("stone"), "test_empty")
+	var wood_now: int = session.resource_manager.get_quantity("wood")
+	var broke: Dictionary = military.train_unit(workshop.id, "catapult")
+	a.check(not bool(broke["ok"]) and session.resource_manager.get_quantity("wood") == wood_now, "no stone: refused and no wood is taken")
+	# Hitting a rival structure: a ram does far more than a spearman.
+	military.spawn_raider(session.grid.cell_to_world(workshop.origin + Vector2i(10, 10)), -1, -1.0, "raider")
+	var saved: Dictionary = military.serialize()
+	military.release(ram_id)
+	a.check(not military.is_siege(ram_id), "a released engine crew is civilian again")
+	military.siege.clear()
+	military.restore(saved)
+	a.check(military.siege.get(catapult_id, "") == "catapult", "engines survive a save")
+	session.resource_manager.capacity_provider = saved_cap

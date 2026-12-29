@@ -28,7 +28,7 @@ Phase 4 (this branch, not merged; one pull request):
 
 ## Phase 5: the second upgrade request (own pull request; checked item by item)
 
-Test suite after each step: 4116 checks, 0 failures at the last full run. Renders are software GL on a CPU.
+Test suite after each step: 4129 checks, 0 failures at the last full run. Renders are software GL on a CPU.
 
 | Request item | Status | What was done and how it was checked |
 |---|---|---|
@@ -62,9 +62,19 @@ Test suite after each step: 4116 checks, 0 failures at the last full run. Render
 | 19 Queues | Done | Per-building Pause/Resume, a Repeat toggle (continuous production) and a visible reason when a finished unit cannot be made (no housing, wood or quarters): the unit now waits and retries each second instead of vanishing, with one notification. Settings are saved. Unit-tested. The queue strip shows five slots and an N/20 counter (more would widen the panel); the archery range now has a queue strip too (it had none) |
 | 13 Distinct buildings | Partly | Tavern: hanging tankard sign, barrels, table with benches and mugs. Barracks: two banner poles, weapon rack with spears and shields, straw dummy. Chapel: a small stone cross. Unit-tested that they are built; **not rendered** (the test save has no tavern and the barracks shot was taken from above) |
 
+### Siege units and terrain (third batch)
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 8 Siege units for the player | Done (logic, UI) / not rendered | The siege workshop trains a battering ram (60 wood, 10 stone, 22 s) and a catapult (80 wood, 30 stone, 10 iron, 28 s). Each is a one-soldier crew pushing the engine: slow (0.75x / 0.6x), ram 4x damage to structures and 0.3x to people, catapult 2.5x / 0.6x with a 260 range and thrown stones. Costs are checked together and nothing is taken when one resource is short; saved and restored; queue labels, icons, tooltips and Spanish strings. Unit-tested. The engine prop shown beside the soldier reuses the rival siege models and **was not rendered**; balance not played |
+| 2 Terrain: erosion | Partly | Slopes get gully cuts (ridged noise running down the slope, darker washed soil). The shader compiles and renders without errors, but the only save I could render has flat ground, so **the gullies were never seen**; values are a first guess |
+| 2 Water: flow, refraction | Partly | A noise-driven current carries a second ripple layer (two cross-faded phases), and the bed seen through the surface is refracted by the ripples and tinted by depth. Rendered on a lake (software GL): it draws without errors and looks plausible; compared with before only by eye, no measurements |
+| 2 Depth of field and volumetric haze | Untested | Ultra and Cinematic only: a gentle far blur and a thin volumetric fog. These need the Forward+/Mobile renderer, so my software-GL renders cannot show them; the code runs in tests but **I have not seen the effect or measured its cost** on your hardware |
+| 2 Reflections, displacement, authored PBR sets | Not done | Water has no planar reflection (sky tint, fresnel and sun glints only); the ground keeps its existing vertex relief and one detail texture rather than new authored material sets |
+
 ### Not started in this phase
 
-2 terrain and water rendering (authored textures, refraction, depth of field and so on), 11 bespoke casting, picking and herding motions, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), new models for the remaining buildings (stable, workshop, house variants), siege units for the player, 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
+2 water reflections and authored PBR terrain sets, 11 bespoke casting, picking and herding motions, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), new models for the remaining buildings (stable, workshop, house variants), 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
