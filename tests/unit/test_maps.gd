@@ -90,6 +90,23 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(BiomeMap.ground(BiomeMap.SNOW, grass).get_luminance() > BiomeMap.ground(BiomeMap.TEMPERATE, grass).get_luminance() + 0.3, "snow ground is far brighter than grass")
 	a.check(BiomeMap.ground(BiomeMap.VOLCANIC, grass).get_luminance() < 0.3, "volcanic ground is dark")
 	a.check(BiomeMap.ground(BiomeMap.DESERT, grass).r > BiomeMap.ground(BiomeMap.DESERT, grass).b + 0.15, "desert ground is sandy")
+	# rival lords are never stranded: every fortress site is on land the keep can walk to
+	for rival_type: String in ["islands", "archipelago", "continental", "coastal_kingdoms", "fortress_valley"]:
+		session.next_map_type = rival_type
+		session.start_rival_game(31, 1, 2)
+		var keep_cell: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())
+		var reach: PackedByteArray = MapValidator.land_reach(session.grid.size, world.terrain, keep_cell)
+		var stranded: int = 0
+		var sites: Array[Vector2] = []
+		for lord: RivalLord in session.rival_council.lords:
+			if lord.active:
+				var cell: Vector2i = session.grid.world_to_cell(lord.fort_position)
+				sites.append(lord.fort_position)
+				if reach[session.grid.index(cell)] != 1:
+					stranded += 1
+		a.equal(stranded, 0, "%s: every rival fortress is on the keep's landmass" % rival_type)
+		a.check(sites.size() == 2, "%s: two rival lords were founded (%d)" % [rival_type, sites.size()])
+	session.start_new_game(1)
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}
