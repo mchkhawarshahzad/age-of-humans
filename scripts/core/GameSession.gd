@@ -46,6 +46,10 @@ var territory: TerritorySystem = null
 var next_map_type: String = "classic"
 ## Player map choices for the next new game (see MapTypes.scaled): forest, water, resources, roughness.
 var next_map_options: Dictionary = {}
+## Optional start conditions for the next new game: season id, time of day (0..1) and weather id.
+var next_start_season: String = ""
+var next_start_time: float = -1.0
+var next_start_weather: String = ""
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
 var campaign := CampaignSystem.new()
@@ -896,6 +900,12 @@ func start_new_game(seed_value: int) -> bool:
 	ending_system.reset()
 	ending_system.rival_mode = false
 	weather_system.reset(seed_value)
+	calendar_manager.start_at(next_start_season, next_start_time)
+	if next_start_weather != "":
+		weather_system.set_state(next_start_weather)
+	next_start_season = ""
+	next_start_time = -1.0
+	next_start_weather = ""
 	popularity_system.reset()
 	advisor_system.reset()
 	var initial_camera: Dictionary = {

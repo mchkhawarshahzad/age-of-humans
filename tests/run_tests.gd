@@ -123,6 +123,7 @@ func _run() -> void:
 	await TestReliefScript.new().run(assertions, session)
 	await TestBiomesScript.new().run(assertions, session)
 	await TestMapsScript.new().run(assertions, session)
+	TestMapsScript.new().run_start_conditions(assertions, session)
 	await TestWildlifeScript.new().run(assertions, session)
 	await TestPostsScript.new().run(assertions, session)
 	await TestFamilyScript.new().run(assertions, session)

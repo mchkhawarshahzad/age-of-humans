@@ -1581,6 +1581,22 @@
     "biome.desert": "Desert",
     "biome.snow": "Snow",
     "biome.volcanic": "Volcanic",
-    "menu.map_preview.tip": "A preview of the map you will get (the red mark is your keep). A typed seed shows that exact map."
+    "menu.map_preview.tip": "A preview of the map you will get (the red mark is your keep). A typed seed shows that exact map.",
+    "menu.start.season": "Starting season",
+    "menu.start.time": "Time of day",
+    "menu.start.weather": "Starting weather",
+    "menu.start.choice.default": "Default",
+    "menu.start.choice.spring": "Spring",
+    "menu.start.choice.summer": "Summer",
+    "menu.start.choice.autumn": "Autumn",
+    "menu.start.choice.winter": "Winter",
+    "menu.start.choice.dawn": "Dawn",
+    "menu.start.choice.noon": "Noon",
+    "menu.start.choice.dusk": "Dusk",
+    "menu.start.choice.night": "Night",
+    "menu.start.choice.clear": "Clear",
+    "menu.start.choice.rain": "Rain",
+    "menu.start.choice.storm": "Storm",
+    "menu.start.choice.snow": "Snow"
   }
 }

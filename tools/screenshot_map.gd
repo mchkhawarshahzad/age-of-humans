@@ -8,6 +8,8 @@ var seed_value := 7
 var out := "/tmp/shots"
 var look := Vector2(-1, -1)
 var time_of_day := -1.0
+var start_season := ""
+var start_weather := ""
 var zoom_steps := 0
 
 func _process(_d) -> bool:
@@ -20,6 +22,8 @@ func _process(_d) -> bool:
 			if a.begins_with("look="): look = Vector2(float(a.substr(5).split(",")[0]), float(a.substr(5).split(",")[1]))
 			if a.begins_with("zoom="): zoom_steps = int(a.substr(5))
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
+			if a.begins_with("season="): start_season = a.substr(7)
+			if a.begins_with("weather="): start_weather = a.substr(8)
 		DirAccess.make_dir_recursive_absolute(out)
 		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
 	if n == 3:
@@ -27,8 +31,13 @@ func _process(_d) -> bool:
 			if c.get("session") != null: session = c.get("session")
 		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
 		session.next_map_type = type_id
+		session.next_start_season = start_season
+		session.next_start_weather = start_weather
+		session.next_start_time = time_of_day
 		session.start_new_game(seed_value)
 	if n == 6 and time_of_day >= 0.0:
+		root.get_node("SimulationManager").set_paused(true)
+	if false:
 		root.get_node("SimulationManager").set_paused(true)
 		session.calendar_manager.clock.restore(session.calendar_manager.clock.total_days, time_of_day)
 	if n == 7:

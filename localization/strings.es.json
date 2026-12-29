@@ -1581,6 +1581,22 @@
     "biome.desert": "Desierto",
     "biome.snow": "Nieve",
     "biome.volcanic": "Volcánico",
-    "menu.map_preview.tip": "Vista previa del mapa que obtendrás (la marca roja es tu fortaleza). Una semilla escrita muestra ese mapa exacto."
+    "menu.map_preview.tip": "Vista previa del mapa que obtendrás (la marca roja es tu fortaleza). Una semilla escrita muestra ese mapa exacto.",
+    "menu.start.season": "Estación inicial",
+    "menu.start.time": "Hora del día",
+    "menu.start.weather": "Clima inicial",
+    "menu.start.choice.default": "Predeterminado",
+    "menu.start.choice.spring": "Primavera",
+    "menu.start.choice.summer": "Verano",
+    "menu.start.choice.autumn": "Otoño",
+    "menu.start.choice.winter": "Invierno",
+    "menu.start.choice.dawn": "Amanecer",
+    "menu.start.choice.noon": "Mediodía",
+    "menu.start.choice.dusk": "Atardecer",
+    "menu.start.choice.night": "Noche",
+    "menu.start.choice.clear": "Despejado",
+    "menu.start.choice.rain": "Lluvia",
+    "menu.start.choice.storm": "Tormenta",
+    "menu.start.choice.snow": "Nieve"
   }
 }
