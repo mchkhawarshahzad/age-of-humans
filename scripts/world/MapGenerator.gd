@@ -113,6 +113,8 @@ func generate(seed_value: int) -> Dictionary:
 	var sea: String = String(config.get_value("world.sea", ""))
 	if not sea.is_empty():
 		_apply_sea(terrain, trees, stones, seed_value, sea, clampf(config.get_float("world.sea_level", 0.3), 0.0, 0.6), keep_origin)
+	_river_laterals.clear()
+	_river_axis = -1
 	for _r: int in range(maxi(0, config.get_int("world.rivers", 1))):
 		_carve_river(terrain, trees, stones, geo, anchors)
 	var island_budget: int = maxi(0, config.get_int("world.islands", 2))
@@ -183,7 +185,16 @@ func _raise_wall(
 		gap_angles.append(gap_angles[0] + PI * geo.randf_range(0.3, 0.6))
 	var phase: float = geo.randf() * TAU
 	var vertical: bool = geo.randf() < 0.5
-	var gap_centres: Array[float] = [geo.randf_range(0.25, 0.75) * float(size.y), geo.randf_range(0.25, 0.75) * float(size.y)]
+	# Passes: `world.pass_count` gaps per wall, `world.pass_width` cells either side of each centre.
+	var pass_count: int = maxi(1, config.get_int("world.pass_count", 1))
+	var pass_half: float = config.get_float("world.pass_width", 5.0)
+	var gap_centres: Array = []
+	for _side: int in range(2):
+		var centres: Array[float] = []
+		var base: float = geo.randf()
+		for k: int in range(pass_count):
+			centres.append(fposmod(base + float(k) / float(pass_count) + geo.randf_range(-0.06, 0.06), 1.0) * float(size.y - 24) + 12.0)
+		gap_centres.append(centres)
 	for y: int in range(size.y):
 		for x: int in range(size.x):
 			var cell := Vector2i(x, y)
@@ -203,9 +214,9 @@ func _raise_wall(
 				for side: float in [-1.0, 1.0]:
 					if absf(across - side * 30.0 - bend) <= 2.2:
 						on_wall = true
-						var gap_centre: float = gap_centres[0] if side < 0.0 else gap_centres[1]
-						if absf(along - gap_centre) < 5.0:
-							in_gap = true
+						for gap_centre: float in (gap_centres[0] if side < 0.0 else gap_centres[1]) as Array:
+							if absf(along - gap_centre) < pass_half:
+								in_gap = true
 			if on_wall and not in_gap:
 				_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.MOUNTAIN)
 
@@ -281,6 +292,11 @@ func _place_deposit_clusters(
 								terrain[_index(around)] = GameEnums.Terrain.GRASS
 
 
+## Rivers already carved: with `world.river_spacing` set they run parallel, that many cells apart.
+var _river_laterals: Array[float] = []
+var _river_axis: int = -1
+
+
 ## A winding river from one map edge to the opposite one. Short fords stay
 ## walkable so the land is never cut in two.
 func _carve_river(
@@ -289,9 +305,19 @@ func _carve_river(
 ) -> void:
 	for _attempt: int in range(24):
 		var vertical: bool = geo.randf() < 0.5
+		var spacing: float = config.get_float("world.river_spacing", 0.0)
+		if spacing > 0.0 and _river_axis >= 0:
+			vertical = _river_axis == 1
 		var length: int = size.y if vertical else size.x
 		var span: int = size.x if vertical else size.y
 		var lateral: float = geo.randf_range(14.0, float(span) - 14.0)
+		if spacing > 0.0:
+			var spread: bool = true
+			for taken: float in _river_laterals:
+				if absf(taken - lateral) < spacing:
+					spread = false
+			if not spread:
+				continue
 		var amplitude: float = geo.randf_range(5.0, 11.0)
 		var frequency: float = geo.randf_range(0.04, 0.085)
 		var phase: float = geo.randf() * TAU
@@ -306,14 +332,18 @@ func _carve_river(
 					clear = false
 		if not clear:
 			continue
-		var ford_offset: int = geo.randi_range(0, 30)
+		var ford_period: int = maxi(8, config.get_int("world.ford_period", 38))
+		var ford_width: int = maxi(1, config.get_int("world.ford_width", 4))
+		var ford_offset: int = geo.randi_range(0, ford_period - 8)
 		for step: int in range(path.size()):
-			if (step + ford_offset) % 38 < 4:
+			if (step + ford_offset) % ford_period < ford_width:
 				continue
 			var width: int = 2 + int(step / 9) % 2
 			for w: int in range(-width / 2, width / 2 + 1):
 				var cell: Vector2i = path[step] + (Vector2i(w, 0) if vertical else Vector2i(0, w))
 				_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.WATER)
+		_river_laterals.append(lateral)
+		_river_axis = 1 if vertical else 0
 		return
 
 

@@ -38,6 +38,57 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# shingle roofs keep a softened normal map (the full-strength one made them black under any light)
 	a.check(Models3D._aoh_shader(5, 4).code.contains("id == 5") and Models3D._aoh_shader(5, 4).code.contains("0.35"), "the building shader softens the shingle relief")
 
+	# vignette and performance overlay
+	a.check(GraphicsQuality.vignette_for(GraphicsQuality.LOW) == 0.0 and GraphicsQuality.vignette_for(GraphicsQuality.CINEMATIC) > GraphicsQuality.vignette_for(GraphicsQuality.HIGH), "vignette is off on Low and strongest on Cinematic")
+	view.apply_quality(GraphicsQuality.CINEMATIC)
+	a.check(view._vignette != null and view._vignette.visible and is_equal_approx(view._vignette.strength, GraphicsQuality.vignette_for(GraphicsQuality.CINEMATIC)), "Cinematic shows the vignette")
+	view.apply_quality(GraphicsQuality.LOW)
+	a.check(not view._vignette.visible, "Low hides the vignette")
+	view.apply_quality(GraphicsQuality.HIGH)
+	var perf: PerfOverlay = session.perf_overlay
+	a.check(perf != null and not perf.visible, "the performance overlay starts hidden")
+	var stats: Dictionary = PerfOverlay.summarize(PackedFloat32Array([16.0, 20.0, 0.0, 12.0]))
+	a.check(is_equal_approx(float(stats["avg_ms"]), 16.0) and is_equal_approx(float(stats["worst_ms"]), 20.0) and is_equal_approx(float(stats["fps"]), 62.5), "overlay averages frame times and finds the worst")
+	a.equal(float(PerfOverlay.summarize(PackedFloat32Array([0.0, 0.0]))["fps"]), 0.0, "no samples, no frame rate")
+	if perf != null:
+		perf.toggle()
+		a.check(perf.visible, "F3 shows the overlay")
+		a.check(perf.report_text().contains("FPS") and perf.report_text().contains("graphics: High"), "the read-out names the graphics level")
+		a.equal(perf.csv_line().split(",").size(), PerfOverlay.LOG_HEADER.split(",").size(), "a log line has one value per column")
+		perf.toggle()
+	# rain wetness, lightning and weather grading
+	a.check(World3DView.wetness_for("clear") == 0.0 and World3DView.wetness_for("rain") < World3DView.wetness_for("storm"), "storms are wetter than rain, clear is dry")
+	view.set_climate("summer", "rain")
+	a.equal(view._wet_target, World3DView.wetness_for("rain"), "rain sets the wetness target")
+	view._wet = 0.0
+	for _i: int in range(40):
+		view._process(0.5)
+	a.check(view._wet > 0.5, "the ground soaks over a few seconds (%.2f)" % view._wet)
+	if view._renderer != null and view._renderer._ground_material != null:
+		a.check(is_equal_approx(float(view._renderer._ground_material.get_shader_parameter("rain_wet")), view._wet), "the ground shader receives the wetness")
+		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle") and view._renderer._ground_shader.code.contains("Micro relief"), "ground shader has cliffs, puddles and micro relief")
+	view.set_climate("summer", "clear")
+	view._lightning_in = 0.0
+	var strikes_before: int = view.lightning_count
+	view._update_lightning(1.0)
+	a.equal(view.lightning_count, strikes_before, "no lightning in clear weather")
+	view.set_climate("summer", "storm")
+	view._lightning_in = 0.0
+	view._update_lightning(0.1)
+	a.equal(view.lightning_count, strikes_before + 1, "a storm throws lightning")
+	a.check(view._flash > 0.9, "a strike lights the sky")
+	view._flash = 0.0
+	var env: Environment = view.world_environment.environment
+	env.adjustment_saturation = 1.0
+	for _i: int in range(80):
+		view._update_sun()
+	a.check(env.adjustment_saturation < 0.95, "storm light is drained of colour (%.2f)" % env.adjustment_saturation)
+	view.set_climate("summer", "clear")
+	for _i: int in range(120):
+		view._update_sun()
+	a.check(env.adjustment_saturation > 0.97, "clear weather restores colour (%.2f)" % env.adjustment_saturation)
+	view._wet = 0.0
+	view._wet_target = 0.0
 	# damaged buildings puff dust; healthy ones do not
 	var house_id: int = -1
 	for instance: BuildingInstance in session.building_manager.get_all():
@@ -57,7 +108,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		view._update_damage_effects(0.0)
 		puffs = view._effects.burst_count
 	a.check(puffs > 0, "a wrecked building shows damage effects (%d bursts)" % puffs)
+	var keep_entry: Dictionary = view._building_nodes[keep_instance.id]
+	a.check(float(keep_entry.get("worn", 0.0)) > 0.6, "a wrecked keep is marked worn (%.2f)" % float(keep_entry.get("worn", 0.0)))
+	a.check(Models3D._aoh_shader(5, 4).code.contains("instance uniform float damage"), "the building shader has a damage look")
 	keep_instance.health = session.building_manager.max_health_of("keep")
+	view._damage_timer = 10.0
+	view._update_damage_effects(0.0)
+	a.equal(float(keep_entry.get("worn", 1.0)), 0.0, "repair clears the scorch")
 
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller

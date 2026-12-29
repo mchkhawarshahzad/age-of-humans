@@ -7,7 +7,7 @@ extends RefCounted
 const RATE: int = 22050
 static var _cache: Dictionary = {}
 
-const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell", "door", "munch", "gulp", "snore", "bucket"]
+const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell", "door", "munch", "gulp", "snore", "bucket", "thunder"]
 
 
 ## A seamless looping bed of filtered noise (wind in the grass, water lapping).
@@ -18,15 +18,18 @@ static func bed(name: String) -> AudioStreamWAV:
 	var seconds: float = 6.0
 	var count: int = int(seconds * float(RATE))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 301 if name == "wind" else 302
-	var brightness: float = 0.03 if name == "wind" else 0.09
+	rng.seed = 301 if name == "wind" else (303 if name == "rain" else 302)
+	var brightness: float = 0.03 if name == "wind" else (0.5 if name == "rain" else 0.09)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var last: float = 0.0
 	for i: int in range(count):
 		last = lerpf(last, rng.randf_range(-1.0, 1.0), brightness)
 		var swell: float = 0.65 + 0.35 * sin(TAU * float(i) / float(count) * (1.0 if name == "wind" else 3.0))
-		samples[i] = last * swell * (3.0 if name == "wind" else 1.6)
+		if name == "rain":
+			# Steady hiss with fast patter instead of a slow swell.
+			swell = 0.8 + 0.2 * sin(TAU * float(i) / float(count) * 29.0)
+		samples[i] = last * swell * (3.0 if name == "wind" else (0.9 if name == "rain" else 1.6))
 	# Crossfade the tail into the head so the loop has no click.
 	var fade: int = int(0.5 * float(RATE))
 	for i: int in range(fade):
@@ -247,6 +250,13 @@ static func _synth(name: String) -> PackedFloat32Array:
 			s = _buffer(2.4)
 			_noise(s, 0.0, 2.3, 0.22, 0.06, 71)
 			_noise(s, 0.4, 1.6, 0.1, 0.25, 72)
+		"thunder":
+			# A crack, then a long low rumble that rolls away.
+			s = _buffer(3.4)
+			_noise(s, 0.0, 0.08, 0.8, 0.7, 151)
+			_noise(s, 0.05, 3.2, 0.5, 0.025, 152)
+			_tone(s, 0.1, 3.0, 62.0, 38.0, 0.45)
+			_tone(s, 0.5, 2.4, 48.0, 30.0, 0.3)
 		"wind":
 			s = _buffer(3.0)
 			_noise(s, 0.0, 2.9, 0.16, 0.035, 81)

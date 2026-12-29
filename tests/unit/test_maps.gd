@@ -182,6 +182,77 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		gaps.append(session.rival_council.lords[0].fort_position.distance_to(keep_at))
 	a.check(gaps[0] < gaps[1] and gaps[1] < gaps[2], "rival distance near<normal<far (%s)" % str(gaps))
 	a.equal(session.next_rival_distance, 1, "rival distance resets after a game")
+	# Mountain Pass: each cross-map wall has two narrow passes
+	var pass_ok: int = 0
+	var pass_runs_seen: Array = []
+	for seed_value: int in [3, 11, 42, 77]:
+		session.next_map_type = "mountain_pass"
+		session.start_new_game(seed_value)
+		var keep_cell: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+		var best_runs: int = 0
+		var widest: int = 0
+		for vertical: bool in [true, false]:
+			for side: int in [-30, 30]:
+				var runs: int = 0
+				var run_len: int = 0
+				var walls: int = 0
+				var line_widest: int = 0
+				for along: int in range(session.grid.size.y):
+					var cell := Vector2i(keep_cell.x + side, along) if vertical else Vector2i(along, keep_cell.y + side)
+					# the wall wiggles by up to 2 cells, so look across a 7-wide band
+					var blocked: bool = false
+					for shift: int in range(-3, 4):
+						var probe: Vector2i = cell + (Vector2i(shift, 0) if vertical else Vector2i(0, shift))
+						if session.grid.is_inside(probe) and world.terrain[session.grid.index(probe)] == GameEnums.Terrain.MOUNTAIN:
+							blocked = true
+					if blocked:
+						walls += 1
+					if not blocked:
+						run_len += 1
+					elif run_len > 0:
+						runs += 1
+						line_widest = maxi(line_widest, run_len)
+						run_len = 0
+				if run_len > 0:
+					runs += 1
+				if walls > 40 and runs > best_runs:
+					best_runs = runs
+					widest = line_widest
+		pass_runs_seen.append(best_runs)
+		if best_runs >= 2:
+			pass_ok += 1
+	a.check(pass_ok >= 3, "mountain pass walls have two or more passes on most seeds (%s)" % str(pass_runs_seen))
+	# start layouts and fair starts
+	var bounds := Rect2(Vector2.ZERO, Vector2(1000, 1000))
+	var player_keep := Vector2(500, 500)
+	a.equal(StartLayout.targets(bounds, player_keep, 3, StartLayout.CORNERS, 0.1, 1).size(), 4, "corner layout offers four corners")
+	var ring: Array[Vector2] = StartLayout.targets(bounds, player_keep, 3, StartLayout.RING, 0.1, 1)
+	var ring_ok: bool = ring.size() == 3
+	for point: Vector2 in ring:
+		ring_ok = ring_ok and absf(point.distance_to(player_keep) - 400.0) < 1.0
+	a.check(ring_ok, "three ring rivals are all the same distance from the keep")
+	a.check(ring[0].distance_to(ring[1]) > 300.0, "ring rivals are spread apart")
+	var random_a: Array[Vector2] = StartLayout.targets(bounds, Vector2(100, 100), 2, StartLayout.RANDOM, 0.1, 5)
+	var random_b: Array[Vector2] = StartLayout.targets(bounds, Vector2(100, 100), 2, StartLayout.RANDOM, 0.1, 5)
+	a.check(random_a.size() == 2 and random_a == random_b, "random layout is repeatable from the seed")
+	a.equal(StartLayout.balance([5.0, 10.0]), 0.5, "balance is worst over best")
+	for seed_value: int in [4301, 4302, 4303]:
+		session.next_map_type = "classic"
+		session.next_start_layout = StartLayout.RING
+		session.start_rival_game(seed_value, 1, 2)
+		var plain_gap: float = float(session.last_start_report["gap"])
+		a.equal(int((session.last_start_report["scores"] as Array).size()), 3, "report scores the player and two lords")
+		var ring_gaps: Array[float] = []
+		for site: Vector2 in session.last_start_report["sites"]:
+			ring_gaps.append(site.distance_to(session.military_system.get_keep_position()))
+		a.check(absf(ring_gaps[0] - ring_gaps[1]) < 8.0 * float(session.grid.cell_size), "ring lords are about equally far from you on seed %d (%s)" % [seed_value, str(ring_gaps)])
+		session.next_map_type = "classic"
+		session.next_start_layout = StartLayout.RING
+		session.next_fair_start = true
+		session.start_rival_game(seed_value, 1, 2)
+		var fair_gap: float = float(session.last_start_report["gap"])
+		a.check(fair_gap <= plain_gap + 0.0001, "fair starts are never further from your resources than plain ones (seed %d: %.2f vs %.2f)" % [seed_value, fair_gap, plain_gap])
+	a.check(not session.next_fair_start and session.next_start_layout == 0, "layout and fairness reset after a game")
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}

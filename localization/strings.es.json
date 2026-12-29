@@ -1617,6 +1617,18 @@
     "menu.map_size.huge": "Enorme",
     "menu.map_size.gigantic": "Gigantesco",
     "menu.map_size.restart": "El nuevo tamaño se aplica al reiniciar el juego.",
-    "t:This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.": "Esta partida es de un mapa de %d x %d pero el juego está en %d x %d. Cambia el tamaño del mapa en el menú de nueva partida y reinicia el juego para abrirla."
+    "t:This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.": "Esta partida es de un mapa de %d x %d pero el juego está en %d x %d. Cambia el tamaño del mapa en el menú de nueva partida y reinicia el juego para abrirla.",
+    "menu.start.layout": "Posiciones de inicio",
+    "menu.start.fair": "Inicios equilibrados",
+    "menu.start.choice.random": "Aleatorias",
+    "menu.start.choice.fair": "Activado",
+    "menu.start.choice.ring": "Anillo a tu alrededor",
+    "building.road": "Camino",
+    "building.bridge": "Puente",
+    "building.road.desc": "Un camino empedrado. Aldeanos, carros y soldados caminan un 40% más rápido por él, y evita que el pantano los frene. Arrastra una fila.",
+    "building.bridge.desc": "Un puente de madera sobre el agua, construido desde la orilla o desde otro puente. Todos pueden cruzarlo, también los asaltantes: derríbalo para aislarlos. Arrastra una fila.",
+    "placement.reason.bridge_anchor": "Un puente debe empezar en la orilla o en otro puente.",
+    "t:road": "camino",
+    "t:bridge": "puente"
   }
 }

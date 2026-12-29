@@ -1617,6 +1617,18 @@
     "menu.map_size.huge": "Huge",
     "menu.map_size.gigantic": "Gigantic",
     "menu.map_size.restart": "The new size applies after you restart the game.",
-    "t:This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.": "This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it."
+    "t:This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.": "This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.",
+    "menu.start.layout": "Start positions",
+    "menu.start.fair": "Fair starts",
+    "menu.start.choice.random": "Random",
+    "menu.start.choice.fair": "On",
+    "menu.start.choice.ring": "Ring round you",
+    "building.road": "Road",
+    "building.bridge": "Bridge",
+    "building.road.desc": "A cobbled track. Villagers, carts and soldiers walk 40% faster on it, and it keeps the marsh from slowing them. Drag a row.",
+    "building.bridge.desc": "A timber bridge over water, built out from the shore or from another bridge. Everyone can cross it, raiders too: tear it down to cut them off. Drag a row.",
+    "placement.reason.bridge_anchor": "A bridge must start on the shore or at another bridge.",
+    "t:road": "road",
+    "t:bridge": "bridge"
   }
 }

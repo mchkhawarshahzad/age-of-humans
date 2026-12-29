@@ -52,6 +52,14 @@ var next_start_time: float = -1.0
 var next_start_weather: String = ""
 ## How far rival lords build from you in the next rival game: 0 near, 1 normal, 2 far.
 var next_rival_distance: int = 1
+## F3 performance read-out.
+var perf_overlay: PerfOverlay = null
+## StartLayout: 0 corners, 1 mirrored round the map centre, 2 random. Resets after each game.
+var next_start_layout: int = 0
+## When on, each lord's site is shifted (within a few cells) to match the player's resources.
+var next_fair_start: bool = false
+## After a rival game: {"scores": [player, lord...], "balance": 0..1, "layout": int, "fair": bool}.
+var last_start_report: Dictionary = {}
 const RIVAL_EDGE: Array[float] = [0.3, 0.14, 0.06]
 ## Peaceful skirmish: no raid waves and no wolves.
 var peaceful: bool = false
@@ -488,6 +496,9 @@ func _build_systems() -> void:
 		hud
 	)
 	add_child(hud)
+	perf_overlay = PerfOverlay.new()
+	perf_overlay.session = self
+	add_child(perf_overlay)
 	hud.minimap.fog = fog
 	hud.minimap.territory = territory
 	hud.set_workplace_system(workplace_system)
@@ -520,6 +531,10 @@ func _build_systems() -> void:
 	add_child(sfx)
 	sfx.connect_game(military_system, projectile_system)
 	sfx.water_probe = Callable(view3d, "water_nearby")
+	sfx.weather_probe = Callable(view3d, "wetness")
+	sfx.night_probe = Callable(view3d, "night_amount")
+	sfx.danger_probe = func() -> float: return clampf(float(military_system.enemies.size()) / 8.0, 0.0, 1.0)
+	view3d.lightning_struck.connect(sfx.on_lightning)
 	sfx.listener_probe = func() -> Vector3: return Vector3(camera_controller.position.x, camera_controller.position.y, camera_controller.zoom.x)
 	hud.set_sfx_player(sfx)
 	view3d.sfx = sfx
@@ -1170,6 +1185,37 @@ func _land_site_near(target: Vector2, keep: Vector2) -> Vector2:
 	return navigation.get_nearest_walkable_world(best)
 
 
+## Moves a lord's site (within 14 cells, on land the keep can reach) to the spot whose resources
+## are closest to the player's, preferring spots near the original.
+func _fair_site(site: Vector2, keep: Vector2, reference: float, others: Array[Vector2]) -> Vector2:
+	var reach: PackedByteArray = MapValidator.land_reach(grid.size, world_manager.terrain, grid.world_to_cell(keep))
+	var origin: Vector2i = grid.world_to_cell(site)
+	var best: Vector2 = site
+	var best_cost: float = INF
+	for dy: int in range(-14, 15, 2):
+		for dx: int in range(-14, 15, 2):
+			var cell: Vector2i = origin + Vector2i(dx, dy)
+			if not grid.is_inside(cell) or reach[grid.index(cell)] != 1:
+				continue
+			if (dx != 0 or dy != 0) and not navigation.is_walkable_cell(cell):
+				continue
+			var point: Vector2 = grid.cell_to_world(cell)
+			if (dx != 0 or dy != 0) and point.distance_to(keep) < 20.0 * float(grid.cell_size):
+				continue
+			var crowded: bool = false
+			for other: Vector2 in others:
+				if other != site and other.distance_to(point) < 12.0 * float(grid.cell_size):
+					crowded = true
+			if crowded:
+				continue
+			var value: float = StartLayout.score(grid.size, world_manager.terrain, world_manager.trees, world_manager.stones, cell)
+			var cost: float = absf(value - reference) + 0.15 * Vector2(dx, dy).length()
+			if cost < best_cost:
+				best_cost = cost
+				best = point
+	return best
+
+
 ## Skirmish against a computer-controlled rival lord: its fortress stands in the
 ## far corner of the map, raid waves are off, and destroying the fortress wins.
 func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_level: int = -1, personality: String = "") -> bool:
@@ -1181,14 +1227,18 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	raid_system.set_ai_level(skill_level if skill_level >= 0 else AiProfile.level_for_legacy(level))
 	var keep: Vector2 = military_system.get_keep_position()
 	var bounds: Rect2 = grid.world_bounds()
-	# Map corners, the farthest from the keep first: each lord takes one.
-	var corners: Array[Vector2] = []
-	for fx: float in [edge, 1.0 - edge]:
-		for fy: float in [edge, 1.0 - edge]:
-			corners.append(_land_site_near(bounds.position + bounds.size * Vector2(fx, fy), keep))
-	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(keep) > b.distance_to(keep))
-	var sites: Array[Vector2] = []
+	var layout: int = clampi(next_start_layout, 0, StartLayout.NAMES.size() - 1)
+	var fair: bool = next_fair_start
+	next_start_layout = 0
+	next_fair_start = false
 	var wanted: int = clampi(lord_count, 1, RivalCouncil.MAX_LORDS)
+	var corners: Array[Vector2] = []
+	for target: Vector2 in StartLayout.targets(bounds, keep, wanted, layout, edge, seed_value):
+		corners.append(_land_site_near(target, keep))
+	if layout == StartLayout.CORNERS:
+		# The farthest corner from the keep first: each lord takes one.
+		corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(keep) > b.distance_to(keep))
+	var sites: Array[Vector2] = []
 	# Lords stand apart: on a small landmass two corners can land on the same spot, so skip those.
 	for corner: Vector2 in corners:
 		var crowded: bool = false
@@ -1200,6 +1250,15 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	for corner: Vector2 in corners:
 		if sites.size() < wanted and not sites.has(corner):
 			sites.append(corner)
+	var keep_cell: Vector2i = grid.world_to_cell(keep)
+	var reference: float = StartLayout.score(grid.size, world_manager.terrain, world_manager.trees, world_manager.stones, keep_cell)
+	if fair:
+		for i: int in range(sites.size()):
+			sites[i] = _fair_site(sites[i], keep, reference, sites)
+	var scores: Array[float] = [reference]
+	for site: Vector2 in sites:
+		scores.append(StartLayout.score(grid.size, world_manager.terrain, world_manager.trees, world_manager.stones, grid.world_to_cell(site)))
+	last_start_report = {"scores": scores, "balance": StartLayout.balance(scores), "gap": StartLayout.worst_gap(scores), "layout": layout, "fair": fair, "sites": sites.duplicate()}
 	if not rival_council.start(sites, level, skill_level, personality, seed_value):
 		return false
 	diplomacy.begin()

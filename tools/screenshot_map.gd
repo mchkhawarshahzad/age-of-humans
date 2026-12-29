@@ -10,6 +10,9 @@ var look := Vector2(-1, -1)
 var time_of_day := -1.0
 var start_season := ""
 var start_weather := ""
+var snap_weather := false
+var flash := false
+var demo := false
 var zoom_steps := 0
 
 func _process(_d) -> bool:
@@ -25,6 +28,9 @@ func _process(_d) -> bool:
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
 			if a.begins_with("season="): start_season = a.substr(7)
 			if a.begins_with("weather="): start_weather = a.substr(8)
+			if a == "snap=1": snap_weather = true
+			if a == "flash=1": flash = true
+			if a == "demo=bridges": demo = true
 		DirAccess.make_dir_recursive_absolute(out)
 		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
 	if n == 3:
@@ -48,6 +54,14 @@ func _process(_d) -> bool:
 			session.camera_controller.center_on(look * 32.0)
 		for _i in range(absi(zoom_steps)):
 			session.camera_controller.apply_zoom(1 if zoom_steps > 0 else -1, Vector2(640, 360))
+	if n == 5 and demo:
+		_place_demo()
+	if n == 100 and snap_weather:
+		# Skip the slow soaking so a still shows the finished wet ground.
+		session.view3d._wet = session.view3d._wet_target
+		session.view3d._renderer.set_wet(session.view3d._wet)
+	if n == 149 and flash:
+		session.view3d._flash = 1.0
 	if n == 30 or n == 150:
 		var img: Image = root.get_texture().get_image()
 		img.save_png("%s/%s_%d_%d.png" % [out, type_id, seed_value, n])
@@ -55,3 +69,32 @@ func _process(_d) -> bool:
 	if n == 151:
 		quit(); return true
 	return false
+
+
+## Lays a row of bridge pieces out from the first usable shore and a road beside the keep.
+func _place_demo() -> void:
+	var manager = session.building_manager
+	manager.age_lookup = Callable()
+	var world = session.world_manager
+	var size: Vector2i = session.grid.size
+	var found := false
+	for y in range(3, size.y - 8):
+		for x in range(3, size.x - 8):
+			if found: break
+			for dir in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var land := Vector2i(x, y)
+				var ok: bool = world.is_walkable_terrain(land) and not session.grid.is_occupied(land) and not world.has_resource_node(land)
+				for k in range(1, 6):
+					var cell: Vector2i = land + dir * k
+					ok = ok and world.get_terrain_id(cell) == "water" and not world.has_resource_node(cell)
+				if ok:
+					for k in range(1, 6):
+						manager.add_building("bridge", land + dir * k, 0, 2, true, 1.0)
+					found = true
+					if look.x < 0.0:
+						look = Vector2(land + dir * 3)
+					break
+	var keep: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	for i in range(10):
+		manager.add_building("road", keep + Vector2i(i - 4, 6), 0, 2, true, 1.0)
+	print("DEMO bridges placed at ", look)

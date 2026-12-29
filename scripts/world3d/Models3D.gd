@@ -435,6 +435,14 @@ static func set_wall_style(node: Node, style: int, level: int = 1) -> void:
 		set_wall_style(child, style, level)
 
 
+## Battle damage look: 0 sound .. 1 wrecked (scorch and grime in the building shader).
+static func set_damage(node: Node, amount: float) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("damage", clampf(amount, 0.0, 1.0))
+	for child: Node in node.get_children():
+		set_damage(child, amount)
+
+
 ## Architectural style per building category (and a few individual buildings).
 static func wall_style_for(definition_id: String, category: String) -> int:
 	match definition_id:
@@ -542,12 +550,17 @@ instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
 instance uniform float wall_style = 0.0;
 instance uniform float wall_level = 1.0;
 instance uniform float build_cut = 100000.0;
+// 0 sound .. 1 wrecked: scorch blotches and grime spread over the walls and roof
+instance uniform float damage : hint_range(0.0, 1.0) = 0.0;
 const vec2 CELL = vec2(1.0 / %d.0, 1.0 / %d.0);
 const float INSET = 0.0006;
 const int COLUMNS = %d;
 varying float world_y;
+varying vec3 world_at;
 void vertex() {
-	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_y = wp.y;
+	world_at = wp;
 }
 void fragment() {
 	if (world_y > build_cut) {
@@ -606,6 +619,13 @@ void fragment() {
 		float shade = mix(0.78, 1.0, clamp(vl / 0.3, 0.0, 1.0));
 		float tier = 0.93 + 0.05 * clamp(wall_level - 1.0, 0.0, 3.0);
 		base = mix(base, min(stone_col * detail * shade * tier, vec3(1.0)), 0.88);
+	}
+	if (damage > 0.0) {
+		vec2 blot = floor(world_at.xz * 2.5 + vec2(world_at.y * 2.0, world_at.y * 1.3));
+		float soot = fract(sin(dot(blot, vec2(12.9898, 78.233))) * 43758.5453);
+		float scorch = smoothstep(0.5, 0.88, soot) * damage;
+		float grime = damage * (0.16 + 0.2 * clamp(world_at.y * 0.12, 0.0, 1.0));
+		base = mix(base, base * vec3(0.3, 0.26, 0.24), clamp(scorch * 1.4 + grime, 0.0, 0.85));
 	}
 	ALBEDO = base * team_tint;
 	vec4 p = surface_params[id];
@@ -2237,6 +2257,10 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_platform(st, width, depth)
 		"moat":
 			_moat(st, width, depth)
+		"road":
+			_road(st, width, depth)
+		"bridge":
+			_bridge(st, width, depth)
 		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
 		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
 			_decoration(st, definition_id, width, depth)
@@ -2984,6 +3008,31 @@ static func _moat(st: SurfaceTool, w: float, d: float) -> void:
 	# A stone-lipped ditch filled with dark water.
 	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), Color("#8c877c"))
 	LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w * 0.78, 0.06, d * 0.78), Color("#2f5f86"))
+
+
+static func _road(st: SurfaceTool, w: float, d: float) -> void:
+	# Cobbles: a low bed with a few irregular stones in three greys.
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#8a8070"))
+	var tones: Array[Color] = [Color("#a09787"), Color("#8f8678"), Color("#b0a894")]
+	for i: int in range(9):
+		var gx: float = (float(i % 3) - 1.0) * w * 0.3
+		var gz: float = (float(i / 3) - 1.0) * d * 0.3
+		var wobble: float = 0.05 * float((i * 7) % 5 - 2)
+		LowPoly.box(st, Vector3(gx + wobble, 0.075, gz - wobble), Vector3(w * 0.26, 0.05, d * 0.26), tones[i % 3])
+
+
+static func _bridge(st: SurfaceTool, w: float, d: float) -> void:
+	# Plank deck on piles with low rails; the holder sits at the waterline.
+	LowPoly.box(st, Vector3(0, 0.34, 0), Vector3(w * 0.96, 0.09, d * 0.96), Color("#8a6b44"))
+	for i: int in range(4):
+		var z: float = (float(i) - 1.5) * d * 0.24
+		LowPoly.box(st, Vector3(0, 0.395, z), Vector3(w * 0.96, 0.02, d * 0.2), Color("#9c7a52") if i % 2 == 0 else Color("#7d5f3c"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.cylinder(st, Vector3(sx * w * 0.42, -0.35, sz * d * 0.42), 0.07, 0.85, 5, Color("#5a3d22"))
+		LowPoly.box(st, Vector3(sx * w * 0.46, 0.62, 0), Vector3(0.05, 0.05, d * 0.96), Color("#6e4a2a"))
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.46, 0.5, sz * d * 0.44), Vector3(0.06, 0.32, 0.06), Color("#5a3d22"))
 
 
 static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:

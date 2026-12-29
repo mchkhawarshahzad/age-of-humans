@@ -20,7 +20,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
 	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "dock": 1.6, "shipyard": 2.4, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
-	"warehouse": 3.6, "trading_post": 2.4, "merchant_house": 5.0, "archery_range": 2.0, "stable": 3.0, "armory": 3.4, "siege_workshop": 3.2, "guard_post": 4.2, "platform": 5.0, "moat": 0.2,
+	"warehouse": 3.6, "trading_post": 2.4, "merchant_house": 5.0, "archery_range": 2.0, "stable": 3.0, "armory": 3.4, "siege_workshop": 3.2, "guard_post": 4.2, "platform": 5.0, "moat": 0.2, "road": 0.1, "bridge": 0.7,
 	"maypole": 5.6, "flower_bed": 0.5, "rose_garden": 1.8, "wayside_shrine": 2.0, "wooden_cross": 2.4, "lily_pond": 0.3, "heraldic_banners": 4.2,
 	"burning_stake": 3.4, "pillory": 2.2, "stocks": 1.0, "gallows": 4.2, "whipping_post": 2.4, "iron_cages": 3.4, "dungeon": 2.2,
 }
@@ -46,6 +46,14 @@ var _bird_flock: Birds = null
 var _bird_timer: float = 0.0
 var _snow: float = 0.0
 var _snow_target: float = 0.0
+var _wet: float = 0.0
+var _wet_target: float = 0.0
+## Storm lightning: seconds until the next strike and the strike's remaining flash.
+var _lightning_in: float = 9.0
+var _flash: float = 0.0
+signal lightning_struck
+## Counts strikes (used by tests).
+var lightning_count: int = 0
 var _marks_ore: String = ""
 var _marks_dirty: bool = false
 var _mark_material: StandardMaterial3D = null
@@ -231,6 +239,11 @@ func set_selected_building(building_id: int) -> void:
 	_selected_building_id = building_id
 
 
+## How wet the ground is for a weather id (0 dry .. 1 soaked).
+static func wetness_for(weather_id: String) -> float:
+	return {"rain": 0.75, "storm": 1.0, "drizzle": 0.4}.get(weather_id, 0.0)
+
+
 func set_snow_target(amount: float) -> void:
 	_snow_target = clampf(amount, 0.0, 1.0)
 
@@ -239,6 +252,7 @@ func set_snow_target(amount: float) -> void:
 func set_climate(season_id: String, weather_id: String) -> void:
 	_season_id = season_id
 	_weather_id = weather_id
+	_wet_target = wetness_for(weather_id)
 
 
 ## Smoke for one chimney: {"on": bool, "strength": 0..1, "lean": Vector2 (wind)}.
@@ -374,6 +388,11 @@ func workshops_nearby() -> Dictionary:
 		if grid.cell_to_world(instance.origin).distance_to(_view_center) < 360.0 / maxf(0.4, _shown_zoom):
 			result[kind] = int(result[kind]) + 1
 	return result
+
+
+## Rain wetness 0..1 (for the audio).
+func wetness() -> float:
+	return _wet
 
 
 func water_nearby() -> float:
@@ -638,6 +657,7 @@ func _rebuild_terrain() -> void:
 	_renderer.build(grid.size, cs, corner_colors)
 	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN)
 	_renderer.set_snow(_snow)
+	_renderer.set_wet(_wet)
 	_rebuild_masks()
 	_rebuild_decor()
 
@@ -1223,6 +1243,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	holder.name = "B%d" % instance.id
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
 	holder.position = Vector3(center.x * S, ground_y(center.x * S, center.y * S), center.y * S)
+	if definition.spans_water:
+		holder.position.y = TerrainRenderer.WATER_LEVEL
 	holder.add_child(model)
 	Models3D.set_wall_style(model, _wall_style_of(instance, definition), _wall_level_of(instance))
 	if definition.category != "defense" and instance.definition_id != "keep":
@@ -1313,6 +1335,12 @@ func _process(delta: float) -> void:
 		_fog_plane.visible = fog.enabled
 	_update_sun()
 	_update_birds(delta)
+	if not is_equal_approx(_wet, _wet_target):
+		# Ground soaks quicker than it dries.
+		_wet = move_toward(_wet, _wet_target, delta * (0.2 if _wet < _wet_target else 0.06))
+		if _renderer != null:
+			_renderer.set_wet(_wet)
+	_update_lightning(delta)
 	if not is_equal_approx(_snow, _snow_target):
 		_snow = move_toward(_snow, _snow_target, delta * 0.25)
 		if _renderer != null:
@@ -1879,11 +1907,16 @@ func _update_damage_effects(delta: float) -> void:
 		var instance: BuildingInstance = building_manager.get_instance(int(id))
 		if instance == null or not instance.is_complete() or not entry.has("root"):
 			continue
-		var ratio: float = instance.health / maxf(1.0, building_manager.max_health_of(instance.definition_id))
-		if ratio >= 0.6 or ratio <= 0.0:
-			continue
 		var holder: Node3D = entry["root"] as Node3D
 		if holder.position.distance_to(centre) > DAMAGE_VIEW_RANGE:
+			continue
+		var ratio: float = instance.health / maxf(1.0, building_manager.max_health_of(instance.definition_id))
+		# Scorch and grime in the shader grow as health falls under 60% (and clear again after repair).
+		var worn: float = snappedf(clampf((0.6 - ratio) / 0.6, 0.0, 1.0), 0.05)
+		if not is_equal_approx(worn, float(entry.get("worn", 0.0))):
+			entry["worn"] = worn
+			Models3D.set_damage(entry["model"] as Node3D, worn)
+		if ratio >= 0.6 or ratio <= 0.0:
 			continue
 		if not entry.has("top"):
 			entry["top"] = _model_top(entry["model"] as Node3D)
@@ -2436,9 +2469,16 @@ var _quality_small_shadows: bool = false
 
 ## Applies a preset (Low / Medium / High / Ultra). Shadows, SSAO, glow, anti-aliasing and
 ## render scale change at once; decoration density and view range rebuild the scenery.
+var _vignette: Vignette = null
+
+
 func apply_quality(level: int) -> void:
 	quality = clampi(level, GraphicsQuality.LOW, GraphicsQuality.CUSTOM)
 	var preset: Dictionary = GraphicsQuality.preset(quality)
+	if _vignette == null:
+		_vignette = Vignette.new()
+		add_child(_vignette)
+	_vignette.set_strength(GraphicsQuality.vignette_for(quality))
 	var rebuild: bool = not is_equal_approx(_density, float(preset["density"])) or not is_equal_approx(_range_scale, float(preset["range"])) or _quality_small_shadows != bool(preset["small_shadows"])
 	_density = float(preset["density"])
 	_range_scale = float(preset["range"])
@@ -2529,8 +2569,37 @@ func _update_sun() -> void:
 		env.ambient_light_energy = lerpf(NIGHT_AMBIENT_ENERGY, 0.7, daylight)
 		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
 		env.fog_density = 0.0016 * (1.0 + 3.0 * mist_amount(phase))
+		if _flash > 0.0:
+			env.ambient_light_color = env.ambient_light_color.lerp(Color(0.85, 0.9, 1.0), _flash * 0.7)
+			env.ambient_light_energy += _flash * 1.1
+			env.background_color = env.background_color.lerp(Color(0.9, 0.93, 1.0), _flash * 0.6)
+		# Grading: overcast weather drains colour, autumn warms it, deep winter cools it.
+		var saturation: float = 1.0
+		match _weather_id:
+			"storm": saturation = 0.78
+			"rain": saturation = 0.88
+			"snow": saturation = 0.92
+		saturation *= {"autumn": 1.06, "winter": 0.94}.get(_season_id, 1.0)
+		env.adjustment_saturation = lerpf(env.adjustment_saturation, saturation, clampf(get_process_delta_time() * 0.8, 0.0, 1.0))
 	if night_lights != null:
 		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())
+
+
+## Storms throw an occasional flash: the sky and ambient light jump white for a moment, with a
+## quick second flicker. `lightning_in` counts down only while the weather is a storm.
+func _update_lightning(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta * 3.5)
+	if _weather_id != "storm":
+		_lightning_in = 6.0
+		return
+	_lightning_in -= delta
+	if _lightning_in <= 0.0:
+		_lightning_in = randf_range(7.0, 16.0)
+		_flash = 1.0
+		lightning_count += 1
+		lightning_struck.emit()
+	elif _flash > 0.0 and _flash < 0.55 and randf() < delta * 4.0:
+		_flash = 0.9
 
 
 func _update_birds(delta: float) -> void:

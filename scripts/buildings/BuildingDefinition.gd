@@ -14,6 +14,8 @@ extends Resource
 @export var required_workers: int = 0
 @export var allowed_terrain: Array[String] = []
 @export var requires_shore: bool = false
+## Stands on water (a bridge): every cell must be water, and it must reach out from land or another bridge.
+@export var spans_water: bool = false
 ## "stone", "iron" or "gold": the building must stand beside that deposit.
 @export var requires_deposit: String = ""
 @export var visual_scene: String = ""
@@ -59,6 +61,7 @@ static func from_dictionary(data: Dictionary) -> BuildingDefinition:
 	definition.min_age = maxi(0, int(data.get("min_age", 0)))
 	definition.requires_tech = String(data.get("requires_tech", ""))
 	definition.requires_shore = bool(data.get("requires_shore", false))
+	definition.spans_water = bool(data.get("spans_water", false))
 	definition.requires_deposit = String(data.get("requires_deposit", ""))
 	var raw_storage: Variant = data.get("storage", {})
 	if typeof(raw_storage) == TYPE_DICTIONARY:

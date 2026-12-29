@@ -9,7 +9,7 @@ static var _cache: Dictionary = {}
 
 
 static func has_icon(definition_id: String) -> bool:
-	return ["farm", "wall", "mill", "granary", "barracks", "sheep_pen", "orchard", "gold_mine", "tower", "gate", "fishing_hut", "well"].has(definition_id)
+	return ["farm", "wall", "mill", "granary", "barracks", "sheep_pen", "orchard", "gold_mine", "tower", "gate", "fishing_hut", "well", "road", "bridge"].has(definition_id)
 
 
 static func make(definition_id: String) -> Texture2D:
@@ -38,6 +38,10 @@ static func make(definition_id: String) -> Texture2D:
 			_fishing_hut(image)
 		"well":
 			_well(image)
+		"road":
+			_road(image)
+		"bridge":
+			_bridge(image)
 		"gold_mine":
 			_gold_mine(image)
 		"tower":
@@ -92,6 +96,26 @@ static func _well(image: Image) -> void:
 	_rect(image, 8, 8, 32, 6, Color("#7a4a2e"))
 	_rect(image, 22, 14, 2, 10, Color("#d8cfa8"))
 	_rect(image, 20, 22, 6, 5, Color("#8a6a42"))
+
+
+static func _road(image: Image) -> void:
+	_rect(image, 4, 4, 40, 40, Color("#547a38"))
+	_rect(image, 14, 2, 20, 44, Color("#8a8070"))
+	var tones: Array[Color] = [Color("#a09787"), Color("#8f8678"), Color("#b0a894")]
+	for row: int in range(6):
+		for col: int in range(2):
+			_rect(image, 16 + col * 9 + (row % 2) * 3, 4 + row * 7, 7, 5, tones[(row + col) % 3])
+
+
+static func _bridge(image: Image) -> void:
+	_rect(image, 2, 2, 44, 44, Color("#2f6f96"))
+	_rect(image, 2, 2, 8, 44, Color("#547a38"))
+	_rect(image, 38, 2, 8, 44, Color("#547a38"))
+	_rect(image, 8, 14, 32, 20, Color("#8a6b44"))
+	for i: int in range(5):
+		_rect(image, 10 + i * 6, 14, 2, 20, Color("#6e4a2a"))
+	_rect(image, 8, 12, 32, 3, Color("#5a3d22"))
+	_rect(image, 8, 33, 32, 3, Color("#5a3d22"))
 
 
 static func _orchard(image: Image) -> void:
