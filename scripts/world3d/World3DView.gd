@@ -1328,6 +1328,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"signature": signature,
 		"sails": built.get("sails", null),
 		"animals": built.get("animals", []),
+		"fruit": built.get("fruit", null),
+		"fruit_season": "",
 		"pen_size": built.get("pen_size", Vector2.ZERO),
 		"wheel": wheel,
 		"leaves": built.get("leaves", null),
@@ -2734,6 +2736,10 @@ func _animate_buildings() -> void:
 				entry["gate_t"] = gate_now
 				# Ease in/out so the leaves start and stop gently.
 				Models3D.swing_gate_leaves(leaves, smoothstep(0.0, 1.0, gate_now))
+		var fruit: Node3D = entry.get("fruit", null) as Node3D
+		if fruit != null and String(entry["fruit_season"]) != _season_id:
+			entry["fruit_season"] = _season_id
+			Models3D.set_fruit_season(fruit, _season_id)
 		var herd: Array = entry.get("animals", []) as Array
 		if not herd.is_empty():
 			var pen_at: Vector2 = grid.cell_to_world(building_manager.get_instance(int(id)).origin) if building_manager.get_instance(int(id)) != null else _view_center

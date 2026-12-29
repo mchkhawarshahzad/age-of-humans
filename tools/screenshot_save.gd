@@ -64,7 +64,7 @@ func _process(_d) -> bool:
 		session.work_area_system.select_at(keep + Vector2(150, 40))
 	if _loaded and n == 212 and open_building != "":
 		for b in session.building_manager.get_all():
-			if b.definition_id == open_building and b.is_complete():
+			if b.definition_id == open_building and (b.is_complete() or true):
 				session.camera_controller.center_on(session.grid.cell_to_world(b.origin) + Vector2(32, 32))
 				session.selection_controller.selected_building_id = b.id
 				session.selection_controller._publish_selection()

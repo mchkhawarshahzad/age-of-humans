@@ -59,3 +59,23 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	a.check(PenLife.wants_shelter("autumn", "storm") and PenLife.wants_shelter("spring", "snow"), "storms and snow send animals indoors")
 	a.check(not PenLife.wants_shelter("summer", "clear") and not PenLife.wants_shelter("spring", "rain"), "fair weather and ordinary rain keep them out")
 	root.free()
+
+	a.section("Apple orchards")
+	var built: Dictionary = Models3D.build_building("orchard", Vector2i(3, 3), 1, 0, false)
+	var fruit: Node3D = built.get("fruit", null) as Node3D
+	a.check(fruit != null, "an orchard carries fruit")
+	if fruit != null:
+		for season: Array in [["spring", "blossom"], ["summer", "green"], ["autumn", "ripe"], ["winter", ""]]:
+			Models3D.set_fruit_season(fruit, String(season[0]))
+			var shown: String = ""
+			for child: Node in fruit.get_children():
+				if (child as Node3D).visible:
+					shown = String(child.name)
+			a.equal(shown, String(season[1]), "%s shows %s fruit" % [season[0], season[1] if season[1] != "" else "no"])
+	var trees: Array[Dictionary] = Models3D._orchard_trees(4.95, 4.95)
+	a.check(trees.size() >= 9, "an orchard has rows of trees (%d)" % trees.size())
+	var scales: Dictionary = {}
+	for tree: Dictionary in trees:
+		scales[snappedf(float(tree["scale"]), 0.01)] = true
+	a.check(scales.size() >= 3, "no two trees need look alike")
+	(built["root"] as Node3D).free()
