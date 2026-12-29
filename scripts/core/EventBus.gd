@@ -52,6 +52,8 @@ signal command_train_villager
 signal command_train_villagers(count)
 signal command_train_soldier(building_id, archer)
 signal command_cancel_training(building_id, index)
+signal command_queue_pause(building_id, value)
+signal command_queue_repeat(building_id, value)
 signal command_rally_mode(building_id)
 signal deposit_selected(cell)
 signal tree_selected(cell)  ## a tree was clicked ((-1,-1) clears)

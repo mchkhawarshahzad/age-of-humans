@@ -2229,7 +2229,7 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"mill":
 			_mill(st, width, depth)
 			var sails: Node3D = _sails()
-			sails.position = Vector3(0, 3.1, -minf(width, depth) * 0.26)
+			sails.position = Vector3(0, 3.55, -minf(width, depth) * 0.34 * 1.12)
 			root.add_child(sails)
 			result["sails"] = sails
 		"bakery":
@@ -2315,6 +2315,9 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			boat.position = Vector3(width * 0.34, 0.05, -depth * 0.3)
 			boat.rotation.y = 0.5
 			root.add_child(boat)
+	var signature_st: SurfaceTool = LowPoly.begin()
+	if _signature(signature_st, definition_id, width, depth):
+		root.add_child(mesh_instance(LowPoly.finish(signature_st)))
 	if definition_id == "gate":
 		var leaves: Node3D = gate_leaves(width, depth, level)
 		swing_gate_leaves(leaves, 1.0 if open else 0.0)
@@ -2327,6 +2330,54 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		result["smoke"] = smoke
 	result["root"] = root
 	return result
+
+
+## Things only one kind of building has outside its door, so a tavern is never mistaken for a house
+## and a barracks never for a barn. Returns false when the building has none.
+static func _signature(st: SurfaceTool, definition_id: String, w: float, d: float) -> bool:
+	var wood := Color("#6b4a2e")
+	match definition_id:
+		"tavern":
+			# Hanging tankard sign on a bracket, barrels, and a table with benches and mugs.
+			LowPoly.box(st, Vector3(-w * 0.46, 1.6, d * 0.52), Vector3(0.1, 3.2, 0.1), wood)
+			LowPoly.box(st, Vector3(-w * 0.46, 3.0, d * 0.52 + 0.4), Vector3(0.08, 0.08, 0.9), wood)
+			LowPoly.box(st, Vector3(-w * 0.46, 2.55, d * 0.52 + 0.75), Vector3(0.08, 0.6, 0.62), Color("#3a2a1c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.75), Vector3(0.1, 0.3, 0.26), Color("#e0b43c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.93), Vector3(0.1, 0.16, 0.08), Color("#e0b43c"))
+			for k: int in range(3):
+				LowPoly.cylinder(st, Vector3(w * 0.5 - float(k % 2) * 0.55, 0.0, d * 0.4 + float(k / 2) * 0.5), 0.26, 0.62, 8, Color("#8a5a2e"), Transform3D.IDENTITY, 0.23)
+				LowPoly.box(st, Vector3(w * 0.5 - float(k % 2) * 0.55, 0.4, d * 0.4 + float(k / 2) * 0.5), Vector3(0.54, 0.05, 0.05), Color("#3a3a3e"))
+			LowPoly.box(st, Vector3(-w * 0.1, 0.62, d * 0.62), Vector3(1.1, 0.08, 0.55), wood)
+			for lx: float in [-0.45, 0.45]:
+				LowPoly.box(st, Vector3(-w * 0.1 + lx, 0.3, d * 0.62), Vector3(0.08, 0.6, 0.5), wood)
+				LowPoly.box(st, Vector3(-w * 0.1 + lx * 0.2, 0.36, d * 0.62 + 0.5), Vector3(1.0, 0.07, 0.22), wood)
+			for k: int in range(2):
+				LowPoly.cylinder(st, Vector3(-w * 0.1 - 0.25 + float(k) * 0.5, 0.66, d * 0.62), 0.07, 0.14, 6, Color("#d8b050"), Transform3D.IDENTITY, 0.06)
+			return true
+		"barracks":
+			# Two banner poles at the door, a weapon rack with spears and shields, a straw training dummy.
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.2, 1.9, d * 0.56), Vector3(0.1, 3.8, 0.1), wood)
+				LowPoly.box(st, Vector3(sx * w * 0.2 + 0.28, 3.1, d * 0.56), Vector3(0.5, 0.9, 0.04), Color("#a8302a") if sx < 0.0 else Color("#2a4a8a"))
+				LowPoly.box(st, Vector3(sx * w * 0.2 + 0.28, 3.1, d * 0.56 + 0.03), Vector3(0.2, 0.2, 0.02), Color("#e8c868"))
+			LowPoly.box(st, Vector3(-w * 0.52, 0.55, d * 0.1), Vector3(0.08, 1.1, 1.6), wood)
+			LowPoly.box(st, Vector3(-w * 0.52, 0.95, d * 0.1), Vector3(0.08, 0.08, 1.7), wood)
+			for k: int in range(4):
+				LowPoly.box(st, Vector3(-w * 0.52 - 0.1, 1.15, d * 0.1 - 0.6 + float(k) * 0.4), Vector3(0.05, 2.3, 0.05), Color("#b9bcc0"))
+			for k: int in range(2):
+				LowPoly.sphere(st, Vector3(-w * 0.52 + 0.12, 0.55, d * 0.1 - 0.3 + float(k) * 0.6), 0.28, Color("#8a2a2a") if k == 0 else Color("#2a3a6a"), Vector3(0.4, 1.0, 1.0), 3, 7)
+			LowPoly.box(st, Vector3(w * 0.52, 0.85, d * 0.3), Vector3(0.1, 1.7, 0.1), wood)
+			LowPoly.box(st, Vector3(w * 0.52, 1.25, d * 0.3), Vector3(0.9, 0.1, 0.1), wood)
+			LowPoly.sphere(st, Vector3(w * 0.52, 1.0, d * 0.3), 0.32, Color("#d8b845"), Vector3(1.0, 1.4, 0.8), 4, 7)
+			LowPoly.sphere(st, Vector3(w * 0.52, 1.7, d * 0.3), 0.2, Color("#d8b845"), Vector3.ONE, 3, 6)
+			return true
+		"chapel":
+			# A bell on a small gable frame and a low churchyard cross.
+			LowPoly.box(st, Vector3(w * 0.52, 0.6, d * 0.5), Vector3(0.14, 1.2, 0.14), Color("#8c877c"))
+			LowPoly.box(st, Vector3(w * 0.52, 0.85, d * 0.5), Vector3(0.6, 0.14, 0.14), Color("#8c877c"))
+			return true
+		_:
+			return false
 
 
 static func _well(st: SurfaceTool, w: float, d: float) -> void:
@@ -2681,23 +2732,48 @@ static func _farm(st: SurfaceTool, w: float, d: float) -> void:
 
 
 static func _mill(st: SurfaceTool, w: float, d: float) -> void:
-	var r: float = minf(w, d) * 0.3
-	LowPoly.cylinder(st, Vector3.ZERO, r, 3.0, 10, Color("#bfb59a"), Transform3D.IDENTITY, r * 0.72)
-	LowPoly.cone(st, Vector3(0, 3.0, 0), r * 0.85, 1.3, 10, Color("#8a4a34"))
-	LowPoly.box(st, Vector3(0, 0.55, r * 0.8), Vector3(0.6, 1.1, 0.1), Color("#3b2a1c"))
+	var r: float = minf(w, d) * 0.34
+	var stone := Color("#d2c8ae")
+	var plaster := Color("#e6dcc0")
+	var timber := Color("#6b4a2e")
+	# Stone footing, whitewashed tapering tower, timber gallery, shingled cap.
+	LowPoly.cylinder(st, Vector3.ZERO, r * 1.12, 1.1, 10, stone, Transform3D.IDENTITY, r * 1.0)
+	LowPoly.cylinder(st, Vector3(0, 1.1, 0), r * 0.98, 1.9, 10, plaster, Transform3D.IDENTITY, r * 0.74)
+	LowPoly.cylinder(st, Vector3(0, 3.0, 0), r * 0.8, 0.14, 10, timber, Transform3D.IDENTITY, r * 0.8)
+	LowPoly.cone(st, Vector3(0, 3.14, 0), r * 0.86, 1.15, 10, Color("#8a4a34"))
+	for k: int in range(3):  # timber bands
+		LowPoly.cylinder(st, Vector3(0, 1.5 + float(k) * 0.55, 0), r * (0.9 - float(k) * 0.07), 0.07, 10, timber, Transform3D.IDENTITY, r * (0.9 - float(k) * 0.07))
+	# Arched door with a step, two small windows, a hoist beam and trap door.
+	LowPoly.box(st, Vector3(0, 0.45, r * 1.06), Vector3(0.6, 0.9, 0.1), Color("#4a3322"))
+	LowPoly.box(st, Vector3(0, 0.95, r * 1.06), Vector3(0.5, 0.16, 0.1), Color("#4a3322"))
+	LowPoly.box(st, Vector3(0, 0.04, r * 1.4), Vector3(0.9, 0.08, 0.4), Color("#8a857a"))
+	LowPoly.box(st, Vector3(r * 0.6, 1.9, r * 0.72), Vector3(0.22, 0.32, 0.08), Color("#3b2a1c"))
+	LowPoly.box(st, Vector3(-r * 0.6, 1.9, r * 0.72), Vector3(0.22, 0.32, 0.08), Color("#3b2a1c"))
+	LowPoly.box(st, Vector3(r * 0.85, 2.4, 0), Vector3(0.9, 0.08, 0.08), timber)
+	LowPoly.box(st, Vector3(r * 1.25, 2.1, 0), Vector3(0.06, 0.6, 0.06), Color("#c9bfa2"))
+	# Wheat in, flour out: a sheaf pile and a loading cart on one side, flour sacks on the other.
+	for i: int in range(4):
+		LowPoly.box(st, Vector3(-r * 1.5 + float(i % 2) * 0.22, 0.14 + float(i / 2) * 0.2, r * 0.5 + float(i % 2) * 0.12), Vector3(0.18, 0.7, 0.18), Color("#d8b845"), Transform3D(Basis(Vector3(0, 0, 1), 0.25), Vector3.ZERO))
+	LowPoly.box(st, Vector3(r * 1.5, 0.32, r * 0.7), Vector3(0.9, 0.2, 0.55), Color("#7a5632"))
+	for wx: float in [-0.35, 0.35]:
+		LowPoly.cylinder(st, Vector3(r * 1.5 + wx, 0.0, r * 0.7 + 0.32), 0.26, 0.05, 8, Color("#5a3d26"), Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), Vector3(0, 0.26, 0)), 0.26)
 	for i: int in range(3):
-		LowPoly.sphere(st, Vector3(-r + float(i) * 0.5, 0.22, r + 0.9), 0.24, Color("#f0ead8"), Vector3(1, 1.2, 1), 3, 6)
+		LowPoly.sphere(st, Vector3(r * 1.5 - 0.25 + float(i) * 0.25, 0.55, r * 0.7), 0.17, Color("#f3eee0"), Vector3(1, 1.15, 1), 3, 6)
+	for i: int in range(4):
+		LowPoly.sphere(st, Vector3(-r + float(i) * 0.4, 0.2, r + 0.8), 0.22, Color("#f0ead8"), Vector3(1, 1.2, 1), 3, 6)
 
 
+## Four lattice sails on a hub that has to clear the roof and stay inside a 2x2 plot.
 static func _sails() -> Node3D:
 	var hub := Node3D.new()
 	hub.name = "Sails"
 	var st: SurfaceTool = LowPoly.begin()
 	for i: int in range(4):
 		var rot := Transform3D(Basis(Vector3(0, 0, 1), float(i) * PI * 0.5), Vector3.ZERO)
-		LowPoly.box(st, Vector3(0, 1.3, 0), Vector3(0.14, 2.6, 0.1), Color("#6b4a2e"), rot)
-		LowPoly.box(st, Vector3(0.28, 1.7, 0.03), Vector3(0.5, 1.6, 0.04), Color("#efe7d2"), rot)
-	LowPoly.sphere(st, Vector3.ZERO, 0.2, Color("#5a3d26"), Vector3.ONE, 3, 6)
+		LowPoly.box(st, Vector3(0, 0.95, 0), Vector3(0.1, 1.9, 0.08), Color("#6b4a2e"), rot)
+		LowPoly.box(st, Vector3(0.22, 1.25, 0.03), Vector3(0.38, 1.15, 0.03), Color("#efe7d2"), rot)
+	LowPoly.sphere(st, Vector3.ZERO, 0.17, Color("#5a3d26"), Vector3.ONE, 3, 6)
+	LowPoly.box(st, Vector3(0, 0, 0.3), Vector3(0.12, 0.12, 0.6), Color("#5a3d26"))  # shaft back to the cap
 	hub.add_child(mesh_instance(LowPoly.finish(st)))
 	return hub
 

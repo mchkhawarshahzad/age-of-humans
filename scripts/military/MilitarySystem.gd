@@ -253,7 +253,22 @@ func get_barracks_count() -> int:
 
 
 ## Which soldier each military building trains: barracks drill spearmen, archery ranges archers.
-const TRAINERS: Dictionary = {"barracks": "spearman", "archery_range": "archer"}
+const TRAINERS: Dictionary = {"barracks": "spearman", "archery_range": "archer", "stable": "horseman"}
+## Horsemen: dearer, quicker on the road and harder-hitting in melee, trained at the stable.
+const HORSEMAN_COST: Dictionary = {"wood": 40}
+const HORSEMAN_SPEED: float = 1.6
+const HORSEMAN_DAMAGE: float = 1.5
+
+## Soldiers who ride (trained at a stable).
+var cavalry: Dictionary = {}
+
+
+static func trains_horsemen(definition_id: String) -> bool:
+	return String(TRAINERS.get(definition_id, "")) == "horseman"
+
+
+func is_cavalry(villager_id: int) -> bool:
+	return cavalry.has(villager_id) and is_soldier(villager_id)
 
 
 static func trains_archers(definition_id: String) -> bool:
@@ -292,6 +307,7 @@ func train(barracks_id: int, villager_id: int) -> Dictionary:
 		archers[villager_id] = true
 	else:
 		archers.erase(villager_id)
+		cavalry.erase(villager_id)
 	_refresh_node(villager_id)
 	soldier_trained.emit(villager_id)
 	send_to_rally(barracks_id, villager_id)
@@ -339,19 +355,46 @@ static func unit_cost(archer: bool) -> int:
 	return int((ARCHER_COST if archer else TRAIN_COST)["wood"])
 
 
+static func cost_of(kind: String) -> int:
+	match kind:
+		"archer":
+			return int(ARCHER_COST["wood"])
+		"horseman":
+			return int(HORSEMAN_COST["wood"])
+		_:
+			return int(TRAIN_COST["wood"])
+
+
+## Riders move faster; the speed is stored on the unit, so it is set again after a load.
+func _apply_mount(villager_id: int) -> void:
+	var node: Villager = population_manager.get_villager_node(villager_id)
+	if node != null:
+		node.move_speed = node.config_move_speed * (HORSEMAN_SPEED if cavalry.has(villager_id) else 1.0)
+
+
 ## Trains a brand-new soldier at the barracks: no spare villager needed, but it
 ## takes a free housing slot and the unit's wood.
 func train_new(barracks_id: int, archer: bool) -> Dictionary:
+	var home: BuildingInstance = building_manager.get_instance(barracks_id)
+	var kind: String = "archer" if archer else "spearman"
+	if home != null and trains_horsemen(home.definition_id):
+		kind = "horseman"
+	return train_unit(barracks_id, kind)
+
+
+## Trains a brand-new soldier of `kind` ("spearman", "archer" or "horseman") at its own building.
+func train_unit(barracks_id: int, kind: String) -> Dictionary:
+	var archer: bool = kind == "archer"
 	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
 	if barracks == null or not TRAINERS.has(barracks.definition_id) or not barracks.is_complete():
-		return {"ok": false, "reason": Tx.t("A finished barracks or archery range is needed to train soldiers.")}
-	if trains_archers(barracks.definition_id) != archer:
-		return {"ok": false, "reason": Tx.t("Archers are trained at the archery range, spearmen at the barracks.")}
+		return {"ok": false, "reason": Tx.t("A finished barracks, archery range or stable is needed to train soldiers.")}
+	if String(TRAINERS[barracks.definition_id]) != kind:
+		return {"ok": false, "reason": Tx.t("Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable.")}
 	if get_soldier_ids().size() >= get_soldier_capacity():
 		return {"ok": false, "reason": Tx.t("Barracks are full. Build another barracks.")}
 	if population_manager.get_population_count() >= building_manager.get_total_housing_capacity():
 		return {"ok": false, "reason": Tx.t("No free housing. Build more houses.")}
-	var cost: int = unit_cost(archer)
+	var cost: int = cost_of(kind)
 	if not resource_manager.debit("wood", cost, "train_new:%d" % Time.get_ticks_usec()):
 		return {"ok": false, "reason": Tx.t("Training costs %d wood.") % cost}
 	var definition: BuildingDefinition = building_manager.get_definition(barracks.definition_id)
@@ -367,6 +410,12 @@ func train_new(barracks_id: int, archer: bool) -> Dictionary:
 		archers[id] = true
 	else:
 		archers.erase(id)
+		cavalry.erase(id)
+	if kind == "horseman":
+		cavalry[id] = true
+	else:
+		cavalry.erase(id)
+	_apply_mount(id)
 	_refresh_node(id)
 	soldier_trained.emit(id)
 	send_to_rally(barracks_id, id)
@@ -395,6 +444,7 @@ func release(villager_id: int) -> bool:
 		return false
 	orders.erase(villager_id)
 	archers.erase(villager_id)
+	cavalry.erase(villager_id)
 	var released: bool = population_manager.assign_workplace(villager_id, -1, CIVILIAN_PROFESSION)
 	_refresh_node(villager_id)
 	return released
@@ -638,6 +688,7 @@ func clear() -> void:
 	_slide_time.clear()
 	orders.clear()
 	archers.clear()
+	cavalry.clear()
 	soldier_kills.clear()
 	soldier_morale.clear()
 	soldier_routed_until.clear()
@@ -946,6 +997,7 @@ func die_naturally(villager_id: int) -> void:
 	soldier_orders.forget(villager_id)
 	orders.erase(villager_id)
 	archers.erase(villager_id)
+	cavalry.erase(villager_id)
 	_soldier_cooldowns.erase(villager_id)
 	_chase_destinations.erase(villager_id)
 	if workplace_system != null:
@@ -965,6 +1017,7 @@ func kill_villager(villager_id: int) -> void:
 	soldier_orders.forget(villager_id)
 	orders.erase(villager_id)
 	archers.erase(villager_id)
+	cavalry.erase(villager_id)
 	_soldier_cooldowns.erase(villager_id)
 	_chase_destinations.erase(villager_id)
 	var fallen: Villager = population_manager.get_villager_node(villager_id)
@@ -1076,7 +1129,7 @@ func _tick_soldiers(step: float) -> void:
 					damage_enemy(target_id, ARCHER_DAMAGE * _research_bonus("ranged_damage") * damage_multiplier_of(villager_id) * archery_bonus(), villager_id)
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
-				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id), villager_id)
+				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id) * (HORSEMAN_DAMAGE if cavalry.has(villager_id) else 1.0), villager_id)
 
 
 ## A move the soldiers decided on themselves (chasing, returning to post, following a route):
@@ -1997,7 +2050,7 @@ func serialize() -> Dictionary:
 	var kills: Dictionary = {}
 	for soldier_id: Variant in soldier_kills.keys():
 		kills[str(soldier_id)] = int(soldier_kills[soldier_id])
-	return {"enemies": saved, "archers": archer_ids, "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation, "smor": _pack_ids(soldier_morale), "srout": _pack_rout(), "sroutn": soldier_routs}
+	return {"enemies": saved, "archers": archer_ids, "cavalry": cavalry.keys(), "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation, "smor": _pack_ids(soldier_morale), "srout": _pack_rout(), "sroutn": soldier_routs}
 
 
 func restore(state: Dictionary) -> bool:
@@ -2028,6 +2081,10 @@ func restore(state: Dictionary) -> bool:
 	if typeof(saved_archers) == TYPE_ARRAY:
 		for archer_id: Variant in saved_archers:
 			archers[int(archer_id)] = true
+	cavalry.clear()
+	for rider_id: Variant in state.get("cavalry", []) as Array:
+		cavalry[int(rider_id)] = true
+		_apply_mount(int(rider_id))
 	var raw: Variant = state.get("enemies", [])
 	if typeof(raw) != TYPE_ARRAY:
 		return true

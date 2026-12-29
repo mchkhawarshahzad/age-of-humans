@@ -43,6 +43,11 @@ static func make(id: String) -> Texture2D:
 			_person(image, Vector2(24, 40), GOLD, 0.7)
 		"train_archer":
 			_bow(image)
+		"train_horse":
+			_poly(image, [Vector2(14, 54), Vector2(18, 30), Vector2(30, 14), Vector2(42, 8), Vector2(50, 16), Vector2(58, 30), Vector2(48, 32), Vector2(44, 26), Vector2(36, 34), Vector2(34, 54)], Color("#c89460"))
+			_poly(image, [Vector2(30, 14), Vector2(26, 6), Vector2(36, 10)], Color("#c89460"))
+			_disc(image, Vector2(46, 17), 2.0, DARK)
+			_poly(image, [Vector2(22, 24), Vector2(32, 14), Vector2(34, 26)], Color("#7a4a28"))
 		"ship_fishing_boat", "ship_trade_cog", "ship_transport", "ship_war_galley":
 			_ship(image, id)
 		"rally":
