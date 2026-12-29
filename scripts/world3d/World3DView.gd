@@ -2464,9 +2464,16 @@ var _quality_small_shadows: bool = false
 
 ## Applies a preset (Low / Medium / High / Ultra). Shadows, SSAO, glow, anti-aliasing and
 ## render scale change at once; decoration density and view range rebuild the scenery.
+var _vignette: Vignette = null
+
+
 func apply_quality(level: int) -> void:
 	quality = clampi(level, GraphicsQuality.LOW, GraphicsQuality.CUSTOM)
 	var preset: Dictionary = GraphicsQuality.preset(quality)
+	if _vignette == null:
+		_vignette = Vignette.new()
+		add_child(_vignette)
+	_vignette.set_strength(GraphicsQuality.vignette_for(quality))
 	var rebuild: bool = not is_equal_approx(_density, float(preset["density"])) or not is_equal_approx(_range_scale, float(preset["range"])) or _quality_small_shadows != bool(preset["small_shadows"])
 	_density = float(preset["density"])
 	_range_scale = float(preset["range"])

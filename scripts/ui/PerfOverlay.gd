@@ -1,0 +1,148 @@
+class_name PerfOverlay
+extends CanvasLayer
+## F3 toggles a small performance read-out: frame rate, frame time (average and worst of the last
+## ~2 seconds), draw calls, objects in the frame, the graphics level and the map size. While it is
+## open it appends a line every 2 seconds to user://perf_log.csv, so numbers from a real GPU can be
+## shared and compared between graphics levels and map sizes.
+
+const HISTORY: int = 120
+const LOG_PATH: String = "user://perf_log.csv"
+const LOG_EVERY: float = 2.0
+const LOG_HEADER: String = "time_s,fps,avg_ms,worst_ms,draw_calls,objects,primitives,graphics,map_cells,villagers,buildings"
+
+var session: Node = null
+var _label: Label = null
+var _times: PackedFloat32Array = PackedFloat32Array()
+var _next: int = 0
+var _text_clock: float = 0.0
+var _log_clock: float = 0.0
+var _elapsed: float = 0.0
+var last_text: String = ""
+var last_log_line: String = ""
+
+
+func _ready() -> void:
+	layer = 120
+	name = "PerfOverlay"
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.position = Vector2(10, 74)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.02, 0.03, 0.05, 0.72)
+	style.set_content_margin_all(6)
+	panel.add_theme_stylebox_override("panel", style)
+	_label = Label.new()
+	_label.add_theme_font_size_override("font_size", 13)
+	_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.8))
+	panel.add_child(_label)
+	add_child(panel)
+	visible = false
+	_times.resize(HISTORY)
+	set_process(false)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_F3:
+		toggle()
+		get_viewport().set_input_as_handled()
+
+
+func toggle() -> void:
+	visible = not visible
+	set_process(visible)
+	if visible:
+		_log_clock = LOG_EVERY
+
+
+func _process(delta: float) -> void:
+	_times[_next] = delta * 1000.0
+	_next = (_next + 1) % HISTORY
+	_elapsed += delta
+	_text_clock += delta
+	_log_clock += delta
+	if _text_clock >= 0.25:
+		_text_clock = 0.0
+		last_text = report_text()
+		if _label != null:
+			_label.text = last_text
+	if _log_clock >= LOG_EVERY:
+		_log_clock = 0.0
+		_append_log()
+
+
+## Average and worst frame time (ms) and the frame rate that average gives. Zero entries are unused.
+static func summarize(times: PackedFloat32Array) -> Dictionary:
+	var total: float = 0.0
+	var worst: float = 0.0
+	var count: int = 0
+	for value: float in times:
+		if value <= 0.0:
+			continue
+		total += value
+		worst = maxf(worst, value)
+		count += 1
+	if count == 0:
+		return {"avg_ms": 0.0, "worst_ms": 0.0, "fps": 0.0}
+	var average: float = total / float(count)
+	return {"avg_ms": average, "worst_ms": worst, "fps": 1000.0 / average}
+
+
+func _graphics_name() -> String:
+	var view: Variant = session.get("view3d") if session != null else null
+	if view == null:
+		return "?"
+	return GraphicsQuality.NAMES[clampi(int(view.quality), 0, GraphicsQuality.NAMES.size() - 1)]
+
+
+func _counts() -> Dictionary:
+	var out: Dictionary = {"cells": 0, "villagers": 0, "buildings": 0}
+	if session == null:
+		return out
+	var grid: Variant = session.get("grid")
+	if grid != null:
+		out["cells"] = int(grid.size.x)
+	var population: Variant = session.get("population_manager")
+	if population != null:
+		out["villagers"] = int((population.villagers as Dictionary).size())
+	var buildings: Variant = session.get("building_manager")
+	if buildings != null:
+		out["buildings"] = int((buildings.instances as Dictionary).size())
+	return out
+
+
+func report_text() -> String:
+	var stats: Dictionary = summarize(_times)
+	var counts: Dictionary = _counts()
+	return "%d FPS   %.1f ms (worst %.1f)\ndraw calls %d   objects %d   triangles %dk\ngraphics: %s   map: %d x %d\nvillagers %d   buildings %d\nF3 hides · log: %s" % [
+		roundi(float(stats["fps"])), float(stats["avg_ms"]), float(stats["worst_ms"]),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000,
+		_graphics_name(), int(counts["cells"]), int(counts["cells"]),
+		int(counts["villagers"]), int(counts["buildings"]), "perf_log.csv"]
+
+
+func csv_line() -> String:
+	var stats: Dictionary = summarize(_times)
+	var counts: Dictionary = _counts()
+	return "%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%s,%d,%d,%d" % [
+		_elapsed, float(stats["fps"]), float(stats["avg_ms"]), float(stats["worst_ms"]),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		_graphics_name(), int(counts["cells"]), int(counts["villagers"]), int(counts["buildings"])]
+
+
+func _append_log() -> void:
+	var fresh: bool = not FileAccess.file_exists(LOG_PATH)
+	var file: FileAccess = FileAccess.open(LOG_PATH, FileAccess.READ_WRITE if not fresh else FileAccess.WRITE)
+	if file == null:
+		return
+	if fresh:
+		file.store_line(LOG_HEADER)
+	else:
+		file.seek_end()
+	last_log_line = csv_line()
+	file.store_line(last_log_line)
+	file.close()

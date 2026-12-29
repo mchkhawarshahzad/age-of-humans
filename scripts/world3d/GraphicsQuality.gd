@@ -16,6 +16,12 @@ const CUSTOM_KEY: String = "graphics_custom"
 const CUSTOM_FIELDS: Array[String] = ["shadows", "ssao", "glow", "msaa", "scale"]
 const SCALES: Array[float] = [0.6, 0.8, 1.0, 1.25]
 const PREFERENCE_KEY: String = "graphics_quality"
+## Screen-corner darkening per level (Low, Medium, High, Ultra, Cinematic, Custom).
+const VIGNETTE: Array[float] = [0.0, 0.0, 0.18, 0.24, 0.32, 0.18]
+
+
+static func vignette_for(level: int) -> float:
+	return VIGNETTE[clampi(level, 0, VIGNETTE.size() - 1)]
 
 ## Per level: shadows, shadow splits and distance, SSAO, glow, MSAA (0/2/4/8 as an enum
 ## index), render scale, share of decorative grass and flowers kept, view-range factor

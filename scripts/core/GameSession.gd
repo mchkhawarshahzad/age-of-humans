@@ -52,6 +52,8 @@ var next_start_time: float = -1.0
 var next_start_weather: String = ""
 ## How far rival lords build from you in the next rival game: 0 near, 1 normal, 2 far.
 var next_rival_distance: int = 1
+## F3 performance read-out.
+var perf_overlay: PerfOverlay = null
 ## StartLayout: 0 corners, 1 mirrored round the map centre, 2 random. Resets after each game.
 var next_start_layout: int = 0
 ## When on, each lord's site is shifted (within a few cells) to match the player's resources.
@@ -494,6 +496,9 @@ func _build_systems() -> void:
 		hud
 	)
 	add_child(hud)
+	perf_overlay = PerfOverlay.new()
+	perf_overlay.session = self
+	add_child(perf_overlay)
 	hud.minimap.fog = fog
 	hud.minimap.territory = territory
 	hud.set_workplace_system(workplace_system)
