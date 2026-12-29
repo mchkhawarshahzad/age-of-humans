@@ -8,6 +8,8 @@ var n := 0
 var session
 var years := 4
 var lords := 0
+var map_type := "classic"
+var start_season := ""
 var stride := 5
 var trace_id := -1
 var drain := false
@@ -51,6 +53,8 @@ func _init() -> void:
 		if a.begins_with("trace="): trace_id = int(a.substr(6))
 		if a.begins_with("stride="): stride = int(a.substr(7))
 		if a.begins_with("lords="): lords = int(a.substr(6))
+		if a.begins_with("map="): map_type = a.substr(4)
+		if a.begins_with("season="): start_season = a.substr(7)
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))
 		if a.begins_with("seed="): map_seed = int(a.substr(5))
@@ -77,6 +81,8 @@ func _process(_d) -> bool:
 		for c in root.get_children():
 			if c.get("session") != null: session = c.get("session")
 		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
+		session.next_map_type = map_type
+		session.next_start_season = start_season
 		if mode != "": session.start_mode(mode, map_seed, level, maxi(lords, 2), -1, "", 0)
 		elif lords > 0: session.start_rival_game(map_seed, level, lords)
 		else: session.start_new_game(map_seed)
