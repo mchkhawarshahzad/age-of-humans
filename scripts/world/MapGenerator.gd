@@ -123,6 +123,9 @@ func generate(seed_value: int) -> Dictionary:
 				island_budget -= 1
 	for _m: int in range(maxi(0, config.get_int("world.mountain_ranges", 3))):
 		_raise_mountains(terrain, trees, stones, geo, anchors)
+	var wall: String = String(config.get_value("world.mountain_wall", ""))
+	if not wall.is_empty():
+		_raise_wall(terrain, trees, stones, geo, wall, keep_origin)
 	_place_deposit_clusters(terrain, trees, stones, seed_value, keep_origin)
 	return {"terrain": terrain, "trees": trees, "stones": stones}
 
@@ -166,6 +169,45 @@ func _apply_sea(
 		for x: int in range(size.x):
 			if land[y * size.x + x] < threshold:
 				_set_cell(terrain, trees, stones, Vector2i(x, y), GameEnums.Terrain.WATER)
+
+
+## Mountain walls with gaps: "ring" closes a valley round the keep, "pass" draws two cross-map walls
+## either side of it. Each wall has a few gaps (the passes) so the land is never cut in two.
+func _raise_wall(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary,
+	geo: RandomNumberGenerator, shape: String, keep_origin: Vector2i
+) -> void:
+	var gap_angles: Array[float] = [geo.randf() * TAU]
+	gap_angles.append(gap_angles[0] + PI * geo.randf_range(0.75, 1.25))
+	if shape == "ring":
+		gap_angles.append(gap_angles[0] + PI * geo.randf_range(0.3, 0.6))
+	var phase: float = geo.randf() * TAU
+	var vertical: bool = geo.randf() < 0.5
+	var gap_centres: Array[float] = [geo.randf_range(0.25, 0.75) * float(size.y), geo.randf_range(0.25, 0.75) * float(size.y)]
+	for y: int in range(size.y):
+		for x: int in range(size.x):
+			var cell := Vector2i(x, y)
+			var offset: Vector2 = Vector2(cell - keep_origin)
+			var on_wall: bool = false
+			var in_gap: bool = false
+			if shape == "ring":
+				var radius: float = 36.0 + 2.5 * sin(offset.angle() * 3.0 + phase)
+				on_wall = absf(offset.length() - radius) <= 2.2
+				for angle: float in gap_angles:
+					if absf(angle_difference(offset.angle(), angle)) * radius < 4.5:
+						in_gap = true
+			else:
+				var along: float = float(y) if vertical else float(x)
+				var across: float = float(x - keep_origin.x) if vertical else float(y - keep_origin.y)
+				var bend: float = 2.0 * sin(along * 0.12 + phase)
+				for side: float in [-1.0, 1.0]:
+					if absf(across - side * 30.0 - bend) <= 2.2:
+						on_wall = true
+						var gap_centre: float = gap_centres[0] if side < 0.0 else gap_centres[1]
+						if absf(along - gap_centre) < 5.0:
+							in_gap = true
+			if on_wall and not in_gap:
+				_set_cell(terrain, trees, stones, cell, GameEnums.Terrain.MOUNTAIN)
 
 
 ## Cells of land (value at or over the threshold) joined to the keep.

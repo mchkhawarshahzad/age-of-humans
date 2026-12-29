@@ -31,6 +31,7 @@ var _opponent_row: Control = null
 var _lords_row: Control = null
 var _map_type: OptionButton = null
 var _map_options: Dictionary = {}
+var _map_preview: TextureRect = null
 const MAP_OPTION_NAMES: Dictionary = {"forest": "Forest density", "water": "Water", "resources": "Resource abundance", "roughness": "Terrain roughness"}
 var _personality: OptionButton = null
 var _resources: OptionButton = null
@@ -404,7 +405,17 @@ func _build_skirmish() -> void:
 		picker.select(1)
 		option_row.add_child(picker)
 		_map_options[option] = picker
+		picker.item_selected.connect(func(_i: int) -> void: _refresh_map_preview())
 		_column.add_child(option_row)
+	_map_preview = TextureRect.new()
+	_map_preview.custom_minimum_size = Vector2(192, 192)
+	_map_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_map_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_map_preview.tooltip_text = _t("menu.map_preview.tip", "A preview of the map you will get (the red mark is your keep). A typed seed shows that exact map.")
+	_column.add_child(_map_preview)
+	_map_type.item_selected.connect(func(_i: int) -> void: _refresh_map_preview())
+	call_deferred("_refresh_map_preview")
 	var lords_row := HBoxContainer.new()
 	var lords_label := Label.new()
 	lords_label.text = _t("menu.lords", "Rival lords (vs AI)")
@@ -438,6 +449,8 @@ func _build_skirmish() -> void:
 	_seed_edit = LineEdit.new()
 	_seed_edit.placeholder_text = _t("menu.seed_random", "random")
 	_seed_edit.custom_minimum_size = Vector2(140, 0)
+	_seed_edit.text_submitted.connect(func(_text: String) -> void: _refresh_map_preview())
+	_seed_edit.focus_exited.connect(_refresh_map_preview)
 	seed_row.add_child(_seed_edit)
 	_column.add_child(seed_row)
 	_button(_t("menu.start", "Start"), _on_start_skirmish)
@@ -568,6 +581,22 @@ func _on_mode_selected(index: int) -> void:
 	var custom: bool = id == ModeSystem.CUSTOM
 	_opponent_row.visible = custom
 	_lords_row.visible = custom or id == ModeSystem.CONQUEST or id == ModeSystem.KOTH or id == ModeSystem.NAVAL
+
+
+## Redraws the map preview for the chosen type, options and seed (a sample seed when none is typed).
+func _refresh_map_preview() -> void:
+	if _map_preview == null or session == null or session.config == null or _map_type == null:
+		return
+	var typed: String = _seed_edit.text.strip_edges() if _seed_edit != null else ""
+	var preview_seed: int = absi(int(typed)) if typed.is_valid_int() else 1
+	var chosen: Dictionary = {}
+	for option: String in _map_options.keys():
+		var scale: float = MapTypes.LEVELS[clampi((_map_options[option] as OptionButton).selected, 0, MapTypes.LEVELS.size() - 1)]
+		if not is_equal_approx(scale, 1.0):
+			chosen[option] = scale
+	var size: Vector2i = Vector2i(session.config.get_int("world.width", 128), session.config.get_int("world.height", 128))
+	var built: Dictionary = MapBuilder.build(session.config, size, MapTypes.MENU[_map_type.selected], chosen, preview_seed, true)
+	_map_preview.texture = ImageTexture.create_from_image(MapBuilder.preview_image(session.config, size, built, 2))
 
 
 func _start_skirmish_now() -> void:

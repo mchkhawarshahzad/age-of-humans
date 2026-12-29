@@ -68,6 +68,23 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	dense = world.trees.size()
 	a.check(dense > plain, "more forest gives more trees (%d > %d)" % [dense, plain])
 	a.equal(str(world.map_options.get("forest", 0)), "1.7", "the choice is kept for saving")
+	# walls: the fortress valley is ringed by mountains, a pass map has cross-map walls, and the keep stays connected
+	for wall_type: String in ["fortress_valley", "mountain_pass"]:
+		session.next_map_type = wall_type
+		session.start_new_game(14)
+		var peaks: int = 0
+		for value: int in world.terrain:
+			if value == GameEnums.Terrain.MOUNTAIN:
+				peaks += 1
+		a.check(peaks > 250, "%s has real mountain walls (%d peak cells)" % [wall_type, peaks])
+	# the preview is the map you get: same builder, same attempt
+	var base: ConfigRepository = session.config
+	var built: Dictionary = MapBuilder.build(base, session.grid.size, "islands", {}, 33, true)
+	session.next_map_type = "islands"
+	session.start_new_game(33)
+	a.check(built["terrain"] == world.terrain and int(built["attempt"]) == world.map_attempt, "the preview builder matches the real game's map")
+	var picture: Image = MapBuilder.preview_image(base, session.grid.size, built, 2)
+	a.equal(picture.get_width(), session.grid.size.x * 2, "the preview image has the map's size")
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}

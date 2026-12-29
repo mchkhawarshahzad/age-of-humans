@@ -1580,6 +1580,7 @@
     "menu.level.high": "High",
     "biome.desert": "Desert",
     "biome.snow": "Snow",
-    "biome.volcanic": "Volcanic"
+    "biome.volcanic": "Volcanic",
+    "menu.map_preview.tip": "A preview of the map you will get (the red mark is your keep). A typed seed shows that exact map."
   }
 }

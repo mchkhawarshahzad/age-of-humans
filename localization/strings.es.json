@@ -1580,6 +1580,7 @@
     "menu.level.high": "Alta",
     "biome.desert": "Desierto",
     "biome.snow": "Nieve",
-    "biome.volcanic": "Volcánico"
+    "biome.volcanic": "Volcánico",
+    "menu.map_preview.tip": "Vista previa del mapa que obtendrás (la marca roja es tu fortaleza). Una semilla escrita muestra ese mapa exacto."
   }
 }

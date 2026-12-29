@@ -63,7 +63,7 @@ var map_options: Dictionary = {}
 var map_attempt: int = 0
 ## New games try further derived seeds until MapValidator passes; loads replay the saved attempt.
 var validate_new_maps: bool = false
-const MAX_MAP_ATTEMPTS: int = 12
+const MAX_MAP_ATTEMPTS: int = MapBuilder.MAX_ATTEMPTS
 var last_problems: Array[String] = []
 
 
@@ -71,44 +71,18 @@ func generate(new_seed: int) -> bool:
 	if grid == null or config == null:
 		return false
 	seed_value = new_seed
-	last_problems = []
-	if validate_new_maps:
-		map_attempt = 0
-		while map_attempt < MAX_MAP_ATTEMPTS:
-			_generate_attempt()
-			var verdict: Dictionary = MapValidator.check(grid.size, terrain, trees, stones, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
-			if bool(verdict["ok"]):
-				break
-			last_problems = verdict["problems"]
-			map_attempt += 1
-		if map_attempt >= MAX_MAP_ATTEMPTS:
-			# Nothing passed: the last attempt stays (its problems are in last_problems).
-			map_attempt = MAX_MAP_ATTEMPTS - 1
-	else:
-		_generate_attempt()
-	_finish_generation()
-	return true
-
-
-func _generate_attempt() -> void:
-	var generator := MapGenerator.new()
-	var resolved: String = MapTypes.resolve(map_type, seed_value)
-	var preset: ConfigRepository = config.with_overrides(MapTypes.overrides_for(resolved))
-	var tuned: ConfigRepository = preset.with_overrides(MapTypes.scaled(preset, map_options))
-	generator.setup(grid.size, tuned)
-	var generated_seed: int = seed_value if map_attempt == 0 else seed_value ^ (map_attempt * 0x9E3779B1)
-	var result: Dictionary = generator.generate(generated_seed)
-	terrain = result["terrain"]
-	trees = result["trees"]
-	stones = result["stones"]
-
-
-func _finish_generation() -> void:
+	var built: Dictionary = MapBuilder.build(config, grid.size, map_type, map_options, seed_value, validate_new_maps, 0 if validate_new_maps else map_attempt)
+	terrain = built["terrain"]
+	trees = built["trees"]
+	stones = built["stones"]
+	biomes = built["biomes"]
+	map_attempt = int(built["attempt"])
+	last_problems = built["problems"]
 	var keep: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
-	biomes = BiomeMap.generate(grid.size, seed_value, terrain, GameEnums.Terrain.WATER, keep, MapTypes.climate_for(map_type, seed_value))
 	wildlife.populate(grid, terrain, biomes, seed_value, keep)
 	_apply_navigation_solids()
 	_refresh_views()
+	return true
 
 
 func _apply_navigation_solids() -> void:
