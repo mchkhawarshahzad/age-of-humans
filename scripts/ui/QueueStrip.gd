@@ -11,7 +11,9 @@ const SLOT: Vector2 = Vector2(42, 50)
 ## `provider.call(building_id) -> Array[Dictionary]` of {"kind", "total", "left"}.
 var provider: Callable = Callable()
 var building_id: int = -1
-var capacity: int = TrainingQueue.MAX_PER_BUILDING
+## Slots drawn at once (the queue itself can hold more; the counter shows the total).
+var capacity: int = 8
+var max_queue: int = TrainingQueue.MAX_PER_BUILDING
 var slots: Array[Control] = []
 var count_label: Label = null
 var _elapsed: float = 0.0
@@ -152,4 +154,4 @@ func refresh() -> void:
 			("%d s left" % int(ceil(left))) if active else ("waiting, %d s to train" % int(ceil(total)))
 		]
 		slot.tooltip_text = slot.tooltip_text.replace("\\n", "\n")
-	count_label.text = "%d/%d" % [jobs.size(), capacity]
+	count_label.text = "%d/%d" % [jobs.size(), max_queue]

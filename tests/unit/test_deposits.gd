@@ -716,7 +716,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	strip.building_id = 9
 	strip.refresh()
 	a.equal(strip.count_label.text, "%d/%d" % [TrainingQueue.MAX_PER_BUILDING - 1, TrainingQueue.MAX_PER_BUILDING], "queue strip shows the used capacity")
-	a.check(not (strip.slots[0] as Button).disabled and (strip.slots[TrainingQueue.MAX_PER_BUILDING - 1] as Button).disabled, "queued slots are clickable, free ones are not")
+	a.check(not (strip.slots[0] as Button).disabled and not (strip.slots[strip.slots.size() - 1] as Button).disabled and strip.slots.size() == strip.capacity, "the visible queued slots are clickable")
 	a.check((strip.slots[0].get_node("Seconds") as Label).text.ends_with("s"), "the unit in training shows its seconds")
 	a.check((strip.slots[1].get_node("Seconds") as Label).text.is_empty(), "waiting units show no countdown")
 	a.check(queue_test.cancel_job(9, 1), "a waiting unit can be cancelled")

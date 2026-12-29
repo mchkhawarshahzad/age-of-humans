@@ -1643,6 +1643,12 @@
     "t:Population": "Population",
     "t:Locked: needs a shipyard.": "Locked: needs a shipyard.",
     "t:This dock holds no more ships.": "This dock holds no more ships.",
-    "t:A ship is already being built here.": "A ship is already being built here."
+    "t:A ship is already being built here.": "A ship is already being built here.",
+    "t:Production waiting: %s": "Production waiting: %s",
+    "t:Resume": "Resume",
+    "t:Repeat": "Repeat",
+    "t:Paused": "Paused",
+    "t:Stop production here without losing the queue.": "Stop production here without losing the queue.",
+    "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it."
   }
 }

@@ -147,7 +147,13 @@ var training_label: Label = null
 ## Called with a building id; returns what it is training ("" when nothing).
 var training_provider: Callable = Callable()
 var queue_provider: Callable = Callable()
+var _queue_refreshing: bool = false
 var queue_strip: QueueStrip = null
+var queue_controls: HBoxContainer = null
+var queue_pause_button: Button = null
+var queue_repeat_button: Button = null
+var queue_status_label: Label = null
+var queue_status_provider: Callable = Callable()
 var popularity_system: PopularitySystem = null
 var weather_system: WeatherSystem = null
 var popularity_button: Button = null
@@ -1040,6 +1046,38 @@ func _build_ui() -> void:
 		EventBus.command_cancel_training.emit(_selected_building_id, index))
 	building_info_box.add_child(queue_strip)
 	building_info_box.move_child(queue_strip, bi_health_row.get_index() + 1)
+	queue_controls = HBoxContainer.new()
+	queue_controls.name = "QueueControls"
+	queue_controls.visible = false
+	queue_controls.add_theme_constant_override("separation", 6)
+	queue_pause_button = Button.new()
+	queue_pause_button.name = "QueuePause"
+	queue_pause_button.theme = theme
+	queue_pause_button.toggle_mode = true
+	queue_pause_button.text = Tx.t("Pause")
+	queue_pause_button.tooltip_text = Tx.t("Stop production here without losing the queue.")
+	queue_pause_button.toggled.connect(func(on: bool) -> void:
+		if not _queue_refreshing:
+			EventBus.command_queue_pause.emit(_selected_building_id, on))
+	queue_controls.add_child(queue_pause_button)
+	queue_repeat_button = Button.new()
+	queue_repeat_button.name = "QueueRepeat"
+	queue_repeat_button.theme = theme
+	queue_repeat_button.toggle_mode = true
+	queue_repeat_button.text = Tx.t("Repeat")
+	queue_repeat_button.tooltip_text = Tx.t("Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.")
+	queue_repeat_button.toggled.connect(func(on: bool) -> void:
+		if not _queue_refreshing:
+			EventBus.command_queue_repeat.emit(_selected_building_id, on))
+	queue_controls.add_child(queue_repeat_button)
+	queue_status_label = Label.new()
+	queue_status_label.name = "QueueStatus"
+	queue_status_label.add_theme_color_override("font_color", Color("#e89a58"))
+	queue_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	queue_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	queue_controls.add_child(queue_status_label)
+	building_info_box.add_child(queue_controls)
+	building_info_box.move_child(queue_controls, queue_strip.get_index() + 1)
 	unassign_button = Button.new()
 	unassign_button.theme = theme
 	unassign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3019,12 +3057,21 @@ func _update_building_card() -> void:
 			"Train a villager: %s and 1 free housing slot.\nShift-click: train up to 5." % villager_cost
 		)
 	var training: String = String(training_provider.call(instance.id)) if training_provider.is_valid() else ""
-	var trains_units: bool = instance.is_complete() and (instance.definition_id == "keep" or instance.definition_id == "barracks")
+	var trains_units: bool = instance.is_complete() and (instance.definition_id == "keep" or MilitarySystem.TRAINERS.has(instance.definition_id))
 	queue_strip.provider = queue_provider
 	queue_strip.building_id = instance.id
 	queue_strip.visible = trains_units
 	if trains_units:
 		queue_strip.refresh()
+	queue_controls.visible = trains_units
+	if trains_units:
+		_queue_refreshing = true
+		var status: Array = queue_status_provider.call(instance.id) if queue_status_provider.is_valid() else [false, false, ""]
+		queue_pause_button.button_pressed = bool(status[0])
+		queue_pause_button.text = Tx.t("Resume") if bool(status[0]) else Tx.t("Pause")
+		queue_repeat_button.button_pressed = bool(status[1])
+		queue_status_label.text = String(status[2])
+		_queue_refreshing = false
 	training_label.text = training
 	training_label.visible = not training.is_empty() and not trains_units
 	unassign_button.tooltip_text = (

@@ -219,3 +219,52 @@ func _find_free_cell(session: GameSession, definition_id: String) -> Vector2i:
 				if ok and not session.world_manager.has_tree(cell):
 					return cell
 	return Vector2i(-1, -1)
+
+
+func check_queue_controls(a: TestAssertions) -> void:
+	a.section("Production queue controls")
+	var queue := TrainingQueue.new()
+	var allowed: Array = [false]
+	var made: Array = [0]
+	queue.finish = func(_job: Dictionary) -> Dictionary:
+		if not bool(allowed[0]):
+			return {"ok": false, "reason": "No free housing."}
+		made[0] += 1
+		return {"ok": true}
+	var heard: Array = []
+	queue.job_blocked.connect(func(_job: Dictionary, reason: String) -> void: heard.append(reason))
+	queue.enqueue("spearman", 7)
+	for _i: int in range(30):
+		queue.on_simulation_tick(0.5)
+	a.equal(queue.queued_at(7), 1, "a unit that cannot be made waits instead of vanishing")
+	a.equal(queue.status_reason(7, "Paused"), "No free housing.", "the panel can say why production stopped")
+	a.equal(heard.size(), 1, "the player is told once, not every retry")
+	allowed[0] = true
+	for _i: int in range(6):
+		queue.on_simulation_tick(0.5)
+	a.equal(made[0], 1, "it is made as soon as the cause is gone")
+	a.equal(queue.status_reason(7, "Paused"), "", "the reason clears")
+	# pause
+	queue.enqueue("spearman", 7)
+	queue.set_paused(7, true)
+	for _i: int in range(40):
+		queue.on_simulation_tick(0.5)
+	a.equal(made[0], 1, "a paused building makes nothing")
+	a.equal(queue.status_reason(7, "Paused"), "Paused", "pause is shown as the reason")
+	queue.set_paused(7, false)
+	for _i: int in range(40):
+		queue.on_simulation_tick(0.5)
+	a.equal(made[0], 2, "resuming carries on")
+	# continuous production
+	queue.set_repeating(7, "spearman")
+	queue.enqueue("spearman", 7)
+	for _i: int in range(120):
+		queue.on_simulation_tick(0.5)
+	a.check(made[0] >= 5, "continuous production keeps queueing (%d made)" % made[0])
+	var saved: Dictionary = queue.serialize_state()
+	queue.reset()
+	queue.restore_state(saved)
+	a.check(queue.is_repeating(7), "the repeat setting survives a save")
+	queue.enqueue("spearman", 7)
+	queue.cancel_job(7, 0)
+	a.check(not queue.is_repeating(7), "emptying the queue by hand ends continuous production")

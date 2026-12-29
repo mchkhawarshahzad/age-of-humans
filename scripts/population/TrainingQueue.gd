@@ -6,6 +6,10 @@ extends RefCounted
 ## Costs are taken at completion by the callbacks, which also re-check them.
 
 signal job_completed(job: Dictionary, result: Dictionary)
+## A finished unit could not be created yet (no housing, food, wood...): it waits and retries.
+signal job_blocked(job: Dictionary, reason: String)
+
+const RETRY_SECONDS: float = 1.0
 
 const VILLAGER_SECONDS: float = 8.0
 const SPEARMAN_SECONDS: float = 10.0
@@ -19,6 +23,12 @@ var jobs: Array[Dictionary] = []
 var finish: Callable = Callable()
 ## Speed multiplier (a research or building bonus could change it later).
 var speed: float = 1.0
+## Per building: production paused by the player, why a finished unit is waiting, and the unit kind
+## that is queued again whenever the queue runs dry (continuous production).
+var paused: Dictionary = {}
+var blocked: Dictionary = {}
+var repeating: Dictionary = {}
+var _retry_in: Dictionary = {}
 
 
 func seconds_for(kind: String) -> float:
@@ -48,7 +58,9 @@ func enqueue(kind: String, building_id: int) -> bool:
 	return true
 
 
-## Only the first job of each building progresses.
+## Only the first job of each building progresses (unless the player paused that building). A unit
+## that cannot be created yet (no housing, food or wood) stays at the front, ready, and is retried
+## every second; the reason is kept in `blocked` so the panel can say why production stopped.
 func on_simulation_tick(step: float) -> void:
 	var working: Dictionary = {}
 	var done: Array[Dictionary] = []
@@ -57,13 +69,61 @@ func on_simulation_tick(step: float) -> void:
 		if working.has(building):
 			continue
 		working[building] = true
-		job["left"] = float(job["left"]) - step * speed
+		if bool(paused.get(building, false)):
+			continue
+		if float(job["left"]) > 0.0:
+			job["left"] = float(job["left"]) - step * speed
 		if float(job["left"]) <= 0.0:
-			done.append(job)
+			_retry_in[building] = float(_retry_in.get(building, 0.0)) - step
+			if float(_retry_in[building]) <= 0.0:
+				_retry_in[building] = RETRY_SECONDS
+				done.append(job)
 	for job: Dictionary in done:
-		jobs.erase(job)
+		var building_id: int = int(job["building"])
 		var result: Dictionary = finish.call(job) if finish.is_valid() else {"ok": false, "reason": ""}
-		job_completed.emit(job, result)
+		if bool(result.get("ok", false)):
+			jobs.erase(job)
+			blocked.erase(building_id)
+			_retry_in.erase(building_id)
+			job_completed.emit(job, result)
+			# Continuous production: queue the same unit again once the queue has run dry.
+			if repeating.has(building_id) and queued_at(building_id) == 0:
+				enqueue(String(repeating[building_id]), building_id)
+		else:
+			var reason: String = String(result.get("reason", ""))
+			if not blocked.has(building_id) or String(blocked[building_id]) != reason:
+				job_blocked.emit(job, reason)
+			blocked[building_id] = reason
+
+
+func set_paused(building_id: int, value: bool) -> void:
+	if value:
+		paused[building_id] = true
+	else:
+		paused.erase(building_id)
+
+
+func is_paused(building_id: int) -> bool:
+	return bool(paused.get(building_id, false))
+
+
+## Why a building is not producing right now ("" while it is): paused, or the reason the last unit could not be made.
+func status_reason(building_id: int, paused_text: String) -> String:
+	if is_paused(building_id) and queued_at(building_id) > 0:
+		return paused_text
+	return String(blocked.get(building_id, "")) if queued_at(building_id) > 0 else ""
+
+
+## Continuous production: when the queue empties, the same unit is queued again.
+func set_repeating(building_id: int, kind: String) -> void:
+	if kind.is_empty():
+		repeating.erase(building_id)
+	else:
+		repeating[building_id] = kind
+
+
+func is_repeating(building_id: int) -> bool:
+	return repeating.has(building_id)
 
 
 ## The jobs waiting at one building, in order (index 0 is the one being trained).
@@ -84,12 +144,18 @@ func cancel_job(building_id: int, index: int) -> bool:
 			continue
 		if seen == index:
 			jobs.erase(job)
+			blocked.erase(building_id)
+			if queued_at(building_id) == 0:
+				repeating.erase(building_id)  # emptying the queue by hand also ends continuous production
 			return true
 		seen += 1
 	return false
 
 
 func cancel_building(building_id: int) -> int:
+	paused.erase(building_id)
+	blocked.erase(building_id)
+	repeating.erase(building_id)
 	var kept: Array[Dictionary] = []
 	var removed: int = 0
 	for job: Dictionary in jobs:
@@ -111,6 +177,27 @@ func seconds_left(building_id: int) -> float:
 
 func reset() -> void:
 	jobs.clear()
+	paused.clear()
+	blocked.clear()
+	repeating.clear()
+	_retry_in.clear()
+
+
+## Pause and repeat settings travel with the save next to the job list.
+func serialize_state() -> Dictionary:
+	return {"paused": paused.keys(), "repeating": repeating.duplicate()}
+
+
+func restore_state(raw: Variant) -> void:
+	paused.clear()
+	repeating.clear()
+	if typeof(raw) != TYPE_DICTIONARY:
+		return
+	for id: Variant in (raw as Dictionary).get("paused", []) as Array:
+		paused[int(id)] = true
+	var rep: Dictionary = (raw as Dictionary).get("repeating", {}) as Dictionary
+	for id: Variant in rep.keys():
+		repeating[int(id)] = String(rep[id])
 
 
 func serialize() -> Array:

@@ -452,6 +452,10 @@ func _build_systems() -> void:
 	training_queue = TrainingQueue.new()
 	training_queue.finish = Callable(self, "_finish_training")
 	training_queue.job_completed.connect(_on_training_done)
+	training_queue.job_blocked.connect(func(_job: Dictionary, reason: String) -> void:
+		if not reason.is_empty():
+			EventBus.notify(Tx.t("Production waiting: %s") % reason, GameEnums.NotificationKind.WARNING)
+		hud.refresh())
 	rival_council = RivalCouncil.new()
 	rival_council.setup(military_system, ending_system)
 	rival_lord = rival_council.lords[0]
@@ -472,6 +476,8 @@ func _build_systems() -> void:
 	hud.goal_provider = Callable(self, "goal_lines")
 	hud.training_provider = Callable(self, "training_text")
 	hud.queue_provider = Callable(training_queue, "jobs_at")
+	hud.queue_status_provider = func(building_id: int) -> Array:
+		return [training_queue.is_paused(building_id), training_queue.is_repeating(building_id), training_queue.status_reason(building_id, Tx.t("Paused"))]
 	hud.name = "HUD"
 	hud.setup(
 		resource_manager,
@@ -630,6 +636,21 @@ func _connect_signals() -> void:
 	EventBus.command_train_villagers.connect(_on_train_villagers)
 	EventBus.command_train_soldier.connect(_on_train_soldier)
 	EventBus.command_cancel_training.connect(_on_cancel_training)
+	EventBus.command_queue_pause.connect(func(building_id: int, value: bool) -> void:
+		training_queue.set_paused(building_id, value)
+		hud.refresh())
+	EventBus.command_queue_repeat.connect(func(building_id: int, value: bool) -> void:
+		var jobs_here: Array[Dictionary] = training_queue.jobs_at(building_id)
+		var here: BuildingInstance = building_manager.get_instance(building_id)
+		var kind: String = ""
+		if not jobs_here.is_empty():
+			kind = String(jobs_here[-1]["kind"])
+		elif here != null and here.definition_id == "keep":
+			kind = "villager"
+		elif here != null and MilitarySystem.TRAINERS.has(here.definition_id):
+			kind = MilitarySystem.TRAINERS[here.definition_id]
+		training_queue.set_repeating(building_id, kind if value else "")
+		hud.refresh())
 	EventBus.command_rally_set.connect(_on_rally_set)
 	EventBus.command_gate_mode.connect(func(building_id: int, mode: int) -> void:
 		if defense_system.set_gate_mode(building_id, mode):
@@ -2298,7 +2319,7 @@ func serialize() -> Dictionary:
 		"hauling": hauling_system.serialize(),
 		"popularity": popularity_system.serialize(),
 		"fog": fog.serialize(),
-		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "campaign_active": campaign.active, "peaceful": peaceful, "mode": mode_system.serialize(), "decisions": decisions.serialize()},
+		"events": {"random": random_events.serialize(), "festival": festival_system.serialize(), "achievements": achievements.serialize(), "tally": {"enemies": enemies_defeated, "lost": villagers_lost}, "toggles": {"alert_pause": alert_pause, "auto_repair": auto_repair, "soldier_target": soldier_target, "auto_bell": auto_bell, "player_color": player_color}, "bookmarks": _bookmarks_to_array(), "history": stats_history.serialize(), "rank": settlement_rank.serialize(), "rival": rival_lord.serialize(), "rivals": rival_council.serialize(), "training": training_queue.serialize(), "training_state": training_queue.serialize_state(), "campaign_active": campaign.active, "peaceful": peaceful, "mode": mode_system.serialize(), "decisions": decisions.serialize()},
 		"weather": weather_system.serialize(),
 		"settings":
 		{
@@ -2456,6 +2477,7 @@ func restore_state(state: Dictionary) -> bool:
 		if peaceful:
 			raid_system.enabled = false
 		training_queue.restore(events_state.get("training", []))
+		training_queue.restore_state(events_state.get("training_state", {}))
 		var council_state: Variant = events_state.get("rivals", null)
 		var rival_state: Variant = events_state.get("rival", {})
 		if typeof(council_state) == TYPE_DICTIONARY:

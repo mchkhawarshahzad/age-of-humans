@@ -1643,6 +1643,12 @@
     "t:Population": "Población",
     "t:Locked: needs a shipyard.": "Bloqueado: necesita un astillero.",
     "t:This dock holds no more ships.": "Este muelle no admite más barcos.",
-    "t:A ship is already being built here.": "Ya se está construyendo un barco aquí."
+    "t:A ship is already being built here.": "Ya se está construyendo un barco aquí.",
+    "t:Production waiting: %s": "Producción en espera: %s",
+    "t:Resume": "Reanudar",
+    "t:Repeat": "Repetir",
+    "t:Paused": "En pausa",
+    "t:Stop production here without losing the queue.": "Detiene la producción sin perder la cola.",
+    "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Producción continua: vuelve a encolar la misma unidad cuando la cola se vacía. Los recursos y la vivienda siguen limitando."
   }
 }
