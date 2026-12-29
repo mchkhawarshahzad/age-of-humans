@@ -1135,6 +1135,28 @@ func apply_start_resources(level: int) -> void:
 					resource_manager.credit(resource_id, amount, "start_rich:" + resource_id)
 
 
+## A rival's fortress site near `target`: walkable, and on the land the keep can walk to, so an island
+## map never strands a lord on a separate island or in the sea (a lone corner on the keep's landmass
+## is used instead, the closest one to the target).
+func _land_site_near(target: Vector2, keep: Vector2) -> Vector2:
+	var reach: PackedByteArray = MapValidator.land_reach(grid.size, world_manager.terrain, grid.world_to_cell(keep))
+	var best: Vector2 = navigation.get_nearest_walkable_world(target)
+	var best_cell: Vector2i = grid.world_to_cell(best)
+	if grid.is_inside(best_cell) and reach[grid.index(best_cell)] == 1:
+		return best
+	var closest: float = INF
+	for y: int in range(grid.size.y):
+		for x: int in range(grid.size.x):
+			if reach[y * grid.size.x + x] != 1:
+				continue
+			var point: Vector2 = grid.cell_to_world(Vector2i(x, y))
+			var distance: float = point.distance_to(target)
+			if distance < closest and navigation.is_walkable_cell(Vector2i(x, y)):
+				closest = distance
+				best = point
+	return navigation.get_nearest_walkable_world(best)
+
+
 ## Skirmish against a computer-controlled rival lord: its fortress stands in the
 ## far corner of the map, raid waves are off, and destroying the fortress wins.
 func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_level: int = -1, personality: String = "") -> bool:
@@ -1148,11 +1170,21 @@ func start_rival_game(seed_value: int, level: int, lord_count: int = 1, skill_le
 	var corners: Array[Vector2] = []
 	for fx: float in [0.14, 0.86]:
 		for fy: float in [0.14, 0.86]:
-			corners.append(navigation.get_nearest_walkable_world(bounds.position + bounds.size * Vector2(fx, fy)))
+			corners.append(_land_site_near(bounds.position + bounds.size * Vector2(fx, fy), keep))
 	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(keep) > b.distance_to(keep))
 	var sites: Array[Vector2] = []
-	for i: int in range(clampi(lord_count, 1, RivalCouncil.MAX_LORDS)):
-		sites.append(corners[i])
+	var wanted: int = clampi(lord_count, 1, RivalCouncil.MAX_LORDS)
+	# Lords stand apart: on a small landmass two corners can land on the same spot, so skip those.
+	for corner: Vector2 in corners:
+		var crowded: bool = false
+		for taken: Vector2 in sites:
+			if taken.distance_to(corner) < 12.0 * float(grid.cell_size):
+				crowded = true
+		if not crowded and sites.size() < wanted:
+			sites.append(corner)
+	for corner: Vector2 in corners:
+		if sites.size() < wanted and not sites.has(corner):
+			sites.append(corner)
 	if not rival_council.start(sites, level, skill_level, personality, seed_value):
 		return false
 	diplomacy.begin()

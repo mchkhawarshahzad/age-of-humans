@@ -73,6 +73,31 @@ static func check(size: Vector2i, terrain: PackedByteArray, trees: Dictionary, s
 	return {"ok": problems.is_empty(), "problems": problems, "land": land}
 
 
+## Which cells can be walked to from `start` over open ground (water and mountains block; trees and
+## ore count as open, they are reached from beside). 1 = reachable.
+static func land_reach(size: Vector2i, terrain: PackedByteArray, start: Vector2i) -> PackedByteArray:
+	var reach := PackedByteArray()
+	reach.resize(size.x * size.y)
+	if start.x < 0 or start.y < 0 or start.x >= size.x or start.y >= size.y:
+		return reach
+	var queue: Array[Vector2i] = [start]
+	reach[start.y * size.x + start.x] = 1
+	var head: int = 0
+	while head < queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var next: Vector2i = cell + step
+			if next.x < 0 or next.y < 0 or next.x >= size.x or next.y >= size.y or reach[next.y * size.x + next.x] == 1:
+				continue
+			var kind: int = int(terrain[next.y * size.x + next.x])
+			if kind == GameEnums.Terrain.WATER or kind == GameEnums.Terrain.MOUNTAIN or kind == GameEnums.Terrain.STONE:
+				continue
+			reach[next.y * size.x + next.x] = 1
+			queue.append(next)
+	return reach
+
+
 ## A cell is reached when it, or a neighbour, was walked to (ore and trees sit beside open ground).
 static func _reached(reach: PackedByteArray, size: Vector2i, cell: Vector2i) -> bool:
 	for step: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
