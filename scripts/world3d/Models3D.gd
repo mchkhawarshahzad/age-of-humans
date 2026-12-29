@@ -568,6 +568,10 @@ void fragment() {
 	vec2 gy = dFdy(UV) * span;
 	vec3 tex = textureGrad(albedo_atlas, uv, gx, gy).rgb;
 	vec3 n = textureGrad(normal_atlas, uv, gx, gy).rgb * 2.0 - 1.0;
+	if (id == 5) {
+		// the shingle relief is deep: at full strength it turns the whole roof away from every light (black at night)
+		n = normalize(mix(vec3(0.0, 0.0, 1.0), n, 0.35));
+	}
 	// tangent frame from screen-space derivatives (the models carry no tangents)
 	vec3 dp1 = dFdx(VERTEX);
 	vec3 dp2 = dFdy(VERTEX);
