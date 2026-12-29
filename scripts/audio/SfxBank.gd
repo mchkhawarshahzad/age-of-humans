@@ -7,7 +7,7 @@ extends RefCounted
 const RATE: int = 22050
 static var _cache: Dictionary = {}
 
-const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell", "door", "munch", "gulp", "snore", "bucket", "thunder"]
+const NAMES: Array[String] = ["chop", "thud", "swing", "hit", "arrow", "kill", "clash", "stab", "shield", "twang", "grunt", "cry", "warcry", "horn", "win", "lose", "click", "coin", "bird", "bird2", "wave", "wind", "bell", "door", "munch", "gulp", "snore", "bucket", "thunder", "cricket", "owl", "frog", "leaves_gust"]
 
 
 ## A seamless looping bed of filtered noise (wind in the grass, water lapping).
@@ -18,8 +18,8 @@ static func bed(name: String) -> AudioStreamWAV:
 	var seconds: float = 6.0
 	var count: int = int(seconds * float(RATE))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 301 if name == "wind" else (303 if name == "rain" else 302)
-	var brightness: float = 0.03 if name == "wind" else (0.5 if name == "rain" else 0.09)
+	rng.seed = 301 if name == "wind" else (303 if name == "rain" else (304 if name == "leaves" else 302))
+	var brightness: float = 0.03 if name == "wind" else (0.5 if name == "rain" else (0.22 if name == "leaves" else 0.09))
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var last: float = 0.0
@@ -29,7 +29,10 @@ static func bed(name: String) -> AudioStreamWAV:
 		if name == "rain":
 			# Steady hiss with fast patter instead of a slow swell.
 			swell = 0.8 + 0.2 * sin(TAU * float(i) / float(count) * 29.0)
-		samples[i] = last * swell * (3.0 if name == "wind" else (0.9 if name == "rain" else 1.6))
+		elif name == "leaves":
+			# Wind in the canopy: slow gusts with a quick flutter on top of them.
+			swell = (0.45 + 0.55 * sin(TAU * float(i) / float(count) * 2.0) * sin(TAU * float(i) / float(count) * 2.0)) * (0.85 + 0.15 * sin(TAU * float(i) / float(count) * 37.0))
+		samples[i] = last * swell * (3.0 if name == "wind" else (0.9 if name == "rain" else (1.3 if name == "leaves" else 1.6)))
 	# Crossfade the tail into the head so the loop has no click.
 	var fade: int = int(0.5 * float(RATE))
 	for i: int in range(fade):
@@ -168,6 +171,25 @@ static func _noise(samples: PackedFloat32Array, start: float, length: float, vol
 static func _synth(name: String) -> PackedFloat32Array:
 	var s: PackedFloat32Array
 	match name:
+		"cricket":
+			# A run of fast high chirps, a few pulses at a time, like crickets in the grass.
+			s = _buffer(1.1)
+			for burst: int in range(3):
+				for pulse: int in range(4):
+					_tone(s, float(burst) * 0.36 + float(pulse) * 0.055, 0.03, 4300.0, 4150.0, 0.16)
+		"owl":
+			# Two soft low hoots: a short one and a longer one a little lower.
+			s = _buffer(1.5)
+			_tone(s, 0.0, 0.32, 420.0, 380.0, 0.28)
+			_tone(s, 0.5, 0.7, 380.0, 330.0, 0.3)
+		"frog":
+			# A throaty double croak that drops in pitch.
+			s = _buffer(0.6)
+			_tone(s, 0.0, 0.12, 260.0, 150.0, 0.3, 2)
+			_tone(s, 0.17, 0.2, 230.0, 120.0, 0.34, 2)
+		"leaves_gust":
+			s = _buffer(1.4)
+			_noise(s, 0.0, 1.3, 0.22, 0.25, 911)
 		"chop":
 			s = _buffer(0.16)
 			_tone(s, 0.0, 0.1, 240.0, 120.0, 0.5)

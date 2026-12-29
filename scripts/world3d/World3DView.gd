@@ -430,6 +430,20 @@ func water_nearby() -> float:
 	return clampf(float(count) / 30.0, 0.0, 1.0)
 
 
+## How much forest surrounds the camera, 0..1 (drives the rustle of leaves).
+func forest_nearby() -> float:
+	if grid == null or world_manager == null:
+		return 0.0
+	var centre: Vector2i = grid.world_to_cell(_view_center)
+	var count: int = 0
+	for dy: int in range(-12, 13, 2):
+		for dx: int in range(-12, 13, 2):
+			var cell := centre + Vector2i(dx, dy)
+			if grid.is_inside(cell) and world_manager.has_tree(cell):
+				count += 1
+	return clampf(float(count) / 40.0, 0.0, 1.0)
+
+
 func ground_point(screen_position: Vector2) -> Vector2:
 	if camera == null or not camera.is_inside_tree():
 		return screen_position

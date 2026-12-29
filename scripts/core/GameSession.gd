@@ -538,6 +538,7 @@ func _build_systems() -> void:
 	add_child(sfx)
 	sfx.connect_game(military_system, projectile_system)
 	sfx.water_probe = Callable(view3d, "water_nearby")
+	sfx.forest_probe = Callable(view3d, "forest_nearby")
 	sfx.weather_probe = Callable(view3d, "wetness")
 	sfx.night_probe = Callable(view3d, "night_amount")
 	sfx.danger_probe = func() -> float: return clampf(float(military_system.enemies.size()) / 8.0, 0.0, 1.0)
