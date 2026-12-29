@@ -32,6 +32,13 @@ var _lords_row: Control = null
 var _map_type: OptionButton = null
 var _map_options: Dictionary = {}
 var _map_preview: TextureRect = null
+var _start_pickers: Dictionary = {}
+## [key, label, [[id, text, value]...]]: the first choice of each is the default.
+const START_CHOICES: Array = [
+	["season", "Starting season", [["default", "Default", ""], ["spring", "Spring", "spring"], ["summer", "Summer", "summer"], ["autumn", "Autumn", "autumn"], ["winter", "Winter", "winter"]]],
+	["time", "Time of day", [["default", "Default", -1.0], ["dawn", "Dawn", 0.27], ["noon", "Noon", 0.5], ["dusk", "Dusk", 0.72], ["night", "Night", 0.9]]],
+	["weather", "Starting weather", [["default", "Default", ""], ["clear", "Clear", "clear"], ["rain", "Rain", "rain"], ["storm", "Storm", "storm"], ["snow", "Snow", "snow"]]],
+]
 const MAP_OPTION_NAMES: Dictionary = {"forest": "Forest density", "water": "Water", "resources": "Resource abundance", "roughness": "Terrain roughness"}
 var _personality: OptionButton = null
 var _resources: OptionButton = null
@@ -407,6 +414,20 @@ func _build_skirmish() -> void:
 		_map_options[option] = picker
 		picker.item_selected.connect(func(_i: int) -> void: _refresh_map_preview())
 		_column.add_child(option_row)
+	# Start conditions: season, time of day and weather ("Default" keeps the usual spring morning, clear).
+	for entry: Array in START_CHOICES:
+		var start_row := HBoxContainer.new()
+		var start_label := Label.new()
+		start_label.text = _t("menu.start." + String(entry[0]), String(entry[1]))
+		start_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		start_row.add_child(start_label)
+		var start_picker := OptionButton.new()
+		start_picker.theme = _theme
+		for choice: Array in entry[2]:
+			start_picker.add_item(_t("menu.start.choice." + String(choice[0]), String(choice[1])))
+		start_row.add_child(start_picker)
+		_start_pickers[String(entry[0])] = start_picker
+		_column.add_child(start_row)
 	_map_preview = TextureRect.new()
 	_map_preview.custom_minimum_size = Vector2(192, 192)
 	_map_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -583,6 +604,16 @@ func _on_mode_selected(index: int) -> void:
 	_lords_row.visible = custom or id == ModeSystem.CONQUEST or id == ModeSystem.KOTH or id == ModeSystem.NAVAL
 
 
+func _start_choice(key: String, fallback: Variant) -> Variant:
+	var picker: OptionButton = _start_pickers.get(key, null) as OptionButton
+	if picker == null:
+		return fallback
+	for entry: Array in START_CHOICES:
+		if String(entry[0]) == key:
+			return (entry[2] as Array)[clampi(picker.selected, 0, (entry[2] as Array).size() - 1)][2]
+	return fallback
+
+
 ## Redraws the map preview for the chosen type, options and seed (a sample seed when none is typed).
 func _refresh_map_preview() -> void:
 	if _map_preview == null or session == null or session.config == null or _map_type == null:
@@ -620,6 +651,9 @@ func _start_skirmish_now() -> void:
 			if not is_equal_approx(scale, 1.0):
 				chosen[option] = scale
 		session.next_map_options = chosen
+		session.next_start_season = String(_start_choice("season", ""))
+		session.next_start_time = float(_start_choice("time", -1.0))
+		session.next_start_weather = String(_start_choice("weather", ""))
 	var mode_id: String = ModeSystem.IDS[_mode.selected] if _mode != null else ModeSystem.CUSTOM
 	if mode_id != ModeSystem.CUSTOM:
 		var chosen_lords: int = (_lords.selected + 1) if _lords != null else 2

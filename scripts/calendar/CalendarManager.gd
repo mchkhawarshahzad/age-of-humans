@@ -52,6 +52,23 @@ func reset() -> void:
 	)
 
 
+## Starts the game on a chosen season (empty keeps the configured one), at a chosen time of day
+## (0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset; negative keeps the start of the day).
+func start_at(season_id: String, day_progress: float) -> void:
+	if clock == null or season_manager == null:
+		return
+	var total: int = clock.total_days
+	if season_id != "":
+		for i: int in range(season_manager.definitions.size()):
+			if season_manager.definitions[i].id == season_id:
+				total = i * days_per_season
+				break
+	var progress: float = clock.get_day_progress() if day_progress < 0.0 else clampf(day_progress, 0.0, 0.99)
+	clock.restore(total, progress)
+	var state: Dictionary = derive(clock.total_days)
+	season_manager.sync_to_calendar(clock.total_days, int(state["year"]), int(state["day"]), true, true)
+
+
 func on_simulation_tick(step: float) -> void:
 	if clock == null:
 		return

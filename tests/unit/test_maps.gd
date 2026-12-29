@@ -120,3 +120,18 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	world.restore(old_state)
 	a.equal(world.map_type, "lakes", "an old save without the new fields still loads")
 	session.start_new_game(1)
+
+
+func run_start_conditions(a: TestAssertions, session: GameSession) -> void:
+	a.section("Start season, time of day and weather")
+	session.next_start_season = "winter"
+	session.next_start_time = 0.5
+	session.next_start_weather = "snow"
+	session.start_new_game(12)
+	a.equal(session.season_manager.get_season_id(), "winter", "the chosen season is used")
+	a.approx(session.calendar_manager.clock.get_day_progress(), 0.5, 0.01, "the chosen time of day is used")
+	a.equal(session.weather_system.state_id, "snow", "the chosen weather is used")
+	a.equal(session.next_start_season, "", "the choice applies to one game only")
+	session.start_new_game(12)
+	a.equal(session.season_manager.get_season_id(), "spring", "the next game starts in the default season")
+	a.equal(session.weather_system.state_id, "clear", "and with clear weather")
