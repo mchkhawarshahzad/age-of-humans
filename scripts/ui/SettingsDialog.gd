@@ -6,6 +6,7 @@ extends ModalDialog
 var hud: Object = null
 var sliders: Dictionary = {}
 var graphics_selector: OptionButton = null
+var custom_controls: Dictionary = {}
 var speed_selector: OptionButton = null
 var wall_toggle: CheckButton = null
 var home_toggle: CheckButton = null
@@ -50,6 +51,32 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	graphics_selector.select(GraphicsQuality.saved_level())
 	graphics_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_graphics.emit(index))
 	_row(body, Tx.t("Quality"), graphics_selector)
+	# Custom: each of these starts from the current level and switches the quality to Custom.
+	for entry: Array in [["shadows", "Shadows"], ["ssao", "Ambient occlusion"], ["glow", "Glow"]]:
+		var toggle := CheckButton.new()
+		toggle.name = "Custom_" + String(entry[0])
+		toggle.theme = theme
+		toggle.text = Tx.t(String(entry[1]))
+		toggle.focus_mode = Control.FOCUS_NONE
+		toggle.toggled.connect(func(on: bool) -> void: _set_custom(String(entry[0]), on))
+		custom_controls[String(entry[0])] = toggle
+		body.add_child(toggle)
+	var msaa := OptionButton.new()
+	msaa.name = "Custom_msaa"
+	msaa.theme = theme
+	for label: String in ["Off", "2x", "4x"]:
+		msaa.add_item(Tx.t(label))
+	msaa.item_selected.connect(func(index: int) -> void: _set_custom("msaa", index))
+	custom_controls["msaa"] = msaa
+	_row(body, Tx.t("Anti-aliasing"), msaa)
+	var scale := OptionButton.new()
+	scale.name = "Custom_scale"
+	scale.theme = theme
+	for factor: float in GraphicsQuality.SCALES:
+		scale.add_item("%d%%" % int(round(factor * 100.0)))
+	scale.item_selected.connect(func(index: int) -> void: _set_custom("scale", GraphicsQuality.SCALES[index]))
+	custom_controls["scale"] = scale
+	_row(body, Tx.t("Render scale"), scale)
 	_heading(body, "Game")
 	speed_selector = OptionButton.new()
 	speed_selector.name = "SpeedSelector"
@@ -163,7 +190,33 @@ func _slider_row(parent: Control, caption: String) -> HSlider:
 	return slider
 
 
+## Changes one graphics setting: the current level's values are kept, the change is added and
+## the quality becomes Custom.
+func _set_custom(field: String, value: Variant) -> void:
+	var current: Dictionary = GraphicsQuality.preset(GraphicsQuality.saved_level())
+	var overrides: Dictionary = {}
+	for key: String in GraphicsQuality.CUSTOM_FIELDS:
+		overrides[key] = current[key]
+	overrides[field] = value
+	GameSettings.preferences.set_value(GraphicsQuality.CUSTOM_KEY, overrides)
+	EventBus.command_set_graphics.emit(GraphicsQuality.CUSTOM)
+	refresh()
+
+
 func refresh() -> void:
+	var shown: Dictionary = GraphicsQuality.preset(GraphicsQuality.saved_level())
+	for field: String in custom_controls.keys():
+		var control: Control = custom_controls[field] as Control
+		if control is CheckButton:
+			(control as CheckButton).set_pressed_no_signal(bool(shown[field]))
+		elif field == "msaa":
+			(control as OptionButton).select(int(shown["msaa"]))
+		else:
+			var nearest: int = 0
+			for i: int in range(GraphicsQuality.SCALES.size()):
+				if absf(GraphicsQuality.SCALES[i] - float(shown["scale"])) < absf(GraphicsQuality.SCALES[nearest] - float(shown["scale"])):
+					nearest = i
+			(control as OptionButton).select(nearest)
 	for channel: String in sliders.keys():
 		(sliders[channel] as HSlider).set_value_no_signal(GameSettings.preferences.get_float(channel + "_level", 1.0))
 	var speed: float = float(hud.get("current_speed"))

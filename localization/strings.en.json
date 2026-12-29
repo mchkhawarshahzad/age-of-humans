@@ -1601,6 +1601,13 @@
     "menu.start.distance": "Rival distance",
     "menu.start.choice.near": "Near",
     "menu.start.choice.far": "Far",
-    "t:Cinematic": "Cinematic"
+    "t:Cinematic": "Cinematic",
+    "t:Custom": "Custom",
+    "t:Shadows": "Shadows",
+    "t:Ambient occlusion": "Ambient occlusion",
+    "t:Glow": "Glow",
+    "t:Anti-aliasing": "Anti-aliasing",
+    "t:Render scale": "Render scale",
+    "t:Off": "Off"
   }
 }

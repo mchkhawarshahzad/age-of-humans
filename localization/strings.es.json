@@ -1601,6 +1601,13 @@
     "menu.start.distance": "Distancia del rival",
     "menu.start.choice.near": "Cerca",
     "menu.start.choice.far": "Lejos",
-    "t:Cinematic": "Cinematográfico"
+    "t:Cinematic": "Cinematográfico",
+    "t:Custom": "Personalizado",
+    "t:Shadows": "Sombras",
+    "t:Ambient occlusion": "Oclusión ambiental",
+    "t:Glow": "Resplandor",
+    "t:Anti-aliasing": "Suavizado de bordes",
+    "t:Render scale": "Escala de render",
+    "t:Off": "Desactivado"
   }
 }
