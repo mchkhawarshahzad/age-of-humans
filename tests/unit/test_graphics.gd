@@ -38,6 +38,39 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# shingle roofs keep a softened normal map (the full-strength one made them black under any light)
 	a.check(Models3D._aoh_shader(5, 4).code.contains("id == 5") and Models3D._aoh_shader(5, 4).code.contains("0.35"), "the building shader softens the shingle relief")
 
+	# rain wetness, lightning and weather grading
+	a.check(World3DView.wetness_for("clear") == 0.0 and World3DView.wetness_for("rain") < World3DView.wetness_for("storm"), "storms are wetter than rain, clear is dry")
+	view.set_climate("summer", "rain")
+	a.equal(view._wet_target, World3DView.wetness_for("rain"), "rain sets the wetness target")
+	view._wet = 0.0
+	for _i: int in range(40):
+		view._process(0.5)
+	a.check(view._wet > 0.5, "the ground soaks over a few seconds (%.2f)" % view._wet)
+	if view._renderer != null and view._renderer._ground_material != null:
+		a.check(is_equal_approx(float(view._renderer._ground_material.get_shader_parameter("rain_wet")), view._wet), "the ground shader receives the wetness")
+		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle"), "ground shader has cliffs and puddles")
+	view.set_climate("summer", "clear")
+	view._lightning_in = 0.0
+	var strikes_before: int = view.lightning_count
+	view._update_lightning(1.0)
+	a.equal(view.lightning_count, strikes_before, "no lightning in clear weather")
+	view.set_climate("summer", "storm")
+	view._lightning_in = 0.0
+	view._update_lightning(0.1)
+	a.equal(view.lightning_count, strikes_before + 1, "a storm throws lightning")
+	a.check(view._flash > 0.9, "a strike lights the sky")
+	view._flash = 0.0
+	var env: Environment = view.world_environment.environment
+	env.adjustment_saturation = 1.0
+	for _i: int in range(80):
+		view._update_sun()
+	a.check(env.adjustment_saturation < 0.95, "storm light is drained of colour (%.2f)" % env.adjustment_saturation)
+	view.set_climate("summer", "clear")
+	for _i: int in range(120):
+		view._update_sun()
+	a.check(env.adjustment_saturation > 0.97, "clear weather restores colour (%.2f)" % env.adjustment_saturation)
+	view._wet = 0.0
+	view._wet_target = 0.0
 	# damaged buildings puff dust; healthy ones do not
 	var house_id: int = -1
 	for instance: BuildingInstance in session.building_manager.get_all():

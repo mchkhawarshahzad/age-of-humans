@@ -53,10 +53,12 @@ render_mode cull_disabled;
 uniform sampler2D detail : filter_linear_mipmap, repeat_enable;
 uniform float strength = 1.0;
 uniform float snow = 0.0;
+uniform float rain_wet = 0.0;
 uniform float near_size = 3.0;
 uniform float far_size = 19.0;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
+varying float steep;
 void vertex() {
 	vec2 p = VERTEX.xz;
 	float h = ground_h(p);
@@ -65,6 +67,7 @@ void vertex() {
 	float hz = ground_h(p + vec2(0.0, e)) - ground_h(p - vec2(0.0, e));
 	VERTEX.y = h;
 	NORMAL = normalize(vec3(-hx / (2.0 * e), 1.0, -hz / (2.0 * e)));
+	steep = 1.0 - NORMAL.y;
 	world_pos = vec3(p.x, h, p.y);
 }
 void fragment() {
@@ -119,12 +122,23 @@ void fragment() {
 	vec3 rock = vec3(0.47, 0.45, 0.42) * (0.8 + 0.35 * vnoise(p * 3.0) + 0.2 * vnoise(p * 11.0));
 	col = mix(col, rock, rock_mix * 0.7);
 	col = mix(col, vec3(0.9, 0.93, 0.97), snow * smoothstep(0.6, 0.85, high) * 0.8);
+	// Cliffs: steep slopes show layered bare rock whatever their height.
+	float cliff = smoothstep(0.1, 0.28, steep);
+	vec3 strata = vec3(0.5, 0.47, 0.43) * (0.78 + 0.3 * vnoise(vec2(p.x * 0.9 + p.y * 0.7, world_pos.y * 7.0)) + 0.2 * vnoise(p * 5.0));
+	col = mix(col, strata, cliff * 0.8 * (1.0 - sand_mix));
+	// Rain: damp ground is darker, and shallow puddles collect in the low open spots.
+	float damp = rain_wet * (1.0 - clamp(snow_cover, 0.0, 1.0)) * (1.0 - cliff * 0.5);
+	float puddle_n = vnoise(p * 0.55 + vec2(5.0, 9.0)) * 0.6 + vnoise(p * 1.6) * 0.4;
+	float puddle = damp * smoothstep(0.55, 0.62, puddle_n) * (1.0 - smoothstep(0.12, 0.3, high)) * (1.0 - canopy * 0.6) * (1.0 - sand_mix);
+	col *= 1.0 - 0.24 * damp;
+	col = mix(col, col * 0.5 + vec3(0.03, 0.05, 0.07), puddle);
 	// Drifting cloud shadows.
 	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
 	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.95, 0.45, wet * (1.0 - snow_cover));
-	SPECULAR = 0.05 + 0.2 * wet;
+	ROUGHNESS = mix(mix(0.95, 0.45, wet * (1.0 - snow_cover)), 0.08, puddle);
+	ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.7, damp);
+	SPECULAR = 0.05 + 0.2 * wet + 0.5 * puddle;
 }
 """
 
@@ -133,6 +147,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 uniform vec4 shallow : source_color = vec4(0.22, 0.76, 0.80, 1.0);
 uniform vec4 deep : source_color = vec4(0.03, 0.30, 0.62, 1.0);
+uniform float rain_wet = 0.0;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
 float waves(vec2 p, float t, out vec2 slope) {
@@ -179,6 +194,24 @@ void fragment() {
 	col = mix(col, vec3(0.62, 0.78, 0.92), fres * 0.45);
 	col = mix(col, vec3(0.96, 0.99, 1.0), foam);
 	col += vec3(sparkle * 0.12 * t);
+	// Rain: drops landing on the surface leave small expanding rings; the water goes greyer.
+	if (rain_wet > 0.0) {
+		float ripples = 0.0;
+		for (int layer = 0; layer < 2; layer++) {
+			float scale = layer == 0 ? 2.6 : 4.1;
+			vec2 q = p * scale + vec2(float(layer) * 17.0, float(layer) * 9.0);
+			vec2 id = floor(q);
+			vec2 f = fract(q) - 0.5;
+			float born = hash21(id + float(layer));
+			float age = fract(TIME * (0.55 + 0.3 * born) + born * 7.0);
+			vec2 centre = (vec2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5) * 0.5;
+			float d = length(f - centre);
+			float ring_r = age * 0.42;
+			ripples += exp(-pow((d - ring_r) / 0.03, 2.0)) * (1.0 - age) * step(hash21(id + 11.0), rain_wet);
+		}
+		col = mix(col, col * 0.85 + vec3(0.05, 0.06, 0.07), rain_wet * 0.5);
+		col += vec3(0.55, 0.62, 0.68) * ripples * 0.5;
+	}
 	ALBEDO = col;
 	ALPHA = smoothstep(0.0, 0.05, depth) * mix(0.62, 0.96, smoothstep(0.0, 0.4, depth));
 	ROUGHNESS = 0.06;
@@ -302,6 +335,14 @@ func height_at(x: float, z: float) -> float:
 func set_snow(amount: float) -> void:
 	if _ground_material != null:
 		_ground_material.set_shader_parameter("snow", clampf(amount, 0.0, 1.0))
+
+
+## Rain wetness 0..1: damp dark ground, puddles, and ripples on the water.
+func set_wet(amount: float) -> void:
+	if _ground_material != null:
+		_ground_material.set_shader_parameter("rain_wet", clampf(amount, 0.0, 1.0))
+	if _water_material != null:
+		_water_material.set_shader_parameter("rain_wet", clampf(amount, 0.0, 1.0))
 
 
 func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictionary, rubble_cells: Dictionary, forest_cells: Dictionary = {}) -> void:

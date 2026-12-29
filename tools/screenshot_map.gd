@@ -10,6 +10,8 @@ var look := Vector2(-1, -1)
 var time_of_day := -1.0
 var start_season := ""
 var start_weather := ""
+var snap_weather := false
+var flash := false
 var zoom_steps := 0
 
 func _process(_d) -> bool:
@@ -25,6 +27,8 @@ func _process(_d) -> bool:
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
 			if a.begins_with("season="): start_season = a.substr(7)
 			if a.begins_with("weather="): start_weather = a.substr(8)
+			if a == "snap=1": snap_weather = true
+			if a == "flash=1": flash = true
 		DirAccess.make_dir_recursive_absolute(out)
 		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
 	if n == 3:
@@ -48,6 +52,12 @@ func _process(_d) -> bool:
 			session.camera_controller.center_on(look * 32.0)
 		for _i in range(absi(zoom_steps)):
 			session.camera_controller.apply_zoom(1 if zoom_steps > 0 else -1, Vector2(640, 360))
+	if n == 100 and snap_weather:
+		# Skip the slow soaking so a still shows the finished wet ground.
+		session.view3d._wet = session.view3d._wet_target
+		session.view3d._renderer.set_wet(session.view3d._wet)
+	if n == 149 and flash:
+		session.view3d._flash = 1.0
 	if n == 30 or n == 150:
 		var img: Image = root.get_texture().get_image()
 		img.save_png("%s/%s_%d_%d.png" % [out, type_id, seed_value, n])

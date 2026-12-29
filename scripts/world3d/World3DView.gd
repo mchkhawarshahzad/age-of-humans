@@ -46,6 +46,14 @@ var _bird_flock: Birds = null
 var _bird_timer: float = 0.0
 var _snow: float = 0.0
 var _snow_target: float = 0.0
+var _wet: float = 0.0
+var _wet_target: float = 0.0
+## Storm lightning: seconds until the next strike and the strike's remaining flash.
+var _lightning_in: float = 9.0
+var _flash: float = 0.0
+signal lightning_struck
+## Counts strikes (used by tests).
+var lightning_count: int = 0
 var _marks_ore: String = ""
 var _marks_dirty: bool = false
 var _mark_material: StandardMaterial3D = null
@@ -231,6 +239,11 @@ func set_selected_building(building_id: int) -> void:
 	_selected_building_id = building_id
 
 
+## How wet the ground is for a weather id (0 dry .. 1 soaked).
+static func wetness_for(weather_id: String) -> float:
+	return {"rain": 0.75, "storm": 1.0, "drizzle": 0.4}.get(weather_id, 0.0)
+
+
 func set_snow_target(amount: float) -> void:
 	_snow_target = clampf(amount, 0.0, 1.0)
 
@@ -239,6 +252,7 @@ func set_snow_target(amount: float) -> void:
 func set_climate(season_id: String, weather_id: String) -> void:
 	_season_id = season_id
 	_weather_id = weather_id
+	_wet_target = wetness_for(weather_id)
 
 
 ## Smoke for one chimney: {"on": bool, "strength": 0..1, "lean": Vector2 (wind)}.
@@ -638,6 +652,7 @@ func _rebuild_terrain() -> void:
 	_renderer.build(grid.size, cs, corner_colors)
 	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN)
 	_renderer.set_snow(_snow)
+	_renderer.set_wet(_wet)
 	_rebuild_masks()
 	_rebuild_decor()
 
@@ -1313,6 +1328,12 @@ func _process(delta: float) -> void:
 		_fog_plane.visible = fog.enabled
 	_update_sun()
 	_update_birds(delta)
+	if not is_equal_approx(_wet, _wet_target):
+		# Ground soaks quicker than it dries.
+		_wet = move_toward(_wet, _wet_target, delta * (0.2 if _wet < _wet_target else 0.06))
+		if _renderer != null:
+			_renderer.set_wet(_wet)
+	_update_lightning(delta)
 	if not is_equal_approx(_snow, _snow_target):
 		_snow = move_toward(_snow, _snow_target, delta * 0.25)
 		if _renderer != null:
@@ -2529,8 +2550,37 @@ func _update_sun() -> void:
 		env.ambient_light_energy = lerpf(NIGHT_AMBIENT_ENERGY, 0.7, daylight)
 		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
 		env.fog_density = 0.0016 * (1.0 + 3.0 * mist_amount(phase))
+		if _flash > 0.0:
+			env.ambient_light_color = env.ambient_light_color.lerp(Color(0.85, 0.9, 1.0), _flash * 0.7)
+			env.ambient_light_energy += _flash * 1.1
+			env.background_color = env.background_color.lerp(Color(0.9, 0.93, 1.0), _flash * 0.6)
+		# Grading: overcast weather drains colour, autumn warms it, deep winter cools it.
+		var saturation: float = 1.0
+		match _weather_id:
+			"storm": saturation = 0.78
+			"rain": saturation = 0.88
+			"snow": saturation = 0.92
+		saturation *= {"autumn": 1.06, "winter": 0.94}.get(_season_id, 1.0)
+		env.adjustment_saturation = lerpf(env.adjustment_saturation, saturation, clampf(get_process_delta_time() * 0.8, 0.0, 1.0))
 	if night_lights != null:
 		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())
+
+
+## Storms throw an occasional flash: the sky and ambient light jump white for a moment, with a
+## quick second flicker. `lightning_in` counts down only while the weather is a storm.
+func _update_lightning(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta * 3.5)
+	if _weather_id != "storm":
+		_lightning_in = 6.0
+		return
+	_lightning_in -= delta
+	if _lightning_in <= 0.0:
+		_lightning_in = randf_range(7.0, 16.0)
+		_flash = 1.0
+		lightning_count += 1
+		lightning_struck.emit()
+	elif _flash > 0.0 and _flash < 0.55 and randf() < delta * 4.0:
+		_flash = 0.9
 
 
 func _update_birds(delta: float) -> void:
