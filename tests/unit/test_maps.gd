@@ -182,6 +182,46 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		gaps.append(session.rival_council.lords[0].fort_position.distance_to(keep_at))
 	a.check(gaps[0] < gaps[1] and gaps[1] < gaps[2], "rival distance near<normal<far (%s)" % str(gaps))
 	a.equal(session.next_rival_distance, 1, "rival distance resets after a game")
+	# Mountain Pass: each cross-map wall has two narrow passes
+	var pass_ok: int = 0
+	var pass_runs_seen: Array = []
+	for seed_value: int in [3, 11, 42, 77]:
+		session.next_map_type = "mountain_pass"
+		session.start_new_game(seed_value)
+		var keep_cell: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+		var best_runs: int = 0
+		var widest: int = 0
+		for vertical: bool in [true, false]:
+			for side: int in [-30, 30]:
+				var runs: int = 0
+				var run_len: int = 0
+				var walls: int = 0
+				var line_widest: int = 0
+				for along: int in range(session.grid.size.y):
+					var cell := Vector2i(keep_cell.x + side, along) if vertical else Vector2i(along, keep_cell.y + side)
+					# the wall wiggles by up to 2 cells, so look across a 7-wide band
+					var blocked: bool = false
+					for shift: int in range(-3, 4):
+						var probe: Vector2i = cell + (Vector2i(shift, 0) if vertical else Vector2i(0, shift))
+						if session.grid.is_inside(probe) and world.terrain[session.grid.index(probe)] == GameEnums.Terrain.MOUNTAIN:
+							blocked = true
+					if blocked:
+						walls += 1
+					if not blocked:
+						run_len += 1
+					elif run_len > 0:
+						runs += 1
+						line_widest = maxi(line_widest, run_len)
+						run_len = 0
+				if run_len > 0:
+					runs += 1
+				if walls > 40 and runs > best_runs:
+					best_runs = runs
+					widest = line_widest
+		pass_runs_seen.append(best_runs)
+		if best_runs >= 2:
+			pass_ok += 1
+	a.check(pass_ok >= 3, "mountain pass walls have two or more passes on most seeds (%s)" % str(pass_runs_seen))
 	# start layouts and fair starts
 	var bounds := Rect2(Vector2.ZERO, Vector2(1000, 1000))
 	var player_keep := Vector2(500, 500)
