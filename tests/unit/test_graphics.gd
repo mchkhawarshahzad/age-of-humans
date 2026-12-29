@@ -61,12 +61,18 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view.set_view(cam.position, 1.0, 0.0)
 	a.check(near_distance > 0.0, "camera sits away from its target")
 	# Day/night cycle, lamps, water wheel and construction materials.
-	view._time = view.DAY_CYCLE * 0.1  # phase 0.5 = noon
+	# The sun follows the game clock (progress 0.5 = noon, 0 = midnight), the same clock villagers use.
+	var clock: GameClock = session.calendar_manager.clock
+	clock.restore(clock.total_days, 0.5)
 	view._update_sun()
 	a.check(view.night_amount() < 0.05, "noon is fully bright")
-	view._time = view.DAY_CYCLE * 0.6  # phase 0 = midnight
+	a.approx(view.day_phase(), 0.5, 0.001, "the sun's phase is the game clock's day progress")
+	clock.restore(clock.total_days, 0.0)
 	view._update_sun()
 	a.check(view.night_amount() > 0.9, "midnight is dark (%.2f)" % view.night_amount())
+	clock.restore(clock.total_days, 0.9)
+	a.check(session.daily_life.is_night() and view.day_phase() > 0.85, "when villagers' night begins the sun has set")
+	clock.restore(clock.total_days, 0.0)
 	view._rebuild_buildings()
 	a.check(view.night_lights.lamp_count() > 0, "the starting keep carries lamps")
 	view.apply_quality(GraphicsQuality.LOW)
