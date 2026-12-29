@@ -10,6 +10,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_profiles(a)
 	_test_defence_map(a, session)
 	_test_planner(a)
+	check_counters(a, session)
 	await _test_commander(a, session)
 	await _test_raid_waves(a, session)
 	await _test_rival_attack(a, session)
@@ -121,6 +122,24 @@ func _fake_map(soldiers: int, archers: int, towers: int = 0, walls: int = 0) -> 
 	map.towers = towers
 	map.walls = walls
 	return map
+
+
+func check_counters(a: TestAssertions, session: GameSession) -> void:
+	a.section("Rivals counter horsemen and siege")
+	var planner := AttackPlanner.new()
+	planner.set_profile(3, "balanced")
+	var roles: Array[String] = [UnitRoles.SPEARMAN, UnitRoles.LIGHT_CAVALRY, UnitRoles.ARCHER, UnitRoles.SHIELD]
+	var plain: Dictionary = planner.role_weights(_fake_map(6, 3), roles)
+	var mounted: DefenceMap = _fake_map(6, 3)
+	mounted.cavalry = 4
+	var against_horse: Dictionary = planner.role_weights(mounted, roles)
+	a.check(float(against_horse[UnitRoles.SPEARMAN]) > float(plain[UnitRoles.SPEARMAN]), "spearmen are favoured against horsemen")
+	a.check(float(against_horse[UnitRoles.LIGHT_CAVALRY]) < float(plain[UnitRoles.LIGHT_CAVALRY]), "riders are not sent against horsemen")
+	var engines: DefenceMap = _fake_map(6, 3)
+	engines.siege = 2
+	var against_siege: Dictionary = planner.role_weights(engines, roles)
+	a.check(float(against_siege[UnitRoles.LIGHT_CAVALRY]) > float(plain[UnitRoles.LIGHT_CAVALRY]), "riders are favoured against siege engines")
+	a.equal(DefenceMap.assess(session.military_system).cavalry, session.military_system.cavalry.size(), "the map counts the player's horsemen")
 
 
 func _roles_of(counts: Dictionary, wanted: Array[String]) -> int:

@@ -648,6 +648,7 @@ func _naturalise(color: Color) -> Color:
 
 func _rebuild_terrain() -> void:
 	_dirty_terrain = false
+	_terrain_epoch += 1
 	if grid == null or _terrain.is_empty() or terrain_definitions.is_empty():
 		return
 	if _renderer == null:
@@ -2613,6 +2614,8 @@ func apply_quality(level: int) -> void:
 
 
 var _birds_enabled: bool = true
+## Bumped whenever the ground is rebuilt, so cached placements on the terrain are redone.
+var _terrain_epoch: int = 0
 
 
 ## Ultra and Cinematic only (Forward+/Mobile renderers; the Compatibility renderer ignores both): a gentle
@@ -2752,8 +2755,17 @@ func _animate_buildings() -> void:
 		var entry: Dictionary = _building_nodes[id]
 		if not bool(entry["complete"]):
 			continue
+		# Buildings well outside the view do not need their doors, smoke, sails or fields animated this frame.
+		var entry_at: Vector3 = entry["position"] as Vector3
+		var in_view: bool = in_animation_range(Vector2(entry_at.x / S, entry_at.z / S).distance_to(_view_center), _shown_zoom)
+		if not in_view and not entry.has("rise") and entry.get("leaves", null) == null and entry.get("interior", null) == null and String(entry["definition_id"]) != "pasture" and String(entry["definition_id"]) != "sheep_pen":
+			continue
 		_animate_door(entry, get_process_delta_time())
-		var working: bool = workplace_system != null and workplace_system.is_working(int(id))
+		# Whether a workplace is running changes slowly: ask about four times a second, not every frame.
+		if _time >= float(entry.get("working_next", 0.0)):
+			entry["working_next"] = _time + 0.2 + float(int(id) % 4) * 0.03
+			entry["working"] = workplace_system != null and workplace_system.is_working(int(id))
+		var working: bool = bool(entry["working"])
 		var sails: Node3D = entry["sails"] as Node3D
 		if sails != null and working:
 			sails.rotation.z += get_process_delta_time() * 1.4
@@ -2786,7 +2798,14 @@ func _animate_buildings() -> void:
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
 			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
-			var climate: Dictionary = chimney_state(int(id), _home_occupied(int(id), String(entry["definition_id"]))) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
+			# A chimney's state changes slowly (occupancy, season, weather): work it out about twice a second per
+			# building instead of every frame.
+			var climate: Dictionary = {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
+			if home:
+				if _time >= float(entry.get("climate_next", 0.0)):
+					entry["climate_next"] = _time + 0.5 + float(int(id) % 5) * 0.1
+					entry["climate"] = chimney_state(int(id), _home_occupied(int(id), String(entry["definition_id"])))
+				climate = entry["climate"] as Dictionary
 			var smoking: bool = bool(climate["on"]) if home else working
 			smoke.visible = smoking
 			if smoking:
@@ -2862,6 +2881,14 @@ func _set_build_cut(node: Node, world_height: float) -> void:
 
 
 const HUNT_RUN_SPEED: float = 110.0
+## World pixels around the view centre inside which buildings are animated (divided by the zoom).
+const VIEW_ANIMATION_RANGE: float = 1400.0
+
+
+## True when something `distance` world pixels from the view centre is close enough to be worth animating
+## (`margin` widens the circle for things that must be right the moment they scroll into view).
+static func in_animation_range(distance: float, zoom: float, margin: float = 1.0) -> bool:
+	return distance < VIEW_ANIMATION_RANGE * margin / maxf(0.35, zoom)
 
 
 ## One hunt as the hunter is drawn (see WorkplaceSystem._hunt_progress for the sim side): out
@@ -3233,6 +3260,8 @@ func _sync_people(delta: float) -> void:
 		if int(rig.get("dyed", player_color)) != player_color:
 			rig["dyed"] = player_color
 			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
+		if _people_synced and not node.is_selected() and not in_animation_range(node.global_position.distance_to(_view_center), _shown_zoom, 1.6):
+			continue  # far outside the view: nobody sees this person move, and they catch up when it scrolls near
 		var held: String = ""
 		if hauling_system != null and hauling_system.get_load_amount(id) > 0:
 			held = hauling_system.get_load_resource(id)
@@ -3424,7 +3453,10 @@ func _sync_enemies(delta: float) -> void:
 				rig = Models3D.build_fort()
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
-			(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			if rig.get("placed_at", Vector2(INF, INF)) != raider.global_position or int(rig.get("placed_epoch", -1)) != _terrain_epoch:
+				rig["placed_at"] = raider.global_position
+				rig["placed_epoch"] = _terrain_epoch
+				(rig["root"] as Node3D).position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
 			_update_bar(rig, true, raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.is_siege():
@@ -3453,8 +3485,17 @@ func _sync_enemies(delta: float) -> void:
 				if _people_synced:
 					_effects.burst("build", Vector3(raider.global_position.x * S, 0.5, raider.global_position.y * S), 1.0)
 			var structure_root: Node3D = rig["root"] as Node3D
-			structure_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
-			structure_root.scale = Vector3(1.0, lerpf(0.3, 1.0, clampf(raider.build_progress, 0.0, 1.0)), 1.0)
+			# Rival buildings do not move: place and scale them again only when something changed, and skip the
+			# ones far outside the view once they have been placed.
+			if rig.has("placed_at") and not in_animation_range(raider.global_position.distance_to(_view_center), _shown_zoom, 1.6) and raider.health >= raider.max_health and raider.build_progress >= 1.0:
+				continue
+			if rig.get("placed_at", Vector2(INF, INF)) != raider.global_position or int(rig.get("placed_epoch", -1)) != _terrain_epoch:
+				rig["placed_at"] = raider.global_position
+				rig["placed_epoch"] = _terrain_epoch
+				structure_root.position = Vector3(raider.global_position.x * S, ground_y(raider.global_position.x * S, raider.global_position.y * S), raider.global_position.y * S)
+			if not is_equal_approx(float(rig.get("placed_progress", -1.0)), raider.build_progress):
+				rig["placed_progress"] = raider.build_progress
+				structure_root.scale = Vector3(1.0, lerpf(0.3, 1.0, clampf(raider.build_progress, 0.0, 1.0)), 1.0)
 			_update_bar(rig, raider.build_progress < 1.0 or raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if rig.is_empty() and raider.kind == "wolf":

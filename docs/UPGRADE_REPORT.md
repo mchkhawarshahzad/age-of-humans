@@ -72,9 +72,17 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | 2 Depth of field and volumetric haze | Untested | Ultra and Cinematic only: a gentle far blur and a thin volumetric fog. These need the Forward+/Mobile renderer, so my software-GL renders cannot show them; the code runs in tests but **I have not seen the effect or measured its cost** on your hardware |
 | 2 Reflections, displacement, authored PBR sets | Not done | Water has no planar reflection (sky tint, fresnel and sun glints only); the ground keeps its existing vertex relief and one detail texture rather than new authored material sets |
 
-### Not started in this phase
+### Audio, AI and optimisation (fourth batch)
 
-2 water reflections and authored PBR terrain sets, 11 bespoke casting, picking and herding motions, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), new models for the remaining buildings (stable, workshop, house variants), 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 12 Ambient and weather audio | Done (logic) / **not heard** | New procedural sounds: crickets, owl, frog, a canopy gust, plus a looping leaf-rustle bed that rises with the amount of forest around the camera. Birds sing by day and fall silent at night and in heavy rain; crickets, owls and (near water) frogs call on dry nights; wind gets louder in rain; thunder now lags the flash by distance and is quieter when far. The choice and level rules are pure functions and unit-tested; the sounds themselves are synthesised noise and tones that **I cannot listen to**, so their balance and taste are unverified. No footsteps or snow muffling were added |
+| 20 AI | Partly | The rival attack planner now reads how many horsemen and siege engines the player fields: it favours spearmen and shields against horsemen, riders and archers against engines, and sends fewer riders against horsemen. Unit-tested on the weighting; **not played against**, so whether it makes rivals feel smarter is unknown. No other AI behaviour was changed |
+| 21 Optimisation | Partly | Measured with a new script cost bench (`tools/bench_view.gd`, software GL, so script time only): per frame, building animation now skips buildings far outside the view, chimney state and "is it working" are refreshed a few times a second instead of every frame, rival structures and the enemy fort are placed once instead of re-sampling terrain every frame, and people far outside the view are not re-posed. On the 176-building test save the building pass went from about 865 us to about 590 us, `_sync_enemies` from about 470 to 360 us. `_sync_people` (about 1.4 ms with 34 villagers) is still the largest cost and was only trimmed. **No real-GPU or draw-call measurement**, no pooling or new LOD meshes; whether the game feels faster on your Intel UHD 620 is untested |
+
+### Not started
+
+2 water reflections and authored PBR terrain sets, 11 bespoke casting, picking and herding motions, new models for the remaining buildings (stable, workshop, house variants), 18 icons and tooltips for panels other than the dock. These need their own passes; nothing was claimed for them.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
@@ -87,9 +95,9 @@ Rival AI with skill levels, personalities, planner, formations (line, wedge, box
 - Vegetation: no new species or LOD scheme beyond what exists.
 - Post-processing: no depth of field, no colour-grading presets, no motion blur.
 - New building models, construction stage meshes, roof damage geometry.
-- New AI behaviour (nothing was added to the AI in this phase).
+- AI: only the counter-weighting against horsemen and siege; no new strategies.
 - UI polish beyond the new menu rows and icons.
-- Performance optimisation: only the measuring tool (F3 and the log) was added. Nothing was profiled on a real GPU.
+- Performance: script-side trimming only (see the fourth batch); nothing profiled on a real GPU.
 
 ## Not verified anywhere
 
