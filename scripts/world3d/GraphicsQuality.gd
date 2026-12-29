@@ -9,7 +9,12 @@ const MEDIUM: int = 1
 const HIGH: int = 2
 const ULTRA: int = 3
 const CINEMATIC: int = 4
-const NAMES: Array[String] = ["Low", "Medium", "High", "Ultra", "Cinematic"]
+const CUSTOM: int = 5
+const NAMES: Array[String] = ["Low", "Medium", "High", "Ultra", "Cinematic", "Custom"]
+const CUSTOM_KEY: String = "graphics_custom"
+## Settings a player can change one by one; Custom starts from High and applies these on top.
+const CUSTOM_FIELDS: Array[String] = ["shadows", "ssao", "glow", "msaa", "scale"]
+const SCALES: Array[float] = [0.6, 0.8, 1.0, 1.25]
 const PREFERENCE_KEY: String = "graphics_quality"
 
 ## Per level: shadows, shadow splits and distance, SSAO, glow, MSAA (0/2/4/8 as an enum
@@ -26,7 +31,36 @@ const PRESETS: Array[Dictionary] = [
 
 
 static func preset(level: int) -> Dictionary:
+	if level == CUSTOM:
+		return custom_preset(stored_custom())
 	return PRESETS[clampi(level, 0, PRESETS.size() - 1)]
+
+
+## High with the player's own choices on top (unknown keys and bad types are ignored).
+static func custom_preset(overrides: Dictionary) -> Dictionary:
+	var result: Dictionary = (PRESETS[HIGH] as Dictionary).duplicate()
+	for field: String in CUSTOM_FIELDS:
+		if not overrides.has(field):
+			continue
+		var value: Variant = overrides[field]
+		match field:
+			"shadows", "ssao", "glow":
+				if typeof(value) == TYPE_BOOL:
+					result[field] = value
+			"msaa":
+				if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:
+					result[field] = clampi(int(value), 0, 2)
+			"scale":
+				if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:
+					result[field] = clampf(float(value), SCALES[0], SCALES[SCALES.size() - 1])
+	if not bool(result["shadows"]):
+		result["splits"] = 1
+	return result
+
+
+static func stored_custom() -> Dictionary:
+	var value: Variant = GameSettings.preferences.get_value(CUSTOM_KEY, {})
+	return value as Dictionary if typeof(value) == TYPE_DICTIONARY else {}
 
 
 static func name_of(level: int) -> String:
@@ -47,4 +81,4 @@ static func detect() -> int:
 ## The saved level, or the detected one on first run.
 static func saved_level() -> int:
 	var stored: float = GameSettings.preferences.get_float(PREFERENCE_KEY, -1.0)
-	return detect() if stored < 0.0 else clampi(int(stored), LOW, CINEMATIC)
+	return detect() if stored < 0.0 else clampi(int(stored), LOW, CUSTOM)

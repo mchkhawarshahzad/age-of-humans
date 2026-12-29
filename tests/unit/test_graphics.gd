@@ -9,7 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(1)
 	session.activate_3d()
 	var view: World3DView = session.view3d
-	a.check(GraphicsQuality.NAMES.size() == 5, "five quality levels exist")
+	a.check(GraphicsQuality.NAMES.size() == 6, "six quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
 	view.apply_quality(GraphicsQuality.LOW)
 	a.check(not view.sun.shadow_enabled and not view.world_environment.environment.ssao_enabled, "Low turns shadows and SSAO off")
@@ -25,6 +25,13 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(view.quality == GraphicsQuality.CINEMATIC and view.sun.directional_shadow_max_distance > 200.0, "Cinematic reaches further than Ultra")
 	a.equal(view.get_viewport().scaling_3d_scale, 1.25, "Cinematic supersamples")
 	a.check(cinematic_total >= ultra_total, "Cinematic keeps at least Ultra's decorations (%d >= %d)" % [cinematic_total, ultra_total])
+	var custom: Dictionary = GraphicsQuality.custom_preset({"shadows": false, "ssao": false, "msaa": 0, "scale": 0.8, "bogus": 1, "glow": "yes"})
+	a.check(not bool(custom["shadows"]) and not bool(custom["ssao"]) and int(custom["msaa"]) == 0, "Custom applies the player's choices")
+	a.check(is_equal_approx(float(custom["scale"]), 0.8) and bool(custom["glow"]) and not custom.has("bogus"), "Custom ignores bad values and keeps High for the rest")
+	a.check(GraphicsQuality.custom_preset({"scale": 9.0})["scale"] == GraphicsQuality.SCALES[GraphicsQuality.SCALES.size() - 1], "Custom render scale is clamped")
+	a.equal(GraphicsQuality.custom_preset({})["shadow_distance"], GraphicsQuality.PRESETS[GraphicsQuality.HIGH]["shadow_distance"], "Custom with no choices equals High")
+	view.apply_quality(GraphicsQuality.CUSTOM)
+	a.equal(view.quality, GraphicsQuality.CUSTOM, "Custom can be applied")
 	view.apply_quality(GraphicsQuality.HIGH)
 	a.equal(view.get_viewport().scaling_3d_scale, 1.0, "High renders at full scale")
 

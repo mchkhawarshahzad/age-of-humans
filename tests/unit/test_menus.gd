@@ -40,6 +40,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(settings.speed_selector != null and settings.cursor_selector != null, "settings has speed and cursor controls")
 	a.check(settings.name_edit != null and settings.color_selector.item_count == Models3D.PLAYER_COLORS.size(), "settings has player name and colour")
 	a.check(settings.key_buttons.size() == KeyBindings.ACTIONS.size(), "every shortcut can be rebound")
+	a.check(settings.custom_controls.size() == 5 and settings.graphics_selector.item_count == GraphicsQuality.NAMES.size(), "settings has the custom graphics controls and every quality level")
 	settings.close_modal()
 	# Key bindings
 	KeyBindings.reset_all()
