@@ -1617,6 +1617,11 @@
     "menu.map_size.huge": "Huge",
     "menu.map_size.gigantic": "Gigantic",
     "menu.map_size.restart": "The new size applies after you restart the game.",
-    "t:This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.": "This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it."
+    "t:This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.": "This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.",
+    "menu.start.layout": "Start positions",
+    "menu.start.fair": "Fair starts",
+    "menu.start.choice.random": "Random",
+    "menu.start.choice.fair": "On",
+    "menu.start.choice.ring": "Ring round you"
   }
 }
