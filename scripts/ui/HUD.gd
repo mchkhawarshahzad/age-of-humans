@@ -100,6 +100,7 @@ var post_box: HBoxContainer = null
 var post_man_button: Button = null
 var post_release_button: Button = null
 var post_all_button: Button = null
+var post_select_button: Button = null
 var garrison_label: Label = null
 var garrison_box: HBoxContainer = null
 var garrison_one_button: Button = null
@@ -1127,7 +1128,7 @@ func _build_ui() -> void:
 		var ship_button := Button.new()
 		ship_button.name = "Ship_" + kind
 		ship_button.theme = theme
-		ship_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_command(ship_button, "ship_" + kind)
 		ship_button.pressed.connect(func() -> void: EventBus.command_build_ship.emit(_selected_building_id, kind))
 		ship_box.add_child(ship_button)
 		ship_buttons[kind] = ship_button
@@ -1168,6 +1169,16 @@ func _build_ui() -> void:
 		if picked != null:
 			EventBus.command_post_man_all.emit(picked.definition_id))
 	post_box.add_child(post_all_button)
+	post_select_button = Button.new()
+	post_select_button.name = "PostSelectButton"
+	post_select_button.theme = theme
+	post_select_button.text = Tx.t("Select garrison")
+	post_select_button.tooltip_text = Tx.t("Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.")
+	post_select_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	post_select_button.pressed.connect(func() -> void:
+		if post_system != null:
+			EventBus.command_select_garrison.emit(post_system.posted_in(_selected_building_id)))
+	post_box.add_child(post_select_button)
 	upgrade_button = Button.new()
 	upgrade_button.name = "UpgradeButton"
 	upgrade_button.theme = theme
@@ -2247,6 +2258,10 @@ func _update_top_bar() -> void:
 	var idle_count: int = population_manager.get_idle_ids().size()
 	var population_tip: String = localization.translate("hud.top.population", "Population") + ": " + capacity_text
 	population_tip += "\n" + localization.translate("hud.top.idle", "Idle villagers: {count} (click to select one)").replace("{count}", str(idle_count))
+	var census: Dictionary = population_manager.census(military_system.get_soldier_ids().size() if military_system != null else 0)
+	population_tip += "\n" + Tx.t("Adults %d · Children %d · Elders %d") % [census["adults"], census["children"], census["elders"]]
+	population_tip += "\n" + Tx.t("Workforce: %d at work, %d available · Soldiers %d") % [census["assigned"], census["available"], census["military"]]
+	population_tip += "\n" + Tx.t("Children and elders need housing but do not work.")
 	_set_resource_tooltip("population", population_tip)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:
@@ -3017,7 +3032,7 @@ func _update_building_card() -> void:
 		else "Unassign the workers of this building"
 	)
 	repair_button.visible = false
-	recruit_button.visible = instance.definition_id == "barracks" and instance.is_complete() and military_system != null
+	recruit_button.visible = (instance.definition_id == "barracks" or instance.definition_id == "archery_range") and instance.is_complete() and military_system != null
 	if recruit_button.visible:
 		_set_command_text(
 			recruit_button, "Archers" if military_system.recruit_archers else "Spears",
@@ -3027,9 +3042,10 @@ func _update_building_card() -> void:
 			]
 		)
 	var is_barracks: bool = instance.definition_id == "barracks" and instance.is_complete()
+	var is_range: bool = instance.definition_id == "archery_range" and instance.is_complete()
 	train_spear_button.visible = is_barracks
-	train_archer_button.visible = is_barracks
-	if is_barracks:
+	train_archer_button.visible = is_range
+	if is_barracks or is_range:
 		_set_command_text(
 			train_spear_button, "%d wood" % MilitarySystem.unit_cost(false),
 			"Train a Spearman: %d wood and 1 free housing slot.\nNo villager needed; training starts right away." % MilitarySystem.unit_cost(false)
@@ -3072,8 +3088,23 @@ func _update_building_card() -> void:
 			for resource_id: Variant in costs.keys():
 				cost_parts.append("%d %s" % [int(costs[resource_id]), String(resource_id)])
 			var button: Button = ship_buttons[kind] as Button
-			button.text = "%s: %s" % [localization.translate("hud.ship." + String(kind), String(spec["name"])), ", ".join(cost_parts)]
-			button.tooltip_text = String(spec["info"])
+			var ship_name: String = localization.translate("hud.ship." + String(kind), String(spec["name"]))
+			var needs_yard: bool = ShipSystem.NEEDS_SHIPYARD.has(String(kind)) and not ship_system.has_shipyard()
+			var short: Array = []
+			var affordable: bool = resource_manager.can_afford(costs)
+			for resource_id: Variant in costs.keys():
+				short.append(int(costs[resource_id]) > resource_manager.get_quantity(String(resource_id)))
+			var tip: String = "%s\n%s\n%s: %s\n%s: %d s\n%s: 1" % [ship_name, String(spec["info"]), Tx.t("Cost"), ", ".join(cost_parts), Tx.t("Build time"), int(spec["seconds"]), Tx.t("Population")]
+			if needs_yard:
+				tip += "\n" + Tx.t("Locked: needs a shipyard.")
+			elif not affordable:
+				tip += "\n" + Tx.t("Not enough resources.")
+			elif ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS:
+				tip += "\n" + Tx.t("This dock holds no more ships.")
+			elif ship_system.building.has(instance.id):
+				tip += "\n" + Tx.t("A ship is already being built here.")
+			_set_command_text(button, cost_parts[0].split(" ")[0], tip)
+			button.modulate = Color(1, 0.7, 0.65) if (not affordable and not needs_yard) else (Color(0.6, 0.6, 0.65) if needs_yard else Color.WHITE)
 			button.disabled = ship_system.building.has(instance.id) or ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS or not resource_manager.can_afford(costs) or (ShipSystem.NEEDS_SHIPYARD.has(String(kind)) and not ship_system.has_shipyard())
 	var post_room: int = post_system.capacity_of(instance.id) if post_system != null else 0
 	post_label.visible = post_room > 0
@@ -3085,17 +3116,14 @@ func _update_building_card() -> void:
 		post_man_button.disabled = post_system.free_slots(instance.id) <= 0
 		post_release_button.disabled = post_room - post_system.free_slots(instance.id) <= 0
 		post_all_button.disabled = post_system.free_slots(instance.id) <= 0 and post_system.count_at(instance.id) >= post_room
-	rally_button.visible = military_system != null and military_system.can_rally(instance.id)
-	rally_clear_button.visible = rally_button.visible and military_system.has_rally(instance.id)
-	if rally_button.visible:
-		_set_command_text(
-			rally_button, "",
-			"Move the rally point" if military_system.has_rally(instance.id) else "Set the rally point: new units gather there"
-		)
+		post_select_button.disabled = posted_here <= 0
+	# Setting a rally point is a right-click on the ground; only removing it needs a button.
+	rally_button.visible = false
+	rally_clear_button.visible = military_system != null and military_system.can_rally(instance.id) and military_system.has_rally(instance.id)
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false
-	inspect_button.visible = daily_life != null and daily_life.housing_capacity_of(instance) > 0 and instance.definition_id != "keep"
+	inspect_button.visible = false  # selecting a building opens its interior by itself
 	inspect_button.button_pressed = inspect_button.visible and view3d_inspecting == instance.id
 	_set_command_text(inspect_button, localization.translate("hud.inspect.caption", "Inside"), localization.translate("hud.inspect.tooltip", "Inspect the interior: cut the house open to see who is home"))
 	gate_mode_box.visible = instance.definition_id == "gate" and instance.is_complete()
@@ -3588,12 +3616,24 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 		view3d_inspecting = -1
 		EventBus.command_inspect_interior.emit(-1)
 	_selected_building_id = building_id
+	_open_interior_for(building_id)
 	_selection_refresh_pending = false
 	if not villager_ids.is_empty() or building_id >= 0:
 		_hover_id = ""
 	_update_selection_panel()
 	_update_building_panel()
 	_refresh_build_preview()
+
+
+## Selecting a finished building cuts it open at once (roof fades, furniture and machinery show).
+func _open_interior_for(building_id: int) -> void:
+	if building_id < 0 or building_manager == null:
+		return
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance == null or not instance.is_complete() or not BuildingInteriors.has_interior(instance.definition_id):
+		return
+	view3d_inspecting = building_id
+	EventBus.command_inspect_interior.emit(building_id)
 
 
 func _on_villager_state_changed(villager_id: int) -> void:

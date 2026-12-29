@@ -10,7 +10,8 @@ signal job_completed(job: Dictionary, result: Dictionary)
 const VILLAGER_SECONDS: float = 8.0
 const SPEARMAN_SECONDS: float = 10.0
 const ARCHER_SECONDS: float = 12.0
-const MAX_PER_BUILDING: int = 5
+## Queues are long; what really limits them is wood, food and free housing, checked when each unit is queued and again when it finishes.
+const MAX_PER_BUILDING: int = 20
 
 ## {"kind": "villager"|"spearman"|"archer", "building": id, "total": s, "left": s}
 var jobs: Array[Dictionary] = []

@@ -5,10 +5,28 @@ extends RefCounted
 
 
 func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Building interiors")
+	for building_id: String in BuildingInteriors.KINDS.keys():
+		var definition: BuildingDefinition = session.building_manager.get_definition(building_id)
+		a.check(definition != null, "%s exists as a building" % building_id)
+		if definition == null:
+			continue
+		var interior: Node3D = BuildingInteriors.build(building_id, definition.footprint)
+		var meshes: Array[Node] = interior.find_children("*", "MeshInstance3D", true, false)
+		a.check(meshes.size() >= 1, "%s has a furnished interior" % building_id)
+		if building_id == "mill":
+			var spinning: int = 0
+			for child: Node in interior.get_children():
+				if child.has_meta("spin_speed"):
+					spinning += 1
+			a.check(spinning >= 2, "the mill shows a millstone and a gear that turn")
+		interior.free()
+	a.check(not BuildingInteriors.has_interior("wall"), "walls have no interior")
 	a.section("Graphics quality and camera")
 	session.start_new_game(1)
 	session.activate_3d()
 	var view: World3DView = session.view3d
+	_check_trade_tools(a, view)
 	a.check(GraphicsQuality.NAMES.size() == 6, "six quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
 	view.apply_quality(GraphicsQuality.LOW)
@@ -240,6 +258,21 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	session.deactivate_3d()
 	session.start_new_game(1)
+
+
+func _check_trade_tools(a: TestAssertions, view: World3DView) -> void:
+	a.section("Trade tools")
+	for kind: String in Models3D.TOOL_KINDS:
+		var mesh: ArrayMesh = Models3D._tool_mesh(kind)
+		a.check(mesh != null and mesh.get_surface_count() > 0, "the %s has a model" % kind)
+	for trade: String in Models3D.TRADE_TOOLS.keys():
+		a.check(Models3D.TOOL_KINDS.has(String(Models3D.TRADE_TOOLS[trade])), "the %s holds a tool that exists" % trade)
+	a.equal(view._tool_for("shepherd", GameEnums.Activity.GATHERING), "crook", "shepherds carry a crook")
+	a.equal(view._tool_for("fisherman", GameEnums.Activity.GATHERING), "rod", "fishermen carry a rod")
+	a.equal(view._tool_for("orchardist", GameEnums.Activity.GATHERING), "basket", "orchardists carry a basket")
+	a.equal(view._tool_for("woodcutter", GameEnums.Activity.IDLE), "axe", "woodcutters carry an axe")
+	a.equal(view._tool_for("baker", GameEnums.Activity.IDLE), "", "bakers hold nothing in the street")
+	a.equal(view._tool_for("baker", GameEnums.Activity.BUILDING), "hammer", "anyone building holds a hammer")
 
 
 func _decor_instances(view: World3DView) -> int:

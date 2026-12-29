@@ -159,8 +159,34 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(military.is_soldier(int(fresh.get("id", -1))), "the new person is a soldier")
 		a.equal(resources.get_quantity("wood"), wood_now - MilitarySystem.unit_cost(false), "the spearman cost is paid in wood")
 		var full_housing: int = session.building_manager.get_total_housing_capacity() - population.get_population_count()
-		if full_housing > 0:
-			a.check(bool(military.train_new(barracks.id, true).get("ok", false)), "an archer can be trained too")
+		a.check(not bool(military.train_new(barracks.id, true).get("ok", true)), "a barracks does not train archers")
+		var saved_age: Callable = session.building_manager.age_lookup
+		var saved_tech: Callable = session.building_manager.tech_lookup
+		session.building_manager.age_lookup = Callable()  # the range needs the Medieval Age; this test is about training
+		session.building_manager.tech_lookup = Callable()
+		var range_cell: Vector2i = _find_free_cell(session, "archery_range")
+		var archery: BuildingInstance = null
+		if range_cell.x >= 0:
+			archery = session.building_manager.add_building("archery_range", range_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		session.building_manager.age_lookup = saved_age
+		session.building_manager.tech_lookup = saved_tech
+		a.check(archery != null, "an archery range stands")
+		a.check(military.get_soldier_capacity() >= 10, "ranges add quarters like barracks")
+		a.check(military.can_rally(archery.id) if archery != null else false, "an archery range can have a rally point")
+		full_housing = session.building_manager.get_total_housing_capacity() - population.get_population_count()
+		if archery != null and full_housing > 0:
+			a.check(not bool(military.train_new(archery.id, false).get("ok", true)), "an archery range does not train spearmen")
+			var archer_result: Dictionary = military.train_new(archery.id, true)
+			a.check(bool(archer_result.get("ok", false)), "an archer is trained at the archery range")
+			a.check(military.is_archer(int(archer_result.get("id", -1))), "the new soldier is an archer")
+			# Ordering archers at a far target announces it (and they still shoot, not punch).
+			var far_raider: int = military.spawn_raider(Vector2(population.get_villager_node(int(archer_result["id"])).global_position.x + 900.0, population.get_villager_node(int(archer_result["id"])).global_position.y))
+			var heard: Array = [0]
+			military.target_out_of_range.connect(func(count: int) -> void: heard[0] += count)
+			a.equal(military.order_attack([int(archer_result["id"])], far_raider), 1, "the archer takes the order")
+			a.equal(heard[0], 1, "archers ordered at a far target say it is out of range")
+			military.clear()
+	a.check(TrainingQueue.MAX_PER_BUILDING >= 20, "production queues hold at least 20 units")
 	a.equal(MilitarySystem.unit_cost(true), 15, "an archer costs 15 wood")
 
 	# Builders of a finished workplace stay on as its workers.

@@ -1314,7 +1314,7 @@ static func build_person(profession: String, seed_value: int) -> Dictionary:
 		loads[kind] = holder
 	# Tools held in the right hand.
 	var tools: Dictionary = {}
-	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
+	for tool_kind: String in TOOL_KINDS:
 		var tool_node: Node3D = null
 		if tool_kind == "hammer":
 			tool_node = weapon("Hammer_Small", 0.9, Vector3.DOWN, Vector3(0, 0.1, 0.02))
@@ -1613,7 +1613,7 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 	grip.top_level = true
 	(rig["root"] as Node3D).add_child(grip)
 	var tools: Dictionary = {}
-	for tool_kind: String in ["hammer", "axe", "pick", "hoe", "scythe"]:
+	for tool_kind: String in TOOL_KINDS:
 		var tool_node: Node3D = null
 		if tool_kind == "hammer":
 			tool_node = weapon("Hammer_Small", 0.9, head_direction, grip_point)
@@ -1767,6 +1767,14 @@ static func _load_mesh(kind: String) -> ArrayMesh:
 		return LowPoly.finish(st))
 
 
+## Every hand tool a worker can hold, and which trade holds which while working.
+const TOOL_KINDS: Array[String] = ["hammer", "axe", "pick", "hoe", "scythe", "crook", "rod", "basket"]
+const TRADE_TOOLS: Dictionary = {
+	"builder": "hammer", "woodcutter": "axe", "stone_miner": "pick", "iron_miner": "pick", "gold_miner": "pick",
+	"shepherd": "crook", "fisherman": "rod", "orchardist": "basket",
+}
+
+
 ## Hand tools. Origin is the hand; the handle continues along the arm (-Y).
 static func _tool_mesh(kind: String) -> ArrayMesh:
 	return cached("tool_" + kind, func() -> ArrayMesh:
@@ -1788,6 +1796,18 @@ static func _tool_mesh(kind: String) -> ArrayMesh:
 				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.2, 0.05), wood)
 				LowPoly.box(st, Vector3(0, -1.3, 0.22), Vector3(0.03, 0.05, 0.5), steel)
 				LowPoly.box(st, Vector3(0, -1.34, 0.5), Vector3(0.03, 0.06, 0.2), steel)
+			"crook":
+				LowPoly.box(st, Vector3(0, -0.75, 0.02), Vector3(0.045, 1.5, 0.045), wood)
+				LowPoly.box(st, Vector3(0, -1.5, 0.1), Vector3(0.045, 0.05, 0.2), wood)
+				LowPoly.box(st, Vector3(0, -1.42, 0.2), Vector3(0.045, 0.16, 0.05), wood)
+			"rod":
+				LowPoly.box(st, Vector3(0, -0.9, 0.02), Vector3(0.025, 1.8, 0.025), wood)
+				LowPoly.box(st, Vector3(0, -1.9, 0.3), Vector3(0.012, 0.012, 0.6), Color("#d8d4c0"))
+				LowPoly.box(st, Vector3(0, -2.1, 0.58), Vector3(0.05, 0.05, 0.05), Color("#c8322a"))
+			"basket":
+				LowPoly.box(st, Vector3(0, -0.25, 0.12), Vector3(0.34, 0.22, 0.3), Color("#a8844a"))
+				LowPoly.box(st, Vector3(0, -0.14, 0.12), Vector3(0.28, 0.05, 0.24), Color("#c8322a"))
+				LowPoly.box(st, Vector3(0, -0.42, 0.12), Vector3(0.3, 0.05, 0.26), Color("#7a5a30"))
 			"pick":
 				LowPoly.box(st, Vector3(0, -0.7, 0.02), Vector3(0.05, 1.0, 0.05), wood)
 				LowPoly.box(st, Vector3(0, -1.14, 0.02), Vector3(0.06, 0.1, 0.62), steel)
@@ -2280,9 +2300,15 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_cottage(st, width, depth, Color("#c8b890"), Color("#7a5a3a"))
 	root.add_child(mesh_instance(LowPoly.finish(st)))
 	if definition_id == "sheep_pen":
-		_add_pen_animals(root, width, depth)
+		result["animals"] = _add_pen_animals(root, width, depth)
+		result["pen_size"] = Vector2(width, depth)
 	elif definition_id == "pasture":
-		_add_pasture_animals(root, width, depth)
+		result["animals"] = _add_pasture_animals(root, width, depth)
+		result["pen_size"] = Vector2(width, depth)
+	elif definition_id == "orchard":
+		var fruit: Node3D = orchard_fruit(width, depth)
+		root.add_child(fruit)
+		result["fruit"] = fruit
 	elif definition_id == "fishing_hut":
 		var boat: Node3D = prop_fit("Boat", 2.3)
 		if boat != null:
@@ -2487,6 +2513,7 @@ static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(-w * 0.32, 0.2, d * 0.36), Vector3(1.0, 0.4, 0.4), Color("#6e4a2a"))
 	LowPoly.box(st, Vector3(-w * 0.32, 0.38, d * 0.36), Vector3(0.84, 0.06, 0.26), Color("#3f7a96"))
 	LowPoly.sphere(st, Vector3(w * 0.34, 0.45, d * 0.34), 0.7, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
+	_animal_shed(st, w, d)
 	if prop_exists("Cow"):
 		return
 	for spot: Vector2 in [Vector2(-0.2, 0.05), Vector2(0.2, 0.2), Vector2(0.0, -0.15)]:
@@ -2498,9 +2525,21 @@ static func _pasture(st: SurfaceTool, w: float, d: float) -> void:
 				LowPoly.box(st, p + Vector3(lx, 0.12, lz), Vector3(0.12, 0.3, 0.12), Color("#3a2f2a"))
 
 
-static func _add_pasture_animals(root: Node3D, w: float, d: float) -> void:
+## The open-fronted shelter at the back of a pen: the herd goes in here when it is cold or stormy.
+static func _animal_shed(st: SurfaceTool, w: float, d: float) -> void:
+	var back: float = -d * 0.46
+	var width: float = minf(w * 0.5, 3.0)
+	LowPoly.box(st, Vector3(0, 0.5, back), Vector3(width, 1.0, 0.12), Color("#7d5c38"))  # back wall
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * width * 0.5, 0.5, back + 0.45), Vector3(0.12, 1.0, 0.9), Color("#7d5c38"))  # side walls
+	LowPoly.box(st, Vector3(0, 1.05, back + 0.4), Vector3(width + 0.3, 0.1, 1.2), Color("#9a3f2c"))  # roof
+	LowPoly.box(st, Vector3(0, 0.07, back + 0.45), Vector3(width - 0.2, 0.06, 0.8), Color("#d4b45a"))  # straw
+
+
+static func _add_pasture_animals(root: Node3D, w: float, d: float) -> Array:
+	var living: Array = []
 	if not prop_exists("Cow"):
-		return
+		return living
 	var spots: Array = [
 		["Cow", Vector2(-0.2, 0.05), 1.7, 0.3], ["Cow", Vector2(0.2, 0.22), 1.7, 2.4],
 		["Horse", Vector2(0.05, -0.18), 1.9, 4.2], ["Cow", Vector2(-0.12, 0.3), 1.6, 5.5],
@@ -2514,11 +2553,14 @@ static func _add_pasture_animals(root: Node3D, w: float, d: float) -> void:
 		animal.rotation.y = float(spot[3])
 		root.add_child(animal)
 		play_any(animal, ["eat", "idle"])
+		living.append(PenLife.make(animal, living.size()))
+	return living
 
 
-static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:
+static func _add_pen_animals(root: Node3D, w: float, d: float) -> Array:
+	var living: Array = []
 	if not prop_exists("Sheep"):
-		return
+		return living
 	var spots: Array = [
 		["Sheep", Vector2(-0.25, -0.2), 1.1, 0.4], ["Sheep", Vector2(0.2, 0.1), 1.1, 2.1],
 		["Sheep", Vector2(-0.05, 0.28), 1.0, 4.0], ["Pig", Vector2(0.28, -0.25), 1.1, 5.2],
@@ -2532,6 +2574,8 @@ static func _add_pen_animals(root: Node3D, w: float, d: float) -> void:
 		animal.rotation.y = float(spot[3])
 		root.add_child(animal)
 		play_any(animal, ["eat", "idle"])
+		living.append(PenLife.make(animal, living.size()))
+	return living
 
 
 static func _fence_ring(st: SurfaceTool, w: float, d: float, height: float, color: Color) -> void:
@@ -2722,6 +2766,9 @@ static func _sheep_pen(st: SurfaceTool, w: float, d: float) -> void:
 			LowPoly.box(st, p + Vector3(lx, 0.15, 0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 			LowPoly.box(st, p + Vector3(lx, 0.15, -0.12), Vector3(0.07, 0.3, 0.07), Color("#3a2f2a"))
 	LowPoly.box(st, Vector3(w * 0.35, 0.25, d * 0.38), Vector3(0.9, 0.5, 0.4), Color("#d8c27a"))
+	_animal_shed(st, w, d)
+	LowPoly.box(st, Vector3(-w * 0.32, 0.18, d * 0.36), Vector3(0.9, 0.36, 0.36), Color("#6e4a2a"))  # water trough
+	LowPoly.box(st, Vector3(-w * 0.32, 0.34, d * 0.36), Vector3(0.76, 0.05, 0.24), Color("#3f7a96"))
 
 
 static func _dock(st: SurfaceTool, w: float, d: float) -> void:
@@ -3052,19 +3099,78 @@ static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.cone(st, Vector3(w * 0.34, 0.1, -d * 0.35 - 0.7), 0.27, 0.5, 4, Color("#6e4a2a"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
 
 
+## Orchard tree spots (local x, z) in tidy rows, with a little natural jitter, shared by the trees and the fruit.
+static func _orchard_trees(w: float, d: float) -> Array[Dictionary]:
+	var trees: Array[Dictionary] = []
+	var cols: int = maxi(2, int(w / 1.5))
+	var rows: int = maxi(2, int(d / 1.5))
+	for gx: int in range(cols):
+		for gz: int in range(rows):
+			var seed_value: int = gx * 31 + gz * 17
+			var jitter := Vector2(float(seed_value % 7 - 3) * 0.03, float((seed_value * 5) % 7 - 3) * 0.03)
+			trees.append({
+				"pos": Vector3(-w * 0.36 + float(gx) * (w * 0.72 / float(cols - 1)) + jitter.x, 0.0, -d * 0.34 + float(gz) * (d * 0.62 / float(rows - 1)) + jitter.y),
+				"scale": 0.85 + float(seed_value % 5) * 0.07, "tone": float(seed_value % 4) / 4.0,
+			})
+	return trees
+
+
 static func _orchard(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.96, 0.06, d * 0.96), Color("#6a9a4a"))
-	for gx: int in range(2):
-		for gz: int in range(2):
-			var p := Vector3(-w * 0.25 + float(gx) * w * 0.5, 0.0, -d * 0.25 + float(gz) * d * 0.5)
-			LowPoly.cylinder(st, p, 0.14, 0.9, 6, Color("#6b4a2e"))
-			LowPoly.sphere(st, p + Vector3(0, 1.4, 0), 0.8, Color("#3f7a3a"), Vector3(1, 0.85, 1), 4, 8)
-			for a: int in range(5):
-				var ang: float = float(a) * 1.25
-				LowPoly.sphere(st, p + Vector3(cos(ang) * 0.6, 1.3 + sin(ang * 2.0) * 0.2, sin(ang) * 0.6), 0.1, Color("#c8322a"), Vector3.ONE, 3, 5)
-	LowPoly.box(st, Vector3(w * 0.4, 0.2, d * 0.42), Vector3(0.6, 0.4, 0.5), Color("#9a7a4a"))
-	for i: int in range(3):
-		LowPoly.sphere(st, Vector3(w * 0.4 - 0.15 + float(i) * 0.15, 0.45, d * 0.42), 0.09, Color("#c8322a"), Vector3.ONE, 3, 5)
+	# Mown strips between the tree rows.
+	for k: int in range(3):
+		LowPoly.box(st, Vector3(0, 0.07, -d * 0.2 + float(k) * d * 0.3), Vector3(w * 0.9, 0.02, 0.35), Color("#5c8c40"))
+	for tree: Dictionary in _orchard_trees(w, d):
+		var p: Vector3 = tree["pos"]
+		var k: float = tree["scale"]
+		var tone: float = tree["tone"]
+		LowPoly.cylinder(st, p, 0.13 * k, 0.95 * k, 6, Color("#5f4126"), Transform3D.IDENTITY, 0.09 * k)
+		LowPoly.box(st, p + Vector3(0.0, 0.95 * k, 0.0), Vector3(0.45 * k, 0.1, 0.1), Color("#5f4126"), Transform3D(Basis(Vector3.UP, tone * 2.0), Vector3.ZERO))
+		var leaf: Color = Color("#3f7a3a").lerp(Color("#5a9a3c"), tone)
+		LowPoly.sphere(st, p + Vector3(0, 1.45 * k, 0), 0.78 * k, leaf, Vector3(1.0, 0.8, 1.0), 4, 8)
+		LowPoly.sphere(st, p + Vector3(0.38 * k, 1.25 * k, 0.12), 0.5 * k, leaf.darkened(0.08), Vector3(1, 0.85, 1), 3, 7)
+		LowPoly.sphere(st, p + Vector3(-0.32 * k, 1.7 * k, -0.15), 0.45 * k, leaf.lightened(0.08), Vector3(1, 0.85, 1), 3, 7)
+	# Harvest baskets and a crate of apples by the gate.
+	for k: int in range(2):
+		var at := Vector3(w * 0.4 - float(k) * 0.55, 0.0, d * 0.43)
+		LowPoly.cylinder(st, at, 0.22, 0.3, 8, Color("#a8844a"), Transform3D.IDENTITY, 0.28)
+		for i: int in range(3):
+			LowPoly.sphere(st, at + Vector3(-0.1 + float(i) * 0.1, 0.32, float(i % 2) * 0.06), 0.085, Color("#c8322a"), Vector3.ONE, 3, 5)
+	LowPoly.box(st, Vector3(-w * 0.4, 0.17, d * 0.43), Vector3(0.55, 0.34, 0.4), Color("#9a7a4a"))
+	LowPoly.box(st, Vector3(-w * 0.4, 0.36, d * 0.43), Vector3(0.5, 0.05, 0.34), Color("#c8322a"))
+
+
+## The fruit on the orchard trees as three sets so the seasons can show them: pink blossom (spring), small
+## green apples (summer), ripe red and a few green apples (autumn). Winter shows none.
+static func orchard_fruit(w: float, d: float) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "Fruit"
+	var stages: Dictionary = {"blossom": LowPoly.begin(), "green": LowPoly.begin(), "ripe": LowPoly.begin()}
+	for tree: Dictionary in _orchard_trees(w, d):
+		var p: Vector3 = tree["pos"]
+		var k: float = tree["scale"]
+		for i: int in range(11):
+			var ang: float = float(i) * 2.399 + float(tree["tone"]) * 3.0  # golden angle: an even scatter
+			var radius: float = (0.55 + 0.2 * float(i % 3)) * k
+			var height: float = (1.3 + 0.5 * sin(float(i) * 1.7)) * k
+			var at: Vector3 = p + Vector3(cos(ang) * radius, height, sin(ang) * radius)
+			LowPoly.sphere(stages["blossom"], at, 0.06 * k, Color("#f4c6d6"), Vector3.ONE, 3, 5)
+			LowPoly.sphere(stages["green"], at, 0.065 * k, Color("#8fbf3a"), Vector3.ONE, 3, 5)
+			var ripe: Color = Color("#d1352b") if i % 5 != 4 else Color("#a9c73a")
+			LowPoly.sphere(stages["ripe"], at, 0.11 * k, ripe, Vector3.ONE, 3, 5)
+	for stage_name: String in stages.keys():
+		var fruit: Node3D = mesh_instance(LowPoly.finish(stages[stage_name]))
+		fruit.name = stage_name
+		fruit.visible = false
+		holder.add_child(fruit)
+	return holder
+
+
+## Shows the fruit stage that belongs to the season.
+static func set_fruit_season(fruit: Node3D, season_id: String) -> void:
+	var stage: String = {"spring": "blossom", "summer": "green", "autumn": "ripe"}.get(season_id, "")
+	for child: Node in fruit.get_children():
+		(child as Node3D).visible = String(child.name) == stage
 
 
 ## Stone colours by upgrade level: grey rubble, blue-grey ashlar, dark with gold trim.

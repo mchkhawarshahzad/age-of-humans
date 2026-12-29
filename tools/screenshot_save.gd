@@ -13,6 +13,8 @@ var damage := false
 var shot_frame := 260
 var locale := ""
 var _loaded := false
+var area := false
+var open_building := ""
 
 func _process(_d) -> bool:
 	n += 1
@@ -24,6 +26,8 @@ func _process(_d) -> bool:
 			if a.begins_with("zoom="): zoom_steps = int(a.substr(5))
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
 			if a == "settings=1": open_settings = true
+			if a == "area=1": area = true
+			if a.begins_with("open="): open_building = a.substr(5)
 			if a == "damage=1":
 				damage = true
 				shot_frame = 420
@@ -54,6 +58,17 @@ func _process(_d) -> bool:
 	if _loaded and n == 205 and damage:
 		for b in session.building_manager.get_all():
 			b.health = session.building_manager.max_health_of(b.definition_id) * 0.2
+	if _loaded and n == 210 and area:
+		var keep: Vector2 = session.military_system.get_keep_position()
+		var id: int = session.work_area_system.add_area("forest", keep + Vector2(150, 40), 5.0)
+		session.work_area_system.select_at(keep + Vector2(150, 40))
+	if _loaded and n == 212 and open_building != "":
+		for b in session.building_manager.get_all():
+			if b.definition_id == open_building and (b.is_complete() or true):
+				session.camera_controller.center_on(session.grid.cell_to_world(b.origin) + Vector2(32, 32))
+				session.selection_controller.selected_building_id = b.id
+				session.selection_controller._publish_selection()
+				break
 	if _loaded and n == 230 and open_settings:
 		if locale != "":
 			TranslationServer.set_locale(locale)

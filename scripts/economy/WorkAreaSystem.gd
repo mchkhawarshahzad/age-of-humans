@@ -69,6 +69,108 @@ func add_area(kind: String, center: Vector2, radius_cells: float = DEFAULT_RADIU
 	return int(area["id"])
 
 
+# --- Direct editing on the map -------------------------------------------------------
+# Left-click a marked area to select it, drag inside it to move it, drag its rim (the handles)
+# to resize it. Workers sent by the area are redirected as it changes.
+
+var selected_id: int = -1
+var drag_mode: String = ""  ## "move" | "resize" while a drag is in progress
+var _drag_offset: Vector2 = Vector2.ZERO
+var drag_valid: bool = true  ## the current position is allowed (not water, inside the map)
+const RIM_CELLS: float = 1.2  ## grab distance of the rim, in cells
+
+
+## "resize" on the rim, "move" inside, "" outside.
+func hit_mode(area: Dictionary, world_position: Vector2) -> String:
+	var distance: float = (area["center"] as Vector2).distance_to(world_position)
+	var radius: float = radius_world(area)
+	var rim: float = RIM_CELLS * world_manager.grid.cell_size
+	if absf(distance - radius) <= rim:
+		return "resize"
+	return "move" if distance < radius else ""
+
+
+## Selects the area under the point (the smallest wins when they overlap). False when none.
+func select_at(world_position: Vector2) -> bool:
+	var best: Dictionary = {}
+	for area: Dictionary in areas:
+		if hit_mode(area, world_position) == "":
+			continue
+		if best.is_empty() or float(area["radius"]) < float(best["radius"]):
+			best = area
+	selected_id = int(best["id"]) if not best.is_empty() else -1
+	areas_changed.emit()
+	return selected_id >= 0
+
+
+func deselect() -> void:
+	if selected_id >= 0 or drag_mode != "":
+		selected_id = -1
+		drag_mode = ""
+		areas_changed.emit()
+
+
+## Starts dragging the selected area when the press lands on it. True when a drag began.
+func begin_drag(world_position: Vector2) -> bool:
+	var area: Dictionary = get_area(selected_id)
+	if area.is_empty():
+		return false
+	var mode: String = hit_mode(area, world_position)
+	if mode == "":
+		return false
+	drag_mode = mode
+	_drag_offset = (area["center"] as Vector2) - world_position
+	return true
+
+
+func is_valid_centre(center: Vector2) -> bool:
+	var cell: Vector2i = world_manager.grid.world_to_cell(center)
+	return world_manager.grid.is_inside(cell) and world_manager.is_walkable_terrain(cell)
+
+
+func drag_to(world_position: Vector2) -> void:
+	var area: Dictionary = get_area(selected_id)
+	if area.is_empty() or drag_mode == "":
+		return
+	if drag_mode == "move":
+		var target: Vector2 = world_position + _drag_offset
+		drag_valid = is_valid_centre(target)
+		if drag_valid:
+			area["center"] = target
+	else:
+		var cells: float = (area["center"] as Vector2).distance_to(world_position) / world_manager.grid.cell_size
+		area["radius"] = clampf(snappedf(cells, 0.5), MIN_RADIUS_CELLS, MAX_RADIUS_CELLS)
+		drag_valid = true
+	areas_changed.emit()
+
+
+## Ends the drag and sends the area's workers to their new ground.
+func end_drag() -> void:
+	if drag_mode == "":
+		return
+	drag_mode = ""
+	drag_valid = true
+	redirect_workers(selected_id)
+	areas_changed.emit()
+
+
+## After a move or resize: workers outside the circle are sent to work inside it.
+func redirect_workers(area_id: int) -> int:
+	var area: Dictionary = get_area(area_id)
+	if area.is_empty():
+		return 0
+	var moved: int = 0
+	var ids: Array = (_assigned.get(area_id, []) as Array).duplicate()
+	for id: Variant in ids:
+		var node: Villager = population_manager.get_villager_node(int(id))
+		if node == null:
+			continue
+		if not contains(area, node.global_position) or String(area["kind"]) != "forest":
+			if _send(area, int(id)):
+				moved += 1
+	return moved
+
+
 func get_area(area_id: int) -> Dictionary:
 	for area: Dictionary in areas:
 		if int(area["id"]) == area_id:

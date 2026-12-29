@@ -1629,6 +1629,20 @@
     "building.bridge.desc": "A timber bridge over water, built out from the shore or from another bridge. Everyone can cross it, raiders too: tear it down to cut them off. Drag a row.",
     "placement.reason.bridge_anchor": "A bridge must start on the shore or at another bridge.",
     "t:road": "road",
-    "t:bridge": "bridge"
+    "t:bridge": "bridge",
+    "t:A finished barracks or archery range is needed to train soldiers.": "A finished barracks or archery range is needed to train soldiers.",
+    "t:Archers are trained at the archery range, spearmen at the barracks.": "Archers are trained at the archery range, spearmen at the barracks.",
+    "t:Archers: \"Target out of range, sir!\"": "Archers: \"Target out of range, sir!\"",
+    "t:Adults %d · Children %d · Elders %d": "Adults %d · Children %d · Elders %d",
+    "t:Workforce: %d at work, %d available · Soldiers %d": "Workforce: %d at work, %d available · Soldiers %d",
+    "t:Children and elders need housing but do not work.": "Children and elders need housing but do not work.",
+    "t:Select garrison": "Select garrison",
+    "t:Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.": "Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.",
+    "t:Cost": "Cost",
+    "t:Build time": "Build time",
+    "t:Population": "Population",
+    "t:Locked: needs a shipyard.": "Locked: needs a shipyard.",
+    "t:This dock holds no more ships.": "This dock holds no more ships.",
+    "t:A ship is already being built here.": "A ship is already being built here."
   }
 }

@@ -676,6 +676,7 @@ func _think(data: VillagerData, node: Villager, progress: float, alarm: bool) ->
 	var night_bed: bool = not alarm and not ordered_walk and _bedtime_reached(data, node, progress) and _wants_sleep(data, progress, _home_lead(data, node))
 	if child and not on_routine and not night_bed:
 		_clear_if_stuck(data, node)
+		_child_play(data, node, alarm)
 		return
 	if data.workplace_id >= 0:
 		# Workers keep their post by day and go home to bed at night.
@@ -976,6 +977,47 @@ func _abort(data: VillagerData, reason: String = "trip failed") -> void:
 	data.held = ""
 	data.resume = {}
 	population_manager.cancel_tasks([data.id])
+
+
+const PLAY_RADIUS_CELLS: float = 3.0  ## how far from the play spot a child may wander
+const PLAY_WITH_FRIENDS_CELLS: float = 7.0  ## another child this close makes a play spot
+var _next_play: Dictionary = {}  ## child id -> clock time of the next outing
+
+
+## Children play by day: they wander near their home or join other children close by, stay on safe ground
+## and run home when raiders are near. They never take part in work.
+func _child_play(data: VillagerData, node: Villager, alarm: bool) -> void:
+	if data.activity == GameEnums.Activity.MOVING:
+		return
+	if _clock < float(_next_play.get(data.id, 0.0)):
+		return
+	_next_play[data.id] = _clock + randf_range(5.0, 14.0)
+	var cell_size: float = world_manager.grid.cell_size
+	var home_point: Vector2 = node.global_position
+	var home: BuildingInstance = building_manager.get_instance(data.home_id) if data.home_id >= 0 else null
+	if home != null:
+		var definition: BuildingDefinition = building_manager.get_definition(home.definition_id)
+		home_point = world_manager.grid.cell_to_world(home.origin) + Vector2(home.get_footprint(definition) if definition != null else Vector2i.ONE) * cell_size * 0.5 + Vector2(0, cell_size * 1.6)
+	if alarm:
+		population_manager.command_move([data.id], population_manager.navigation.get_nearest_walkable_world(home_point))
+		return
+	var spot: Vector2 = home_point
+	if randf() < 0.5:
+		# Look for another child nearby to play with.
+		for other: Node in population_manager.get_all_nodes():
+			var friend: Villager = other as Villager
+			if friend == null or friend.data == null or friend.data.id == data.id or friend.data.life_stage != GameEnums.LifeStage.CHILD:
+				continue
+			if friend.global_position.distance_to(node.global_position) <= PLAY_WITH_FRIENDS_CELLS * cell_size:
+				spot = friend.global_position
+				break
+	var angle: float = randf() * TAU
+	var target: Vector2 = spot + Vector2(cos(angle), sin(angle)) * randf_range(0.8, PLAY_RADIUS_CELLS) * cell_size
+	# Safe ground only: never near an unfinished building site, never far from the settlement.
+	if home != null and target.distance_to(home_point) > 12.0 * cell_size:
+		target = home_point
+	target = population_manager.navigation.get_nearest_walkable_world(target)
+	population_manager.command_move([data.id], target)
 
 
 func _clear_if_stuck(data: VillagerData, node: Villager) -> void:

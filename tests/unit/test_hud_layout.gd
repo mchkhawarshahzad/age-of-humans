@@ -125,6 +125,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(session.selection_controller.tool, GameEnums.Tool.SELECT, "right-click puts the demolish tool away")
 	a.check(not hud.demolish_tool_active and not hud.demolish_button.button_pressed, "the demolish icon resets")
 
+	# Dock commands are icons now; the words and the reason a ship is locked live in the tooltip.
+	for kind: String in ShipSystem.TYPES.keys():
+		var ship_button: Button = hud.ship_buttons[kind] as Button
+		a.check(ship_button.icon != null and ship_button.expand_icon, "the %s button is an icon" % kind)
+	var dock_cell: Vector2i = _free_cell(session, "dock")
+	if dock_cell.x >= 0:
+		var dock: BuildingInstance = session.building_manager.add_building("dock", dock_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		if dock != null:
+			hud._on_selection_changed([], dock.id)
+			var yard_tip: String = (hud.ship_buttons[ShipSystem.WAR_GALLEY] as Button).tooltip_text
+			a.check(yard_tip.contains(Tx.t("Cost")) and yard_tip.contains(Tx.t("Build time")) and yard_tip.contains(Tx.t("Locked: needs a shipyard.")), "a locked galley says why in its tooltip")
+			a.check(ShipSystem.TYPES[ShipSystem.FISHING_BOAT]["info"] in (hud.ship_buttons[ShipSystem.FISHING_BOAT] as Button).tooltip_text, "the tooltip describes the ship")
+			hud._on_selection_changed([], -1)
 	# Barracks commands: icon buttons showing the total cost per soldier.
 	var test_buildings: Array[int] = []
 	var barracks_cell: Vector2i = _free_cell(session, "barracks")
@@ -134,9 +147,31 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		)
 		hud._on_selection_changed([], barracks.id)
 		await session.get_tree().process_frame
-		a.check(hud.train_spear_button.visible and hud.train_archer_button.visible, "barracks show the soldier buttons")
+		a.check(hud.train_spear_button.visible and not hud.train_archer_button.visible, "barracks show the spearman button only (archers are trained at the archery range)")
+		a.equal(hud.view3d_inspecting, barracks.id, "selecting a barracks opens its interior by itself")
+		a.check(not hud.inspect_button.visible, "there is no Inside button any more")
+		hud._on_selection_changed([], -1)
+		a.equal(hud.view3d_inspecting, -1, "deselecting closes the interior")
+		hud._on_selection_changed([], barracks.id)
 		a.equal(hud.train_spear_button.text, "10 wood", "the spearman price is on its button")
-		a.equal(hud.train_archer_button.text, "15 wood", "the archer price is on its button")
+		var saved_age: Callable = session.building_manager.age_lookup
+		var saved_tech: Callable = session.building_manager.tech_lookup
+		session.building_manager.age_lookup = Callable()
+		session.building_manager.tech_lookup = Callable()
+		var range_cell: Vector2i = _free_cell(session, "archery_range")
+		var archery: BuildingInstance = null
+		if range_cell.x >= 0:
+			archery = session.building_manager.add_building("archery_range", range_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		session.building_manager.age_lookup = saved_age
+		session.building_manager.tech_lookup = saved_tech
+		if archery != null:
+			hud._on_selection_changed([], archery.id)
+			await session.get_tree().process_frame
+			a.check(hud.train_archer_button.visible and not hud.train_spear_button.visible, "an archery range shows the archer button only")
+			a.equal(hud.train_archer_button.text, "15 wood", "the archer price is on its button")
+			a.check(not hud.rally_button.visible, "no Rally Point button: right-click sets it")
+			hud._on_selection_changed([], barracks.id)
+			await session.get_tree().process_frame
 		a.check(hud.train_spear_button.icon != null, "soldier buttons use icons")
 		var house_cell: Vector2i = _free_cell(session, "house")
 		if house_cell.x >= 0:

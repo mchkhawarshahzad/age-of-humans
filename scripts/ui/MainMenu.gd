@@ -19,6 +19,8 @@ var _scene: Control = null
 var _main_layer: Control = null
 var _page_centre: CenterContainer = null
 var _column: VBoxContainer = null
+var _scroll: ScrollContainer = null
+var _footer: VBoxContainer = null
 var _theme: Theme = null
 var _difficulty: OptionButton = null
 var _clothing: OptionButton = null
@@ -76,10 +78,32 @@ func setup(game_session: Node) -> void:
 	panel.add_theme_stylebox_override("panel", ThemeFactory.dark_panel_style())
 	panel.custom_minimum_size = Vector2(380, 0)
 	center.add_child(panel)
+	# Fields scroll (wheel, touchpad, drag); Start/Back sit in a footer that never scrolls away.
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	panel.add_child(outer)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.follow_focus = true
+	outer.add_child(_scroll)
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 8)
-	panel.add_child(_column)
+	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_column)
+	_footer = VBoxContainer.new()
+	_footer.add_theme_constant_override("separation", 6)
+	outer.add_child(_footer)
 	visible = false
+
+
+## Caps the scroll area to the window so the footer buttons stay on screen at any resolution.
+func _fit_scroll() -> void:
+	if _scroll == null:
+		return
+	var avail: float = get_viewport().get_visible_rect().size.y - 140.0
+	var wanted: float = _column.get_combined_minimum_size().y
+	_scroll.custom_minimum_size = Vector2(maxf(380.0, _column.get_combined_minimum_size().x + 14.0), clampf(wanted, 120.0, maxf(160.0, avail)))
 
 
 func is_open() -> bool:
@@ -91,6 +115,8 @@ func open(start_page: String = PAGE_MAIN) -> void:
 		_was_paused = SimulationManager.paused
 		SimulationManager.set_paused(true)
 	visible = true
+	if not get_viewport().size_changed.is_connected(_fit_scroll):
+		get_viewport().size_changed.connect(_fit_scroll)
 	show_page(start_page)
 
 
@@ -107,6 +133,9 @@ func show_page(new_page: String) -> void:
 	page = new_page
 	for child: Node in _column.get_children():
 		_column.remove_child(child)
+		child.queue_free()
+	for child: Node in _footer.get_children():
+		_footer.remove_child(child)
 		child.queue_free()
 	for child: Node in _main_layer.get_children():
 		_main_layer.remove_child(child)
@@ -127,6 +156,8 @@ func show_page(new_page: String) -> void:
 			_build_campaign()
 		_:
 			_build_main()
+	_scroll.scroll_vertical = 0
+	_fit_scroll.call_deferred()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -169,7 +200,7 @@ func _title(text: String, size: int) -> Label:
 	return label
 
 
-func _button(text: String, callback: Callable, enabled: bool = true, tip: String = "") -> Button:
+func _button(text: String, callback: Callable, enabled: bool = true, tip: String = "", pinned: bool = false) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.theme = _theme
@@ -178,7 +209,7 @@ func _button(text: String, callback: Callable, enabled: bool = true, tip: String
 	button.tooltip_text = tip
 	if callback.is_valid():
 		button.pressed.connect(callback)
-	_column.add_child(button)
+	(_footer if pinned else _column).add_child(button)
 	return button
 
 
@@ -504,8 +535,8 @@ func _build_skirmish() -> void:
 	_seed_edit.focus_exited.connect(_refresh_map_preview)
 	seed_row.add_child(_seed_edit)
 	_column.add_child(seed_row)
-	_button(_t("menu.start", "Start"), _on_start_skirmish)
-	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
+	_button(_t("menu.start", "Start"), _on_start_skirmish, true, "", true)
+	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN), true, "", true)
 
 
 func _build_load() -> void:

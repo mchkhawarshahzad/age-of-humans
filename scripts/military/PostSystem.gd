@@ -158,6 +158,24 @@ func stand_down(building_id: int, count: int = -1) -> int:
 	return left
 
 
+## The soldiers posted in a building (for selecting the garrison).
+func posted_in(building_id: int) -> Array[int]:
+	var result: Array[int] = []
+	for id: Variant in posted.get(building_id, []) as Array:
+		result.append(int(id))
+	return result
+
+
+## A posted soldier given an order of their own (move, attack) leaves the post by the door first.
+func release_soldier(soldier_id: int) -> bool:
+	if not is_posted(soldier_id) and not heading.has(soldier_id):
+		return false
+	var building_id: int = int(where.get(soldier_id, -1))
+	_release(soldier_id)
+	posts_changed.emit(building_id)
+	return true
+
+
 func _release(soldier_id: int) -> void:
 	heading.erase(soldier_id)
 	var building_id: int = int(where.get(soldier_id, -1))

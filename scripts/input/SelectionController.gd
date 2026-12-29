@@ -48,6 +48,8 @@ func setup(
 
 
 var patrol_points: Array[Vector2] = []
+var work_area_system: WorkAreaSystem = null
+var _area_dragging: bool = false
 var military_system: MilitarySystem = null
 
 
@@ -136,6 +138,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
+	if event.button_index == MOUSE_BUTTON_LEFT and _area_dragging and not event.pressed:
+		_area_dragging = false
+		work_area_system.end_drag()
+		EventBus.work_areas_edited.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and _try_begin_area_drag(event.position):
+		get_viewport().set_input_as_handled()
+		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_drag_start = event.position
@@ -235,7 +246,32 @@ func _make_selected_run() -> void:
 			node.running = true
 
 
+## A press on the selected work area's rim (resize) or open ground inside it (move) starts a drag.
+func _try_begin_area_drag(screen_position: Vector2) -> bool:
+	if work_area_system == null or work_area_system.selected_id < 0 or tool != GameEnums.Tool.SELECT:
+		return false
+	var world_position: Vector2 = camera_controller.pick_world(screen_position)
+	var area: Dictionary = work_area_system.get_area(work_area_system.selected_id)
+	if area.is_empty():
+		return false
+	if work_area_system.hit_mode(area, world_position) == "move":
+		# Villagers and buildings inside the circle keep their own clicks.
+		if population_manager.get_villager_at_world(world_position, 16.0 / maxf(0.5, camera_controller.zoom.x)) >= 0:
+			return false
+		if building_manager.get_at_cell(grid.clamp_cell(grid.world_to_cell(world_position))) != null:
+			return false
+	if not work_area_system.begin_drag(world_position):
+		return false
+	_area_dragging = true
+	_dragging = false
+	hud.set_drag_rect(Rect2(), false)
+	return true
+
+
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
+	if _area_dragging:
+		work_area_system.drag_to(camera_controller.pick_world(event.position))
+		return
 	if placement_manager.line_active:
 		placement_manager.update_line(camera_controller.screen_to_world(event.position))
 	elif placement_manager.is_active():
@@ -253,6 +289,8 @@ func _handle_single_click(screen_position: Vector2, additive: bool) -> void:
 ## building, animal, ore deposit, tree - in that order) or clears the selection.
 func click_world(world_position: Vector2, additive: bool) -> void:
 	var cell: Vector2i = grid.clamp_cell(grid.world_to_cell(world_position))
+	if work_area_system != null and tool == GameEnums.Tool.SELECT:
+		work_area_system.deselect()
 	if rally_building_id >= 0:
 		var target_building: int = rally_building_id
 		rally_building_id = -1
@@ -344,6 +382,10 @@ func click_world(world_position: Vector2, additive: bool) -> void:
 			selected_building_id = -1
 			_publish_selection()
 		EventBus.deposit_selected.emit(deposit.cell)
+		return
+	if work_area_system != null and tool == GameEnums.Tool.SELECT and work_area_system.select_at(world_position):
+		clear_selection()
+		EventBus.work_areas_edited.emit()
 		return
 	if not additive:
 		clear_selection()

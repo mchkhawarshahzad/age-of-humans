@@ -1972,7 +1972,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for gl_profession: String in ["woodcutter", "builder", "stone_miner", "farmer"]:
 		var gl_rig: Dictionary = Models3D.build_person(gl_profession, 3)
 		a.check(gl_rig.has("pilot") and gl_rig.has("skinned"), "%s uses the authored villager" % gl_profession)
-		a.check((gl_rig.get("tools", {}) as Dictionary).size() == 5 and gl_rig.has("attach"), "%s has hammer, axe, pick, hoe and scythe on the right hand" % gl_profession)
+		a.check((gl_rig.get("tools", {}) as Dictionary).size() == Models3D.TOOL_KINDS.size() and gl_rig.has("attach"), "%s has every hand tool on the right hand" % gl_profession)
 		var gl_player: AnimationPlayer = gl_rig["anim"] as AnimationPlayer
 		for gl_clip: String in ["idle", "walk", "run", "gather", "chop", "mine", "build", "attack", "death"]:
 			a.check(gl_player.has_animation(gl_clip), "the authored villager has the %s clip" % gl_clip)
@@ -2021,6 +2021,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check((gl_view.chimney_state(1)["lean"] as Vector2).length() > 0.5, "storm smoke leans with the wind")
 	gl_view.set_climate("spring", "clear")
 	a.check((gl_view.chimney_state(1)["lean"] as Vector2).length() < 0.01, "calm weather smoke rises straight")
+	var spring_lit: int = 0
+	var empty_smoking: int = 0
+	for spring_id: int in range(100):
+		if bool(gl_view.chimney_state(spring_id, true)["on"]):
+			spring_lit += 1
+		if bool(gl_view.chimney_state(spring_id, false)["on"]):
+			empty_smoking += 1
+	a.equal(empty_smoking, 0, "an empty house never smokes")
+	a.check(spring_lit >= 80, "most occupied homes keep a fire in spring (%d of 100)" % spring_lit)
+	a.check(not is_equal_approx(float(gl_view.chimney_state(3)["strength"]), float(gl_view.chimney_state(4)["strength"])), "neighbouring chimneys differ in smoke density")
 	for gl_pair: Array in [["chop", "chop"], ["mine", "mine"], ["build", "build"], ["gather", "gather"], ["attack", "attack"], ["shoot", "shoot"], ["walk", "walk"], ["run", "run"], ["idle", "idle"], ["death", "death"]]:
 		gl_check["clip"] = ""
 		gl_view._play_clip(gl_check, String(gl_pair[0]))

@@ -26,6 +26,37 @@ Phase 4 (this branch, not merged; one pull request):
 | Performance read-out | F3 shows FPS, frame time (average, worst), draw calls, objects, triangles, graphics level, map size, villagers and buildings, and logs a line every 2 s to `user://perf_log.csv` | Unit tests for the maths and the log line; no real-GPU numbers exist yet |
 | Asset licences | `docs/ASSET_LICENCES.md`: provenance table and four concrete gaps | Based on the repository's own documents and a file scan |
 
+## Phase 5: the second upgrade request (own pull request; checked item by item)
+
+Test suite after each step: 4091 checks, 0 failures at the last full run. Renders are software GL on a CPU.
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 3 New Skirmish form scrolls | Done | Fields sit in a scroll area (wheel, touchpad, drag, themed scrollbar); Start and Back are pinned below it and the area is capped to the window height. Values survive scrolling. Rendered at 1280x720, wheel scroll confirmed in the render script; other resolutions not rendered |
+| 4 Selecting a building opens its interior | Partly | The Inside button is gone; selecting a finished house, tavern, barracks, archery range, stable, siege workshop, mill, bakery, smithy, store, tower, guard post, keep or chapel cuts it open and shows furniture, racks, stalls, forge, etc. The mill's millstone and gear turn. Occupants are shown only in houses (sleepers, as before); other buildings show furniture and machinery but no figures. Unit tests for every interior, one render of the mill |
+| 5 Right-click rally points | Done | Right-click on the ground sets the rally point of the selected barracks, archery range, siege workshop, keep, stable, dock, shipyard and garrison buildings (existing marker and line). The Set Rally button is gone; Remove rally stays. Not new: the sound is the existing notification |
+| 6 Editable work areas | Done | Left-click a marked area to select it; drag inside to move it, drag the rim (eight white handles) to resize it; invalid spots (water, off map) are refused and shown red; a radius readout and the first assigned villagers' names show on the banner; workers are redirected after a drag. Unit tests and a render of the handles |
+| 7 Archers fire arrows | Partly | The combat code already only fires arrows for archers (checked, no melee branch for them). Added: ordering archers at a target beyond bow range shows "Archers: Target out of range, sir!" (subtitle plus a grunt sound, no recorded voice) and they still advance to firing distance and shoot. Not done: line of sight, and I could not reproduce your melee sightings, so the cause is unconfirmed. The 'punch' clip is still the fallback for archers on non-authored character models |
+| 8 Right buildings train right units | Partly | Archers are trained only at the archery range, spearmen only at the barracks (both add quarters). Not done: cavalry from stables and siege units from the workshop for the player (the game has no player cavalry), and no visible training activity |
+| 10 Children | Mostly | Children and elders can no longer build, gather, mine, hold a job or become soldiers (this was the construction bug). The population tooltip lists adults, children, elders, workforce at work and available, soldiers. Children now play by day near home or with other children and run home when raiders are near. Not done: a separate population panel |
+| 14 Chimney smoke | Done | Only occupied homes smoke, with a steady per-house density; winter heats every occupied home. Fixes one house smoking while its neighbour stayed cold for no reason. Tavern and barracks smoke when working or manned |
+| 15 Livestock | Done | Pen and pasture animals each wander, graze, stand, rest and drink at a trough, keep apart, stay inside the fence and go into a new shed in winter, storms and snow; they come back out after. No reaction to nearby activity. Unit-tested for behaviour; one render shows the shed and spread-out herd |
+| 16 Apple orchard | Partly | Rows of varied trees, hundreds of fruit that show blossom in spring, small green apples in summer, ripe red apples in autumn and none in winter; baskets and an apple crate. Not done: a new harvesting animation, new carrying models |
+| 19 Production queues | Partly | The per-building queue limit rose from 5 to 20; units are paid for when they finish, so wood and housing still limit it. Not done: a continuous-production toggle and pause-reason text |
+
+### Added after the first pull request description
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 9 Tower garrison | Partly | A tower now has a Select garrison button; the selected soldiers obey a right-click (they step out by the door, then move or attack) and can be posted again. Unit-tested. Not done: a dedicated garrison interior view with soldiers drawn inside, and arrow-slit visuals |
+| 18 Dock command panel | Partly | The four ship buttons are now drawn icons (fishing boat, trade cog, transport, war galley) with a tooltip giving description, cost, build time, population and the reason a ship is locked (shipyard, resources, dock full, already building). Unit-tested; I could not render it because the test save has no dock. Other panels' text buttons are unchanged |
+| 11 Villager tools | Partly | Shepherds hold a crook, fishermen a rod and orchardists a basket while working (before, only builders, woodcutters and miners held tools). Unit-tested for models and mapping; not rendered, and these three use the generic work sway rather than a bespoke casting or picking motion. Farmers' hoe and scythe, and bakers' and smiths' indoor work, were already animated |
+| Livestock fix | Fixed | Found while testing: animals heading for the shed could deadlock at the door by yielding to each other; they no longer yield |
+
+### Not started in this phase
+
+2 terrain and water rendering (authored textures, refraction, depth of field and so on), 11 bespoke casting, picking and herding motions, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), 13 and 17 new distinct building models and the flour-mill redesign and production chain visuals, 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
+
 ## Already in the game before this upgrade (checked, not rebuilt)
 
 Rival AI with skill levels, personalities, planner, formations (line, wedge, box), diplomacy, morale, raider camps, naval fleets, siege workshop and siege units (see `docs/ENEMY_AI.md`); villager and soldier animation including death; construction reveal; wind in vegetation; distance-based scenery LOD per graphics level.

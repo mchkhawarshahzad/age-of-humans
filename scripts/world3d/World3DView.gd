@@ -258,20 +258,22 @@ func set_climate(season_id: String, weather_id: String) -> void:
 ## Smoke for one chimney: {"on": bool, "strength": 0..1, "lean": Vector2 (wind)}.
 ## Cold and snow keep fires lit and the smoke thick; storms lay it over in the wind;
 ## hot weather lights fires only now and then, and some houses stay cold.
-func chimney_state(building_id: int) -> Dictionary:
+func chimney_state(building_id: int, occupied: bool = true) -> Dictionary:
 	var slot: int = int(_time / 18.0)
 	var roll: float = float(abs(hash("%d:%d" % [building_id, slot])) % 1000) / 1000.0
-	var chance: float = 0.5
-	var strength: float = 0.8
+	# Each hearth burns a little differently: a steady per-building density.
+	var density: float = 0.8 + 0.4 * float(abs(hash("d%d" % building_id)) % 1000) / 1000.0
+	var chance: float = 0.9  # an occupied home keeps its fire lit most of the time
+	var strength: float = 0.8 * density
 	var wind: float = 0.0
 	if _season_id == "winter" or _weather_id == "snow":
-		chance = 1.0
-		strength = 1.2
+		chance = 1.0  # heating: every occupied home burns, thick smoke
+		strength = 1.2 * density
 	elif _weather_id == "drought" or _season_id == "summer":
 		chance = 0.2
-		strength = 0.5
+		strength = 0.5 * density
 	elif _season_id == "autumn":
-		chance = 0.65
+		chance = 0.95
 	if _weather_id == "storm":
 		chance = maxf(chance, 0.85)
 		wind = 1.0
@@ -280,9 +282,29 @@ func chimney_state(building_id: int) -> Dictionary:
 		chance = maxf(chance, 0.6)
 	var direction: float = 0.6 + sin(_time * 0.05) * 0.3
 	return {
-		"on": roll < chance, "strength": strength,
+		"on": occupied and roll < chance, "strength": strength,
 		"lean": Vector2(cos(direction), sin(direction)) * wind,
 	}
+
+
+## Home id -> people living there (refreshed once a second): an empty house has a cold hearth.
+var _occupancy: Dictionary = {}
+var _occupancy_stamp: float = -10.0
+
+
+func _home_occupied(building_id: int, definition_id: String) -> bool:
+	if _time - _occupancy_stamp > 1.0 and population_manager != null:
+		_occupancy_stamp = _time
+		_occupancy.clear()
+		for id: Variant in population_manager.villagers.keys():
+			var data: VillagerData = population_manager.villagers[id] as VillagerData
+			if data != null and data.home_id >= 0:
+				_occupancy[data.home_id] = int(_occupancy.get(data.home_id, 0)) + 1
+	if definition_id == "barracks":
+		return military_system != null and not military_system.get_soldier_ids().is_empty()
+	if definition_id == "tavern":
+		return workplace_system != null and workplace_system.is_working(building_id)
+	return int(_occupancy.get(building_id, 0)) > 0
 
 
 func set_tint(tint: Color) -> void:
@@ -1305,6 +1327,10 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		"base_cells": Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation),
 		"signature": signature,
 		"sails": built.get("sails", null),
+		"animals": built.get("animals", []),
+		"fruit": built.get("fruit", null),
+		"fruit_season": "",
+		"pen_size": built.get("pen_size", Vector2.ZERO),
 		"wheel": wheel,
 		"leaves": built.get("leaves", null),
 		"gate_t": 1.0 if instance.gate_open else 0.0,
@@ -1938,6 +1964,7 @@ func inspected_interior() -> int:
 
 func _update_interior() -> void:
 	if _inspect_applied == _inspect_id:
+		_spin_interior()
 		return
 	var old: Dictionary = _building_nodes.get(_inspect_applied, {}) as Dictionary
 	if not old.is_empty():
@@ -1954,8 +1981,26 @@ func _update_interior() -> void:
 	var holder: Node3D = entry["root"] as Node3D
 	var top: float = _model_top(entry["model"] as Node3D)
 	_set_build_cut(entry["model"] as Node3D, holder.position.y + clampf(top * 0.3, 0.7, 1.0))
-	_inspect_node = Models3D.house_interior()
+	var open_instance: BuildingInstance = building_manager.get_instance(_inspect_id) if building_manager != null else null
+	var open_definition: BuildingDefinition = building_manager.get_definition(open_instance.definition_id) if open_instance != null else null
+	if open_instance != null and open_definition != null:
+		_inspect_node = BuildingInteriors.build(open_instance.definition_id, open_instance.get_footprint(open_definition))
+	else:
+		_inspect_node = Models3D.house_interior()
 	holder.add_child(_inspect_node)
+
+
+## Millstones and gear wheels in an open building turn: the interior shows work in progress.
+func _spin_interior() -> void:
+	if _inspect_node == null:
+		return
+	for child: Node in _inspect_node.get_children():
+		if child is Node3D and child.has_meta("spin_speed"):
+			var angle: float = _time * float(child.get_meta("spin_speed"))
+			if String(child.get_meta("spin_axis", "y")) == "y":
+				(child as Node3D).rotation.y = angle
+			else:
+				(child as Node3D).rotation.z = angle
 
 
 ## Where a sleeper lies in the cut-away house (world pixels), or INF when no house is open.
@@ -2052,6 +2097,8 @@ func _update_area_rings() -> void:
 				_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.25, a.y * S))
 				_area_mesh.surface_set_color(ring_colour)
 				_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
+		if int(area["id"]) == work_area_system.selected_id:
+			_draw_area_handles(centre, radius, colour if work_area_system.drag_valid else Color(1.0, 0.25, 0.2), seconds)
 		_update_area_banner(area, centre, colour, seconds)
 		live_ids[int(area["id"])] = true
 	for stale: int in _area_banners.keys():
@@ -2102,6 +2149,15 @@ func _update_area_banner(area: Dictionary, centre: Vector2, colour: Color, secon
 	var title: String = area_localization.translate("hud.areas.kind." + kind, fallback) if area_localization != null else fallback
 	var workers: int = work_area_system.workers_in(area).size()
 	label.text = "%s #%d\n%d/%d" % [title, area_id, workers, int(area["max_workers"])]
+	if area_id == work_area_system.selected_id:
+		label.text += "\n" + (area_localization.translate("hud.areas.radius", "Radius") if area_localization != null else "Radius") + " %.1f" % float(area["radius"])
+		var names: PackedStringArray = PackedStringArray()
+		for worker_id: int in work_area_system.workers_in(area):
+			var worker: VillagerData = population_manager.get_villager_data(worker_id) if population_manager != null else null
+			if worker != null and names.size() < 4:
+				names.append(worker.villager_name)
+		if not names.is_empty():
+			label.text += "\n" + ", ".join(names)
 	var status: String = work_area_system.status_of(area)
 	if status != "" and status != "off":
 		label.text += "\n" + (area_localization.translate("hud.areas.status." + status, status) if area_localization != null else status)
@@ -2109,6 +2165,34 @@ func _update_area_banner(area: Dictionary, centre: Vector2, colour: Color, secon
 	label.visible = true
 	var bob: float = 0.12 * sin(seconds * 2.0 + float(area_id))
 	label.position = Vector3(centre.x * S, ground_y(centre.x * S, centre.y * S) + 2.6 + bob, centre.y * S)
+
+
+## The selected work area: a bold rim and eight handles to grab (drag the rim to resize, the middle to move).
+func _draw_area_handles(centre: Vector2, radius: float, colour: Color, seconds: float) -> void:
+	var rim: Color = colour.lightened(0.5)
+	for index: int in range(AREA_SEGMENTS):
+		var first: float = TAU * float(index) / float(AREA_SEGMENTS)
+		var second: float = TAU * float(index + 1) / float(AREA_SEGMENTS)
+		for grow: float in [0.985, 1.015]:
+			var a: Vector2 = centre + Vector2(cos(first), sin(first)) * radius * grow
+			var b: Vector2 = centre + Vector2(cos(second), sin(second)) * radius * grow
+			_area_mesh.surface_set_color(rim)
+			_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.3, a.y * S))
+			_area_mesh.surface_set_color(rim)
+			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.3, b.y * S))
+	var pulse: float = 0.5 + 0.5 * sin(seconds * 5.0)
+	for handle: int in range(8):
+		var angle: float = TAU * float(handle) / 8.0
+		var at: Vector2 = centre + Vector2(cos(angle), sin(angle)) * radius
+		var size: float = (4.0 + 1.5 * pulse) * (radius / maxf(radius, 1.0)) + 3.0
+		var corners: Array[Vector2] = [at + Vector2(-size, -size), at + Vector2(size, -size), at + Vector2(size, size), at + Vector2(-size, size)]
+		for corner: int in range(4):
+			var p0: Vector2 = corners[corner]
+			var p1: Vector2 = corners[(corner + 1) % 4]
+			_area_mesh.surface_set_color(Color.WHITE)
+			_area_mesh.surface_add_vertex(Vector3(p0.x * S, ground_y(p0.x * S, p0.y * S) + 0.35, p0.y * S))
+			_area_mesh.surface_set_color(Color.WHITE)
+			_area_mesh.surface_add_vertex(Vector3(p1.x * S, ground_y(p1.x * S, p1.y * S) + 0.35, p1.y * S))
 
 
 ## Marks the trees and rock/ore deposits that lie inside enabled work areas (refreshed twice a second).
@@ -2652,10 +2736,20 @@ func _animate_buildings() -> void:
 				entry["gate_t"] = gate_now
 				# Ease in/out so the leaves start and stop gently.
 				Models3D.swing_gate_leaves(leaves, smoothstep(0.0, 1.0, gate_now))
+		var fruit: Node3D = entry.get("fruit", null) as Node3D
+		if fruit != null and String(entry["fruit_season"]) != _season_id:
+			entry["fruit_season"] = _season_id
+			Models3D.set_fruit_season(fruit, _season_id)
+		var herd: Array = entry.get("animals", []) as Array
+		if not herd.is_empty():
+			var pen_at: Vector2 = grid.cell_to_world(building_manager.get_instance(int(id)).origin) if building_manager.get_instance(int(id)) != null else _view_center
+			if pen_at.distance_to(_view_center) < 900.0 / maxf(0.4, _shown_zoom):
+				var pen: Vector2 = entry.get("pen_size", Vector2.ZERO)
+				PenLife.tick(herd, get_process_delta_time(), PenLife.wants_shelter(_season_id, _weather_id), pen.x, pen.y)
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
 			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
-			var climate: Dictionary = chimney_state(int(id)) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
+			var climate: Dictionary = chimney_state(int(id), _home_occupied(int(id), String(entry["definition_id"]))) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
 			var smoking: bool = bool(climate["on"]) if home else working
 			smoke.visible = smoking
 			if smoking:
@@ -3712,16 +3806,10 @@ func _play_clip(rig: Dictionary, wanted: String) -> void:
 
 
 func _tool_for(profession: String, activity: int) -> String:
-	match profession:
-		"builder":
-			return "hammer"
-		"woodcutter":
-			return "axe"
-		"stone_miner", "iron_miner", "gold_miner":
-			return "pick"
-		_:
-			# Anyone building a site carries a hammer.
-			return "hammer" if activity == GameEnums.Activity.BUILDING else ""
+	if Models3D.TRADE_TOOLS.has(profession):
+		return String(Models3D.TRADE_TOOLS[profession])
+	# Anyone building a site carries a hammer.
+	return "hammer" if activity == GameEnums.Activity.BUILDING else ""
 
 
 func _show_tool(rig: Dictionary, wanted: String) -> void:

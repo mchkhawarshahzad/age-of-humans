@@ -1629,6 +1629,20 @@
     "building.bridge.desc": "Un puente de madera sobre el agua, construido desde la orilla o desde otro puente. Todos pueden cruzarlo, también los asaltantes: derríbalo para aislarlos. Arrastra una fila.",
     "placement.reason.bridge_anchor": "Un puente debe empezar en la orilla o en otro puente.",
     "t:road": "camino",
-    "t:bridge": "puente"
+    "t:bridge": "puente",
+    "t:A finished barracks or archery range is needed to train soldiers.": "Se necesita un cuartel o un campo de tiro terminado para entrenar soldados.",
+    "t:Archers are trained at the archery range, spearmen at the barracks.": "Los arqueros se entrenan en el campo de tiro y los lanceros en el cuartel.",
+    "t:Archers: \"Target out of range, sir!\"": "Arqueros: «¡Objetivo fuera de alcance, señor!»",
+    "t:Adults %d · Children %d · Elders %d": "Adultos %d · Niños %d · Ancianos %d",
+    "t:Workforce: %d at work, %d available · Soldiers %d": "Mano de obra: %d trabajando, %d disponibles · Soldados %d",
+    "t:Children and elders need housing but do not work.": "Los niños y los ancianos necesitan vivienda pero no trabajan.",
+    "t:Select garrison": "Seleccionar guarnición",
+    "t:Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.": "Selecciona a los soldados de esta torre. Clic derecho en el suelo para sacarlos, o en un enemigo para atacar.",
+    "t:Cost": "Coste",
+    "t:Build time": "Tiempo de construcción",
+    "t:Population": "Población",
+    "t:Locked: needs a shipyard.": "Bloqueado: necesita un astillero.",
+    "t:This dock holds no more ships.": "Este muelle no admite más barcos.",
+    "t:A ship is already being built here.": "Ya se está construyendo un barco aquí."
   }
 }

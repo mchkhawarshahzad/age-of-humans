@@ -43,6 +43,8 @@ static func make(id: String) -> Texture2D:
 			_person(image, Vector2(24, 40), GOLD, 0.7)
 		"train_archer":
 			_bow(image)
+		"ship_fishing_boat", "ship_trade_cog", "ship_transport", "ship_war_galley":
+			_ship(image, id)
 		"rally":
 			_seg(image, Vector2(18, 56), Vector2(18, 8), 3.5, WOOD)
 			_poly(image, [Vector2(20, 9), Vector2(54, 18), Vector2(20, 30)], RED)
@@ -284,6 +286,35 @@ static func _wrench(image: Image) -> void:
 static func _upgrade(image: Image) -> void:
 	_poly(image, [Vector2(32, 6), Vector2(54, 30), Vector2(40, 30), Vector2(40, 52), Vector2(24, 52), Vector2(24, 30), Vector2(10, 30)], GREEN)
 	_seg(image, Vector2(14, 58), Vector2(50, 58), 4.0, GOLD)
+
+
+## A little ship in profile: hull, mast and sail; each kind differs (a net, two sails, a ram, a shield row).
+static func _ship(image: Image, id: String) -> void:
+	_poly(image, [Vector2(8, 38), Vector2(56, 38), Vector2(48, 52), Vector2(16, 52)], WOOD)
+	_rect(image, 8, 36, 48, 3, Color("#7a5430"))
+	match id:
+		"ship_fishing_boat":
+			_seg(image, Vector2(32, 38), Vector2(32, 18), 2.5, DARK)
+			_poly(image, [Vector2(32, 18), Vector2(46, 36), Vector2(32, 36)], Color("#e8e0c8"))
+			for k: int in range(4):
+				_seg(image, Vector2(12 + k * 4, 14), Vector2(12 + k * 4, 28), 1.5, Color("#9fc4d8"))
+			_seg(image, Vector2(12, 14), Vector2(24, 14), 1.5, Color("#9fc4d8"))
+		"ship_trade_cog":
+			_seg(image, Vector2(32, 38), Vector2(32, 8), 3.0, DARK)
+			_poly(image, [Vector2(32, 10), Vector2(52, 34), Vector2(32, 34)], Color("#e8e0c8"))
+			_poly(image, [Vector2(30, 14), Vector2(14, 34), Vector2(30, 34)], Color("#d8cfb0"))
+			_disc(image, Vector2(52, 12), 5.0, GOLD)
+		"ship_transport":
+			_seg(image, Vector2(32, 38), Vector2(32, 14), 3.0, DARK)
+			_poly(image, [Vector2(32, 14), Vector2(50, 36), Vector2(32, 36)], Color("#e8e0c8"))
+			for k: int in range(3):
+				_person(image, Vector2(14 + k * 9, 30), GOLD, 0.35)
+		_:
+			_seg(image, Vector2(32, 38), Vector2(32, 12), 3.0, DARK)
+			_poly(image, [Vector2(32, 12), Vector2(48, 34), Vector2(32, 34)], RED)
+			_poly(image, [Vector2(56, 36), Vector2(62, 42), Vector2(56, 46)], STEEL)
+			for k: int in range(4):
+				_disc(image, Vector2(16 + k * 9, 44), 3.0, GOLD)
 
 
 static func _bow(image: Image) -> void:
