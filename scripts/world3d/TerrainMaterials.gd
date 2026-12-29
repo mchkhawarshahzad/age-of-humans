@@ -32,8 +32,19 @@ static func normal_map(layer: String) -> ImageTexture:
 	noise.frequency = float(spec["frequency"])
 	noise.fractal_octaves = int(spec["octaves"])
 	var image: Image = noise.get_seamless_image(SIZE, SIZE, false, false, 0.2)
+	var height: PackedByteArray = image.get_data()
 	image.bump_map_to_normal_map(float(spec["bump"]))
 	image.convert(Image.FORMAT_RGB8)
+	# Height goes into the alpha channel (for parallax); normals stay in RGB.
+	var rgb: PackedByteArray = image.get_data()
+	var packed := PackedByteArray()
+	packed.resize(SIZE * SIZE * 4)
+	for i: int in range(SIZE * SIZE):
+		packed[i * 4] = rgb[i * 3]
+		packed[i * 4 + 1] = rgb[i * 3 + 1]
+		packed[i * 4 + 2] = rgb[i * 3 + 2]
+		packed[i * 4 + 3] = height[i]
+	image = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, packed)
 	image.generate_mipmaps()
 	var texture: ImageTexture = ImageTexture.create_from_image(image)
 	_cache[layer] = texture
@@ -105,3 +116,16 @@ static func mean_brightness(layer: String) -> float:
 			total += (c.r + c.g + c.b) / 3.0
 			samples += 1
 	return total / float(maxi(1, samples))
+
+
+## Spread of a layer's height map (max minus min, 0..1): parallax only shows with real relief.
+static func height_range(layer: String) -> float:
+	var image: Image = normal_map(layer).get_image()
+	var low: float = 1.0
+	var high: float = 0.0
+	for y: int in range(0, image.get_height(), 4):
+		for x: int in range(0, image.get_width(), 4):
+			var h: float = image.get_pixel(x, y).a
+			low = minf(low, h)
+			high = maxf(high, h)
+	return high - low

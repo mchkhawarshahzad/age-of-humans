@@ -10,6 +10,7 @@ var zoom_steps := 0
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
+var mirror := false
 var shot_frame := 260
 var locale := ""
 var _loaded := false
@@ -28,6 +29,8 @@ func _process(_d) -> bool:
 			if a == "settings=1": open_settings = true
 			if a == "area=1": area = true
 			if a.begins_with("open="): open_building = a.substr(5)
+			if a == "mirror=1":
+				mirror = true
 			if a == "damage=1":
 				damage = true
 				shot_frame = 420
@@ -55,6 +58,8 @@ func _process(_d) -> bool:
 		session.camera_controller.center_on(c)
 		for _i in range(absi(zoom_steps)):
 			session.camera_controller.apply_zoom(1 if zoom_steps > 0 else -1, Vector2(640, 360))
+	if _loaded and n == 203 and mirror:
+		session.view3d._apply_depth_effects(true)
 	if _loaded and n == 205 and damage:
 		for b in session.building_manager.get_all():
 			b.health = session.building_manager.max_health_of(b.definition_id) * 0.2

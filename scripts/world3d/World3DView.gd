@@ -93,6 +93,10 @@ var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
 var _renderer: TerrainRenderer = null
 var _reflections_wanted: bool = false
+var _height_wanted: bool = false
+var _mirror_view: SubViewport = null
+var _mirror_camera: Camera3D = null
+var _mirror_clock: float = 0.0
 var _biomes: PackedByteArray = PackedByteArray()
 var _dirty_masks: bool = false
 var _decor_root: Node3D = null
@@ -655,7 +659,8 @@ func _rebuild_terrain() -> void:
 	if _renderer == null:
 		_renderer = TerrainRenderer.new()
 		_renderer.name = "TerrainRenderer"
-		_renderer.set_reflections(_reflections_wanted)
+		_renderer.set_reflections(_reflections_wanted, _mirror_view.get_texture() if _mirror_view != null else null)
+		_renderer.set_height_detail(_height_wanted)
 		add_child(_renderer)
 	var cs: float = grid.cell_size * S
 	# One colour per grid corner: the average of the four cells around it, with
@@ -1373,6 +1378,7 @@ func _process(delta: float) -> void:
 			_celebrate_age()
 	_ease_camera(delta)
 	_update_territory_border()
+	_update_mirror(delta)
 	_update_wind(delta)
 	if _fog_plane != null and fog != null:
 		_fog_plane.visible = fog.enabled
@@ -2625,8 +2631,11 @@ var _terrain_epoch: int = 0
 ## that picks out the sun. Both are cheap settings but cost GPU time, so the lower levels keep them off.
 func _apply_depth_effects(enabled: bool) -> void:
 	_reflections_wanted = enabled and reflections_supported()
+	_set_up_mirror(_reflections_wanted)
 	if _renderer != null:
-		_renderer.set_reflections(_reflections_wanted)
+		_renderer.set_reflections(_reflections_wanted, _mirror_view.get_texture() if _mirror_view != null else null)
+		_renderer.set_height_detail(enabled)
+	_height_wanted = enabled
 	var env: Environment = world_environment.environment
 	env.volumetric_fog_enabled = enabled
 	if enabled:
@@ -2645,9 +2654,82 @@ func _apply_depth_effects(enabled: bool) -> void:
 		world_environment.camera_attributes = null
 
 
-## Water reflections read the depth buffer, which the Compatibility renderer cannot give this shader.
+## The mirror: a second viewport that shares this world and renders it from a camera reflected in the water
+## plane, at half the window's size. It only runs while water is near the view.
+func _set_up_mirror(enabled: bool) -> void:
+	if not enabled:
+		if _mirror_view != null:
+			_mirror_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_mirror_view.queue_free()
+			_mirror_view = null
+			_mirror_camera = null
+		return
+	if _mirror_view != null:
+		return
+	_mirror_view = SubViewport.new()
+	_mirror_view.name = "WaterMirror"
+	_mirror_view.size = Vector2i(640, 360)
+	_mirror_view.msaa_3d = Viewport.MSAA_DISABLED
+	_mirror_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_mirror_view.transparent_bg = false
+	_mirror_view.handle_input_locally = false
+	_mirror_view.gui_disable_input = true
+	add_child(_mirror_view)
+	_mirror_camera = Camera3D.new()
+	_mirror_camera.name = "MirrorCamera"
+	_mirror_camera.fov = camera.fov
+	_mirror_camera.near = camera.near
+	_mirror_camera.far = camera.far
+	_mirror_view.add_child(_mirror_camera)
+	_mirror_camera.make_current()
+
+
+## Follows the main camera each frame; sleeps when there is no water to show.
+func _update_mirror(delta: float) -> void:
+	if _mirror_view == null or camera == null or not camera.is_inside_tree():
+		return
+	_mirror_clock -= delta
+	if _mirror_clock <= 0.0:
+		_mirror_clock = 0.5
+		var window: Vector2i = get_viewport().get_visible_rect().size as Vector2i
+		var wanted := Vector2i(maxi(256, window.x / 2), maxi(144, window.y / 2))
+		if wanted != _mirror_view.size:
+			_mirror_view.size = wanted
+		var shows_water: bool = water_nearby() > 0.0 or _water_is_visible()
+		_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shows_water else SubViewport.UPDATE_DISABLED
+	_mirror_camera.global_transform = mirrored_transform(camera.global_transform, TerrainRenderer.water_level())
+	_mirror_camera.fov = camera.fov
+	_mirror_camera.near = camera.near
+	_mirror_camera.far = camera.far
+
+
+## Whether any water lies inside the screen (the nearby test only looks around the view centre).
+func _water_is_visible() -> bool:
+	if grid == null or _terrain.is_empty() or camera == null:
+		return false
+	var rect: Rect2 = get_viewport().get_visible_rect()
+	for fx: float in [0.1, 0.5, 0.9]:
+		for fy: float in [0.2, 0.5, 0.8]:
+			var ground: Vector2 = ground_point(Vector2(rect.size.x * fx, rect.size.y * fy))
+			var cell: Vector2i = grid.world_to_cell(ground)
+			if grid.is_inside(cell) and int(_terrain[grid.index(cell)]) == GameEnums.Terrain.WATER:
+				return true
+	return false
+
+
+## Planar water reflections need a second viewport; there is none in the headless test runs.
 static func reflections_supported() -> bool:
-	return RenderingServer.get_current_rendering_method() != "gl_compatibility" and DisplayServer.get_name() != "headless"
+	return DisplayServer.get_name() != "headless"
+
+
+## Camera transform for the mirror image of `view` in the horizontal plane y = `level`: the position is
+## reflected, and so is the viewing direction; the up vector stays up.
+static func mirrored_transform(view: Transform3D, level: float) -> Transform3D:
+	var at: Vector3 = view.origin
+	var forward: Vector3 = -view.basis.z
+	var mirrored_at := Vector3(at.x, 2.0 * level - at.y, at.z)
+	var mirrored_forward := Vector3(forward.x, -forward.y, forward.z)
+	return Transform3D(Basis.looking_at(mirrored_forward, Vector3.UP), mirrored_at)
 
 
 ## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the

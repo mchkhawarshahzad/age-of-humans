@@ -64,6 +64,26 @@ uniform sampler2D rock_a : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_a : filter_linear_mipmap, repeat_enable;
 uniform float material_bump = 1.0;
 uniform float material_colour = 0.75;
+// Height detail: steep parallax mapping with each layer's height map (alpha of its normal map), so
+// rock and dirt show relief when seen at an angle. 0 = off.
+uniform float height_detail = 0.0;
+vec2 parallax_pos(sampler2D tex, vec2 p, float tile, vec2 dir, float depth_units) {
+	const int N = 6;
+	float layer_step = 1.0 / float(N);
+	vec2 move = dir * depth_units / float(N);
+	float cur = 0.0;
+	vec2 q = p;
+	float h = textureLod(tex, q / tile, 0.5).a;
+	for (int i = 0; i < N; i++) {
+		if (cur >= 1.0 - h) {
+			break;
+		}
+		q -= move;
+		cur += layer_step;
+		h = textureLod(tex, q / tile, 0.5).a;
+	}
+	return q;
+}
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
 varying float steep;
@@ -81,6 +101,11 @@ void vertex() {
 	world_pos = vec3(p.x, h, p.y);
 }
 void fragment() {
+	// Mirror pass for the water: the reflection camera sits below the water plane, so everything below
+	// it (the lake bed) is left out.
+	if (INV_VIEW_MATRIX[3].y < -0.2 && world_pos.y < -0.14) {
+		discard;
+	}
 	vec2 p = world_pos.xz;
 	vec4 m = textureLod(shore_mask, p / map_size, 0.0);
 	float w = shore_w(p);
@@ -161,9 +186,27 @@ void fragment() {
 	float w_dirt = clamp(soil_amount * 1.6 + yard * 0.85 + sand_mix * 0.7, 0.0, 1.0) * (1.0 - w_rock);
 	float w_grass = clamp(1.0 - w_rock - w_dirt, 0.0, 1.0);
 	float soft = (1.0 - smoothstep(0.0, 0.04, depth)) * (1.0 - 0.6 * clamp(snow_cover, 0.0, 1.0));
-	vec4 ca = texture(grass_a, p / 3.1) * 0.6 + texture(grass_a, p / 11.0 + vec2(0.2, 0.6)) * 0.4;
-	vec4 cr = texture(rock_a, p / 4.0) * 0.6 + texture(rock_a, p / 14.0 + vec2(0.4, 0.1)) * 0.4;
-	vec4 cd = texture(dirt_a, p / 2.6) * 0.6 + texture(dirt_a, p / 9.0 + vec2(0.7, 0.3)) * 0.4;
+	// Parallax: where a layer matters and the ground is close, shift where its maps are read.
+	vec2 pg = p;
+	vec2 pr = p;
+	vec2 pd = p;
+	float par_k = height_detail * near_fade * soft;
+	if (par_k > 0.05) {
+		vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec2 dir = vw.xz / max(vw.y, 0.25);
+		if (w_grass > 0.1) {
+			pg = mix(p, parallax_pos(grass_n, p, 2.6, dir, 0.10), par_k);
+		}
+		if (w_rock > 0.1) {
+			pr = mix(p, parallax_pos(rock_n, p, 3.4, dir, 0.4), par_k);
+		}
+		if (w_dirt > 0.1) {
+			pd = mix(p, parallax_pos(dirt_n, p, 2.2, dir, 0.16), par_k);
+		}
+	}
+	vec4 ca = texture(grass_a, pg / 3.1) * 0.6 + texture(grass_a, p / 11.0 + vec2(0.2, 0.6)) * 0.4;
+	vec4 cr = texture(rock_a, pr / 4.0) * 0.6 + texture(rock_a, p / 14.0 + vec2(0.4, 0.1)) * 0.4;
+	vec4 cd = texture(dirt_a, pd / 2.6) * 0.6 + texture(dirt_a, p / 9.0 + vec2(0.7, 0.3)) * 0.4;
 	vec4 layer_c = ca * w_grass + cr * w_rock + cd * w_dirt;
 	col *= mix(vec3(1.0), clamp(layer_c.rgb * 2.0, 0.4, 1.6), material_colour * soft);
 	col *= mix(1.0, layer_c.a, 0.7 * soft * near_fade);
@@ -171,11 +214,11 @@ void fragment() {
 	float bump_k = material_bump * near_fade * soft;
 	float layer_rough = 0.0;
 	if (bump_k > 0.01) {
-		vec2 g1 = texture(grass_n, p / 2.6).xy * 2.0 - 1.0;
+		vec2 g1 = texture(grass_n, pg / 2.6).xy * 2.0 - 1.0;
 		vec2 g2 = texture(grass_n, p / 9.0 + vec2(0.3, 0.7)).xy * 2.0 - 1.0;
-		vec2 r1 = texture(rock_n, p / 3.4).xy * 2.0 - 1.0;
+		vec2 r1 = texture(rock_n, pr / 3.4).xy * 2.0 - 1.0;
 		vec2 r2 = texture(rock_n, p / 13.0 + vec2(0.5, 0.2)).xy * 2.0 - 1.0;
-		vec2 d1 = texture(dirt_n, p / 2.2).xy * 2.0 - 1.0;
+		vec2 d1 = texture(dirt_n, pd / 2.2).xy * 2.0 - 1.0;
 		vec2 d2 = texture(dirt_n, p / 8.0 + vec2(0.1, 0.9)).xy * 2.0 - 1.0;
 		vec2 ng = (g1 + g2 * 0.7) * 0.45;
 		vec2 nr = (r1 + r2 * 0.7) * 0.8;
@@ -199,40 +242,11 @@ uniform vec4 shallow : source_color = vec4(0.22, 0.76, 0.80, 1.0);
 uniform vec4 deep : source_color = vec4(0.03, 0.30, 0.62, 1.0);
 uniform float rain_wet = 0.0;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-// Screen-space reflections: 0 = off (sky tint only). Only enabled on the Forward+/Mobile renderers.
-uniform float ssr = 0.0;
+// Planar mirror: the scene as seen by a camera reflected in the water plane (see World3DView); 0 = off.
+uniform sampler2D reflect_tex : filter_linear, repeat_disable;
+uniform float planar = 0.0;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
-// Marches the reflected view ray through the depth buffer; returns the colour it lands on and how sure
-// the hit is (0..1). Misses fall back to the sky tint at the call site.
-vec4 reflect_screen(vec3 view_pos, vec3 nrm, mat4 proj, mat4 inv_proj) {
-	vec3 r = normalize(reflect(normalize(view_pos), nrm));
-	if (r.z > -0.05) {
-		return vec4(0.0);
-	}
-	vec3 pos = view_pos;
-	float step_len = 0.35;
-	for (int i = 0; i < 28; i++) {
-		pos += r * step_len;
-		step_len *= 1.14;
-		vec4 clip = proj * vec4(pos, 1.0);
-		vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
-		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || clip.w <= 0.0) {
-			return vec4(0.0);
-		}
-		float d = texture(depth_tex, uv).r;
-		vec4 sv = inv_proj * vec4(uv * 2.0 - 1.0, d, 1.0);
-		sv.xyz /= sv.w;
-		float gap = sv.z - pos.z;
-		if (gap > 0.0 && gap < 1.2 + step_len) {
-			float edge = smoothstep(0.0, 0.12, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-			float fade = 1.0 - float(i) / 28.0;
-			return vec4(textureLod(screen_tex, uv, 0.0).rgb, edge * fade);
-		}
-	}
-	return vec4(0.0);
-}
 float waves(vec2 p, float t, out vec2 slope) {
 	vec2 d1 = vec2(1.0, 0.3);
 	vec2 d2 = vec2(-0.4, 1.0);
@@ -250,6 +264,9 @@ void vertex() {
 	VERTEX.y += waves(world_pos.xz, TIME, sl) * 0.04;
 }
 void fragment() {
+	if (INV_VIEW_MATRIX[3].y < -0.2) {
+		discard;  // seen from the mirror camera: the water itself is not part of its own reflection
+	}
 	vec2 p = world_pos.xz;
 	float w = shore_w(p);
 	float depth = -0.14 - (-0.62 * smoothstep(0.36, 0.64, w));
@@ -288,11 +305,12 @@ void fragment() {
 	// Sky reflection grows towards grazing angles.
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	col = mix(col, vec3(0.62, 0.78, 0.92), fres * 0.45);
-	if (ssr > 0.0 && depth > 0.05) {
-		// Things standing at the shore (trees, walls, hills) mirrored in the water, stronger at grazing angles.
-		vec4 mirrored = reflect_screen(VERTEX, NORMAL, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-		float mirror_k = ssr * mirrored.a * (0.25 + 0.75 * fres) * smoothstep(0.05, 0.2, depth);
-		col = mix(col, mirrored.rgb, clamp(mirror_k, 0.0, 0.85));
+	if (planar > 0.0 && depth > 0.03) {
+		// The mirror image is the screen flipped upside down, rippled by the water's normal.
+		vec2 ruv = clamp(vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + NORMAL.xy * 0.025, vec2(0.002), vec2(0.998));
+		vec3 mirrored = textureLod(reflect_tex, ruv, 0.0).rgb;
+		float mirror_k = planar * (0.2 + 0.65 * fres) * smoothstep(0.03, 0.2, depth);
+		col = mix(col, mirrored, clamp(mirror_k, 0.0, 0.85));
 	}
 	col = mix(col, vec3(0.96, 0.99, 1.0), foam);
 	col += vec3(sparkle * 0.12 * t);
@@ -332,6 +350,8 @@ var _rims: Array[MeshInstance3D] = []
 var _ground_material: ShaderMaterial = null
 var _water_material: ShaderMaterial = null
 var _reflections: bool = false
+var _mirror_texture: Texture2D = null
+var _height_detail: bool = false
 var _mask_texture: ImageTexture = null
 var _relief_texture: ImageTexture = null
 var _relief: PackedFloat32Array = PackedFloat32Array()
@@ -367,9 +387,12 @@ func _materials() -> void:
 		for layer: String in TerrainMaterials.LAYERS.keys():
 			_ground_material.set_shader_parameter(layer + "_n", TerrainMaterials.normal_map(layer))
 			_ground_material.set_shader_parameter(layer + "_a", TerrainMaterials.albedo_map(layer))
+		_ground_material.set_shader_parameter("height_detail", 1.0 if _height_detail else 0.0)
 		_water_material = ShaderMaterial.new()
 		_water_material.shader = _water_shader
-		_water_material.set_shader_parameter("ssr", 1.0 if _reflections else 0.0)
+		_water_material.set_shader_parameter("planar", 1.0 if _reflections and _mirror_texture != null else 0.0)
+		if _mirror_texture != null:
+			_water_material.set_shader_parameter("reflect_tex", _mirror_texture)
 	var map_size := Vector2(float(_grid_size.x), float(_grid_size.y)) * _cell
 	_ground_material.set_shader_parameter("map_size", map_size)
 	_water_material.set_shader_parameter("map_size", map_size)
@@ -447,15 +470,34 @@ func set_snow(amount: float) -> void:
 
 
 ## Rain wetness 0..1: damp dark ground, puddles, and ripples on the water.
-## Screen-space reflections on the water (needs the depth buffer, so Forward+ or Mobile only).
-func set_reflections(on: bool) -> void:
+## Planar water reflections: `mirror` is the texture of the mirrored camera's viewport (null turns them off).
+func set_reflections(on: bool, mirror: Texture2D = null) -> void:
 	_reflections = on
+	_mirror_texture = mirror
 	if _water_material != null:
-		_water_material.set_shader_parameter("ssr", 1.0 if on else 0.0)
+		_water_material.set_shader_parameter("planar", 1.0 if on and mirror != null else 0.0)
+		if mirror != null:
+			_water_material.set_shader_parameter("reflect_tex", mirror)
 
 
 func reflections_enabled() -> bool:
 	return _reflections
+
+
+## Height detail (parallax) on the ground layers.
+func set_height_detail(on: bool) -> void:
+	_height_detail = on
+	if _ground_material != null:
+		_ground_material.set_shader_parameter("height_detail", 1.0 if on else 0.0)
+
+
+func height_detail_enabled() -> bool:
+	return _height_detail
+
+
+## Water level of the planar mirror.
+static func water_level() -> float:
+	return WATER_LEVEL
 
 
 func set_wet(amount: float) -> void:
