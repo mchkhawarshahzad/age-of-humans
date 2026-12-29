@@ -54,6 +54,7 @@ func _init() -> void:
 		if a.begins_with("stride="): stride = int(a.substr(7))
 		if a.begins_with("lords="): lords = int(a.substr(6))
 		if a.begins_with("map="): map_type = a.substr(4)
+		if a.begins_with("size="): load("res://scripts/world/MapSizes.gd").forced_index = int(a.substr(5))
 		if a.begins_with("season="): start_season = a.substr(7)
 		if a.begins_with("level="): level = int(a.substr(6))
 		if a.begins_with("years="): years = int(a.substr(6))

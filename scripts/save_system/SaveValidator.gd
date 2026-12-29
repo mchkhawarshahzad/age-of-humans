@@ -11,7 +11,7 @@ static func validate(state: Variant) -> Dictionary:
 	if typeof(state) != TYPE_DICTIONARY:
 		return _fail("Save root must be a dictionary.")
 	var data: Dictionary = state
-	if not _is_number(data.get("schema_version", -1)):
+	if not data.has("schema_version") or not _is_number(data["schema_version"]):
 		return _fail("Missing schema_version.")
 	if int(data["schema_version"]) != SCHEMA_VERSION:
 		return _fail("Unsupported save schema version: %s" % str(data["schema_version"]))

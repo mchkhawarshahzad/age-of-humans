@@ -13,6 +13,7 @@ static func build(base: ConfigRepository, size: Vector2i, map_type: String, opti
 	var resolved: String = MapTypes.resolve(map_type, seed_value)
 	var preset: ConfigRepository = base.with_overrides(MapTypes.overrides_for(resolved))
 	var tuned: ConfigRepository = preset.with_overrides(MapTypes.scaled(preset, options))
+	tuned = tuned.with_overrides(MapSizes.area_scaled(tuned, size))
 	var problems: Array[String] = []
 	var current: int = attempt
 	var result: Dictionary = {}
