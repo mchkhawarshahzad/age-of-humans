@@ -258,20 +258,22 @@ func set_climate(season_id: String, weather_id: String) -> void:
 ## Smoke for one chimney: {"on": bool, "strength": 0..1, "lean": Vector2 (wind)}.
 ## Cold and snow keep fires lit and the smoke thick; storms lay it over in the wind;
 ## hot weather lights fires only now and then, and some houses stay cold.
-func chimney_state(building_id: int) -> Dictionary:
+func chimney_state(building_id: int, occupied: bool = true) -> Dictionary:
 	var slot: int = int(_time / 18.0)
 	var roll: float = float(abs(hash("%d:%d" % [building_id, slot])) % 1000) / 1000.0
-	var chance: float = 0.5
-	var strength: float = 0.8
+	# Each hearth burns a little differently: a steady per-building density.
+	var density: float = 0.8 + 0.4 * float(abs(hash("d%d" % building_id)) % 1000) / 1000.0
+	var chance: float = 0.9  # an occupied home keeps its fire lit most of the time
+	var strength: float = 0.8 * density
 	var wind: float = 0.0
 	if _season_id == "winter" or _weather_id == "snow":
-		chance = 1.0
-		strength = 1.2
+		chance = 1.0  # heating: every occupied home burns, thick smoke
+		strength = 1.2 * density
 	elif _weather_id == "drought" or _season_id == "summer":
 		chance = 0.2
-		strength = 0.5
+		strength = 0.5 * density
 	elif _season_id == "autumn":
-		chance = 0.65
+		chance = 0.95
 	if _weather_id == "storm":
 		chance = maxf(chance, 0.85)
 		wind = 1.0
@@ -280,9 +282,29 @@ func chimney_state(building_id: int) -> Dictionary:
 		chance = maxf(chance, 0.6)
 	var direction: float = 0.6 + sin(_time * 0.05) * 0.3
 	return {
-		"on": roll < chance, "strength": strength,
+		"on": occupied and roll < chance, "strength": strength,
 		"lean": Vector2(cos(direction), sin(direction)) * wind,
 	}
+
+
+## Home id -> people living there (refreshed once a second): an empty house has a cold hearth.
+var _occupancy: Dictionary = {}
+var _occupancy_stamp: float = -10.0
+
+
+func _home_occupied(building_id: int, definition_id: String) -> bool:
+	if _time - _occupancy_stamp > 1.0 and population_manager != null:
+		_occupancy_stamp = _time
+		_occupancy.clear()
+		for id: Variant in population_manager.villagers.keys():
+			var data: VillagerData = population_manager.villagers[id] as VillagerData
+			if data != null and data.home_id >= 0:
+				_occupancy[data.home_id] = int(_occupancy.get(data.home_id, 0)) + 1
+	if definition_id == "barracks":
+		return military_system != null and not military_system.get_soldier_ids().is_empty()
+	if definition_id == "tavern":
+		return workplace_system != null and workplace_system.is_working(building_id)
+	return int(_occupancy.get(building_id, 0)) > 0
 
 
 func set_tint(tint: Color) -> void:
@@ -2713,7 +2735,7 @@ func _animate_buildings() -> void:
 		var smoke: Node3D = entry["smoke"] as Node3D
 		if smoke != null:
 			var home: bool = Models3D.HOME_SMOKE.has(String(entry["definition_id"]))
-			var climate: Dictionary = chimney_state(int(id)) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
+			var climate: Dictionary = chimney_state(int(id), _home_occupied(int(id), String(entry["definition_id"]))) if home else {"on": working, "strength": 1.0, "lean": Vector2.ZERO}
 			var smoking: bool = bool(climate["on"]) if home else working
 			smoke.visible = smoking
 			if smoking:

@@ -2021,6 +2021,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check((gl_view.chimney_state(1)["lean"] as Vector2).length() > 0.5, "storm smoke leans with the wind")
 	gl_view.set_climate("spring", "clear")
 	a.check((gl_view.chimney_state(1)["lean"] as Vector2).length() < 0.01, "calm weather smoke rises straight")
+	var spring_lit: int = 0
+	var empty_smoking: int = 0
+	for spring_id: int in range(100):
+		if bool(gl_view.chimney_state(spring_id, true)["on"]):
+			spring_lit += 1
+		if bool(gl_view.chimney_state(spring_id, false)["on"]):
+			empty_smoking += 1
+	a.equal(empty_smoking, 0, "an empty house never smokes")
+	a.check(spring_lit >= 80, "most occupied homes keep a fire in spring (%d of 100)" % spring_lit)
+	a.check(not is_equal_approx(float(gl_view.chimney_state(3)["strength"]), float(gl_view.chimney_state(4)["strength"])), "neighbouring chimneys differ in smoke density")
 	for gl_pair: Array in [["chop", "chop"], ["mine", "mine"], ["build", "build"], ["gather", "gather"], ["attack", "attack"], ["shoot", "shoot"], ["walk", "walk"], ["run", "run"], ["idle", "idle"], ["death", "death"]]:
 		gl_check["clip"] = ""
 		gl_view._play_clip(gl_check, String(gl_pair[0]))
