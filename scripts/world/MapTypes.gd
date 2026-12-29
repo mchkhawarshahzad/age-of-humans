@@ -85,7 +85,7 @@ const DESCRIPTIONS: Dictionary = {
 const OVERRIDES: Dictionary = {
 	"classic": {},
 	"arabia": {"world.rivers": 0, "world.lakes": 1, "world.islands": 0, "world.mountain_ranges": 1, "world.hills_patches": 4, "world.forest_density": 0.04, "world.fertile_patches": 5, "world.stone_clusters": 8},
-	"highland": {"world.mountain_ranges": 6, "world.hills_patches": 14, "world.lakes": 1, "world.rivers": 1, "world.forest_density": 0.09, "world.stone_clusters": 10, "world.iron_clusters": 5, "world.fertile_patches": 5},
+	"highland": {"world.mountain_ranges": 11, "world.hills_patches": 36, "world.lakes": 1, "world.rivers": 1, "world.forest_density": 0.09, "world.stone_clusters": 10, "world.iron_clusters": 5, "world.fertile_patches": 5},
 	"islands": {"world.rivers": 0, "world.lakes": 0, "world.islands": 0, "world.mountain_ranges": 1, "world.sea": "islands", "world.sea_level": 0.4, "world.forest_density": 0.12, "world.fertile_patches": 9},
 	"archipelago": {"world.rivers": 0, "world.lakes": 0, "world.islands": 0, "world.mountain_ranges": 1, "world.sea": "archipelago", "world.sea_level": 0.5, "world.forest_density": 0.12, "world.fertile_patches": 8},
 	"continental": {"world.rivers": 1, "world.lakes": 2, "world.mountain_ranges": 2, "world.sea": "continental", "world.sea_level": 0.35, "world.fertile_patches": 9},
@@ -98,7 +98,7 @@ const OVERRIDES: Dictionary = {
 	"coastal_kingdoms": {"world.rivers": 2, "world.lakes": 0, "world.mountain_ranges": 2, "world.sea": "coast", "world.sea_level": 0.4, "world.fertile_patches": 12},
 	"great_plains": {"world.rivers": 0, "world.lakes": 1, "world.mountain_ranges": 0, "world.hills_patches": 2, "world.fertile_patches": 14, "world.forest_density": 0.04},
 	"mountain_pass": {"world.mountain_wall": "pass", "world.mountain_ranges": 3, "world.hills_patches": 10, "world.rivers": 1, "world.lakes": 1, "world.forest_density": 0.08, "world.stone_clusters": 9, "world.iron_clusters": 5},
-	"marshlands": {"world.marsh_patches": 16, "world.lakes": 6, "world.rivers": 2, "world.mountain_ranges": 0, "world.fertile_patches": 3, "world.forest_density": 0.12},
+	"marshlands": {"world.marsh_patches": 80, "world.lakes": 6, "world.rivers": 2, "world.mountain_ranges": 0, "world.fertile_patches": 3, "world.forest_density": 0.12},
 	"volcanic": {"world.mountain_ranges": 7, "world.hills_patches": 14, "world.rivers": 0, "world.lakes": 1, "world.forest_density": 0.03, "world.stone_clusters": 10, "world.iron_clusters": 6, "world.gold_clusters": 3, "world.fertile_patches": 4},
 	"fertile_crescent": {"world.rivers": 3, "world.lakes": 3, "world.islands": 1, "world.mountain_ranges": 1, "world.fertile_patches": 16, "world.forest_density": 0.08},
 	"fortress_valley": {"world.mountain_wall": "ring", "world.mountain_ranges": 2, "world.hills_patches": 8, "world.rivers": 1, "world.lakes": 1, "world.fertile_patches": 7, "world.forest_density": 0.1},
