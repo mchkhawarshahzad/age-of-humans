@@ -1958,10 +1958,16 @@ func _refresh_trade() -> void:
 		row.add_child(label)
 		var buy := _make_button("%s %d: %dg" % [localization.translate("hud.trade.buy", "Buy"), trade_source.lot_size, trade_source.buy_price(resource_id)], theme, false)
 		buy.disabled = not open
+		buy.icon = TechIcons.make("buy")
+		buy.expand_icon = true
+		buy.add_theme_constant_override("icon_max_width", 22)
 		buy.pressed.connect(func() -> void: EventBus.command_trade.emit(resource_id, false))
 		row.add_child(buy)
 		var sell := _make_button("%s %d: %dg" % [localization.translate("hud.trade.sell", "Sell"), trade_source.lot_size, trade_source.sell_price(resource_id)], theme, false)
 		sell.disabled = not open
+		sell.icon = TechIcons.make("sell")
+		sell.expand_icon = true
+		sell.add_theme_constant_override("icon_max_width", 22)
 		sell.pressed.connect(func() -> void: EventBus.command_trade.emit(resource_id, true))
 		row.add_child(sell)
 		trade_list.add_child(row)

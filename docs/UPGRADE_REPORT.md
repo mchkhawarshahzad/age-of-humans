@@ -92,9 +92,16 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | 2 Water reflections | Untested | Screen-space reflections (depth-buffer ray march) mirror shore objects in lakes at grazing angles, enabled only on Ultra and Cinematic when the renderer is Forward+ or Mobile. The shader compiles in the Compatibility renderer with the effect off; **the reflection itself has never been run** and depth conventions may need adjusting on your GPU. No planar mirror camera (it would see the underside of the ground) |
 | 18 Icons and tooltips | Partly | A new test selects 14 kinds of building and checks every visible icon-only button has a tooltip: it found and fixed one gap (empty queue slots). The training and dock buttons already had icons and tooltips; no new icon art was drawn for other panels (tech, market, diplomacy) |
 
+### Icons and terrain sets (sixth batch)
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| Icons for tech, diplomacy and market | Done / viewed on a contact sheet | 36 technology icons (one per tech, replacing the shared category icon), 7 diplomacy icons (gift, ceasefire, peace, alliance, tribute, war, incite) and buy/sell icons for the market, all code-drawn and original (`TechIcons`, `tools/icon_sheet.gd`). Tech cards, diplomacy buttons and market buy/sell buttons use them. Unit-tested: every technology in the data has an icon, none is blank, no two are identical. Looked at on a generated sheet at 64 px: most read clearly, a few (peace, scythe) are weaker; **not looked at in the actual panels** |
+| 2 Terrain sets | Partly (look unverified) | Each ground layer (grass, rock, dirt) now has a generated tileable colour map with baked ambient occlusion on top of the normal map from the previous batch, tiled at two scales and multiplied into the existing tint. About 240 ms extra at start-up. Renders in software GL with visible soft mottling; unit-tested for brightness, occlusion and layer differences. These are generated, not hand-painted, sets: **no height/parallax, no sand or snow layers of their own, and I cannot say whether they look better on your GPU** |
+
 ### Not started
 
-Full authored albedo/AO/height terrain sets, planar water mirror, new icon art for the tech, market and diplomacy panels. Nothing was claimed for them.
+Planar water mirror, height/parallax terrain, hand-painted textures. Nothing was claimed for them.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 

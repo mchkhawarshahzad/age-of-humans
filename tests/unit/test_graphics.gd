@@ -30,6 +30,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_check_signatures(a)
 	_check_animation_range(a)
 	_check_trade_poses(a)
+	_check_tech_icons(a, session)
 	_check_models_and_materials(a, view)
 	a.check(GraphicsQuality.NAMES.size() == 6, "six quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
@@ -88,7 +89,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(view._wet > 0.5, "the ground soaks over a few seconds (%.2f)" % view._wet)
 	if view._renderer != null and view._renderer._ground_material != null:
 		a.check(is_equal_approx(float(view._renderer._ground_material.get_shader_parameter("rain_wet")), view._wet), "the ground shader receives the wetness")
-		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle") and view._renderer._ground_shader.code.contains("Material layers"), "ground shader has cliffs, puddles and micro relief")
+		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle") and view._renderer._ground_shader.code.contains("Ground material layers"), "ground shader has cliffs, puddles and micro relief")
 	view.set_climate("summer", "clear")
 	view._lightning_in = 0.0
 	var strikes_before: int = view.lightning_count
@@ -307,11 +308,56 @@ func _check_models_and_materials(a: TestAssertions, view: World3DView) -> void:
 		var bump: float = TerrainMaterials.bumpiness(layer)
 		a.check(bump > 0.01 and bump < 0.9, "the %s normal map has a sensible bumpiness (%.2f)" % [layer, bump])
 	a.check(TerrainMaterials.bumpiness("rock") > TerrainMaterials.bumpiness("grass"), "rock is bumpier than grass")
+	for layer: String in TerrainMaterials.LAYERS.keys():
+		var colour_map: ImageTexture = TerrainMaterials.albedo_map(layer)
+		a.check(colour_map != null and colour_map.get_width() == TerrainMaterials.SIZE, "the %s colour map exists" % layer)
+		var mean: float = TerrainMaterials.mean_brightness(layer)
+		a.check(mean > 0.35 and mean < 0.65, "the %s colour map is mid-brightness so it tints rather than recolours (%.2f)" % [layer, mean])
+		var occlusion: Image = colour_map.get_image()
+		var dark_pixel: float = 1.0
+		for k: int in range(0, 4096, 37):
+			dark_pixel = minf(dark_pixel, occlusion.get_pixel(k % 64 * 4, k / 64 * 4 % 256).a)
+		a.check(dark_pixel < 0.95, "the %s map carries ambient occlusion" % layer)
+	a.check(TerrainMaterials.mean_brightness("grass") != TerrainMaterials.mean_brightness("rock"), "the layers differ in colour")
 	a.check(not World3DView.reflections_supported(), "headless test runs report no water reflections")
 	if view._renderer != null:
 		view._renderer.set_reflections(true)
 		a.check(view._renderer.reflections_enabled(), "water reflections can be switched on")
 		view._renderer.set_reflections(false)
+
+
+func _check_tech_icons(a: TestAssertions, session: GameSession) -> void:
+	a.section("Technology, diplomacy and market icons")
+	var seen: Dictionary = {}
+	var missing: Array[String] = []
+	a.check(session.research_system.technologies.size() >= 30, "found the technologies (%d)" % session.research_system.technologies.size())
+	for entry: Dictionary in session.research_system.technologies:
+		if not TechIcons.has_icon(String(entry.get("id", ""))):
+			missing.append(String(entry.get("id", "")))
+	a.check(missing.is_empty(), "every technology has its own icon (missing: %s)" % ", ".join(missing))
+	var ids: Array[String] = []
+	ids.append_array(TechIcons.TECHS)
+	ids.append_array(TechIcons.ACTIONS)
+	var blank: Array[String] = []
+	var twins: Array[String] = []
+	for id: String in ids:
+		var image: Image = TechIcons.image_for(id)
+		var opaque: int = 0
+		for y: int in range(0, 64, 2):
+			for x: int in range(0, 64, 2):
+				if image.get_pixel(x, y).a > 0.5:
+					opaque += 1
+		if opaque < 60:
+			blank.append(id)
+		var key: int = hash(image.get_data())
+		if seen.has(key):
+			twins.append("%s=%s" % [id, seen[key]])
+		seen[key] = id
+	a.check(blank.is_empty(), "no icon is blank (%s)" % ", ".join(blank))
+	a.check(twins.is_empty(), "no two icons are identical (%s)" % ", ".join(twins))
+	for kind: String in [DiplomacySystem.CEASEFIRE, DiplomacySystem.PEACE, DiplomacySystem.ALLIANCE]:
+		a.check(TechIcons.has_icon(kind), "diplomacy action '%s' has an icon" % kind)
+	a.check(TechIcons.make("buy") != null and TechIcons.make("sell") != null, "the market has buy and sell icons")
 
 
 func _check_trade_poses(a: TestAssertions) -> void:
