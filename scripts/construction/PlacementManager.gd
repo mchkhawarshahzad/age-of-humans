@@ -161,7 +161,7 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 		active_definition_id, hover_cell, rotation, preferred_worker_ids
 	)
 	if bool(result.get("ok", false)):
-		if repeat_mode and (active_definition_id == "wall" or active_definition_id == "moat"):
+		if repeat_mode and LINE_IDS.has(active_definition_id):
 			_validate()
 			_update_preview()
 			status_changed.emit()
@@ -170,8 +170,12 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 	return result
 
 
+## Pieces that are dragged out in a row.
+const LINE_IDS: Array[String] = ["wall", "moat", "road", "bridge"]
+
+
 func supports_line() -> bool:
-	return active_definition_id == "wall" or active_definition_id == "moat"
+	return LINE_IDS.has(active_definition_id)
 
 
 func begin_line(world_position: Vector2) -> void:
@@ -252,7 +256,7 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 
 
 func _line_noun(plural: bool) -> String:
-	var noun: String = Tx.t("moat") if active_definition_id == "moat" else Tx.t("wall")
+	var noun: String = Tx.t(active_definition_id) if active_definition_id in ["moat", "road", "bridge"] else Tx.t("wall")
 	return noun + ("s" if plural else "")
 
 

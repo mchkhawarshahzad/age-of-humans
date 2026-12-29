@@ -20,7 +20,7 @@ const BUILDING_HEIGHTS: Dictionary = {
 	"farm": 0.8, "mill": 4.3, "bakery": 3.2, "smithy": 3.4, "market": 2.4,
 	"quarry": 1.0, "iron_mine": 1.6, "gold_mine": 1.6, "barracks": 3.4,
 	"sheep_pen": 0.8, "orchard": 2.4, "fishing_hut": 1.9, "dock": 1.6, "shipyard": 2.4, "hunting_lodge": 2.4, "pasture": 0.9, "wall": 3.2, "tavern": 3.2, "chapel": 3.6, "tech_center": 4.2,
-	"warehouse": 3.6, "trading_post": 2.4, "merchant_house": 5.0, "archery_range": 2.0, "stable": 3.0, "armory": 3.4, "siege_workshop": 3.2, "guard_post": 4.2, "platform": 5.0, "moat": 0.2,
+	"warehouse": 3.6, "trading_post": 2.4, "merchant_house": 5.0, "archery_range": 2.0, "stable": 3.0, "armory": 3.4, "siege_workshop": 3.2, "guard_post": 4.2, "platform": 5.0, "moat": 0.2, "road": 0.1, "bridge": 0.7,
 	"maypole": 5.6, "flower_bed": 0.5, "rose_garden": 1.8, "wayside_shrine": 2.0, "wooden_cross": 2.4, "lily_pond": 0.3, "heraldic_banners": 4.2,
 	"burning_stake": 3.4, "pillory": 2.2, "stocks": 1.0, "gallows": 4.2, "whipping_post": 2.4, "iron_cages": 3.4, "dungeon": 2.2,
 }
@@ -1238,6 +1238,8 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	holder.name = "B%d" % instance.id
 	var center: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(cells) * grid.cell_size * 0.5
 	holder.position = Vector3(center.x * S, ground_y(center.x * S, center.y * S), center.y * S)
+	if definition.spans_water:
+		holder.position.y = TerrainRenderer.WATER_LEVEL
 	holder.add_child(model)
 	Models3D.set_wall_style(model, _wall_style_of(instance, definition), _wall_level_of(instance))
 	if definition.category != "defense" and instance.definition_id != "keep":

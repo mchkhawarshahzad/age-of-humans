@@ -2237,6 +2237,10 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_platform(st, width, depth)
 		"moat":
 			_moat(st, width, depth)
+		"road":
+			_road(st, width, depth)
+		"bridge":
+			_bridge(st, width, depth)
 		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
 		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
 			_decoration(st, definition_id, width, depth)
@@ -2984,6 +2988,31 @@ static func _moat(st: SurfaceTool, w: float, d: float) -> void:
 	# A stone-lipped ditch filled with dark water.
 	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), Color("#8c877c"))
 	LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w * 0.78, 0.06, d * 0.78), Color("#2f5f86"))
+
+
+static func _road(st: SurfaceTool, w: float, d: float) -> void:
+	# Cobbles: a low bed with a few irregular stones in three greys.
+	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#8a8070"))
+	var tones: Array[Color] = [Color("#a09787"), Color("#8f8678"), Color("#b0a894")]
+	for i: int in range(9):
+		var gx: float = (float(i % 3) - 1.0) * w * 0.3
+		var gz: float = (float(i / 3) - 1.0) * d * 0.3
+		var wobble: float = 0.05 * float((i * 7) % 5 - 2)
+		LowPoly.box(st, Vector3(gx + wobble, 0.075, gz - wobble), Vector3(w * 0.26, 0.05, d * 0.26), tones[i % 3])
+
+
+static func _bridge(st: SurfaceTool, w: float, d: float) -> void:
+	# Plank deck on piles with low rails; the holder sits at the waterline.
+	LowPoly.box(st, Vector3(0, 0.34, 0), Vector3(w * 0.96, 0.09, d * 0.96), Color("#8a6b44"))
+	for i: int in range(4):
+		var z: float = (float(i) - 1.5) * d * 0.24
+		LowPoly.box(st, Vector3(0, 0.395, z), Vector3(w * 0.96, 0.02, d * 0.2), Color("#9c7a52") if i % 2 == 0 else Color("#7d5f3c"))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.cylinder(st, Vector3(sx * w * 0.42, -0.35, sz * d * 0.42), 0.07, 0.85, 5, Color("#5a3d22"))
+		LowPoly.box(st, Vector3(sx * w * 0.46, 0.62, 0), Vector3(0.05, 0.05, d * 0.96), Color("#6e4a2a"))
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.46, 0.5, sz * d * 0.44), Vector3(0.06, 0.32, 0.06), Color("#5a3d22"))
 
 
 static func _fishing_hut(st: SurfaceTool, w: float, d: float) -> void:

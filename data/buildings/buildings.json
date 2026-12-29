@@ -1267,5 +1267,57 @@
     "housing_capacity": 0,
     "buildable": true,
     "description": "Fresh water close to home: thirsty villagers drink here and fill their household jugs."
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "grass",
+      "marsh"
+    ],
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "road",
+    "display_name": "Road",
+    "category": "civic",
+    "panel_category": "infrastructure",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 2,
+      "stone": 1
+    },
+    "construction_time": 1.5,
+    "description": "A cobbled track. Villagers, carts and soldiers walk 40% faster on it, and it keeps the marsh from slowing them. Drag a row.",
+    "passable": true,
+    "max_health": 80.0
+  },
+  {
+    "required_workers": 1,
+    "allowed_terrain": [
+      "water"
+    ],
+    "spans_water": true,
+    "visual_scene": "",
+    "housing_capacity": 0,
+    "buildable": true,
+    "id": "bridge",
+    "display_name": "Bridge",
+    "category": "civic",
+    "panel_category": "infrastructure",
+    "footprint": [
+      1,
+      1
+    ],
+    "costs": {
+      "wood": 8,
+      "stone": 1
+    },
+    "construction_time": 3.0,
+    "description": "A timber bridge over water, built out from the shore or from another bridge. Everyone can cross it, raiders too: tear it down to cut them off. Drag a row.",
+    "passable": true,
+    "max_health": 120.0
   }
 ]

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Ages, the ten extra buildings and their effects, society technologies.
 
-const NEW_BUILDINGS: Array[String] = ["warehouse", "trading_post", "merchant_house", "archery_range", "stable", "armory", "siege_workshop", "guard_post", "platform", "moat"]
+const NEW_BUILDINGS: Array[String] = ["road", "bridge", "warehouse", "trading_post", "merchant_house", "archery_range", "stable", "armory", "siege_workshop", "guard_post", "platform", "moat"]
 
 
 func run(a: TestAssertions, session: GameSession) -> void:
@@ -13,6 +13,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_effects(a, session)
 	_test_society(a, session)
 	_test_moat(a, session)
+	_test_roads_and_bridges(a, session)
 	_test_keep_siege(a, session)
 	_test_tutorial(a, session)
 	session.start_new_game(1)
@@ -57,6 +58,67 @@ func _test_definitions(a: TestAssertions, session: GameSession) -> void:
 	var warehouse: BuildingDefinition = session.building_manager.get_definition("warehouse")
 	a.check(int(warehouse.storage_capacity.get("materials", 0)) > 400, "a warehouse stores more than a storehouse")
 	a.check(session.building_manager.get_definition("moat").passable, "a moat can be crossed")
+
+
+func _test_roads_and_bridges(a: TestAssertions, session: GameSession) -> void:
+	a.section("Roads and bridges")
+	session.next_map_type = "lakes"
+	session.start_new_game(7)
+	var manager: BuildingManager = session.building_manager
+	var world: WorldManager = session.world_manager
+	var nav: AStarNavigationService = session.navigation
+	var saved_age: Callable = manager.age_lookup
+	var saved_tech: Callable = manager.tech_lookup
+	manager.age_lookup = Callable()
+	manager.tech_lookup = Callable()
+	# a water cell with free land beside it, and water beyond it in a straight line
+	var shore := Vector2i(-1, -1)
+	var step := Vector2i.ZERO
+	for y: int in range(3, session.grid.size.y - 6):
+		for x: int in range(3, session.grid.size.x - 6):
+			for dir: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var land := Vector2i(x, y)
+				var first: Vector2i = land + dir
+				var second: Vector2i = land + dir * 2
+				var third: Vector2i = land + dir * 3
+				if shore.x < 0 and world.is_walkable_terrain(land) and not session.grid.is_occupied(land) and not world.has_resource_node(land) \
+						and world.get_terrain_id(first) == "water" and world.get_terrain_id(second) == "water" and world.get_terrain_id(third) == "water" \
+						and not world.has_resource_node(first) and not world.has_resource_node(second):
+					shore = first
+					step = dir
+	a.check(shore.x >= 0, "the lake map has a shore to bridge from")
+	if shore.x < 0:
+		manager.age_lookup = saved_age
+		manager.tech_lookup = saved_tech
+		return
+	var far: Vector2i = shore + step * 2
+	a.equal(String(manager.validate_placement("bridge", far, 0).get("reason_code", "")), "bridge_anchor", "a bridge cannot start in open water")
+	var first_check: Dictionary = manager.validate_placement("bridge", shore, 0)
+	a.check(bool(first_check.get("ok", false)), "a bridge can start at the shore (%s)" % str(first_check.get("reason", "")))
+	a.check(nav.astar.is_point_solid(shore), "open water is blocked for walkers")
+	var site: BuildingInstance = manager.add_building("bridge", shore, 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, 0.0)
+	a.check(site != null and nav.astar.is_point_solid(shore), "an unfinished bridge cannot be crossed")
+	manager.complete_building(site.id)
+	a.check(not nav.astar.is_point_solid(shore) and world.is_walkable_terrain(shore), "a finished bridge is walkable")
+	var next_piece: BuildingInstance = manager.add_building("bridge", shore + step, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+	a.check(next_piece != null and not nav.astar.is_point_solid(shore + step), "a bridge continues from another bridge")
+	manager.remove_building(next_piece.id)
+	a.check(nav.astar.is_point_solid(shore + step) and not world.bridge_cells.has(shore + step), "tearing a bridge piece down closes the crossing")
+	manager.remove_building(site.id)
+	a.check(nav.astar.is_point_solid(shore), "the first piece closes again too")
+	var land_cell: Vector2i = shore - step
+	a.equal(String(manager.validate_placement("bridge", land_cell, 0).get("reason_code", "")), "terrain", "a bridge cannot go on dry land")
+	# roads
+	var road_cell: Vector2i = _spot(session, "road")
+	var centre: Vector2 = session.grid.cell_to_world(road_cell)
+	var plain: float = world.get_move_factor_at(centre)
+	var road: BuildingInstance = manager.add_building("road", road_cell, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+	a.check(road != null and world.get_move_factor_at(centre) > plain + 0.3, "walking on a road is faster (%.2f vs %.2f)" % [world.get_move_factor_at(centre), plain])
+	a.check(not nav.astar.is_point_solid(road_cell), "a road does not block movement")
+	manager.remove_building(road.id)
+	a.check(is_equal_approx(world.get_move_factor_at(centre), plain), "the speed bonus goes with the road")
+	manager.age_lookup = saved_age
+	manager.tech_lookup = saved_tech
 
 
 func _test_ages(a: TestAssertions, session: GameSession) -> void:

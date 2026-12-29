@@ -71,6 +71,8 @@ func generate(new_seed: int) -> bool:
 	if grid == null or config == null:
 		return false
 	seed_value = new_seed
+	road_cells.clear()
+	bridge_cells.clear()
 	var built: Dictionary = MapBuilder.build(config, grid.size, map_type, map_options, seed_value, validate_new_maps, 0 if validate_new_maps else map_attempt)
 	terrain = built["terrain"]
 	trees = built["trees"]
@@ -124,8 +126,18 @@ func get_build_terrain_id(cell: Vector2i) -> String:
 	return definition.build_as if not definition.build_as.is_empty() else definition.id
 
 
+## Cells with a finished road (set by the building manager): walking there is faster.
+var road_cells: Dictionary = {}
+## Water cells with a finished bridge: they count as walkable ground.
+var bridge_cells: Dictionary = {}
+const ROAD_FACTOR: float = 1.4
+
+
 func get_move_factor_at(world_position: Vector2) -> float:
-	var definition: TerrainDefinition = _definition_at(grid.world_to_cell(world_position))
+	var cell: Vector2i = grid.world_to_cell(world_position)
+	if road_cells.has(cell):
+		return ROAD_FACTOR
+	var definition: TerrainDefinition = _definition_at(cell)
 	return definition.move_factor if definition != null else 1.0
 
 
@@ -147,6 +159,8 @@ func get_footprint_yield(origin: Vector2i, footprint: Vector2i, kind: String) ->
 
 
 func is_walkable_terrain(cell: Vector2i) -> bool:
+	if bridge_cells.has(cell):
+		return true
 	var definition: TerrainDefinition = _definition_at(cell)
 	return definition != null and definition.walkable
 

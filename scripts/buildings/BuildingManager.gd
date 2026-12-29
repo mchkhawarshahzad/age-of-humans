@@ -109,6 +109,12 @@ func validate_placement(
 					"reason": "Clear trees or stone before building here.",
 					"reason_code": "resource_node"
 				}
+	if definition.spans_water and not _bridge_reaches_land(origin, footprint):
+		return {
+			"ok": false,
+			"reason": "A bridge must start on the shore or at another bridge.",
+			"reason_code": "bridge_anchor"
+		}
 	if definition.requires_shore and not _touches_water(origin, footprint):
 		return {
 			"ok": false,
@@ -176,6 +182,44 @@ func walls_under(origin: Vector2i, footprint: Vector2i) -> Array[BuildingInstanc
 	return found
 
 
+## A bridge piece must touch (by an edge) walkable land or another bridge piece.
+func _bridge_reaches_land(origin: Vector2i, footprint: Vector2i) -> bool:
+	for y: int in range(origin.y - 1, origin.y + footprint.y + 1):
+		for x: int in range(origin.x - 1, origin.x + footprint.x + 1):
+			var in_x: bool = x >= origin.x and x < origin.x + footprint.x
+			var in_y: bool = y >= origin.y and y < origin.y + footprint.y
+			if in_x == in_y:
+				continue
+			var cell := Vector2i(x, y)
+			if not grid.is_inside(cell):
+				continue
+			var neighbour: BuildingInstance = get_at_cell(cell)
+			if neighbour != null:
+				var other: BuildingDefinition = get_definition(neighbour.definition_id)
+				if other != null and other.spans_water:
+					return true
+				continue
+			if world_manager.is_walkable_terrain(cell):
+				return true
+	return false
+
+
+## Opens or closes the walking route a finished bridge or road gives (road speed, bridge crossing).
+func _apply_link(instance: BuildingInstance, definition: BuildingDefinition, open: bool) -> void:
+	var footprint: Vector2i = instance.get_footprint(definition)
+	if definition.spans_water:
+		navigation.mark_footprint(instance.origin, footprint, not open)
+	if definition.id == "road" or definition.spans_water:
+		var cells: Dictionary = world_manager.road_cells if definition.id == "road" else world_manager.bridge_cells
+		for y: int in range(footprint.y):
+			for x: int in range(footprint.x):
+				var cell := Vector2i(instance.origin.x + x, instance.origin.y + y)
+				if open:
+					cells[cell] = true
+				else:
+					cells.erase(cell)
+
+
 ## True when any cell next to the footprint (diagonals included) is water.
 func _touches_water(origin: Vector2i, footprint: Vector2i) -> bool:
 	for y: int in range(origin.y - 1, origin.y + footprint.y + 1):
@@ -227,6 +271,8 @@ func add_building(
 		navigation.mark_footprint(origin, footprint, true)
 	_create_obstacle(instance, footprint)
 	instances[instance.id] = instance
+	if state == GameEnums.BuildingState.COMPLETE:
+		_apply_link(instance, definition, true)
 	_refresh_view()
 	building_added.emit(instance)
 	EventBus.building_placed.emit(instance.id, definition_id)
@@ -274,6 +320,9 @@ func complete_building(building_id: int) -> bool:
 	instance.state = GameEnums.BuildingState.COMPLETE
 	instance.progress = 1.0
 	instance.completion_emitted = true
+	var finished_definition: BuildingDefinition = get_definition(instance.definition_id)
+	if finished_definition != null:
+		_apply_link(instance, finished_definition, true)
 	_refresh_view()
 	building_completed.emit(instance)
 	EventBus.building_completed.emit(building_id)
@@ -289,7 +338,8 @@ func remove_building(building_id: int) -> bool:
 	if definition != null:
 		var footprint: Vector2i = instance.get_footprint(definition)
 		grid.clear_footprint(instance.origin, footprint, instance.id)
-		navigation.mark_footprint(instance.origin, footprint, false)
+		navigation.mark_footprint(instance.origin, footprint, definition.spans_water)
+		_apply_link(instance, definition, false)
 	var body: StaticBody2D = _obstacles.get(building_id, null) as StaticBody2D
 	if body != null and is_instance_valid(body):
 		body.queue_free()
@@ -462,7 +512,9 @@ func clear() -> void:
 		if definition != null:
 			var footprint: Vector2i = instance.get_footprint(definition)
 			grid.clear_footprint(instance.origin, footprint, instance.id)
-			navigation.mark_footprint(instance.origin, footprint, false)
+			navigation.mark_footprint(instance.origin, footprint, definition.spans_water)
+	world_manager.road_cells.clear()
+	world_manager.bridge_cells.clear()
 	for id: Variant in _obstacles.keys():
 		var body: StaticBody2D = _obstacles[id] as StaticBody2D
 		if body != null and is_instance_valid(body):
