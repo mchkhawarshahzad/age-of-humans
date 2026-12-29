@@ -137,6 +137,15 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		high = maxf(high, tone.g)
 	a.check(styles.size() >= 3, "houses come in several wall styles (%d)" % styles.size())
 	a.check(high - low > 0.1 and low > 0.85 and high < 1.15, "building tones differ a little (%.2f..%.2f)" % [low, high])
+	# rival distance: near < normal < far, and the setting applies to one game only
+	var gaps: Array[float] = []
+	for d: int in [0, 1, 2]:
+		session.next_rival_distance = d
+		session.start_rival_game(4301, 1, 1)
+		var keep_at: Vector2 = session.military_system.get_keep_position()
+		gaps.append(session.rival_council.lords[0].fort_position.distance_to(keep_at))
+	a.check(gaps[0] < gaps[1] and gaps[1] < gaps[2], "rival distance near<normal<far (%s)" % str(gaps))
+	a.equal(session.next_rival_distance, 1, "rival distance resets after a game")
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}
