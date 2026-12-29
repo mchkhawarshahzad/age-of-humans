@@ -8,7 +8,8 @@ const LOW: int = 0
 const MEDIUM: int = 1
 const HIGH: int = 2
 const ULTRA: int = 3
-const NAMES: Array[String] = ["Low", "Medium", "High", "Ultra"]
+const CINEMATIC: int = 4
+const NAMES: Array[String] = ["Low", "Medium", "High", "Ultra", "Cinematic"]
 const PREFERENCE_KEY: String = "graphics_quality"
 
 ## Per level: shadows, shadow splits and distance, SSAO, glow, MSAA (0/2/4/8 as an enum
@@ -19,6 +20,8 @@ const PRESETS: Array[Dictionary] = [
 	{"shadows": true, "splits": 2, "shadow_distance": 60.0, "shadow_range": 60.0, "ssao": false, "glow": true, "msaa": 0, "scale": 1.0, "density": 0.65, "range": 0.8, "birds": true, "particles": 0.7, "small_shadows": false, "lights": 6},
 	{"shadows": true, "splits": 2, "shadow_distance": 90.0, "shadow_range": 60.0, "ssao": true, "glow": true, "msaa": 1, "scale": 1.0, "density": 1.0, "range": 1.0, "birds": true, "particles": 1.0, "small_shadows": false, "lights": 12},
 	{"shadows": true, "splits": 4, "shadow_distance": 140.0, "shadow_range": 110.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.0, "density": 1.0, "range": 1.5, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 20},
+	# Screenshots and strong GPUs: longest shadows and view range, most lights, 1.25x supersampling.
+	{"shadows": true, "splits": 4, "shadow_distance": 220.0, "shadow_range": 180.0, "ssao": true, "glow": true, "msaa": 2, "scale": 1.25, "density": 1.0, "range": 2.0, "birds": true, "particles": 1.0, "small_shadows": true, "lights": 32},
 ]
 
 
@@ -44,4 +47,4 @@ static func detect() -> int:
 ## The saved level, or the detected one on first run.
 static func saved_level() -> int:
 	var stored: float = GameSettings.preferences.get_float(PREFERENCE_KEY, -1.0)
-	return detect() if stored < 0.0 else clampi(int(stored), LOW, ULTRA)
+	return detect() if stored < 0.0 else clampi(int(stored), LOW, CINEMATIC)

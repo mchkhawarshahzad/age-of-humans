@@ -9,7 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(1)
 	session.activate_3d()
 	var view: World3DView = session.view3d
-	a.check(GraphicsQuality.NAMES.size() == 4, "four quality levels exist")
+	a.check(GraphicsQuality.NAMES.size() == 5, "five quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
 	view.apply_quality(GraphicsQuality.LOW)
 	a.check(not view.sun.shadow_enabled and not view.world_environment.environment.ssao_enabled, "Low turns shadows and SSAO off")
@@ -20,6 +20,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(view.get_viewport().msaa_3d, Viewport.MSAA_4X, "Ultra uses 4x anti-aliasing")
 	var ultra_total: int = _decor_instances(view)
 	a.check(low_total < ultra_total, "Low keeps fewer decorations than Ultra (%d < %d)" % [low_total, ultra_total])
+	view.apply_quality(GraphicsQuality.CINEMATIC)
+	var cinematic_total: int = _decor_instances(view)
+	a.check(view.quality == GraphicsQuality.CINEMATIC and view.sun.directional_shadow_max_distance > 200.0, "Cinematic reaches further than Ultra")
+	a.equal(view.get_viewport().scaling_3d_scale, 1.25, "Cinematic supersamples")
+	a.check(cinematic_total >= ultra_total, "Cinematic keeps at least Ultra's decorations (%d >= %d)" % [cinematic_total, ultra_total])
 	view.apply_quality(GraphicsQuality.HIGH)
 	a.equal(view.get_viewport().scaling_3d_scale, 1.0, "High renders at full scale")
 
