@@ -12,7 +12,7 @@ const SPECIES: Dictionary = {
 	"fox": {"models": ["Fox"], "meat": 3, "count": 7, "length": 1.2, "speed": 1.4, "radius": 7.0, "herd": 1},
 }
 ## How welcoming each biome is to game (BiomeMap order: temperate, steppe, boreal, lush).
-const BIOME_GAME: Array[float] = [1.0, 0.45, 0.8, 1.4]
+const BIOME_GAME: Array[float] = [1.0, 0.45, 0.8, 1.4, 0.2, 0.35, 0.15]
 const KEEP_CLEAR_CELLS: float = 14.0
 const BREED_INTERVAL: float = 75.0
 const RECOVERY_CAP: float = 1.25

@@ -30,6 +30,8 @@ var _mode_text: Label = null
 var _opponent_row: Control = null
 var _lords_row: Control = null
 var _map_type: OptionButton = null
+var _map_options: Dictionary = {}
+const MAP_OPTION_NAMES: Dictionary = {"forest": "Forest density", "water": "Water", "resources": "Resource abundance", "roughness": "Terrain roughness"}
 var _personality: OptionButton = null
 var _resources: OptionButton = null
 
@@ -381,12 +383,28 @@ func _build_skirmish() -> void:
 	map_row.add_child(map_label)
 	_map_type = OptionButton.new()
 	_map_type.theme = _theme
-	for map_id: String in MapTypes.IDS:
+	for map_id: String in MapTypes.MENU:
 		_map_type.add_item(_t("map." + map_id, String(MapTypes.NAMES[map_id])))
 	_map_type.tooltip_text = String(MapTypes.DESCRIPTIONS["classic"])
-	_map_type.item_selected.connect(func(index: int) -> void: _map_type.tooltip_text = _t("map.desc." + MapTypes.IDS[index], String(MapTypes.DESCRIPTIONS[MapTypes.IDS[index]])))
+	_map_type.item_selected.connect(func(index: int) -> void: _map_type.tooltip_text = _t("map.desc." + MapTypes.MENU[index], String(MapTypes.DESCRIPTIONS[MapTypes.MENU[index]])))
 	map_row.add_child(_map_type)
 	_column.add_child(map_row)
+	# Four optional scales on top of the map type: each Low / Normal / High.
+	for option: String in MapTypes.OPTION_KEYS:
+		var option_row := HBoxContainer.new()
+		var option_label := Label.new()
+		option_label.text = _t("menu.map_option." + option, String(MAP_OPTION_NAMES[option]))
+		option_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option_row.add_child(option_label)
+		var picker := OptionButton.new()
+		picker.theme = _theme
+		picker.add_item(_t("menu.level.low", "Low"))
+		picker.add_item(_t("menu.level.normal", "Normal"))
+		picker.add_item(_t("menu.level.high", "High"))
+		picker.select(1)
+		option_row.add_child(picker)
+		_map_options[option] = picker
+		_column.add_child(option_row)
 	var lords_row := HBoxContainer.new()
 	var lords_label := Label.new()
 	lords_label.text = _t("menu.lords", "Rival lords (vs AI)")
@@ -566,7 +584,13 @@ func _start_skirmish_now() -> void:
 	if session != null and _clothing != null:
 		session.player_color = _clothing.selected
 	if session != null and _map_type != null:
-		session.next_map_type = MapTypes.IDS[_map_type.selected]
+		session.next_map_type = MapTypes.MENU[_map_type.selected]
+		var chosen: Dictionary = {}
+		for option: String in _map_options.keys():
+			var scale: float = MapTypes.LEVELS[clampi((_map_options[option] as OptionButton).selected, 0, MapTypes.LEVELS.size() - 1)]
+			if not is_equal_approx(scale, 1.0):
+				chosen[option] = scale
+		session.next_map_options = chosen
 	var mode_id: String = ModeSystem.IDS[_mode.selected] if _mode != null else ModeSystem.CUSTOM
 	if mode_id != ModeSystem.CUSTOM:
 		var chosen_lords: int = (_lords.selected + 1) if _lords != null else 2

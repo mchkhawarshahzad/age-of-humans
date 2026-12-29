@@ -110,6 +110,9 @@ func generate(seed_value: int) -> Dictionary:
 	var geo := RandomNumberGenerator.new()
 	geo.seed = seed_value ^ 0x5EED5
 	var anchors: Array[Vector2i] = [keep_origin, spawn_origin]
+	var sea: String = String(config.get_value("world.sea", ""))
+	if not sea.is_empty():
+		_apply_sea(terrain, trees, stones, seed_value, sea, clampf(config.get_float("world.sea_level", 0.3), 0.0, 0.6), keep_origin)
 	for _r: int in range(maxi(0, config.get_int("world.rivers", 1))):
 		_carve_river(terrain, trees, stones, geo, anchors)
 	var island_budget: int = maxi(0, config.get_int("world.islands", 2))
@@ -122,6 +125,67 @@ func generate(seed_value: int) -> Dictionary:
 		_raise_mountains(terrain, trees, stones, geo, anchors)
 	_place_deposit_clusters(terrain, trees, stones, seed_value, keep_origin)
 	return {"terrain": terrain, "trees": trees, "stones": stones}
+
+
+## Carves an ocean: islands, an archipelago, one continent or a coast. The ground around the keep is
+## always land, and the sea is pulled back until the keep's landmass is big enough to live on.
+func _apply_sea(
+	terrain: PackedByteArray, trees: Dictionary, stones: Dictionary, seed_value: int,
+	shape: String, level: float, keep_origin: Vector2i
+) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value ^ 0x5EA
+	var frequency: float = 0.1 if shape == "archipelago" else 0.055
+	var offset := Vector2(rng.randf_range(0.0, 500.0), rng.randf_range(0.0, 500.0))
+	var coast_dir := Vector2.from_angle(rng.randf() * TAU)
+	var land := PackedFloat32Array()
+	land.resize(size.x * size.y)
+	for y: int in range(size.y):
+		for x: int in range(size.x):
+			var p := Vector2(x, y)
+			var value: float = BiomeMap._noise(p.x * frequency + offset.x, p.y * frequency + offset.y, seed_value ^ 0x51) * 0.65 \
+				+ BiomeMap._noise(p.x * frequency * 2.3 + offset.y, p.y * frequency * 2.3 + offset.x, seed_value ^ 0x52) * 0.35
+			var centre_distance: float = (p - Vector2(size) * 0.5).length() / (float(size.x) * 0.5)
+			match shape:
+				"continental":
+					value = value * 0.55 + (1.0 - clampf(centre_distance * 1.15, 0.0, 1.0)) * 0.75
+				"coast":
+					var across: float = (p - Vector2(size) * 0.5).dot(coast_dir) / (float(size.x) * 0.5)
+					value = value * 0.55 + (0.5 - across) * 0.75
+			var keep_distance: float = p.distance_to(Vector2(keep_origin))
+			value += clampf((26.0 - keep_distance) / 10.0, 0.0, 1.0) * 2.0
+			land[y * size.x + x] = value
+	var threshold: float = 0.35 + level * 0.5
+	var minimum_land: int = int(float(size.x * size.y) * 0.16)
+	for _pass: int in range(14):
+		var reached: int = _land_reach(land, threshold, keep_origin)
+		if reached >= minimum_land:
+			break
+		threshold -= 0.03
+	for y: int in range(size.y):
+		for x: int in range(size.x):
+			if land[y * size.x + x] < threshold:
+				_set_cell(terrain, trees, stones, Vector2i(x, y), GameEnums.Terrain.WATER)
+
+
+## Cells of land (value at or over the threshold) joined to the keep.
+func _land_reach(land: PackedFloat32Array, threshold: float, start: Vector2i) -> int:
+	var seen := PackedByteArray()
+	seen.resize(size.x * size.y)
+	var queue: Array[Vector2i] = [start]
+	seen[_index(start)] = 1
+	var count: int = 0
+	var head: int = 0
+	while head < queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		count += 1
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var next: Vector2i = cell + step
+			if _inside(next) and seen[_index(next)] == 0 and land[_index(next)] >= threshold:
+				seen[_index(next)] = 1
+				queue.append(next)
+	return count
 
 
 ## Outcrops of stone, iron ore and gold, each a small cluster of deposits.

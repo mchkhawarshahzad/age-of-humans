@@ -56,21 +56,59 @@ func get_biome(cell: Vector2i) -> int:
 var map_type: String = "classic"
 
 
+## Player choices layered on the preset: {"forest", "water", "resources", "roughness"} scales.
+var map_options: Dictionary = {}
+## How many derived seeds were rejected before this map passed validation. Saved, so a load builds
+## the very same map. Old saves have none.
+var map_attempt: int = 0
+## New games try further derived seeds until MapValidator passes; loads replay the saved attempt.
+var validate_new_maps: bool = false
+const MAX_MAP_ATTEMPTS: int = 12
+var last_problems: Array[String] = []
+
+
 func generate(new_seed: int) -> bool:
 	if grid == null or config == null:
 		return false
 	seed_value = new_seed
+	last_problems = []
+	if validate_new_maps:
+		map_attempt = 0
+		while map_attempt < MAX_MAP_ATTEMPTS:
+			_generate_attempt()
+			var verdict: Dictionary = MapValidator.check(grid.size, terrain, trees, stones, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
+			if bool(verdict["ok"]):
+				break
+			last_problems = verdict["problems"]
+			map_attempt += 1
+		if map_attempt >= MAX_MAP_ATTEMPTS:
+			# Nothing passed: the last attempt stays (its problems are in last_problems).
+			map_attempt = MAX_MAP_ATTEMPTS - 1
+	else:
+		_generate_attempt()
+	_finish_generation()
+	return true
+
+
+func _generate_attempt() -> void:
 	var generator := MapGenerator.new()
-	generator.setup(grid.size, config.with_overrides(MapTypes.overrides_for(map_type)))
-	var result: Dictionary = generator.generate(seed_value)
+	var resolved: String = MapTypes.resolve(map_type, seed_value)
+	var preset: ConfigRepository = config.with_overrides(MapTypes.overrides_for(resolved))
+	var tuned: ConfigRepository = preset.with_overrides(MapTypes.scaled(preset, map_options))
+	generator.setup(grid.size, tuned)
+	var generated_seed: int = seed_value if map_attempt == 0 else seed_value ^ (map_attempt * 0x9E3779B1)
+	var result: Dictionary = generator.generate(generated_seed)
 	terrain = result["terrain"]
 	trees = result["trees"]
 	stones = result["stones"]
-	biomes = BiomeMap.generate(grid.size, seed_value, terrain, GameEnums.Terrain.WATER, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
-	wildlife.populate(grid, terrain, biomes, seed_value, config.get_vector2i("world.keep_origin", Vector2i(62, 62)))
+
+
+func _finish_generation() -> void:
+	var keep: Vector2i = config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	biomes = BiomeMap.generate(grid.size, seed_value, terrain, GameEnums.Terrain.WATER, keep, MapTypes.climate_for(map_type, seed_value))
+	wildlife.populate(grid, terrain, biomes, seed_value, keep)
 	_apply_navigation_solids()
 	_refresh_views()
-	return true
 
 
 func _apply_navigation_solids() -> void:
@@ -364,7 +402,7 @@ func serialize() -> Dictionary:
 		var stone: ResourceNode = stones[key] as ResourceNode
 		if stone != null and (stone.amount != stone.initial_amount or stone.harvest_count > 0):
 			nodes.append(stone.serialize())
-	return {"seed": seed_value, "map_type": map_type, "depleted_trees": depleted, "resource_nodes": nodes, "wildlife": wildlife.serialize()}
+	return {"seed": seed_value, "map_type": map_type, "map_options": map_options.duplicate(), "map_attempt": map_attempt, "depleted_trees": depleted, "resource_nodes": nodes, "wildlife": wildlife.serialize()}
 
 
 func restore(state: Dictionary) -> bool:
@@ -372,7 +410,14 @@ func restore(state: Dictionary) -> bool:
 		return false
 	var saved_seed: int = int(state.get("seed", GameSettings.get_default_seed()))
 	map_type = String(state.get("map_type", "classic")) if MapTypes.is_valid(String(state.get("map_type", "classic"))) else "classic"
-	if not generate(saved_seed):
+	map_options = (state.get("map_options", {}) as Dictionary).duplicate() if typeof(state.get("map_options", {})) == TYPE_DICTIONARY else {}
+	var saved_attempt: int = clampi(int(state.get("map_attempt", 0)), 0, MAX_MAP_ATTEMPTS)
+	var was_validating: bool = validate_new_maps
+	validate_new_maps = false
+	map_attempt = saved_attempt
+	var generated: bool = generate(saved_seed)
+	validate_new_maps = was_validating
+	if not generated:
 		return false
 	if typeof(state.get("wildlife", null)) == TYPE_DICTIONARY:
 		wildlife.restore(state["wildlife"] as Dictionary)
