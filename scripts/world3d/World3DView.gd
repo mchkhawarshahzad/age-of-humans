@@ -1938,6 +1938,7 @@ func inspected_interior() -> int:
 
 func _update_interior() -> void:
 	if _inspect_applied == _inspect_id:
+		_spin_interior()
 		return
 	var old: Dictionary = _building_nodes.get(_inspect_applied, {}) as Dictionary
 	if not old.is_empty():
@@ -1954,8 +1955,26 @@ func _update_interior() -> void:
 	var holder: Node3D = entry["root"] as Node3D
 	var top: float = _model_top(entry["model"] as Node3D)
 	_set_build_cut(entry["model"] as Node3D, holder.position.y + clampf(top * 0.3, 0.7, 1.0))
-	_inspect_node = Models3D.house_interior()
+	var open_instance: BuildingInstance = building_manager.get_instance(_inspect_id) if building_manager != null else null
+	var open_definition: BuildingDefinition = building_manager.get_definition(open_instance.definition_id) if open_instance != null else null
+	if open_instance != null and open_definition != null:
+		_inspect_node = BuildingInteriors.build(open_instance.definition_id, open_instance.get_footprint(open_definition))
+	else:
+		_inspect_node = Models3D.house_interior()
 	holder.add_child(_inspect_node)
+
+
+## Millstones and gear wheels in an open building turn: the interior shows work in progress.
+func _spin_interior() -> void:
+	if _inspect_node == null:
+		return
+	for child: Node in _inspect_node.get_children():
+		if child is Node3D and child.has_meta("spin_speed"):
+			var angle: float = _time * float(child.get_meta("spin_speed"))
+			if String(child.get_meta("spin_axis", "y")) == "y":
+				(child as Node3D).rotation.y = angle
+			else:
+				(child as Node3D).rotation.z = angle
 
 
 ## Where a sleeper lies in the cut-away house (world pixels), or INF when no house is open.

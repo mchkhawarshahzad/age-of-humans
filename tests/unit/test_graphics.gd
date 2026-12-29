@@ -5,6 +5,23 @@ extends RefCounted
 
 
 func run(a: TestAssertions, session: GameSession) -> void:
+	a.section("Building interiors")
+	for building_id: String in BuildingInteriors.KINDS.keys():
+		var definition: BuildingDefinition = session.building_manager.get_definition(building_id)
+		a.check(definition != null, "%s exists as a building" % building_id)
+		if definition == null:
+			continue
+		var interior: Node3D = BuildingInteriors.build(building_id, definition.footprint)
+		var meshes: Array[Node] = interior.find_children("*", "MeshInstance3D", true, false)
+		a.check(meshes.size() >= 1, "%s has a furnished interior" % building_id)
+		if building_id == "mill":
+			var spinning: int = 0
+			for child: Node in interior.get_children():
+				if child.has_meta("spin_speed"):
+					spinning += 1
+			a.check(spinning >= 2, "the mill shows a millstone and a gear that turn")
+		interior.free()
+	a.check(not BuildingInteriors.has_interior("wall"), "walls have no interior")
 	a.section("Graphics quality and camera")
 	session.start_new_game(1)
 	session.activate_3d()

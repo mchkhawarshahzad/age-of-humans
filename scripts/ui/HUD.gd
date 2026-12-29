@@ -3092,7 +3092,7 @@ func _update_building_card() -> void:
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false
-	inspect_button.visible = daily_life != null and daily_life.housing_capacity_of(instance) > 0 and instance.definition_id != "keep"
+	inspect_button.visible = false  # selecting a building opens its interior by itself
 	inspect_button.button_pressed = inspect_button.visible and view3d_inspecting == instance.id
 	_set_command_text(inspect_button, localization.translate("hud.inspect.caption", "Inside"), localization.translate("hud.inspect.tooltip", "Inspect the interior: cut the house open to see who is home"))
 	gate_mode_box.visible = instance.definition_id == "gate" and instance.is_complete()
@@ -3585,12 +3585,24 @@ func _on_selection_changed(villager_ids: Array, building_id: int) -> void:
 		view3d_inspecting = -1
 		EventBus.command_inspect_interior.emit(-1)
 	_selected_building_id = building_id
+	_open_interior_for(building_id)
 	_selection_refresh_pending = false
 	if not villager_ids.is_empty() or building_id >= 0:
 		_hover_id = ""
 	_update_selection_panel()
 	_update_building_panel()
 	_refresh_build_preview()
+
+
+## Selecting a finished building cuts it open at once (roof fades, furniture and machinery show).
+func _open_interior_for(building_id: int) -> void:
+	if building_id < 0 or building_manager == null:
+		return
+	var instance: BuildingInstance = building_manager.get_instance(building_id)
+	if instance == null or not instance.is_complete() or not BuildingInteriors.has_interior(instance.definition_id):
+		return
+	view3d_inspecting = building_id
+	EventBus.command_inspect_interior.emit(building_id)
 
 
 func _on_villager_state_changed(villager_id: int) -> void:

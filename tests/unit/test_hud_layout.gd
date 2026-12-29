@@ -135,6 +135,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		hud._on_selection_changed([], barracks.id)
 		await session.get_tree().process_frame
 		a.check(hud.train_spear_button.visible and not hud.train_archer_button.visible, "barracks show the spearman button only (archers are trained at the archery range)")
+		a.equal(hud.view3d_inspecting, barracks.id, "selecting a barracks opens its interior by itself")
+		a.check(not hud.inspect_button.visible, "there is no Inside button any more")
+		hud._on_selection_changed([], -1)
+		a.equal(hud.view3d_inspecting, -1, "deselecting closes the interior")
+		hud._on_selection_changed([], barracks.id)
 		a.equal(hud.train_spear_button.text, "10 wood", "the spearman price is on its button")
 		var saved_age: Callable = session.building_manager.age_lookup
 		var saved_tech: Callable = session.building_manager.tech_lookup
