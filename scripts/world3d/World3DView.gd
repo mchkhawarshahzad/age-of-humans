@@ -1048,8 +1048,12 @@ func _tree_kind(cell: Vector2i) -> String:
 		return "dead"
 	if roll > 0.92:
 		return "twisted"
-	if biome == BiomeMap.BOREAL:
+	if biome == BiomeMap.BOREAL or biome == BiomeMap.SNOW:
 		return "pine" if roll < 0.55 else ("pine2" if roll < 0.9 else "birch")
+	if biome == BiomeMap.DESERT:
+		return "twisted" if roll < 0.45 else ("dead" if roll < 0.7 else "oak")
+	if biome == BiomeMap.VOLCANIC:
+		return "dead" if roll < 0.6 else "twisted"
 	if biome == BiomeMap.STEPPE:
 		return "twisted" if roll < 0.35 else ("oak" if roll < 0.7 else "dead")
 	if biome == BiomeMap.LUSH:

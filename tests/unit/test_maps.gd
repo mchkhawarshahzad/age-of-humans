@@ -107,6 +107,21 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.equal(stranded, 0, "%s: every rival fortress is on the keep's landmass" % rival_type)
 		a.check(sites.size() == 2, "%s: two rival lords were founded (%d)" % [rival_type, sites.size()])
 	session.start_new_game(1)
+	# trees match the climate: pines in the snow, only dry kinds in desert and volcanic land
+	var view: World3DView = session.view3d
+	var saved_biomes: PackedByteArray = view._biomes
+	for entry: Array in [[BiomeMap.SNOW, ["pine", "pine2", "birch", "dead", "twisted"]], [BiomeMap.DESERT, ["twisted", "dead", "oak"]], [BiomeMap.VOLCANIC, ["dead", "twisted"]]]:
+		var filled := PackedByteArray()
+		filled.resize(session.grid.size.x * session.grid.size.y)
+		filled.fill(int(entry[0]))
+		view._biomes = filled
+		var allowed: Array = entry[1]
+		var wrong: int = 0
+		for i: int in range(60):
+			if not allowed.has(view._tree_kind(Vector2i(10 + i, 20 + i % 7))):
+				wrong += 1
+		a.equal(wrong, 0, "biome %d grows only its own tree kinds" % int(entry[0]))
+	view._biomes = saved_biomes
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}
