@@ -2,7 +2,55 @@ class_name TestHudLayout
 extends RefCounted
 
 
+## Every button in the HUD must say what it does: a label, or (for icon-only ones) a tooltip.
+func _collect_buttons(node: Node, found: Array[Button]) -> void:
+	if node is Button and not (node is OptionButton) and (node as Button).is_visible_in_tree():
+		found.append(node as Button)
+	for child: Node in node.get_children():
+		_collect_buttons(child, found)
+
+
+func check_buttons_explained(a: TestAssertions, session: GameSession) -> void:
+	var hud: HUD = session.hud
+	a.section("HUD buttons are explained")
+	var buttons: Array[Button] = []
+	_collect_buttons(hud.root, buttons)
+	a.check(buttons.size() > 15, "found the HUD buttons (%d)" % buttons.size())
+	var unexplained: Array[String] = []
+	for button: Button in buttons:
+		if button.text.strip_edges().is_empty() and button.tooltip_text.strip_edges().is_empty():
+			unexplained.append(String(button.get_path()))
+	a.check(unexplained.is_empty(), "icon-only buttons all have a tooltip (missing: %s)" % ", ".join(unexplained))
+	var without_icon: Array[String] = []
+	for button: Button in buttons:
+		if button.text.strip_edges().is_empty() and button.icon == null and button.get_child_count() == 0:
+			without_icon.append(String(button.get_path()))
+	a.check(without_icon.is_empty(), "icon-only buttons show an icon (missing: %s)" % ", ".join(without_icon))
+	# Select one of each kind of building and check what its panel shows.
+	var checked: int = 0
+	for id: String in ["barracks", "archery_range", "stable", "siege_workshop", "granary", "tower", "gate", "mill", "market", "tavern", "chapel", "smithy", "bakery", "storage"]:
+		var cell: Vector2i = _free_cell(session, id)
+		if cell.x < 0 or session.building_manager.definitions.get(id, null) == null:
+			continue
+		var instance: BuildingInstance = session.building_manager.add_building(id, cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		if instance == null:
+			continue
+		hud._on_selection_changed([], instance.id)
+		var panel_buttons: Array[Button] = []
+		_collect_buttons(hud.root, panel_buttons)
+		var bare: Array[String] = []
+		for button: Button in panel_buttons:
+			if button.text.strip_edges().is_empty() and button.tooltip_text.strip_edges().is_empty():
+				bare.append(button.name)
+		a.check(bare.is_empty(), "%s panel: every icon button has a tooltip (missing: %s)" % [id, ", ".join(bare)])
+		checked += 1
+		hud._on_selection_changed([], -1)
+		session.building_manager.remove_building(instance.id)
+	a.check(checked >= 3, "checked the panels of several buildings (%d)" % checked)
+
+
 func run(a: TestAssertions, session: GameSession) -> void:
+	check_buttons_explained(a, session)
 	a.section("Responsive HUD layout")
 	var hud: HUD = session.hud
 	var root: Control = hud.root

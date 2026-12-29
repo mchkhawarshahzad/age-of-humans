@@ -92,6 +92,7 @@ var _dirty_resources: bool = false
 var _dirty_buildings: bool = false
 var _resource_cooldown: float = 0.0
 var _renderer: TerrainRenderer = null
+var _reflections_wanted: bool = false
 var _biomes: PackedByteArray = PackedByteArray()
 var _dirty_masks: bool = false
 var _decor_root: Node3D = null
@@ -654,6 +655,7 @@ func _rebuild_terrain() -> void:
 	if _renderer == null:
 		_renderer = TerrainRenderer.new()
 		_renderer.name = "TerrainRenderer"
+		_renderer.set_reflections(_reflections_wanted)
 		add_child(_renderer)
 	var cs: float = grid.cell_size * S
 	# One colour per grid corner: the average of the four cells around it, with
@@ -1273,7 +1275,7 @@ func _wall_level_of(instance: BuildingInstance) -> int:
 
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
-	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id)
 	var model: Node3D = built["root"] as Node3D
 	Models3D.orient(model, instance.definition_id, instance.rotation)
 	var holder := Node3D.new()
@@ -2622,6 +2624,9 @@ var _terrain_epoch: int = 0
 ## far depth-of-field blur so distant hills soften like a tilt-shift photograph, and a thin volumetric haze
 ## that picks out the sun. Both are cheap settings but cost GPU time, so the lower levels keep them off.
 func _apply_depth_effects(enabled: bool) -> void:
+	_reflections_wanted = enabled and reflections_supported()
+	if _renderer != null:
+		_renderer.set_reflections(_reflections_wanted)
 	var env: Environment = world_environment.environment
 	env.volumetric_fog_enabled = enabled
 	if enabled:
@@ -2638,6 +2643,11 @@ func _apply_depth_effects(enabled: bool) -> void:
 		world_environment.camera_attributes = attributes
 	else:
 		world_environment.camera_attributes = null
+
+
+## Water reflections read the depth buffer, which the Compatibility renderer cannot give this shader.
+static func reflections_supported() -> bool:
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility" and DisplayServer.get_name() != "headless"
 
 
 ## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the
@@ -3784,6 +3794,12 @@ func _pose_person(
 		arm_r.rotation.x = -0.45 - 2.1 * (1.0 - chop)
 		arm_l.rotation.x = arm_r.rotation.x + 0.1
 		lean = 0.32 * chop - 0.1
+	elif working and TRADE_POSES.has(tool_name):
+		var trade: Dictionary = trade_pose(tool_name, _time + float(rig["yaw"]) * 0.7)
+		arm_r.rotation.x = float(trade["arm_r"])
+		arm_l.rotation.x = float(trade["arm_l"])
+		arm_r.rotation.z = float(trade["arm_r_z"])
+		lean = float(trade["lean"])
 	elif working:
 		var sway: float = sin(_time * 3.0 + float(rig["yaw"]))
 		arm_r.rotation.x = -0.5 - 0.35 * sway
@@ -3792,9 +3808,50 @@ func _pose_person(
 	else:
 		arm_l.rotation.x = -swing * 0.8
 		arm_r.rotation.x = swing * 0.8
+	if not (working and TRADE_POSES.has(tool_name)):
+		arm_r.rotation.z = 0.0
 	(rig["body"] as Node3D).rotation.x = lean
 	if rig.has("anim"):
 		_play_person_animation(rig["anim"] as AnimationPlayer, moving, activity)
+
+
+## Tools with their own working motion (fishing, picking fruit, herding), see `trade_pose`.
+const TRADE_POSES: Array[String] = ["rod", "basket", "crook"]
+
+
+## Arm angles for a trade tool at time `t`, repeating every few seconds:
+##   rod    - wind the rod back, flick it forward to cast, hold it out, then reel in with small turns;
+##   basket - reach up to a branch, pluck, then lower the fruit to the basket on the other arm;
+##   crook  - lean on the crook and sweep the free arm out to turn the flock, then rest.
+## Returns arm_r / arm_l (rotation.x), arm_r_z (sideways swing of the right arm) and body lean.
+static func trade_pose(tool_name: String, t: float) -> Dictionary:
+	match tool_name:
+		"rod":
+			var c: float = fposmod(t / 7.0, 1.0)
+			if c < 0.2:  # wind back
+				var k: float = c / 0.2
+				return {"arm_r": lerpf(-0.8, -2.5, k), "arm_l": -0.5, "arm_r_z": 0.0, "lean": lerpf(0.05, -0.12, k)}
+			if c < 0.3:  # cast
+				var k2: float = (c - 0.2) / 0.1
+				return {"arm_r": lerpf(-2.5, -0.9, k2), "arm_l": -0.5, "arm_r_z": 0.0, "lean": lerpf(-0.12, 0.2, k2)}
+			if c < 0.65:  # wait, tiny twitches
+				return {"arm_r": -0.9 + 0.04 * sin(t * 5.0), "arm_l": -0.45, "arm_r_z": 0.0, "lean": 0.08}
+			var reel: float = (c - 0.65) / 0.35  # reel in
+			return {"arm_r": -1.0, "arm_l": -0.6 + 0.35 * sin(reel * TAU * 3.0), "arm_r_z": 0.0, "lean": 0.05}
+		"basket":
+			var cycle: float = fposmod(t / 4.0, 1.0)
+			if cycle < 0.35:  # reach up
+				var up: float = cycle / 0.35
+				return {"arm_r": lerpf(-0.4, -2.6, up), "arm_l": -0.7, "arm_r_z": 0.0, "lean": lerpf(0.0, -0.12, up)}
+			if cycle < 0.5:  # pluck with a small tug
+				return {"arm_r": -2.6 + 0.2 * sin((cycle - 0.35) * 60.0), "arm_l": -0.7, "arm_r_z": 0.0, "lean": -0.12}
+			var down: float = (cycle - 0.5) / 0.5  # lower to the basket
+			return {"arm_r": lerpf(-2.6, -0.5, smoothstep(0.0, 1.0, down)), "arm_l": -0.75, "arm_r_z": 0.0, "lean": lerpf(-0.12, 0.1, down)}
+		"crook":
+			var turn: float = fposmod(t / 6.0, 1.0)
+			var sweep: float = smoothstep(0.55, 0.7, turn) * (1.0 - smoothstep(0.85, 1.0, turn))
+			return {"arm_r": -0.35 - 0.9 * sweep, "arm_l": -0.25, "arm_r_z": -0.8 * sweep, "lean": 0.06 - 0.06 * sweep}
+	return {"arm_r": -0.5, "arm_l": -0.3, "arm_r_z": 0.0, "lean": 0.1}
 
 
 ## Animated characters: face the walking direction, pick a clip, keep the hand

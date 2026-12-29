@@ -2185,14 +2185,21 @@ static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
 		model.rotation.y = -float(rotation % 4) * PI * 0.5
 
 
-static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
+## `variant` (any non-negative number, normally the building's id) picks one of several looks for the
+## buildings that have them (houses); -1 is the standard look.
+static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false, variant: int = -1) -> Dictionary:
 	_flag_queue.clear()
+	_variant = variant
 	var result: Dictionary = _build_building_core(definition_id, cells, level, rotation, open)
+	_variant = -1
 	var built_root: Node3D = result.get("root") as Node3D
 	if built_root != null:
 		flush_flags(built_root)
 	_flag_queue.clear()
 	return result
+
+
+static var _variant: int = -1
 
 
 static func _build_building_core(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:
@@ -2203,6 +2210,12 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 	if custom != null:
 		var holder := Node3D.new()
 		holder.add_child(custom)
+		# Outside details and house extras go on the authored models too.
+		var authored_extra: SurfaceTool = LowPoly.begin()
+		var has_authored_extra: bool = _signature(authored_extra, definition_id, width, depth)
+		has_authored_extra = _house_extras(authored_extra, definition_id, width, depth, _variant) or has_authored_extra
+		if has_authored_extra:
+			holder.add_child(mesh_instance(LowPoly.finish(authored_extra)))
 		result["root"] = holder
 		if definition_id == "tower" and level > 1:
 			_upgrade_tower(holder, custom, width, depth, level)
@@ -2222,6 +2235,13 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			result["smoke"] = kit_smoke
 		if definition_id == "tech_center":
 			root.add_child(_tech_emblem(_top_of(root)))
+		# The outside details (tavern sign, barracks banners, chapel cross) and the house extras belong
+		# on the kit buildings too; before this they were only added to the hand-built ones.
+		var kit_extra: SurfaceTool = LowPoly.begin()
+		var has_extra: bool = _signature(kit_extra, definition_id, width, depth)
+		has_extra = _house_extras(kit_extra, definition_id, width, depth, _variant) or has_extra
+		if has_extra:
+			root.add_child(mesh_instance(LowPoly.finish(kit_extra)))
 		result["root"] = root
 		return result
 	var st: SurfaceTool = LowPoly.begin()
@@ -2352,19 +2372,19 @@ static func _signature(st: SurfaceTool, definition_id: String, w: float, d: floa
 		"tavern":
 			# Hanging tankard sign on a bracket, barrels, and a table with benches and mugs.
 			LowPoly.box(st, Vector3(-w * 0.46, 1.6, d * 0.52), Vector3(0.1, 3.2, 0.1), wood)
-			LowPoly.box(st, Vector3(-w * 0.46, 3.0, d * 0.52 + 0.4), Vector3(0.08, 0.08, 0.9), wood)
-			LowPoly.box(st, Vector3(-w * 0.46, 2.55, d * 0.52 + 0.75), Vector3(0.08, 0.6, 0.62), Color("#3a2a1c"))
-			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.75), Vector3(0.1, 0.3, 0.26), Color("#e0b43c"))
-			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.93), Vector3(0.1, 0.16, 0.08), Color("#e0b43c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 3.0, d * 0.52 + 0.25), Vector3(0.08, 0.08, 0.6), wood)
+			LowPoly.box(st, Vector3(-w * 0.46, 2.55, d * 0.52 + 0.45), Vector3(0.08, 0.6, 0.5), Color("#3a2a1c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.45), Vector3(0.1, 0.3, 0.22), Color("#e0b43c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.58), Vector3(0.1, 0.16, 0.08), Color("#e0b43c"))
 			for k: int in range(3):
 				LowPoly.cylinder(st, Vector3(w * 0.5 - float(k % 2) * 0.55, 0.0, d * 0.4 + float(k / 2) * 0.5), 0.26, 0.62, 8, Color("#8a5a2e"), Transform3D.IDENTITY, 0.23)
 				LowPoly.box(st, Vector3(w * 0.5 - float(k % 2) * 0.55, 0.4, d * 0.4 + float(k / 2) * 0.5), Vector3(0.54, 0.05, 0.05), Color("#3a3a3e"))
-			LowPoly.box(st, Vector3(-w * 0.1, 0.62, d * 0.62), Vector3(1.1, 0.08, 0.55), wood)
+			LowPoly.box(st, Vector3(-w * 0.1, 0.62, d * 0.5), Vector3(1.1, 0.08, 0.55), wood)
 			for lx: float in [-0.45, 0.45]:
-				LowPoly.box(st, Vector3(-w * 0.1 + lx, 0.3, d * 0.62), Vector3(0.08, 0.6, 0.5), wood)
-				LowPoly.box(st, Vector3(-w * 0.1 + lx * 0.2, 0.36, d * 0.62 + 0.5), Vector3(1.0, 0.07, 0.22), wood)
+				LowPoly.box(st, Vector3(-w * 0.1 + lx, 0.3, d * 0.5), Vector3(0.08, 0.6, 0.5), wood)
+				LowPoly.box(st, Vector3(-w * 0.1 + lx * 0.2, 0.36, d * 0.5 + 0.4), Vector3(1.0, 0.07, 0.22), wood)
 			for k: int in range(2):
-				LowPoly.cylinder(st, Vector3(-w * 0.1 - 0.25 + float(k) * 0.5, 0.66, d * 0.62), 0.07, 0.14, 6, Color("#d8b050"), Transform3D.IDENTITY, 0.06)
+				LowPoly.cylinder(st, Vector3(-w * 0.1 - 0.25 + float(k) * 0.5, 0.66, d * 0.5), 0.07, 0.14, 6, Color("#d8b050"), Transform3D.IDENTITY, 0.06)
 			return true
 		"barracks":
 			# Two banner poles at the door, a weapon rack with spears and shields, a straw training dummy.
@@ -2526,10 +2546,57 @@ static func _tech_emblem(top: float = 5.0) -> Node3D:
 	return emblem
 
 
+## Looks a house can take: roof tile, wall colour and wall style.
+const HOUSE_LOOKS: Array[Dictionary] = [
+	{"style": "plaster", "roof": "#a8523a", "plaster": "#e2d6b8"},
+	{"style": "plaster", "roof": "#6f5a44", "plaster": "#d9c9a0"},
+	{"style": "brick", "roof": "#8a4632", "plaster": "#cfc3ae"},
+	{"style": "plaster", "roof": "#5d6470", "plaster": "#eadfc8"},
+	{"style": "plaster", "roof": "#b8743e", "plaster": "#c9a97a"},
+	{"style": "brick", "roof": "#4d4943", "plaster": "#d6cdb8"},
+]
+
+
+## The look for a kit building: houses vary with `variant`, everything else is fixed.
+static func house_look(definition_id: String, variant: int) -> Dictionary:
+	if definition_id == "house" and variant >= 0:
+		return HOUSE_LOOKS[variant % HOUSE_LOOKS.size()]
+	return KIT_STYLES[definition_id]
+
+
+## Small things that make neighbouring houses different: a woodpile, a flower box, a rain barrel, a
+## bench or a washing line, chosen by `variant`. Returns false when nothing was added.
+static func _house_extras(st: SurfaceTool, definition_id: String, w: float, d: float, variant: int) -> bool:
+	if (definition_id != "house" and definition_id != "house_stone") or variant < 0:
+		return false
+	var wood := Color("#6b4a2e")
+	match (variant + variant / 3) % 4:
+		0:
+			# Woodpile against the side wall.
+			for row: int in range(3):
+				for k: int in range(3 - row):
+					LowPoly.cylinder(st, Vector3(w * 0.56, 0.12 + float(row) * 0.2, d * 0.1 + float(k) * 0.24 + float(row) * 0.12), 0.1, 0.8, 6, Color("#9a7448"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+		1:
+			# Window flower box under the front.
+			LowPoly.box(st, Vector3(-w * 0.26, 0.85, d * 0.53), Vector3(0.7, 0.2, 0.22), wood)
+			for k: int in range(4):
+				LowPoly.sphere(st, Vector3(-w * 0.26 - 0.26 + float(k) * 0.17, 1.02, d * 0.53), 0.1, [Color("#d8506a"), Color("#e8c84a"), Color("#e8e0f0"), Color("#d8506a")][k], Vector3.ONE, 3, 5)
+		2:
+			# Rain barrel at the corner.
+			LowPoly.cylinder(st, Vector3(w * 0.5, 0.0, d * 0.5), 0.3, 0.7, 8, Color("#8a5a2e"), Transform3D.IDENTITY, 0.27)
+			LowPoly.box(st, Vector3(w * 0.5, 0.45, d * 0.5), Vector3(0.62, 0.05, 0.05), Color("#3a3a3e"))
+		_:
+			# A bench by the door.
+			LowPoly.box(st, Vector3(w * 0.3, 0.42, d * 0.56), Vector3(1.0, 0.08, 0.3), wood)
+			for lx: float in [-0.4, 0.4]:
+				LowPoly.box(st, Vector3(w * 0.3 + lx, 0.2, d * 0.56), Vector3(0.08, 0.4, 0.26), wood)
+	return true
+
+
 static func _kit_house(root: Node3D, definition_id: String, width: float, depth: float) -> bool:
 	if not kit_available() or not KIT_STYLES.has(definition_id):
 		return false
-	var look: Dictionary = KIT_STYLES[definition_id]
+	var look: Dictionary = house_look(definition_id, _variant)
 	var pieces: Dictionary = KIT_PIECES[String(look["style"])]
 	var nx: int = maxi(1, int(round(width / 2.0)))
 	var nz: int = maxi(1, int(round(depth / 2.0)))
@@ -2949,16 +3016,46 @@ static func _archery_range(st: SurfaceTool, w: float, d: float) -> void:
 
 
 static func _stable(st: SurfaceTool, w: float, d: float) -> void:
-	# An open-fronted barn with a hay loft, stalls, a trough and a hay bale.
-	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w * 0.96, 0.12, d * 0.96), Color("#7a6a4a"))
-	LowPoly.box(st, Vector3(0, 0.95, -d * 0.28), Vector3(w * 0.84, 1.9, 0.14), Color("#8a6a42"))
-	for sx: float in [-1.0, 0.0, 1.0]:
-		LowPoly.box(st, Vector3(sx * w * 0.42, 0.95, 0), Vector3(0.14, 1.9, d * 0.62), Color("#6b4a2e"))
-	LowPoly.gable(st, Vector3(0, 1.85, -d * 0.02), Vector3(w * 0.96, 1.1, d * 0.74), Color("#7b5a3c"))
-	LowPoly.box(st, Vector3(0, 0.5, d * 0.34), Vector3(w * 0.7, 0.14, 0.1), Color("#5a3d22"))
-	LowPoly.box(st, Vector3(w * 0.1, 0.25, d * 0.3), Vector3(w * 0.4, 0.3, 0.3), Color("#6b4a2e"))
-	for i: int in range(3):
-		LowPoly.box(st, Vector3(-w * 0.3 + float(i) * 0.4, 0.22, d * 0.08), Vector3(0.36, 0.34, 0.5), Color("#d8bf62"))
+	# A timber stable: plank walls with a plinth, three stalls with half doors, a hay loft with a hoist
+	# beam and shutter, a shingled roof with a ridge cap and weathervane, a trough, a hitching rail and hay.
+	var plank := Color("#8a6a42")
+	var dark := Color("#5a3d22")
+	var post := Color("#6b4a2e")
+	LowPoly.box(st, Vector3(0, 0.07, 0), Vector3(w * 0.98, 0.14, d * 0.98), Color("#7a7468"))
+	LowPoly.box(st, Vector3(0, 1.0, -d * 0.3), Vector3(w * 0.9, 2.0, 0.16), plank)
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(sx * w * 0.45, 1.0, -d * 0.02), Vector3(0.16, 2.0, d * 0.6), plank)
+	for k: int in range(4):
+		LowPoly.box(st, Vector3(-w * 0.45 + float(k) * w * 0.3, 1.05, d * 0.28), Vector3(0.16, 2.1, 0.16), post)
+	for k: int in range(3):
+		var cx: float = -w * 0.3 + float(k) * w * 0.3
+		# Stall divider, half door (lower leaf closed) and a nameboard.
+		LowPoly.box(st, Vector3(cx + w * 0.15, 0.55, d * 0.05), Vector3(0.08, 1.1, d * 0.46), dark)
+		LowPoly.box(st, Vector3(cx, 0.45, d * 0.28), Vector3(w * 0.24, 0.9, 0.07), plank)
+		LowPoly.box(st, Vector3(cx, 0.45, d * 0.3), Vector3(w * 0.24, 0.07, 0.04), dark)
+		LowPoly.box(st, Vector3(cx, 1.75, d * 0.29), Vector3(0.4, 0.14, 0.05), Color("#3a2a1c"))
+		LowPoly.box(st, Vector3(cx, 0.1, d * 0.05), Vector3(w * 0.24, 0.06, d * 0.4), Color("#d8bf62"))
+	# Loft: floor, hay door with a hoist beam, and a roof of two shingle slopes.
+	LowPoly.box(st, Vector3(0, 2.05, -d * 0.02), Vector3(w * 0.98, 0.12, d * 0.66), dark)
+	LowPoly.gable(st, Vector3(0, 2.1, -d * 0.02), Vector3(w * 1.02, 1.5, d * 0.76), Color("#6e4f36"))
+	LowPoly.box(st, Vector3(0, 3.62, -d * 0.02), Vector3(w * 1.04, 0.1, 0.16), dark)
+	LowPoly.box(st, Vector3(0, 2.75, d * 0.37), Vector3(0.7, 0.8, 0.06), dark)
+	LowPoly.box(st, Vector3(0, 2.75, d * 0.4), Vector3(0.62, 0.72, 0.03), Color("#d8bf62"))
+	LowPoly.box(st, Vector3(0, 3.28, d * 0.5), Vector3(0.1, 0.1, 0.5), post)
+	LowPoly.box(st, Vector3(0, 3.05, d * 0.74), Vector3(0.03, 0.5, 0.03), Color("#c8b890"))
+	# Weathervane.
+	LowPoly.box(st, Vector3(0, 3.95, -d * 0.02), Vector3(0.05, 0.6, 0.05), Color("#3a3a3e"))
+	LowPoly.box(st, Vector3(0.14, 4.15, -d * 0.02), Vector3(0.36, 0.14, 0.03), Color("#3a3a3e"))
+	LowPoly.sphere(st, Vector3(-0.1, 4.15, -d * 0.02), 0.07, Color("#c0a030"), Vector3.ONE, 3, 5)
+	# Water trough, hitching rail and loose hay.
+	LowPoly.box(st, Vector3(w * 0.55, 0.25, d * 0.5), Vector3(1.3, 0.34, 0.45), post)
+	LowPoly.box(st, Vector3(w * 0.55, 0.4, d * 0.5), Vector3(1.14, 0.05, 0.3), Color("#3f7a96"))
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(-w * 0.2 + sx * 0.9, 0.5, d * 0.66), Vector3(0.1, 1.0, 0.1), post)
+	LowPoly.box(st, Vector3(-w * 0.2, 0.85, d * 0.66), Vector3(2.1, 0.1, 0.1), post)
+	LowPoly.sphere(st, Vector3(-w * 0.52, 0.4, d * 0.55), 0.55, Color("#d8c27a"), Vector3(1.3, 0.8, 1.0), 4, 7)
+	for k: int in range(2):
+		LowPoly.box(st, Vector3(-w * 0.52 + float(k) * 0.55, 0.2, d * 0.78), Vector3(0.5, 0.36, 0.4), Color("#d8bf62"))
 
 
 static func _armory(st: SurfaceTool, w: float, d: float) -> void:
@@ -2975,18 +3072,44 @@ static func _armory(st: SurfaceTool, w: float, d: float) -> void:
 
 
 static func _siege_workshop(st: SurfaceTool, w: float, d: float) -> void:
-	# An open timber shed with a bolt thrower on the apron and stacked beams.
-	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.96, 0.16, d * 0.96), Color("#7a6a4a"))
+	# A big open-sided timber workshop: a plank floor, tall posts with cross-bracing, a shingled roof and a
+	# lifting beam; a half-built ram frame, a bolt thrower and stacks of beams, plus a grindstone and anvil.
+	var post := Color("#6b4a2e")
+	var wood := Color("#8a6a42")
+	LowPoly.box(st, Vector3(0, 0.08, 0), Vector3(w * 0.98, 0.16, d * 0.98), Color("#7a6a4a"))
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			LowPoly.box(st, Vector3(-w * 0.2 + sx * w * 0.26, 1.2, -d * 0.2 + sz * d * 0.2), Vector3(0.18, 2.4, 0.18), Color("#6b4a2e"))
-	LowPoly.gable(st, Vector3(-w * 0.2, 2.35, -d * 0.2), Vector3(w * 0.66, 0.9, d * 0.56), Color("#6b4a38"))
-	# Bolt thrower: frame, bow arms and a bolt.
-	LowPoly.box(st, Vector3(w * 0.26, 0.5, d * 0.28), Vector3(0.9, 0.18, 0.2), Color("#7a5632"))
-	LowPoly.box(st, Vector3(w * 0.26, 0.9, d * 0.28), Vector3(0.1, 0.7, 0.8), Color("#5a3d22"))
-	LowPoly.box(st, Vector3(w * 0.26, 0.72, d * 0.28), Vector3(1.0, 0.07, 0.07), Color("#c8b890"))
-	for i: int in range(4):
-		LowPoly.cylinder(st, Vector3(-w * 0.34, 0.1 + float(i) * 0.2, d * 0.38), 0.1, 1.2, 6, Color("#8a6a42"), Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO))
+			LowPoly.box(st, Vector3(-w * 0.12 + sx * w * 0.3, 1.5, -d * 0.2 + sz * d * 0.22), Vector3(0.22, 3.0, 0.22), post)
+		LowPoly.box(st, Vector3(-w * 0.12 + sx * w * 0.3, 2.2, -d * 0.2), Vector3(0.1, 0.1, d * 0.5), post)
+	LowPoly.box(st, Vector3(-w * 0.12, 3.0, -d * 0.2), Vector3(w * 0.66, 0.16, 0.16), post)
+	LowPoly.gable(st, Vector3(-w * 0.12, 3.0, -d * 0.2), Vector3(w * 0.8, 1.2, d * 0.62), Color("#6b4a38"))
+	LowPoly.box(st, Vector3(-w * 0.12, 4.25, -d * 0.2), Vector3(w * 0.82, 0.1, 0.16), Color("#4a2f20"))
+	# Hoist: a rope and hook from the roof beam.
+	LowPoly.box(st, Vector3(-w * 0.12, 2.5, -d * 0.2), Vector3(0.03, 1.0, 0.03), Color("#c8b890"))
+	LowPoly.box(st, Vector3(-w * 0.12, 1.95, -d * 0.2), Vector3(0.16, 0.06, 0.06), Color("#3a3a3e"))
+	# Half-built ram under the roof: two rails, ribs and a log with an iron cap.
+	for sx: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(-w * 0.12 + sx * 0.45, 0.45, -d * 0.2), Vector3(0.12, 0.12, d * 0.46), wood)
+		for k: int in range(3):
+			LowPoly.box(st, Vector3(-w * 0.12 + sx * 0.45, 0.28, -d * 0.2 - d * 0.14 + float(k) * d * 0.14), Vector3(0.1, 0.34, 0.1), post)
+	for k: int in range(4):
+		LowPoly.box(st, Vector3(-w * 0.12, 0.88 + float(k % 2) * 0.0, -d * 0.2 - d * 0.18 + float(k) * d * 0.12), Vector3(1.1, 0.08, 0.08), wood)
+	LowPoly.cylinder(st, Vector3(-w * 0.12, 0.7, -d * 0.2), 0.14, d * 0.5, 7, Color("#7a5632"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	LowPoly.cone(st, Vector3(-w * 0.12, 0.7, -d * 0.2 + d * 0.27), 0.16, 0.22, 6, Color("#4a4a52"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	# Bolt thrower on the apron: base, frame, bow arms, string and a bolt.
+	LowPoly.box(st, Vector3(w * 0.34, 0.35, d * 0.3), Vector3(0.9, 0.18, 0.3), Color("#7a5632"))
+	LowPoly.box(st, Vector3(w * 0.34, 0.7, d * 0.3), Vector3(0.12, 0.6, 0.6), Color("#5a3d22"))
+	LowPoly.box(st, Vector3(w * 0.34, 0.95, d * 0.3 + 0.15), Vector3(0.1, 0.1, 1.5), wood)
+	LowPoly.box(st, Vector3(w * 0.34, 0.95, d * 0.3 - 0.35), Vector3(1.2, 0.07, 0.07), wood)
+	LowPoly.box(st, Vector3(w * 0.34, 1.0, d * 0.3 + 0.2), Vector3(0.03, 0.03, 1.1), Color("#b8b8c0"))
+	# Stacks of squared beams and round logs, a grindstone and an anvil on a stump.
+	for row: int in range(3):
+		for k: int in range(3 - row):
+			LowPoly.box(st, Vector3(-w * 0.44, 0.12 + float(row) * 0.2, d * 0.35 + float(k) * 0.24 + float(row) * 0.12), Vector3(1.3, 0.18, 0.2), wood)
+	LowPoly.cylinder(st, Vector3(w * 0.4, 0.0, -d * 0.35), 0.4, 0.85, 8, Color("#8a5a2e"), Transform3D.IDENTITY, 0.34)
+	LowPoly.cylinder(st, Vector3(w * 0.4, 0.95, -d * 0.35), 0.28, 0.1, 10, Color("#8a8a90"), Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO))
+	LowPoly.cylinder(st, Vector3(w * 0.12, 0.0, d * 0.45), 0.2, 0.5, 6, Color("#6b4a2e"), Transform3D.IDENTITY, 0.18)
+	LowPoly.box(st, Vector3(w * 0.12, 0.62, d * 0.45), Vector3(0.5, 0.16, 0.22), Color("#3a3a3e"))
 
 
 static func _guard_post(st: SurfaceTool, w: float, d: float) -> void:

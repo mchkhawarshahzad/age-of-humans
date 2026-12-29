@@ -1656,6 +1656,7 @@
     "t:Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop.": "Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop.",
     "t:Not enough resources for a siege engine.": "Not enough resources for a siege engine.",
     "t:Battering ram": "Battering ram",
-    "t:Catapult": "Catapult"
+    "t:Catapult": "Catapult",
+    "t:Empty queue slot. Train units to fill it.": "Empty queue slot. Train units to fill it."
   }
 }

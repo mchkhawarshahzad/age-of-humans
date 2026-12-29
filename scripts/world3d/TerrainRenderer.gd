@@ -56,6 +56,10 @@ uniform float snow = 0.0;
 uniform float rain_wet = 0.0;
 uniform float near_size = 3.0;
 uniform float far_size = 19.0;
+uniform sampler2D grass_n : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_n : filter_linear_mipmap, repeat_enable;
+uniform sampler2D dirt_n : filter_linear_mipmap, repeat_enable;
+uniform float material_bump = 1.0;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
 varying float steep;
@@ -146,19 +150,33 @@ void fragment() {
 	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
 	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
 	ALBEDO = col;
-	// Micro relief: small bumps catch the low sun so open ground is not flat. Fades with distance,
-	// on sand and in the water, and under snow.
+	// Material layers: each layer has a tileable normal map (grass, rock, dirt; sand and snow reuse dirt
+	// and grass, softer). Two scales per layer hide the tiling. Weights follow what the albedo shows.
 	float near_fade = 1.0 - smoothstep(55.0, 150.0, length(VERTEX));
-	float bump_k = 0.55 * near_fade * (1.0 - sand_mix * 0.6) * (1.0 - smoothstep(0.0, 0.04, depth)) * (1.0 - 0.6 * clamp(snow_cover, 0.0, 1.0));
+	float w_rock = clamp(max(cliff * 0.85, rock_mix * 0.7) + rubble * 0.8, 0.0, 1.0);
+	float w_dirt = clamp(soil_amount * 1.6 + yard * 0.85 + sand_mix * 0.7, 0.0, 1.0) * (1.0 - w_rock);
+	float w_grass = clamp(1.0 - w_rock - w_dirt, 0.0, 1.0);
+	float soft = (1.0 - smoothstep(0.0, 0.04, depth)) * (1.0 - 0.6 * clamp(snow_cover, 0.0, 1.0));
+	float bump_k = material_bump * near_fade * soft;
+	float layer_rough = 0.0;
 	if (bump_k > 0.01) {
-		vec2 q = p * 4.0;
-		float bx = (vnoise(q + vec2(0.4, 0.0)) - vnoise(q - vec2(0.4, 0.0))) + 0.5 * (vnoise(q * 2.7 + vec2(0.3, 0.0)) - vnoise(q * 2.7 - vec2(0.3, 0.0)));
-		float bz = (vnoise(q + vec2(0.0, 0.4)) - vnoise(q - vec2(0.0, 0.4))) + 0.5 * (vnoise(q * 2.7 + vec2(0.0, 0.3)) - vnoise(q * 2.7 - vec2(0.0, 0.3)));
-		vec3 nw = normalize(wnormal + vec3(-bx, 0.0, -bz) * bump_k);
+		vec2 g1 = texture(grass_n, p / 2.6).xy * 2.0 - 1.0;
+		vec2 g2 = texture(grass_n, p / 9.0 + vec2(0.3, 0.7)).xy * 2.0 - 1.0;
+		vec2 r1 = texture(rock_n, p / 3.4).xy * 2.0 - 1.0;
+		vec2 r2 = texture(rock_n, p / 13.0 + vec2(0.5, 0.2)).xy * 2.0 - 1.0;
+		vec2 d1 = texture(dirt_n, p / 2.2).xy * 2.0 - 1.0;
+		vec2 d2 = texture(dirt_n, p / 8.0 + vec2(0.1, 0.9)).xy * 2.0 - 1.0;
+		vec2 ng = (g1 + g2 * 0.7) * 0.45;
+		vec2 nr = (r1 + r2 * 0.7) * 0.8;
+		vec2 nd = (d1 + d2 * 0.7) * 0.5 * (1.0 - 0.4 * sand_mix);
+		vec2 nm = ng * w_grass + nr * w_rock + nd * w_dirt;
+		layer_rough = length(nm);
+		vec3 nw = normalize(wnormal + vec3(nm.x, 0.0, nm.y) * bump_k);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	}
 	ROUGHNESS = mix(mix(0.95, 0.45, wet * (1.0 - snow_cover)), 0.08, puddle);
 	ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.7, damp);
+	ROUGHNESS = clamp(ROUGHNESS + (layer_rough - 0.35) * 0.12 * (1.0 - puddle), 0.05, 1.0);
 	SPECULAR = 0.05 + 0.2 * wet + 0.5 * puddle;
 }
 """
@@ -170,8 +188,40 @@ uniform vec4 shallow : source_color = vec4(0.22, 0.76, 0.80, 1.0);
 uniform vec4 deep : source_color = vec4(0.03, 0.30, 0.62, 1.0);
 uniform float rain_wet = 0.0;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+// Screen-space reflections: 0 = off (sky tint only). Only enabled on the Forward+/Mobile renderers.
+uniform float ssr = 0.0;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
+// Marches the reflected view ray through the depth buffer; returns the colour it lands on and how sure
+// the hit is (0..1). Misses fall back to the sky tint at the call site.
+vec4 reflect_screen(vec3 view_pos, vec3 nrm, mat4 proj, mat4 inv_proj) {
+	vec3 r = normalize(reflect(normalize(view_pos), nrm));
+	if (r.z > -0.05) {
+		return vec4(0.0);
+	}
+	vec3 pos = view_pos;
+	float step_len = 0.35;
+	for (int i = 0; i < 28; i++) {
+		pos += r * step_len;
+		step_len *= 1.14;
+		vec4 clip = proj * vec4(pos, 1.0);
+		vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+		if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || clip.w <= 0.0) {
+			return vec4(0.0);
+		}
+		float d = texture(depth_tex, uv).r;
+		vec4 sv = inv_proj * vec4(uv * 2.0 - 1.0, d, 1.0);
+		sv.xyz /= sv.w;
+		float gap = sv.z - pos.z;
+		if (gap > 0.0 && gap < 1.2 + step_len) {
+			float edge = smoothstep(0.0, 0.12, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+			float fade = 1.0 - float(i) / 28.0;
+			return vec4(textureLod(screen_tex, uv, 0.0).rgb, edge * fade);
+		}
+	}
+	return vec4(0.0);
+}
 float waves(vec2 p, float t, out vec2 slope) {
 	vec2 d1 = vec2(1.0, 0.3);
 	vec2 d2 = vec2(-0.4, 1.0);
@@ -227,6 +277,12 @@ void fragment() {
 	// Sky reflection grows towards grazing angles.
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	col = mix(col, vec3(0.62, 0.78, 0.92), fres * 0.45);
+	if (ssr > 0.0 && depth > 0.05) {
+		// Things standing at the shore (trees, walls, hills) mirrored in the water, stronger at grazing angles.
+		vec4 mirrored = reflect_screen(VERTEX, NORMAL, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+		float mirror_k = ssr * mirrored.a * (0.25 + 0.75 * fres) * smoothstep(0.05, 0.2, depth);
+		col = mix(col, mirrored.rgb, clamp(mirror_k, 0.0, 0.85));
+	}
 	col = mix(col, vec3(0.96, 0.99, 1.0), foam);
 	col += vec3(sparkle * 0.12 * t);
 	// Rain: drops landing on the surface leave small expanding rings; the water goes greyer.
@@ -264,6 +320,7 @@ var _water: MeshInstance3D = null
 var _rims: Array[MeshInstance3D] = []
 var _ground_material: ShaderMaterial = null
 var _water_material: ShaderMaterial = null
+var _reflections: bool = false
 var _mask_texture: ImageTexture = null
 var _relief_texture: ImageTexture = null
 var _relief: PackedFloat32Array = PackedFloat32Array()
@@ -296,8 +353,11 @@ func _materials() -> void:
 			_ground_material.set_shader_parameter("detail", texture)
 		else:
 			_ground_material.set_shader_parameter("strength", 0.0)
+		for layer: String in TerrainMaterials.LAYERS.keys():
+			_ground_material.set_shader_parameter(layer + "_n", TerrainMaterials.normal_map(layer))
 		_water_material = ShaderMaterial.new()
 		_water_material.shader = _water_shader
+		_water_material.set_shader_parameter("ssr", 1.0 if _reflections else 0.0)
 	var map_size := Vector2(float(_grid_size.x), float(_grid_size.y)) * _cell
 	_ground_material.set_shader_parameter("map_size", map_size)
 	_water_material.set_shader_parameter("map_size", map_size)
@@ -375,6 +435,17 @@ func set_snow(amount: float) -> void:
 
 
 ## Rain wetness 0..1: damp dark ground, puddles, and ripples on the water.
+## Screen-space reflections on the water (needs the depth buffer, so Forward+ or Mobile only).
+func set_reflections(on: bool) -> void:
+	_reflections = on
+	if _water_material != null:
+		_water_material.set_shader_parameter("ssr", 1.0 if on else 0.0)
+
+
+func reflections_enabled() -> bool:
+	return _reflections
+
+
 func set_wet(amount: float) -> void:
 	if _ground_material != null:
 		_ground_material.set_shader_parameter("rain_wet", clampf(amount, 0.0, 1.0))

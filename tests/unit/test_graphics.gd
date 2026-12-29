@@ -29,6 +29,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_check_trade_tools(a, view)
 	_check_signatures(a)
 	_check_animation_range(a)
+	_check_trade_poses(a)
+	_check_models_and_materials(a, view)
 	a.check(GraphicsQuality.NAMES.size() == 6, "six quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
 	view.apply_quality(GraphicsQuality.LOW)
@@ -86,7 +88,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(view._wet > 0.5, "the ground soaks over a few seconds (%.2f)" % view._wet)
 	if view._renderer != null and view._renderer._ground_material != null:
 		a.check(is_equal_approx(float(view._renderer._ground_material.get_shader_parameter("rain_wet")), view._wet), "the ground shader receives the wetness")
-		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle") and view._renderer._ground_shader.code.contains("Micro relief"), "ground shader has cliffs, puddles and micro relief")
+		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle") and view._renderer._ground_shader.code.contains("Material layers"), "ground shader has cliffs, puddles and micro relief")
 	view.set_climate("summer", "clear")
 	view._lightning_in = 0.0
 	var strikes_before: int = view.lightning_count
@@ -260,6 +262,73 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	session.deactivate_3d()
 	session.start_new_game(1)
+
+
+func _check_models_and_materials(a: TestAssertions, view: World3DView) -> void:
+	a.section("Stable, workshop, house variants, ground materials, reflections")
+	for id: String in ["stable", "siege_workshop"]:
+		var built: Dictionary = Models3D.build_building(id, Vector2i(3, 3))
+		var node: Node3D = built["root"] as Node3D
+		var meshes: int = 0
+		var triangles: int = 0
+		for child: Node in node.get_children():
+			if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+				meshes += 1
+				triangles += (child as MeshInstance3D).mesh.get_faces().size() / 3
+		a.check(meshes > 0 and triangles > 250, "the %s is a detailed model (%d triangles)" % [id, triangles])
+		node.free()
+	var looks: Dictionary = {}
+	var shapes: Dictionary = {}
+	for variant: int in range(12):
+		looks[str(Models3D.house_look("house", variant))] = true
+		var built_house: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, variant)
+		var holder: Node3D = built_house["root"] as Node3D
+		shapes[holder.get_child_count()] = true
+		holder.free()
+	a.check(looks.size() >= 5, "houses come in several looks (%d)" % looks.size())
+	a.equal(Models3D.house_look("house", -1), Models3D.KIT_STYLES["house"], "variant -1 is the standard house")
+	a.equal(Models3D.house_look("tavern", 5), Models3D.KIT_STYLES["tavern"], "other buildings do not vary")
+	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
+	var varied: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, 3)
+	a.check((varied["root"] as Node3D).get_child_count() > (plain["root"] as Node3D).get_child_count(), "a varied house gets extra props")
+	(plain["root"] as Node3D).free()
+	(varied["root"] as Node3D).free()
+	var tavern: Dictionary = Models3D.build_building("tavern", Vector2i(2, 2))
+	var tavern_node: Node3D = tavern["root"] as Node3D
+	var tavern_meshes: int = 0
+	for child: Node in tavern_node.get_children():
+		if child is MeshInstance3D:
+			tavern_meshes += 1
+	a.check(tavern_meshes >= 1 and tavern_node.get_child_count() >= 2, "the authored tavern now carries its sign and barrels")
+	tavern_node.free()
+	for layer: String in TerrainMaterials.LAYERS.keys():
+		var map: ImageTexture = TerrainMaterials.normal_map(layer)
+		a.check(map != null and map.get_width() == TerrainMaterials.SIZE, "the %s normal map exists" % layer)
+		var bump: float = TerrainMaterials.bumpiness(layer)
+		a.check(bump > 0.01 and bump < 0.9, "the %s normal map has a sensible bumpiness (%.2f)" % [layer, bump])
+	a.check(TerrainMaterials.bumpiness("rock") > TerrainMaterials.bumpiness("grass"), "rock is bumpier than grass")
+	a.check(not World3DView.reflections_supported(), "headless test runs report no water reflections")
+	if view._renderer != null:
+		view._renderer.set_reflections(true)
+		a.check(view._renderer.reflections_enabled(), "water reflections can be switched on")
+		view._renderer.set_reflections(false)
+
+
+func _check_trade_poses(a: TestAssertions) -> void:
+	a.section("Trade tool motions")
+	for tool: String in World3DView.TRADE_POSES:
+		var lo: float = INF
+		var hi: float = -INF
+		for step: int in range(200):
+			var pose: Dictionary = World3DView.trade_pose(tool, float(step) * 0.05)
+			lo = minf(lo, float(pose["arm_r"]))
+			hi = maxf(hi, float(pose["arm_r"]))
+			if step % 50 == 0:
+				a.check(is_finite(float(pose["arm_l"])) and is_finite(float(pose["lean"])) and is_finite(float(pose["arm_r_z"])), "%s pose is finite at step %d" % [tool, step])
+		a.check(hi - lo > 0.5, "the %s motion actually moves the arm (range %.2f)" % [tool, hi - lo])
+	a.check(float(World3DView.trade_pose("rod", 7.0 * 0.25)["arm_r"]) > float(World3DView.trade_pose("rod", 7.0 * 0.19)["arm_r"]), "the rod is cast forward after winding back")
+	a.check(float(World3DView.trade_pose("basket", 4.0 * 0.3)["arm_r"]) < -2.0, "the orchardist reaches up to the branch")
+	a.check(not World3DView.trade_pose("axe", 1.0).is_empty(), "unknown tools get a neutral pose")
 
 
 func _check_animation_range(a: TestAssertions) -> void:
