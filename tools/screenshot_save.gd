@@ -8,6 +8,8 @@ var out := "/tmp/shots"
 var look := Vector2(-1, -1)
 var zoom_steps := 0
 var time_of_day := -1.0
+var open_settings := false
+var locale := ""
 var _loaded := false
 
 func _process(_d) -> bool:
@@ -19,6 +21,8 @@ func _process(_d) -> bool:
 			if a.begins_with("look="): look = Vector2(float(a.substr(5).split(",")[0]), float(a.substr(5).split(",")[1]))
 			if a.begins_with("zoom="): zoom_steps = int(a.substr(5))
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
+			if a == "settings=1": open_settings = true
+			if a.begins_with("locale="): locale = a.substr(7)
 		DirAccess.make_dir_recursive_absolute(out)
 		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
 	if n == 3:
@@ -39,6 +43,10 @@ func _process(_d) -> bool:
 		session.camera_controller.center_on(c)
 		for _i in range(absi(zoom_steps)):
 			session.camera_controller.apply_zoom(1 if zoom_steps > 0 else -1, Vector2(640, 360))
+	if _loaded and n == 230 and open_settings:
+		if locale != "":
+			TranslationServer.set_locale(locale)
+		session.hud.settings_dialog.open_modal()
 	if _loaded and n == 260:
 		var img: Image = root.get_texture().get_image()
 		img.save_png("%s/save_view.png" % out)
