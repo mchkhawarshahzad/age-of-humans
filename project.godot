@@ -36,6 +36,9 @@ common/physics_ticks_per_second=60
 
 [rendering]
 
+; Every mesh that sets a per-instance shader value (team colour, clothing, build progress, damage, roof)
+; takes a slot here. The default (65536) runs out in a big town.
+limits/global_shader_variables/buffer_size=1048576
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 rendering_device/fallback_to_opengl3=true
