@@ -22,6 +22,17 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(SfxPlayer.attenuation_db(100.0, 480.0), 0.0, "fights inside the view are at full volume")
 	a.check(is_equal_approx(SfxPlayer.attenuation_db(960.0, 480.0), -6.0), "doubling the distance costs 6 dB")
 	a.check(SfxPlayer.attenuation_db(480.0 * 40.0, 480.0) < SfxPlayer.SILENT_DB, "far-off fights are silent")
+	a.section("Adaptive audio")
+	var rain_bed: AudioStreamWAV = SfxBank.bed("rain")
+	a.check(rain_bed.loop_mode == AudioStreamWAV.LOOP_FORWARD and rain_bed.data.size() > 10000, "the rain bed loops")
+	a.check(SfxBank.get_stream("thunder").data.size() > SfxBank.get_stream("thud").data.size() * 5, "thunder is a long rumble")
+	a.equal(SfxPlayer.rain_bed_db(-9.0, 0.0), -80.0, "no rain sound when dry")
+	a.check(SfxPlayer.rain_bed_db(-9.0, 1.0) > SfxPlayer.rain_bed_db(-9.0, 0.3), "downpours are louder than drizzle")
+	a.equal(SfxPlayer.music_adapt_db(0.0, 0.0, 0.0), 0.0, "calm day: music at full level")
+	a.check(SfxPlayer.music_adapt_db(1.0, 0.0, 0.0) < SfxPlayer.music_adapt_db(0.0, 1.0, 0.0), "danger ducks the music more than night does")
+	a.check(SfxPlayer.music_adapt_db(1.0, 1.0, 1.0) >= -14.1, "the music never drops out entirely")
+	a.check(session.sfx != null and session.sfx.weather_probe.is_valid() and session.sfx.danger_probe.is_valid() and session.sfx.night_probe.is_valid(), "the session feeds weather, danger and night to the audio")
+	a.check(session.view3d.lightning_struck.is_connected(session.sfx.on_lightning), "lightning is wired to thunder")
 	var sfx: SfxPlayer = session.sfx
 	a.check(sfx != null, "the session has a sound player")
 	if sfx == null:

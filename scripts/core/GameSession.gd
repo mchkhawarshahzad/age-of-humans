@@ -526,6 +526,10 @@ func _build_systems() -> void:
 	add_child(sfx)
 	sfx.connect_game(military_system, projectile_system)
 	sfx.water_probe = Callable(view3d, "water_nearby")
+	sfx.weather_probe = Callable(view3d, "wetness")
+	sfx.night_probe = Callable(view3d, "night_amount")
+	sfx.danger_probe = func() -> float: return clampf(float(military_system.enemies.size()) / 8.0, 0.0, 1.0)
+	view3d.lightning_struck.connect(sfx.on_lightning)
 	sfx.listener_probe = func() -> Vector3: return Vector3(camera_controller.position.x, camera_controller.position.y, camera_controller.zoom.x)
 	hud.set_sfx_player(sfx)
 	view3d.sfx = sfx

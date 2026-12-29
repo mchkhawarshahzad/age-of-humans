@@ -390,6 +390,11 @@ func workshops_nearby() -> Dictionary:
 	return result
 
 
+## Rain wetness 0..1 (for the audio).
+func wetness() -> float:
+	return _wet
+
+
 func water_nearby() -> float:
 	if grid == null or _terrain.is_empty():
 		return 0.0

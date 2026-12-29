@@ -6,7 +6,7 @@ extends Node
 ## Press M to mute.
 
 const POOL_SIZE: int = 10
-const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3, "door": 0.25, "munch": 0.6, "gulp": 0.6, "snore": 2.5, "bucket": 0.5, "fanfare": 4.0, "gong": 1.5, "cannon": 0.4}
+const MIN_GAP: Dictionary = {"swing": 0.12, "hit": 0.1, "arrow": 0.1, "thud": 0.15, "kill": 0.15, "clash": 0.12, "stab": 0.12, "shield": 0.2, "twang": 0.12, "grunt": 0.35, "cry": 0.3, "warcry": 2.0, "splash": 0.3, "treefall": 0.4, "creak": 2.0, "hammer": 0.2, "crackle": 3.0, "clink": 0.3, "door": 0.25, "munch": 0.6, "gulp": 0.6, "snore": 2.5, "bucket": 0.5, "fanfare": 4.0, "gong": 1.5, "cannon": 0.4, "thunder": 3.0}
 
 var muted: bool = false
 var volume_db: float = -9.0
@@ -48,7 +48,7 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
-	for bed_name: String in ["wind", "water"]:
+	for bed_name: String in ["wind", "water", "rain"]:
 		var bed := AudioStreamPlayer.new()
 		bed.stream = SfxBank.bed(bed_name)
 		bed.volume_db = -80.0
@@ -116,12 +116,42 @@ func _process(delta: float) -> void:
 		play("wind", -16.0)
 
 
+## Optional Callables: rain wetness 0..1, danger 0..1 (raiders near the settlement), night 0..1.
+var weather_probe: Callable = Callable()
+var danger_probe: Callable = Callable()
+var night_probe: Callable = Callable()
+var _music_adapt_db: float = 0.0
+## Rain bed level for a wetness: silent when dry, rising as it pours.
+static func rain_bed_db(base_db: float, wet: float) -> float:
+	return -80.0 if wet <= 0.02 else base_db - 26.0 + 14.0 * clampf(wet, 0.0, 1.0)
+
+
+## How far the music is turned down: under threat it drops so alarms and fighting read clearly,
+## at night it softens, in a storm it steps back from the weather.
+static func music_adapt_db(danger: float, night: float, wet: float) -> float:
+	return -9.0 * clampf(danger, 0.0, 1.0) - 3.0 * clampf(night, 0.0, 1.0) - 2.0 * clampf(wet, 0.0, 1.0)
+
+
+## A strike was seen: the thunder arrives after a delay that grows with distance (here random).
+func on_lightning() -> void:
+	var delay: float = randf_range(0.4, 2.4)
+	get_tree().create_timer(delay).timeout.connect(func() -> void: play("thunder", -4.0 - delay * 2.0))
+
+
 ## Ambient beds: a soft wind always, lapping water when the camera is near a shore or river.
 func _update_beds() -> void:
 	var nearby: float = float(water_probe.call()) if water_probe.is_valid() else 0.0
 	var quiet: bool = muted or effects_level <= 0.001
 	if _beds.has("wind"):
 		(_beds["wind"] as AudioStreamPlayer).volume_db = -80.0 if quiet else volume_db - 17.0
+	var wet: float = float(weather_probe.call()) if weather_probe.is_valid() else 0.0
+	if _beds.has("rain"):
+		(_beds["rain"] as AudioStreamPlayer).volume_db = -80.0 if quiet else rain_bed_db(volume_db, wet)
+	if music_player != null:
+		var danger: float = float(danger_probe.call()) if danger_probe.is_valid() else 0.0
+		var night: float = float(night_probe.call()) if night_probe.is_valid() else 0.0
+		_music_adapt_db = lerpf(_music_adapt_db, music_adapt_db(danger, night, wet), 0.35)
+		music_player.volume_db = -80.0 if (muted or music_level <= 0.001) else music_db + _music_adapt_db
 	if _beds.has("water"):
 		(_beds["water"] as AudioStreamPlayer).volume_db = -80.0 if (quiet or nearby <= 0.0) else volume_db - 24.0 + 12.0 * nearby
 
