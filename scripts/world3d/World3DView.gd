@@ -2052,6 +2052,8 @@ func _update_area_rings() -> void:
 				_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.25, a.y * S))
 				_area_mesh.surface_set_color(ring_colour)
 				_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.25, b.y * S))
+		if int(area["id"]) == work_area_system.selected_id:
+			_draw_area_handles(centre, radius, colour if work_area_system.drag_valid else Color(1.0, 0.25, 0.2), seconds)
 		_update_area_banner(area, centre, colour, seconds)
 		live_ids[int(area["id"])] = true
 	for stale: int in _area_banners.keys():
@@ -2102,6 +2104,15 @@ func _update_area_banner(area: Dictionary, centre: Vector2, colour: Color, secon
 	var title: String = area_localization.translate("hud.areas.kind." + kind, fallback) if area_localization != null else fallback
 	var workers: int = work_area_system.workers_in(area).size()
 	label.text = "%s #%d\n%d/%d" % [title, area_id, workers, int(area["max_workers"])]
+	if area_id == work_area_system.selected_id:
+		label.text += "\n" + (area_localization.translate("hud.areas.radius", "Radius") if area_localization != null else "Radius") + " %.1f" % float(area["radius"])
+		var names: PackedStringArray = PackedStringArray()
+		for worker_id: int in work_area_system.workers_in(area):
+			var worker: VillagerData = population_manager.get_villager_data(worker_id) if population_manager != null else null
+			if worker != null and names.size() < 4:
+				names.append(worker.villager_name)
+		if not names.is_empty():
+			label.text += "\n" + ", ".join(names)
 	var status: String = work_area_system.status_of(area)
 	if status != "" and status != "off":
 		label.text += "\n" + (area_localization.translate("hud.areas.status." + status, status) if area_localization != null else status)
@@ -2109,6 +2120,34 @@ func _update_area_banner(area: Dictionary, centre: Vector2, colour: Color, secon
 	label.visible = true
 	var bob: float = 0.12 * sin(seconds * 2.0 + float(area_id))
 	label.position = Vector3(centre.x * S, ground_y(centre.x * S, centre.y * S) + 2.6 + bob, centre.y * S)
+
+
+## The selected work area: a bold rim and eight handles to grab (drag the rim to resize, the middle to move).
+func _draw_area_handles(centre: Vector2, radius: float, colour: Color, seconds: float) -> void:
+	var rim: Color = colour.lightened(0.5)
+	for index: int in range(AREA_SEGMENTS):
+		var first: float = TAU * float(index) / float(AREA_SEGMENTS)
+		var second: float = TAU * float(index + 1) / float(AREA_SEGMENTS)
+		for grow: float in [0.985, 1.015]:
+			var a: Vector2 = centre + Vector2(cos(first), sin(first)) * radius * grow
+			var b: Vector2 = centre + Vector2(cos(second), sin(second)) * radius * grow
+			_area_mesh.surface_set_color(rim)
+			_area_mesh.surface_add_vertex(Vector3(a.x * S, ground_y(a.x * S, a.y * S) + 0.3, a.y * S))
+			_area_mesh.surface_set_color(rim)
+			_area_mesh.surface_add_vertex(Vector3(b.x * S, ground_y(b.x * S, b.y * S) + 0.3, b.y * S))
+	var pulse: float = 0.5 + 0.5 * sin(seconds * 5.0)
+	for handle: int in range(8):
+		var angle: float = TAU * float(handle) / 8.0
+		var at: Vector2 = centre + Vector2(cos(angle), sin(angle)) * radius
+		var size: float = (4.0 + 1.5 * pulse) * (radius / maxf(radius, 1.0)) + 3.0
+		var corners: Array[Vector2] = [at + Vector2(-size, -size), at + Vector2(size, -size), at + Vector2(size, size), at + Vector2(-size, size)]
+		for corner: int in range(4):
+			var p0: Vector2 = corners[corner]
+			var p1: Vector2 = corners[(corner + 1) % 4]
+			_area_mesh.surface_set_color(Color.WHITE)
+			_area_mesh.surface_add_vertex(Vector3(p0.x * S, ground_y(p0.x * S, p0.y * S) + 0.35, p0.y * S))
+			_area_mesh.surface_set_color(Color.WHITE)
+			_area_mesh.surface_add_vertex(Vector3(p1.x * S, ground_y(p1.x * S, p1.y * S) + 0.35, p1.y * S))
 
 
 ## Marks the trees and rock/ore deposits that lie inside enabled work areas (refreshed twice a second).
