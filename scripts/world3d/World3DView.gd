@@ -617,10 +617,10 @@ func _rebuild_terrain() -> void:
 					if cx < 0 or cy < 0 or cx >= width or cy >= height:
 						continue
 					var base: Color = _ground_color_for(int(_terrain[grid.index(Vector2i(cx, cy))]))
-					var climate: Color = BiomeMap.tint(_biome_at(cx, cy))
-					sum.r += base.r * climate.r
-					sum.g += base.g * climate.g
-					sum.b += base.b * climate.b
+					var painted: Color = BiomeMap.ground(_biome_at(cx, cy), base)
+					sum.r += painted.r
+					sum.g += painted.g
+					sum.b += painted.b
 					count += 1
 			var n: float = float(maxi(1, count))
 			var broad: float = 0.5 + 0.5 * sin(float(vx) * 0.21 + sin(float(vy) * 0.17) * 1.7) * cos(float(vy) * 0.19)

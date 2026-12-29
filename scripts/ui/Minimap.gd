@@ -201,7 +201,7 @@ const TERRAIN_COLORS: Dictionary = {
 
 
 func _ensure_terrain_texture() -> void:
-	var signature: String = "%d:%d:%d:%d" % [world_manager.seed_value, world_manager.trees.size(), world_manager.stones.size(), grid.size.x * 1000 + grid.size.y]
+	var signature: String = "%d:%d:%d:%d:%s:%d" % [world_manager.seed_value, world_manager.trees.size(), world_manager.stones.size(), grid.size.x * 1000 + grid.size.y, world_manager.map_type, world_manager.map_attempt]
 	if signature == _terrain_signature and _terrain_texture != null:
 		return
 	_terrain_signature = signature
@@ -210,6 +210,9 @@ func _ensure_terrain_texture() -> void:
 		for x: int in range(grid.size.x):
 			var kind: int = world_manager.get_terrain_value(Vector2i(x, y))
 			var colour: Color = TERRAIN_COLORS.get(kind, TERRAIN_COLORS[0])
+			var biome: int = world_manager.get_biome(Vector2i(x, y))
+			if biome >= BiomeMap.DESERT and kind != GameEnums.Terrain.WATER:
+				colour = BiomeMap.ground(biome, colour)
 			var wobble: float = float((x * 73856093) ^ (y * 19349663)) / 4294967296.0
 			wobble = fposmod(wobble * 977.0, 1.0)
 			image.set_pixel(x, y, colour.lightened(0.07 * (wobble - 0.5) * 2.0))

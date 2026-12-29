@@ -1,0 +1,42 @@
+extends SceneTree
+## Renders the real 3D view of a map type and saves PNGs (software GL, so slow but real).
+##   xvfb-run -a godot4 --rendering-method gl_compatibility --path . --script tools/screenshot_map.gd -- type=islands seed=7 out=/abs/dir
+var n := 0
+var session
+var type_id := "classic"
+var seed_value := 7
+var out := "/tmp/shots"
+var look := Vector2(-1, -1)
+var zoom_steps := 0
+
+func _process(_d) -> bool:
+	n += 1
+	if n == 1:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("type="): type_id = a.substr(5)
+			if a.begins_with("seed="): seed_value = int(a.substr(5))
+			if a.begins_with("out="): out = a.substr(4)
+			if a.begins_with("look="): look = Vector2(float(a.substr(5).split(",")[0]), float(a.substr(5).split(",")[1]))
+			if a.begins_with("zoom="): zoom_steps = int(a.substr(5))
+		DirAccess.make_dir_recursive_absolute(out)
+		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
+	if n == 3:
+		for c in root.get_children():
+			if c.get("session") != null: session = c.get("session")
+		session.main_menu.close(); session.hud.tutorial_dialog.close_modal()
+		session.next_map_type = type_id
+		session.start_new_game(seed_value)
+	if n == 7:
+		session.fog.reveal_everything()
+	if n == 8:
+		if look.x >= 0.0:
+			session.camera_controller.center_on(look * 32.0)
+		for _i in range(absi(zoom_steps)):
+			session.camera_controller.apply_zoom(1 if zoom_steps > 0 else -1, Vector2(640, 360))
+	if n == 30 or n == 150:
+		var img: Image = root.get_texture().get_image()
+		img.save_png("%s/%s_%d_%d.png" % [out, type_id, seed_value, n])
+		print("SHOT ", type_id, " ", n, " ", img.get_size())
+	if n == 151:
+		quit(); return true
+	return false
