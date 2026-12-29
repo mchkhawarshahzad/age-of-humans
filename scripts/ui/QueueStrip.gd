@@ -12,7 +12,7 @@ const SLOT: Vector2 = Vector2(42, 50)
 var provider: Callable = Callable()
 var building_id: int = -1
 ## Slots drawn at once (the queue itself can hold more; the counter shows the total).
-var capacity: int = 8
+var capacity: int = 5
 var max_queue: int = TrainingQueue.MAX_PER_BUILDING
 var slots: Array[Control] = []
 var count_label: Label = null
@@ -52,6 +52,8 @@ static func label_for(kind: String) -> String:
 	match kind:
 		"archer":
 			return "Archer"
+		"horseman":
+			return "Horseman"
 		"spearman":
 			return "Spearman"
 		_:

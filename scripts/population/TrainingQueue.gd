@@ -14,6 +14,7 @@ const RETRY_SECONDS: float = 1.0
 const VILLAGER_SECONDS: float = 8.0
 const SPEARMAN_SECONDS: float = 10.0
 const ARCHER_SECONDS: float = 12.0
+const HORSEMAN_SECONDS: float = 16.0
 ## Queues are long; what really limits them is wood, food and free housing, checked when each unit is queued and again when it finishes.
 const MAX_PER_BUILDING: int = 20
 
@@ -35,6 +36,8 @@ func seconds_for(kind: String) -> float:
 	match kind:
 		"archer":
 			return ARCHER_SECONDS
+		"horseman":
+			return HORSEMAN_SECONDS
 		"spearman":
 			return SPEARMAN_SECONDS
 		_:

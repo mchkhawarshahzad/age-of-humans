@@ -2315,6 +2315,9 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			boat.position = Vector3(width * 0.34, 0.05, -depth * 0.3)
 			boat.rotation.y = 0.5
 			root.add_child(boat)
+	var signature_st: SurfaceTool = LowPoly.begin()
+	if _signature(signature_st, definition_id, width, depth):
+		root.add_child(mesh_instance(LowPoly.finish(signature_st)))
 	if definition_id == "gate":
 		var leaves: Node3D = gate_leaves(width, depth, level)
 		swing_gate_leaves(leaves, 1.0 if open else 0.0)
@@ -2327,6 +2330,54 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		result["smoke"] = smoke
 	result["root"] = root
 	return result
+
+
+## Things only one kind of building has outside its door, so a tavern is never mistaken for a house
+## and a barracks never for a barn. Returns false when the building has none.
+static func _signature(st: SurfaceTool, definition_id: String, w: float, d: float) -> bool:
+	var wood := Color("#6b4a2e")
+	match definition_id:
+		"tavern":
+			# Hanging tankard sign on a bracket, barrels, and a table with benches and mugs.
+			LowPoly.box(st, Vector3(-w * 0.46, 1.6, d * 0.52), Vector3(0.1, 3.2, 0.1), wood)
+			LowPoly.box(st, Vector3(-w * 0.46, 3.0, d * 0.52 + 0.4), Vector3(0.08, 0.08, 0.9), wood)
+			LowPoly.box(st, Vector3(-w * 0.46, 2.55, d * 0.52 + 0.75), Vector3(0.08, 0.6, 0.62), Color("#3a2a1c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.75), Vector3(0.1, 0.3, 0.26), Color("#e0b43c"))
+			LowPoly.box(st, Vector3(-w * 0.46, 2.52, d * 0.52 + 0.93), Vector3(0.1, 0.16, 0.08), Color("#e0b43c"))
+			for k: int in range(3):
+				LowPoly.cylinder(st, Vector3(w * 0.5 - float(k % 2) * 0.55, 0.0, d * 0.4 + float(k / 2) * 0.5), 0.26, 0.62, 8, Color("#8a5a2e"), Transform3D.IDENTITY, 0.23)
+				LowPoly.box(st, Vector3(w * 0.5 - float(k % 2) * 0.55, 0.4, d * 0.4 + float(k / 2) * 0.5), Vector3(0.54, 0.05, 0.05), Color("#3a3a3e"))
+			LowPoly.box(st, Vector3(-w * 0.1, 0.62, d * 0.62), Vector3(1.1, 0.08, 0.55), wood)
+			for lx: float in [-0.45, 0.45]:
+				LowPoly.box(st, Vector3(-w * 0.1 + lx, 0.3, d * 0.62), Vector3(0.08, 0.6, 0.5), wood)
+				LowPoly.box(st, Vector3(-w * 0.1 + lx * 0.2, 0.36, d * 0.62 + 0.5), Vector3(1.0, 0.07, 0.22), wood)
+			for k: int in range(2):
+				LowPoly.cylinder(st, Vector3(-w * 0.1 - 0.25 + float(k) * 0.5, 0.66, d * 0.62), 0.07, 0.14, 6, Color("#d8b050"), Transform3D.IDENTITY, 0.06)
+			return true
+		"barracks":
+			# Two banner poles at the door, a weapon rack with spears and shields, a straw training dummy.
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.2, 1.9, d * 0.56), Vector3(0.1, 3.8, 0.1), wood)
+				LowPoly.box(st, Vector3(sx * w * 0.2 + 0.28, 3.1, d * 0.56), Vector3(0.5, 0.9, 0.04), Color("#a8302a") if sx < 0.0 else Color("#2a4a8a"))
+				LowPoly.box(st, Vector3(sx * w * 0.2 + 0.28, 3.1, d * 0.56 + 0.03), Vector3(0.2, 0.2, 0.02), Color("#e8c868"))
+			LowPoly.box(st, Vector3(-w * 0.52, 0.55, d * 0.1), Vector3(0.08, 1.1, 1.6), wood)
+			LowPoly.box(st, Vector3(-w * 0.52, 0.95, d * 0.1), Vector3(0.08, 0.08, 1.7), wood)
+			for k: int in range(4):
+				LowPoly.box(st, Vector3(-w * 0.52 - 0.1, 1.15, d * 0.1 - 0.6 + float(k) * 0.4), Vector3(0.05, 2.3, 0.05), Color("#b9bcc0"))
+			for k: int in range(2):
+				LowPoly.sphere(st, Vector3(-w * 0.52 + 0.12, 0.55, d * 0.1 - 0.3 + float(k) * 0.6), 0.28, Color("#8a2a2a") if k == 0 else Color("#2a3a6a"), Vector3(0.4, 1.0, 1.0), 3, 7)
+			LowPoly.box(st, Vector3(w * 0.52, 0.85, d * 0.3), Vector3(0.1, 1.7, 0.1), wood)
+			LowPoly.box(st, Vector3(w * 0.52, 1.25, d * 0.3), Vector3(0.9, 0.1, 0.1), wood)
+			LowPoly.sphere(st, Vector3(w * 0.52, 1.0, d * 0.3), 0.32, Color("#d8b845"), Vector3(1.0, 1.4, 0.8), 4, 7)
+			LowPoly.sphere(st, Vector3(w * 0.52, 1.7, d * 0.3), 0.2, Color("#d8b845"), Vector3.ONE, 3, 6)
+			return true
+		"chapel":
+			# A bell on a small gable frame and a low churchyard cross.
+			LowPoly.box(st, Vector3(w * 0.52, 0.6, d * 0.5), Vector3(0.14, 1.2, 0.14), Color("#8c877c"))
+			LowPoly.box(st, Vector3(w * 0.52, 0.85, d * 0.5), Vector3(0.6, 0.14, 0.14), Color("#8c877c"))
+			return true
+		_:
+			return false
 
 
 static func _well(st: SurfaceTool, w: float, d: float) -> void:

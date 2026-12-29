@@ -1649,6 +1649,9 @@
     "t:Repeat": "Repeat",
     "t:Paused": "Paused",
     "t:Stop production here without losing the queue.": "Stop production here without losing the queue.",
-    "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it."
+    "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.",
+    "t:A finished barracks, archery range or stable is needed to train soldiers.": "A finished barracks, archery range or stable is needed to train soldiers.",
+    "t:Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable.": "Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable.",
+    "t:Horseman": "Horseman"
   }
 }

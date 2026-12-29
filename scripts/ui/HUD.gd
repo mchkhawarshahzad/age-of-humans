@@ -130,6 +130,7 @@ var upgrade_button: Button = null
 var recruit_button: Button = null
 var train_spear_button: Button = null
 var train_archer_button: Button = null
+var train_horse_button: Button = null
 var rally_button: Button = null
 var rally_clear_button: Button = null
 var gate_button: Button = null
@@ -1107,6 +1108,13 @@ func _build_ui() -> void:
 	train_archer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	train_archer_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, true))
 	card_buttons.add_child(train_archer_button)
+	train_horse_button = Button.new()
+	train_horse_button.name = "TrainHorsemanButton"
+	train_horse_button.theme = theme
+	train_horse_button.visible = false
+	train_horse_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	train_horse_button.pressed.connect(func() -> void: EventBus.command_train_soldier.emit(_selected_building_id, false))
+	card_buttons.add_child(train_horse_button)
 	rally_button = Button.new()
 	rally_button.name = "RallyPointButton"
 	rally_button.theme = theme
@@ -1277,6 +1285,7 @@ func _build_ui() -> void:
 	_style_command(recruit_button, "recruit")
 	_style_command(train_spear_button, "train_spear")
 	_style_command(train_archer_button, "train_archer")
+	_style_command(train_horse_button, "train_horse")
 	_style_command(rally_button, "rally")
 	_style_command(upgrade_button, "upgrade")
 	_style_command(gate_button, "gate")
@@ -3092,6 +3101,13 @@ func _update_building_card() -> void:
 	var is_range: bool = instance.definition_id == "archery_range" and instance.is_complete()
 	train_spear_button.visible = is_barracks
 	train_archer_button.visible = is_range
+	var is_stable: bool = instance.definition_id == "stable" and instance.is_complete()
+	train_horse_button.visible = is_stable
+	if is_stable:
+		_set_command_text(
+			train_horse_button, "%d wood" % MilitarySystem.cost_of("horseman"),
+			"Train a Horseman: %d wood and 1 free housing slot.\nFaster on the road and %d%% stronger in melee. Takes %d s." % [MilitarySystem.cost_of("horseman"), int((MilitarySystem.HORSEMAN_DAMAGE - 1.0) * 100.0), int(TrainingQueue.HORSEMAN_SECONDS)]
+		)
 	if is_barracks or is_range:
 		_set_command_text(
 			train_spear_button, "%d wood" % MilitarySystem.unit_cost(false),

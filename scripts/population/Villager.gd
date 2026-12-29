@@ -8,6 +8,8 @@ signal destination_reached
 
 var data: VillagerData = null
 var move_speed: float = 96.0
+## The walking speed before any mount bonus.
+var config_move_speed: float = 96.0
 ## Combined terrain and weather factor for a world position, set by the session.
 static var speed_provider: Callable = Callable()
 var arrival_distance: float = 8.0
@@ -20,6 +22,7 @@ var _selected: bool = false
 func setup(villager_data: VillagerData, config: ConfigRepository, bounds: Rect2) -> void:
 	data = villager_data
 	move_speed = maxf(1.0, config.get_float("population.move_speed", 96.0))
+	config_move_speed = move_speed
 	arrival_distance = maxf(1.0, config.get_float("population.arrival_distance", 8.0))
 	world_bounds = bounds
 	global_position = data.position

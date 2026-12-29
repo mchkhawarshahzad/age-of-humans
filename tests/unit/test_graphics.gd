@@ -27,6 +27,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.activate_3d()
 	var view: World3DView = session.view3d
 	_check_trade_tools(a, view)
+	_check_signatures(a)
 	a.check(GraphicsQuality.NAMES.size() == 6, "six quality levels exist")
 	a.check(GraphicsQuality.detect() >= GraphicsQuality.LOW and GraphicsQuality.detect() <= GraphicsQuality.ULTRA, "auto-detect picks a valid level")
 	view.apply_quality(GraphicsQuality.LOW)
@@ -258,6 +259,19 @@ func run(a: TestAssertions, session: GameSession) -> void:
 
 	session.deactivate_3d()
 	session.start_new_game(1)
+
+
+func _check_signatures(a: TestAssertions) -> void:
+	a.section("Distinct building outsides")
+	for id: String in ["tavern", "barracks", "chapel"]:
+		var st: SurfaceTool = LowPoly.begin()
+		a.check(Models3D._signature(st, id, 4.0, 4.0), "%s has its own outside details" % id)
+	a.check(not Models3D._signature(LowPoly.begin(), "house", 4.0, 4.0), "a plain house has none")
+	var tavern: Dictionary = Models3D.build_building("tavern", Vector2i(2, 2))
+	var house: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
+	a.check(tavern.has("root") and (tavern["root"] as Node3D).get_child_count() > 0, "the tavern builds with its signboard and barrels")
+	(tavern["root"] as Node3D).free()
+	(house["root"] as Node3D).free()
 
 
 func _check_trade_tools(a: TestAssertions, view: World3DView) -> void:

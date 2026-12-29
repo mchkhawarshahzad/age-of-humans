@@ -1649,6 +1649,9 @@
     "t:Repeat": "Repetir",
     "t:Paused": "En pausa",
     "t:Stop production here without losing the queue.": "Detiene la producción sin perder la cola.",
-    "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Producción continua: vuelve a encolar la misma unidad cuando la cola se vacía. Los recursos y la vivienda siguen limitando."
+    "t:Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.": "Producción continua: vuelve a encolar la misma unidad cuando la cola se vacía. Los recursos y la vivienda siguen limitando.",
+    "t:A finished barracks, archery range or stable is needed to train soldiers.": "Hace falta un cuartel, un campo de tiro o una cuadra terminados para entrenar soldados.",
+    "t:Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable.": "Los arqueros se entrenan en el campo de tiro, los lanceros en el cuartel y los jinetes en la cuadra.",
+    "t:Horseman": "Jinete"
   }
 }

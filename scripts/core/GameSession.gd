@@ -2091,12 +2091,20 @@ func _on_train_villagers(count: int) -> void:
 
 
 func _on_train_soldier(building_id: int, archer: bool) -> void:
+	var home: BuildingInstance = building_manager.get_instance(building_id)
+	var kind: String = "archer" if archer else "spearman"
+	if home != null and MilitarySystem.trains_horsemen(home.definition_id):
+		kind = "horseman"
+	_on_train_unit(building_id, kind)
+
+
+func _on_train_unit(building_id: int, kind: String) -> void:
 	var barracks: BuildingInstance = building_manager.get_instance(building_id)
 	if barracks == null or not MilitarySystem.TRAINERS.has(barracks.definition_id) or not barracks.is_complete():
-		EventBus.notify(Tx.t("A finished barracks or archery range is needed to train soldiers."), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("A finished barracks, archery range or stable is needed to train soldiers."), GameEnums.NotificationKind.WARNING)
 		return
-	if MilitarySystem.trains_archers(barracks.definition_id) != archer:
-		EventBus.notify(Tx.t("Archers are trained at the archery range, spearmen at the barracks."), GameEnums.NotificationKind.WARNING)
+	if String(MilitarySystem.TRAINERS[barracks.definition_id]) != kind:
+		EventBus.notify(Tx.t("Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable."), GameEnums.NotificationKind.WARNING)
 		return
 	var pending: int = training_queue.queued_at(building_id)
 	if population_manager.get_population_count() + pending >= building_manager.get_total_housing_capacity():
@@ -2105,11 +2113,11 @@ func _on_train_soldier(building_id: int, archer: bool) -> void:
 	if military_system.get_soldier_ids().size() + pending >= military_system.get_soldier_capacity():
 		EventBus.notify(Tx.t("Barracks are full. Build another barracks."), GameEnums.NotificationKind.WARNING)
 		return
-	var unit_cost: int = int((MilitarySystem.ARCHER_COST if archer else MilitarySystem.TRAIN_COST)["wood"])
+	var unit_cost: int = MilitarySystem.cost_of(kind)
 	if resource_manager.get_quantity("wood") < unit_cost * (pending + 1):
 		EventBus.notify(Tx.t("Training costs %d wood.") % unit_cost, GameEnums.NotificationKind.WARNING)
 		return
-	if not training_queue.enqueue("archer" if archer else "spearman", building_id):
+	if not training_queue.enqueue(kind, building_id):
 		EventBus.notify(Tx.t("The training queue is full."), GameEnums.NotificationKind.WARNING)
 		return
 	hud.refresh()
@@ -2131,7 +2139,7 @@ func _finish_training(job: Dictionary) -> Dictionary:
 			if newest > 0:
 				military_system.send_to_rally(building_id, newest)
 		return result
-	return military_system.train_new(building_id, String(job["kind"]) == "archer")
+	return military_system.train_unit(building_id, String(job["kind"]))
 
 
 func _on_training_done(job: Dictionary, result: Dictionary) -> void:

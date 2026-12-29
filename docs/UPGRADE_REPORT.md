@@ -28,7 +28,7 @@ Phase 4 (this branch, not merged; one pull request):
 
 ## Phase 5: the second upgrade request (own pull request; checked item by item)
 
-Test suite after each step: 4091 checks, 0 failures at the last full run. Renders are software GL on a CPU.
+Test suite after each step: 4116 checks, 0 failures at the last full run. Renders are software GL on a CPU.
 
 | Request item | Status | What was done and how it was checked |
 |---|---|---|
@@ -53,9 +53,18 @@ Test suite after each step: 4091 checks, 0 failures at the last full run. Render
 | 11 Villager tools | Partly | Shepherds hold a crook, fishermen a rod and orchardists a basket while working (before, only builders, woodcutters and miners held tools). Unit-tested for models and mapping; not rendered, and these three use the generic work sway rather than a bespoke casting or picking motion. Farmers' hoe and scythe, and bakers' and smiths' indoor work, were already animated |
 | Livestock fix | Fixed | Found while testing: animals heading for the shed could deadlock at the door by yielding to each other; they no longer yield |
 
+### Finishing batch (second request, continued)
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 8 Stable and cavalry | Done for horsemen | The stable trains horsemen (40 wood, 16 s): mounted knight model on a horse, 1.6x walking speed, 1.5x melee damage, counted in soldier quarters, saved and restored, queue strip and icon button added. Unit-tested; the mounted look is the existing rival-cavalry horse rig, not rendered for the player this time. **Siege units for the player are still not built** (the workshop keeps its tower bonus) |
+| 17 Flour mill | Partly | Redesigned: whitewashed tapering tower on a stone footing, timber bands, shingled cap, arched door and step, windows, hoist, wheat sheaves, a loading cart and flour sacks; sails are about 30% smaller and clear the roof. Rendered (portrait and in-world) in rain only; the interior with turning stones was done earlier. The grain-to-flour-to-bread chain itself already existed and was not changed |
+| 19 Queues | Done | Per-building Pause/Resume, a Repeat toggle (continuous production) and a visible reason when a finished unit cannot be made (no housing, wood or quarters): the unit now waits and retries each second instead of vanishing, with one notification. Settings are saved. Unit-tested. The queue strip shows five slots and an N/20 counter (more would widen the panel); the archery range now has a queue strip too (it had none) |
+| 13 Distinct buildings | Partly | Tavern: hanging tankard sign, barrels, table with benches and mugs. Barracks: two banner poles, weapon rack with spears and shields, straw dummy. Chapel: a small stone cross. Unit-tested that they are built; **not rendered** (the test save has no tavern and the barracks shot was taken from above) |
+
 ### Not started in this phase
 
-2 terrain and water rendering (authored textures, refraction, depth of field and so on), 11 bespoke casting, picking and herding motions, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), 13 and 17 new distinct building models and the flour-mill redesign and production chain visuals, 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
+2 terrain and water rendering (authored textures, refraction, depth of field and so on), 11 bespoke casting, picking and herding motions, 12 weather and ambient audio overhaul (only the earlier adaptive rain/thunder), new models for the remaining buildings (stable, workshop, house variants), siege units for the player, 18 icons and tooltips for panels other than the dock, 20 AI changes, 21 optimisation. These need their own passes; nothing was claimed for them.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 

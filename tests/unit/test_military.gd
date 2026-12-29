@@ -268,3 +268,60 @@ func check_queue_controls(a: TestAssertions) -> void:
 	queue.enqueue("spearman", 7)
 	queue.cancel_job(7, 0)
 	a.check(not queue.is_repeating(7), "emptying the queue by hand ends continuous production")
+
+
+func check_cavalry(a: TestAssertions, session: GameSession) -> void:
+	a.section("Stable and horsemen")
+	session.start_new_game(1)
+	var military: MilitarySystem = session.military_system
+	var saved_age: Callable = session.building_manager.age_lookup
+	var saved_tech: Callable = session.building_manager.tech_lookup
+	session.building_manager.age_lookup = Callable()
+	session.building_manager.tech_lookup = Callable()
+	var spot := Vector2i(-1, -1)
+	var keep: Vector2i = session.config.get_vector2i("world.keep_origin", Vector2i(62, 62))
+	for radius: int in range(8, 30):
+		for dx: int in range(-radius, radius + 1):
+			var cell: Vector2i = keep + Vector2i(dx, radius)
+			if bool(session.building_manager.validate_placement("stable", cell, 0).get("ok", false)):
+				spot = cell
+				break
+		if spot.x >= 0:
+			break
+	a.check(spot.x >= 0, "a stable can be placed")
+	var stable: BuildingInstance = session.building_manager.add_building("stable", spot, 0, GameEnums.BuildingState.COMPLETE, false, 1.0) if spot.x >= 0 else null
+	session.building_manager.age_lookup = saved_age
+	session.building_manager.tech_lookup = saved_tech
+	if stable == null:
+		return
+	for _h: int in range(3):  # quarters for the new riders
+		for radius: int in range(6, 30):
+			var placed: bool = false
+			for dx: int in range(-radius, radius + 1):
+				var cell: Vector2i = keep + Vector2i(dx, -radius)
+				if bool(session.building_manager.validate_placement("house", cell, 0).get("ok", false)):
+					session.building_manager.add_building("house", cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+					placed = true
+					break
+			if placed:
+				break
+	a.equal(MilitarySystem.TRAINERS["stable"], "horseman", "the stable trains horsemen")
+	session.resource_manager.credit("wood", 500, "test")
+	var spear: Dictionary = military.train_unit(stable.id, "spearman")
+	a.check(not bool(spear["ok"]), "the stable refuses spearmen")
+	var result: Dictionary = military.train_unit(stable.id, "horseman")
+	a.check(bool(result["ok"]), "the stable trains a horseman (%s)" % String(result.get("reason", "")))
+	if not bool(result["ok"]):
+		return
+	var id: int = int(result["id"])
+	a.check(military.is_cavalry(id) and military.is_soldier(id) and not military.is_archer(id), "the horseman is a mounted soldier")
+	var node: Villager = session.population_manager.get_villager_node(id)
+	a.approx(node.move_speed, node.config_move_speed * MilitarySystem.HORSEMAN_SPEED, 0.01, "riders move faster")
+	var queued: bool = session.training_queue.enqueue("horseman", stable.id)
+	a.check(queued and session.training_queue.seconds_for("horseman") > session.training_queue.seconds_for("archer"), "horsemen take longer than archers")
+	var saved: Dictionary = military.serialize()
+	military.release(id)
+	a.check(not military.is_cavalry(id), "a released rider is a civilian again")
+	military.cavalry.clear()
+	military.restore(saved)
+	a.check(military.cavalry.has(id), "riders survive a save")

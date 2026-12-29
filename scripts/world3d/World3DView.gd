@@ -3165,14 +3165,20 @@ func _sync_people(delta: float) -> void:
 		var id: int = node.data.id
 		seen[id] = true
 		var profession: String = node.data.profession_id
+		var riding: bool = false
 		if military_system != null and military_system.is_archer(id):
 			profession = "archer"
+		elif military_system != null and military_system.is_cavalry(id):
+			profession = "knight"
+			riding = true
 		var rig: Dictionary = _people.get(id, {})
 		if rig.is_empty() or String(rig["profession"]) != profession:
 			if not rig.is_empty():
 				(rig["root"] as Node3D).queue_free()
 			rig = Models3D.build_person(profession, id)
 			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
+			if riding:
+				Models3D.mount_horse(rig, Color("#8a5a36") if id % 2 == 0 else Color("#4a3a30"))
 			rig["profession"] = profession
 			rig["dyed"] = player_color
 			rig["phase"] = 0.0
