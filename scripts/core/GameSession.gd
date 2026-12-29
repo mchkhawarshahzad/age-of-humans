@@ -391,6 +391,7 @@ func _build_systems() -> void:
 	military_system.navigation = navigation
 	military_system.fog = fog
 	military_system.soldier_trained.connect(_on_soldier_trained)
+	military_system.target_out_of_range.connect(_on_target_out_of_range)
 	daily_life = DailyLifeSystem.new()
 	daily_life.name = "DailyLifeSystem"
 	add_child(daily_life)
@@ -1840,6 +1841,13 @@ func _assign_workers_to(building_id: int, ids: Array[int]) -> int:
 
 ## Right-click with villagers selected: build, work, gather or move, depending
 ## on what is under the cursor. Returns the chosen action for tests and HUD.
+## The archers' reply when ordered at something beyond bow range (a subtitle and a voice grunt).
+func _on_target_out_of_range(_archer_count: int) -> void:
+	EventBus.notify(Tx.t("Archers: \"Target out of range, sir!\""), GameEnums.NotificationKind.WARNING)
+	if sfx != null:
+		sfx.play("grunt")
+
+
 func _on_smart_command(world_position: Vector2) -> String:
 	var ids: Array[int] = selection_controller.get_selected_villager_ids()
 	if ids.is_empty():
@@ -2055,8 +2063,11 @@ func _on_train_villagers(count: int) -> void:
 
 func _on_train_soldier(building_id: int, archer: bool) -> void:
 	var barracks: BuildingInstance = building_manager.get_instance(building_id)
-	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
-		EventBus.notify(Tx.t("A finished barracks is needed to train soldiers."), GameEnums.NotificationKind.WARNING)
+	if barracks == null or not MilitarySystem.TRAINERS.has(barracks.definition_id) or not barracks.is_complete():
+		EventBus.notify(Tx.t("A finished barracks or archery range is needed to train soldiers."), GameEnums.NotificationKind.WARNING)
+		return
+	if MilitarySystem.trains_archers(barracks.definition_id) != archer:
+		EventBus.notify(Tx.t("Archers are trained at the archery range, spearmen at the barracks."), GameEnums.NotificationKind.WARNING)
 		return
 	var pending: int = training_queue.queued_at(building_id)
 	if population_manager.get_population_count() + pending >= building_manager.get_total_housing_capacity():

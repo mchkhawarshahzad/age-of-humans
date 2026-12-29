@@ -22,6 +22,9 @@ signal keep_fallen()
 ## A rival caravan reached the place it was sent to (its `home`).
 signal caravan_arrived(enemy_id)
 signal attack_performed(attacker_kind, attacker_id, target_position)
+## Archers were ordered at a target beyond their bow range ("Target out of range, sir!"); they
+## still advance to firing distance and shoot from there, never into melee.
+signal target_out_of_range(archer_count)
 ## A unit lost its nerve and runs.
 signal unit_routed(position)
 
@@ -249,8 +252,21 @@ func get_barracks_count() -> int:
 	return count
 
 
+## Which soldier each military building trains: barracks drill spearmen, archery ranges archers.
+const TRAINERS: Dictionary = {"barracks": "spearman", "archery_range": "archer"}
+
+
+static func trains_archers(definition_id: String) -> bool:
+	return String(TRAINERS.get(definition_id, "")) == "archer"
+
+
+## Quarters for soldiers: every barracks and archery range houses SOLDIERS_PER_BARRACKS of them.
 func get_soldier_capacity() -> int:
-	return get_barracks_count() * SOLDIERS_PER_BARRACKS
+	var count: int = 0
+	for instance: BuildingInstance in building_manager.get_all():
+		if TRAINERS.has(instance.definition_id) and instance.is_complete():
+			count += 1
+	return count * SOLDIERS_PER_BARRACKS
 
 
 ## Turns a free villager into a soldier. Returns {"ok": bool, "reason": String}.
@@ -288,7 +304,7 @@ func can_rally(building_id: int) -> bool:
 	if instance == null or not instance.is_complete():
 		return false
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
-	return definition != null and (definition.garrison_capacity > 0 or instance.definition_id in ["barracks", "keep", "stable", "town_hall"])
+	return definition != null and (definition.garrison_capacity > 0 or instance.definition_id in ["barracks", "archery_range", "siege_workshop", "keep", "stable", "town_hall", "dock", "shipyard"])
 
 
 ## The point is moved onto walkable ground so units can always get there.
@@ -327,8 +343,10 @@ static func unit_cost(archer: bool) -> int:
 ## takes a free housing slot and the unit's wood.
 func train_new(barracks_id: int, archer: bool) -> Dictionary:
 	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
-	if barracks == null or barracks.definition_id != "barracks" or not barracks.is_complete():
-		return {"ok": false, "reason": Tx.t("A finished barracks is needed to train soldiers.")}
+	if barracks == null or not TRAINERS.has(barracks.definition_id) or not barracks.is_complete():
+		return {"ok": false, "reason": Tx.t("A finished barracks or archery range is needed to train soldiers.")}
+	if trains_archers(barracks.definition_id) != archer:
+		return {"ok": false, "reason": Tx.t("Archers are trained at the archery range, spearmen at the barracks.")}
 	if get_soldier_ids().size() >= get_soldier_capacity():
 		return {"ok": false, "reason": Tx.t("Barracks are full. Build another barracks.")}
 	if population_manager.get_population_count() >= building_manager.get_total_housing_capacity():
@@ -392,16 +410,24 @@ func order_attack(villager_ids: Array, enemy_id: int) -> int:
 	if not enemies.has(enemy_id):
 		return 0
 	var ordered: int = 0
+	var too_far: int = 0
+	var target: Raider = get_enemy(enemy_id)
 	for value: Variant in villager_ids:
 		var villager_id: int = int(value)
 		if not is_soldier(villager_id):
 			continue
+		if is_archer(villager_id) and target != null:
+			var archer_node: Villager = population_manager.get_villager_node(villager_id)
+			if archer_node != null and archer_node.global_position.distance_to(target.position) > ARCHER_RANGE + (target.hit_radius() * 0.6 if target.is_structure() else 0.0):
+				too_far += 1
 		orders[villager_id] = enemy_id
 		_chase_destinations.erase(villager_id)
 		soldier_orders.leave_routes([villager_id])
 		ordered += 1
 	if ordered > 0:
 		EventBus.destination_marked.emit(get_enemy(enemy_id).position, "attack", {"ids": villager_ids.duplicate(), "enemy": enemy_id})
+	if too_far > 0:
+		target_out_of_range.emit(too_far)
 	return ordered
 
 

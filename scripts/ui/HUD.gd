@@ -3017,7 +3017,7 @@ func _update_building_card() -> void:
 		else "Unassign the workers of this building"
 	)
 	repair_button.visible = false
-	recruit_button.visible = instance.definition_id == "barracks" and instance.is_complete() and military_system != null
+	recruit_button.visible = (instance.definition_id == "barracks" or instance.definition_id == "archery_range") and instance.is_complete() and military_system != null
 	if recruit_button.visible:
 		_set_command_text(
 			recruit_button, "Archers" if military_system.recruit_archers else "Spears",
@@ -3027,9 +3027,10 @@ func _update_building_card() -> void:
 			]
 		)
 	var is_barracks: bool = instance.definition_id == "barracks" and instance.is_complete()
+	var is_range: bool = instance.definition_id == "archery_range" and instance.is_complete()
 	train_spear_button.visible = is_barracks
-	train_archer_button.visible = is_barracks
-	if is_barracks:
+	train_archer_button.visible = is_range
+	if is_barracks or is_range:
 		_set_command_text(
 			train_spear_button, "%d wood" % MilitarySystem.unit_cost(false),
 			"Train a Spearman: %d wood and 1 free housing slot.\nNo villager needed; training starts right away." % MilitarySystem.unit_cost(false)
@@ -3085,13 +3086,9 @@ func _update_building_card() -> void:
 		post_man_button.disabled = post_system.free_slots(instance.id) <= 0
 		post_release_button.disabled = post_room - post_system.free_slots(instance.id) <= 0
 		post_all_button.disabled = post_system.free_slots(instance.id) <= 0 and post_system.count_at(instance.id) >= post_room
-	rally_button.visible = military_system != null and military_system.can_rally(instance.id)
-	rally_clear_button.visible = rally_button.visible and military_system.has_rally(instance.id)
-	if rally_button.visible:
-		_set_command_text(
-			rally_button, "",
-			"Move the rally point" if military_system.has_rally(instance.id) else "Set the rally point: new units gather there"
-		)
+	# Setting a rally point is a right-click on the ground; only removing it needs a button.
+	rally_button.visible = false
+	rally_clear_button.visible = military_system != null and military_system.can_rally(instance.id) and military_system.has_rally(instance.id)
 	upgrade_button.visible = false
 	gate_button.visible = false
 	gate_pair_button.visible = false

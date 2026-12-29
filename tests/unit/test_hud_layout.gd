@@ -134,9 +134,26 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		)
 		hud._on_selection_changed([], barracks.id)
 		await session.get_tree().process_frame
-		a.check(hud.train_spear_button.visible and hud.train_archer_button.visible, "barracks show the soldier buttons")
+		a.check(hud.train_spear_button.visible and not hud.train_archer_button.visible, "barracks show the spearman button only (archers are trained at the archery range)")
 		a.equal(hud.train_spear_button.text, "10 wood", "the spearman price is on its button")
-		a.equal(hud.train_archer_button.text, "15 wood", "the archer price is on its button")
+		var saved_age: Callable = session.building_manager.age_lookup
+		var saved_tech: Callable = session.building_manager.tech_lookup
+		session.building_manager.age_lookup = Callable()
+		session.building_manager.tech_lookup = Callable()
+		var range_cell: Vector2i = _free_cell(session, "archery_range")
+		var archery: BuildingInstance = null
+		if range_cell.x >= 0:
+			archery = session.building_manager.add_building("archery_range", range_cell, 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		session.building_manager.age_lookup = saved_age
+		session.building_manager.tech_lookup = saved_tech
+		if archery != null:
+			hud._on_selection_changed([], archery.id)
+			await session.get_tree().process_frame
+			a.check(hud.train_archer_button.visible and not hud.train_spear_button.visible, "an archery range shows the archer button only")
+			a.equal(hud.train_archer_button.text, "15 wood", "the archer price is on its button")
+			a.check(not hud.rally_button.visible, "no Rally Point button: right-click sets it")
+			hud._on_selection_changed([], barracks.id)
+			await session.get_tree().process_frame
 		a.check(hud.train_spear_button.icon != null, "soldier buttons use icons")
 		var house_cell: Vector2i = _free_cell(session, "house")
 		if house_cell.x >= 0:
