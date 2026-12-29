@@ -2445,6 +2445,10 @@ var _birds_enabled: bool = true
 ## Slow sun cycle (one loop per DAY_CYCLE seconds): the sun swings across the
 ## sky, low sun gives long warm shadows, high sun is bright and neutral.
 const DAY_CYCLE: float = 300.0
+## Night is moonlit, not black: roofs, fields and villagers stay readable for the player.
+const NIGHT_MOON: float = 0.75
+const NIGHT_AMBIENT: Color = Color("#3d4f80")
+const NIGHT_AMBIENT_ENERGY: float = 0.62
 
 
 ## Time of day on the visual clock: dawn at 0.25, noon at 0.5, dusk at 0.75.
@@ -2483,12 +2487,12 @@ func _update_sun() -> void:
 	var noon := Color(1.0, 0.95, 0.84)
 	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
 	if moon != null:
-		moon.light_energy = _night * 0.32
+		moon.light_energy = _night * NIGHT_MOON
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		env.background_color = Color("#0c1322").lerp(Color("#a9c3d6").lerp(Color("#e0a878"), (1.0 - smoothstep(0.0, 0.35, elevation)) * daylight * 0.55), daylight)
-		env.ambient_light_color = Color("#2a3558").lerp(AGE_LIGHT[age_light_index], daylight)
-		env.ambient_light_energy = lerpf(0.26, 0.7, daylight)
+		env.ambient_light_color = NIGHT_AMBIENT.lerp(AGE_LIGHT[age_light_index], daylight)
+		env.ambient_light_energy = lerpf(NIGHT_AMBIENT_ENERGY, 0.7, daylight)
 		env.fog_light_color = Color("#1a2238").lerp(Color("#d4d2bc"), daylight)
 		env.fog_density = 0.0016 * (1.0 + 3.0 * mist_amount(phase))
 	if night_lights != null:
