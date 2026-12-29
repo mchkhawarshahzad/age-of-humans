@@ -100,6 +100,7 @@ var post_box: HBoxContainer = null
 var post_man_button: Button = null
 var post_release_button: Button = null
 var post_all_button: Button = null
+var post_select_button: Button = null
 var garrison_label: Label = null
 var garrison_box: HBoxContainer = null
 var garrison_one_button: Button = null
@@ -1127,7 +1128,7 @@ func _build_ui() -> void:
 		var ship_button := Button.new()
 		ship_button.name = "Ship_" + kind
 		ship_button.theme = theme
-		ship_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_command(ship_button, "ship_" + kind)
 		ship_button.pressed.connect(func() -> void: EventBus.command_build_ship.emit(_selected_building_id, kind))
 		ship_box.add_child(ship_button)
 		ship_buttons[kind] = ship_button
@@ -1168,6 +1169,16 @@ func _build_ui() -> void:
 		if picked != null:
 			EventBus.command_post_man_all.emit(picked.definition_id))
 	post_box.add_child(post_all_button)
+	post_select_button = Button.new()
+	post_select_button.name = "PostSelectButton"
+	post_select_button.theme = theme
+	post_select_button.text = Tx.t("Select garrison")
+	post_select_button.tooltip_text = Tx.t("Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.")
+	post_select_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	post_select_button.pressed.connect(func() -> void:
+		if post_system != null:
+			EventBus.command_select_garrison.emit(post_system.posted_in(_selected_building_id)))
+	post_box.add_child(post_select_button)
 	upgrade_button = Button.new()
 	upgrade_button.name = "UpgradeButton"
 	upgrade_button.theme = theme
@@ -3077,8 +3088,23 @@ func _update_building_card() -> void:
 			for resource_id: Variant in costs.keys():
 				cost_parts.append("%d %s" % [int(costs[resource_id]), String(resource_id)])
 			var button: Button = ship_buttons[kind] as Button
-			button.text = "%s: %s" % [localization.translate("hud.ship." + String(kind), String(spec["name"])), ", ".join(cost_parts)]
-			button.tooltip_text = String(spec["info"])
+			var ship_name: String = localization.translate("hud.ship." + String(kind), String(spec["name"]))
+			var needs_yard: bool = ShipSystem.NEEDS_SHIPYARD.has(String(kind)) and not ship_system.has_shipyard()
+			var short: Array = []
+			var affordable: bool = resource_manager.can_afford(costs)
+			for resource_id: Variant in costs.keys():
+				short.append(int(costs[resource_id]) > resource_manager.get_quantity(String(resource_id)))
+			var tip: String = "%s\n%s\n%s: %s\n%s: %d s\n%s: 1" % [ship_name, String(spec["info"]), Tx.t("Cost"), ", ".join(cost_parts), Tx.t("Build time"), int(spec["seconds"]), Tx.t("Population")]
+			if needs_yard:
+				tip += "\n" + Tx.t("Locked: needs a shipyard.")
+			elif not affordable:
+				tip += "\n" + Tx.t("Not enough resources.")
+			elif ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS:
+				tip += "\n" + Tx.t("This dock holds no more ships.")
+			elif ship_system.building.has(instance.id):
+				tip += "\n" + Tx.t("A ship is already being built here.")
+			_set_command_text(button, cost_parts[0].split(" ")[0], tip)
+			button.modulate = Color(1, 0.7, 0.65) if (not affordable and not needs_yard) else (Color(0.6, 0.6, 0.65) if needs_yard else Color.WHITE)
 			button.disabled = ship_system.building.has(instance.id) or ship_system.count_at(instance.id) >= ShipSystem.MAX_SHIPS or not resource_manager.can_afford(costs) or (ShipSystem.NEEDS_SHIPYARD.has(String(kind)) and not ship_system.has_shipyard())
 	var post_room: int = post_system.capacity_of(instance.id) if post_system != null else 0
 	post_label.visible = post_room > 0
@@ -3090,6 +3116,7 @@ func _update_building_card() -> void:
 		post_man_button.disabled = post_system.free_slots(instance.id) <= 0
 		post_release_button.disabled = post_room - post_system.free_slots(instance.id) <= 0
 		post_all_button.disabled = post_system.free_slots(instance.id) <= 0 and post_system.count_at(instance.id) >= post_room
+		post_select_button.disabled = posted_here <= 0
 	# Setting a rally point is a right-click on the ground; only removing it needs a button.
 	rally_button.visible = false
 	rally_clear_button.visible = military_system != null and military_system.can_rally(instance.id) and military_system.has_rally(instance.id)

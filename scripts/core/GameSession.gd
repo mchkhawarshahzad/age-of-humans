@@ -804,6 +804,9 @@ func _connect_signals() -> void:
 		var sent: int = post_system.man_all(definition_id)
 		EventBus.notify(Tx.t("%d soldier(s) sent to their posts.") % sent if sent > 0 else Tx.t("No free soldiers or free posts."), GameEnums.NotificationKind.INFO)
 		hud.refresh())
+	EventBus.command_select_garrison.connect(func(ids: Array) -> void:
+		if not ids.is_empty():
+			selection_controller.select_villagers(ids))
 	EventBus.command_post_release.connect(func(building_id: int) -> void:
 		post_system.stand_down(building_id, -1)
 		hud.refresh())
@@ -1853,6 +1856,10 @@ func _on_smart_command(world_position: Vector2) -> String:
 	var ids: Array[int] = selection_controller.get_selected_villager_ids()
 	if ids.is_empty():
 		return ""
+	# Garrisoned soldiers obey a right-click: they step out of the tower door, then move or attack.
+	if post_system != null:
+		for posted_id: int in ids:
+			post_system.release_soldier(posted_id)
 	var enemy_id: int = military_system.get_enemy_at(world_position)
 	if enemy_id >= 0:
 		var attackers: int = military_system.order_attack(ids, enemy_id)

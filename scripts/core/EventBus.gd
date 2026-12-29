@@ -110,6 +110,8 @@ signal command_banner_click(world_position)
 signal command_banner_place(design)
 signal command_area_place(kind)
 signal command_area_move(area_id)
+## Select the soldiers posted in a tower.
+signal command_select_garrison(villager_ids)
 ## A work area was selected, moved or resized directly on the map.
 signal work_areas_edited
 signal command_set_stance(stance)

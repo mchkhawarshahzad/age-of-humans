@@ -55,6 +55,24 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# a regular soldier tick leaves the posted archer alone
 	session.military_system.on_simulation_tick(0.5)
 	a.check(posts.where.has(archer_id), "the military tick does not pull a posted soldier off the post")
+	# The garrison can be selected and obeys a right-click: it leaves by the door, then moves.
+	a.equal(posts.posted_in(tower.id), [archer_id], "the tower lists its garrison")
+	session.selection_controller.select_villagers(posts.posted_in(tower.id))
+	a.equal(session.selection_controller.get_selected_villager_ids(), [archer_id], "the garrison can be selected")
+	var march_to: Vector2 = session.grid.cell_to_world(tower.origin + Vector2i(0, 6))
+	session._on_smart_command(march_to)
+	a.check(not posts.is_posted(archer_id), "a right-click sends the garrison out of the tower")
+	a.check(node.global_position.distance_to(posts._door(tower)) < 80.0, "the archer steps out at the door, not through a wall")
+	a.equal(posts.count_at(tower.id), 0, "the post is free again")
+	session.population_manager.cancel_tasks([archer_id])
+	session.population_manager.get_villager_data(archer_id).activity = GameEnums.Activity.IDLE
+	a.equal(posts.man(tower.id, 1), 1, "the archer can be posted again after leaving")
+	for _i: int in range(80):
+		session.population_manager.on_simulation_tick(0.5)
+		posts.on_simulation_tick(0.5)
+		if posts.where.has(archer_id):
+			break
+	a.check(posts.where.has(archer_id), "and takes the post once more")
 	# saving keeps the posts
 	var saved: Dictionary = posts.serialize()
 	posts.reset()

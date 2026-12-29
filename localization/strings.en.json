@@ -1635,6 +1635,14 @@
     "t:Archers: \"Target out of range, sir!\"": "Archers: \"Target out of range, sir!\"",
     "t:Adults %d · Children %d · Elders %d": "Adults %d · Children %d · Elders %d",
     "t:Workforce: %d at work, %d available · Soldiers %d": "Workforce: %d at work, %d available · Soldiers %d",
-    "t:Children and elders need housing but do not work.": "Children and elders need housing but do not work."
+    "t:Children and elders need housing but do not work.": "Children and elders need housing but do not work.",
+    "t:Select garrison": "Select garrison",
+    "t:Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.": "Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.",
+    "t:Cost": "Cost",
+    "t:Build time": "Build time",
+    "t:Population": "Population",
+    "t:Locked: needs a shipyard.": "Locked: needs a shipyard.",
+    "t:This dock holds no more ships.": "This dock holds no more ships.",
+    "t:A ship is already being built here.": "A ship is already being built here."
   }
 }
