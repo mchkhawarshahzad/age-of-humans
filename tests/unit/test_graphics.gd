@@ -38,6 +38,27 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	# shingle roofs keep a softened normal map (the full-strength one made them black under any light)
 	a.check(Models3D._aoh_shader(5, 4).code.contains("id == 5") and Models3D._aoh_shader(5, 4).code.contains("0.35"), "the building shader softens the shingle relief")
 
+	# damaged buildings puff dust; healthy ones do not
+	var house_id: int = -1
+	for instance: BuildingInstance in session.building_manager.get_all():
+		if instance.definition_id == "keep":
+			house_id = instance.id
+	view._rebuild_buildings()
+	view._effects.burst_count = 0
+	view._damage_timer = 10.0
+	view._update_damage_effects(0.0)
+	a.equal(view._effects.burst_count, 0, "healthy buildings show no damage effects")
+	var keep_instance: BuildingInstance = session.building_manager.get_instance(house_id)
+	keep_instance.health = session.building_manager.max_health_of("keep") * 0.2
+	view._view_center = Vector2(keep_instance.origin) * float(session.grid.cell_size)
+	var puffs: int = 0
+	for _round: int in range(12):
+		view._damage_timer = 10.0
+		view._update_damage_effects(0.0)
+		puffs = view._effects.burst_count
+	a.check(puffs > 0, "a wrecked building shows damage effects (%d bursts)" % puffs)
+	keep_instance.health = session.building_manager.max_health_of("keep")
+
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller
 	view.smooth_camera = false
