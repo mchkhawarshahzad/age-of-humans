@@ -59,6 +59,7 @@ uniform float far_size = 19.0;
 """ + SHORE_GLSL + """
 varying vec3 world_pos;
 varying float steep;
+varying vec3 wnormal;
 void vertex() {
 	vec2 p = VERTEX.xz;
 	float h = ground_h(p);
@@ -68,6 +69,7 @@ void vertex() {
 	VERTEX.y = h;
 	NORMAL = normalize(vec3(-hx / (2.0 * e), 1.0, -hz / (2.0 * e)));
 	steep = 1.0 - NORMAL.y;
+	wnormal = NORMAL;
 	world_pos = vec3(p.x, h, p.y);
 }
 void fragment() {
@@ -136,6 +138,17 @@ void fragment() {
 	float cloud = vnoise(p * 0.05 + vec2(TIME * 0.35, TIME * 0.12)) * 0.65 + vnoise(p * 0.11 - vec2(TIME * 0.2, 0.0)) * 0.35;
 	col *= 1.0 - 0.16 * smoothstep(0.5, 0.75, cloud);
 	ALBEDO = col;
+	// Micro relief: small bumps catch the low sun so open ground is not flat. Fades with distance,
+	// on sand and in the water, and under snow.
+	float near_fade = 1.0 - smoothstep(55.0, 150.0, length(VERTEX));
+	float bump_k = 0.55 * near_fade * (1.0 - sand_mix * 0.6) * (1.0 - smoothstep(0.0, 0.04, depth)) * (1.0 - 0.6 * clamp(snow_cover, 0.0, 1.0));
+	if (bump_k > 0.01) {
+		vec2 q = p * 4.0;
+		float bx = (vnoise(q + vec2(0.4, 0.0)) - vnoise(q - vec2(0.4, 0.0))) + 0.5 * (vnoise(q * 2.7 + vec2(0.3, 0.0)) - vnoise(q * 2.7 - vec2(0.3, 0.0)));
+		float bz = (vnoise(q + vec2(0.0, 0.4)) - vnoise(q - vec2(0.0, 0.4))) + 0.5 * (vnoise(q * 2.7 + vec2(0.0, 0.3)) - vnoise(q * 2.7 - vec2(0.0, 0.3)));
+		vec3 nw = normalize(wnormal + vec3(-bx, 0.0, -bz) * bump_k);
+		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	}
 	ROUGHNESS = mix(mix(0.95, 0.45, wet * (1.0 - snow_cover)), 0.08, puddle);
 	ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.7, damp);
 	SPECULAR = 0.05 + 0.2 * wet + 0.5 * puddle;

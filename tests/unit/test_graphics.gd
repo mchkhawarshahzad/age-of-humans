@@ -66,7 +66,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(view._wet > 0.5, "the ground soaks over a few seconds (%.2f)" % view._wet)
 	if view._renderer != null and view._renderer._ground_material != null:
 		a.check(is_equal_approx(float(view._renderer._ground_material.get_shader_parameter("rain_wet")), view._wet), "the ground shader receives the wetness")
-		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle"), "ground shader has cliffs and puddles")
+		a.check(view._renderer._ground_shader.code.contains("cliff") and view._renderer._ground_shader.code.contains("puddle") and view._renderer._ground_shader.code.contains("Micro relief"), "ground shader has cliffs, puddles and micro relief")
 	view.set_climate("summer", "clear")
 	view._lightning_in = 0.0
 	var strikes_before: int = view.lightning_count

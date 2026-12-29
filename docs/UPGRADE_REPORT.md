@@ -1,6 +1,6 @@
 # Visual, environment and gameplay upgrade: progress report
 
-Everything below is merged to `main`. "Verified" says what was actually checked; screenshots are software GL (Mesa) renders from this container's CPU, not a GPU. The whole test suite (headless) was green after every change: 3865 checks, 0 failures at the last full run. `docs/previews/maps/` holds the images.
+Phases 1-3 are merged to `main`; phase 4 is on its own branch and pull request, not merged. "Verified" says what was actually checked; screenshots are software GL (Mesa) renders from this container's CPU, not a GPU. The whole test suite (headless) was green after every change: 3946 checks, 0 failures at the last full run (phase 4 branch). `docs/previews/maps/` holds the images.
 
 ## Delivered (all phases)
 
@@ -15,6 +15,7 @@ Phase 4 (this branch, not merged; one pull request):
 | Mountain Pass | Two narrow passes (7 cells wide) in each cross-map wall instead of one wide one | Unit test (2+ passes on most seeds); map preview |
 | Riverlands | Rivers run side by side 20 cells apart with rare, short fords (a 3-cell crossing every 64), so crossings are chokepoints | Map preview; every map still passes validation |
 | Wet weather | Rain and storms soak the ground: darker soil, puddles in low open ground, ripples on water, greyer water | Software-GL renders (clear vs rain, lake in rain); unit tests |
+| Ground micro relief | A small procedural bump on open ground that catches the low sun (fades with distance, off on sand, water and snow). Subtle: side-by-side renders show a finer grain, nothing dramatic | Software-GL render with the bump off vs on |
 | Cliffs | Steep slopes show layered rock whatever their height | In the ground shader; visible on hills in renders; no dedicated test beyond the shader code check |
 | Storms | Lightning flashes (sky and ambient jump white, quick flicker) every 7-16 s, with thunder after a random delay | Unit tests (no strikes in clear weather, strikes in storms); thunder sound is synthesised, not listened to |
 | Colour grading | Storm, rain and snow drain colour; autumn warms; winter cools | Unit test of the saturation easing; not judged by eye |
@@ -31,7 +32,7 @@ Rival AI with skill levels, personalities, planner, formations (line, wedge, box
 
 ## Not done
 
-- Terrain: PBR textures with normal maps, erosion, stronger slope blending beyond cliffs. The ground is still a shader with one detail texture.
+- Terrain: authored PBR texture sets with normal maps and erosion. The ground is still one detail texture plus shader noise (now with a procedural micro bump and cliff rock).
 - Water: no refraction or planar reflection, no depth fog.
 - Vegetation: no new species or LOD scheme beyond what exists.
 - Post-processing: no depth of field, no colour-grading presets, no motion blur.
