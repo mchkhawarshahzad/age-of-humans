@@ -22,7 +22,14 @@ const NAMES: Dictionary = {"temperate": "Temperate", "steppe": "Steppe", "boreal
 ## Farm yield multiplier per biome (applied on top of the ground type's own yield).
 const FARM_YIELD: Array[float] = [1.0, 0.8, 0.7, 1.2, 0.75, 0.65, 0.7]
 ## Ground tint per biome, multiplied into the terrain colour.
-const TINTS: Array[Color] = [Color(1, 1, 1), Color(1.2, 1.08, 0.72), Color(0.82, 0.95, 1.02), Color(0.88, 1.08, 0.86), Color(1.28, 1.12, 0.78), Color(1.12, 1.18, 1.3), Color(0.62, 0.56, 0.54)]
+const TINTS: Array[Color] = [Color(1, 1, 1), Color(1.2, 1.08, 0.72), Color(0.82, 0.95, 1.02), Color(0.88, 1.08, 0.86), Color.WHITE, Color.WHITE, Color.WHITE]
+## Desert, snow and volcanic ground is repainted rather than tinted (a tint cannot turn grass white):
+## the ground colour moves this far (second value) towards the first.
+const GROUND_BLEND: Dictionary = {
+	4: [Color(0.84, 0.72, 0.46), 0.8],
+	5: [Color(1.0, 1.0, 1.0), 0.97],
+	6: [Color(0.21, 0.18, 0.17), 0.78],
+}
 const SAFE_RADIUS: float = 20.0
 const LUSH_REACH: int = 4
 
@@ -33,6 +40,19 @@ static func id_of(biome: int) -> String:
 
 static func farm_yield(biome: int) -> float:
 	return FARM_YIELD[clampi(biome, 0, FARM_YIELD.size() - 1)]
+
+
+## The terrain colour a cell shows: the climate tint, or the repainted ground for desert/snow/volcanic.
+static func ground(biome: int, base: Color) -> Color:
+	if GROUND_BLEND.has(biome):
+		var entry: Array = GROUND_BLEND[biome]
+		var target: Color = entry[0]
+		var blended: Color = base.lerp(target, float(entry[1]))
+		# keep a trace of the base's own brightness so rock, hills and fields stay readable
+		var lift: float = (base.r + base.g + base.b) / 3.0 / 0.45
+		return Color(blended.r * clampf(lift, 0.7, 1.2), blended.g * clampf(lift, 0.7, 1.2), blended.b * clampf(lift, 0.7, 1.2), 1.0)
+	var t: Color = TINTS[clampi(biome, 0, TINTS.size() - 1)]
+	return Color(base.r * t.r, base.g * t.g, base.b * t.b, 1.0)
 
 
 static func tint(biome: int) -> Color:

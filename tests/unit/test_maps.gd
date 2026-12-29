@@ -85,6 +85,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(built["terrain"] == world.terrain and int(built["attempt"]) == world.map_attempt, "the preview builder matches the real game's map")
 	var picture: Image = MapBuilder.preview_image(base, session.grid.size, built, 2)
 	a.equal(picture.get_width(), session.grid.size.x * 2, "the preview image has the map's size")
+	# repainted climates really change the ground colour (a tint alone left snow green)
+	var grass := Color(0.4, 0.58, 0.26)
+	a.check(BiomeMap.ground(BiomeMap.SNOW, grass).get_luminance() > BiomeMap.ground(BiomeMap.TEMPERATE, grass).get_luminance() + 0.3, "snow ground is far brighter than grass")
+	a.check(BiomeMap.ground(BiomeMap.VOLCANIC, grass).get_luminance() < 0.3, "volcanic ground is dark")
+	a.check(BiomeMap.ground(BiomeMap.DESERT, grass).r > BiomeMap.ground(BiomeMap.DESERT, grass).b + 0.15, "desert ground is sandy")
 	# save keeps the map
 	session.next_map_type = "mediterranean"
 	session.next_map_options = {"water": 1.5}
