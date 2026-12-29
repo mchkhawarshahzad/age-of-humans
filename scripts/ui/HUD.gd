@@ -2247,6 +2247,10 @@ func _update_top_bar() -> void:
 	var idle_count: int = population_manager.get_idle_ids().size()
 	var population_tip: String = localization.translate("hud.top.population", "Population") + ": " + capacity_text
 	population_tip += "\n" + localization.translate("hud.top.idle", "Idle villagers: {count} (click to select one)").replace("{count}", str(idle_count))
+	var census: Dictionary = population_manager.census(military_system.get_soldier_ids().size() if military_system != null else 0)
+	population_tip += "\n" + Tx.t("Adults %d · Children %d · Elders %d") % [census["adults"], census["children"], census["elders"]]
+	population_tip += "\n" + Tx.t("Workforce: %d at work, %d available · Soldiers %d") % [census["assigned"], census["available"], census["military"]]
+	population_tip += "\n" + Tx.t("Children and elders need housing but do not work.")
 	_set_resource_tooltip("population", population_tip)
 	var inventory: Dictionary = resource_manager.get_snapshot()
 	for key: String in ["wood", "stone", "food", "iron", "gold"]:

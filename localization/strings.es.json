@@ -1632,6 +1632,9 @@
     "t:bridge": "puente",
     "t:A finished barracks or archery range is needed to train soldiers.": "Se necesita un cuartel o un campo de tiro terminado para entrenar soldados.",
     "t:Archers are trained at the archery range, spearmen at the barracks.": "Los arqueros se entrenan en el campo de tiro y los lanceros en el cuartel.",
-    "t:Archers: \"Target out of range, sir!\"": "Arqueros: «¡Objetivo fuera de alcance, señor!»"
+    "t:Archers: \"Target out of range, sir!\"": "Arqueros: «¡Objetivo fuera de alcance, señor!»",
+    "t:Adults %d · Children %d · Elders %d": "Adultos %d · Niños %d · Ancianos %d",
+    "t:Workforce: %d at work, %d available · Soldiers %d": "Mano de obra: %d trabajando, %d disponibles · Soldados %d",
+    "t:Children and elders need housing but do not work.": "Los niños y los ancianos necesitan vivienda pero no trabajan."
   }
 }

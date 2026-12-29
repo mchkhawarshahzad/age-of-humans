@@ -112,6 +112,32 @@ func create_villager(home_id: int, spawn_world: Vector2) -> int:
 	return villager.id
 
 
+## Only adults do jobs, build, gather or train as soldiers: children play and grow up, elders rest.
+func is_working_age(villager_id: int) -> bool:
+	var data: VillagerData = get_villager_data(villager_id)
+	return data != null and data.life_stage == GameEnums.LifeStage.ADULT
+
+
+## The settlement by age and duty: children and elders count towards housing but not the workforce.
+func census(military_count: int) -> Dictionary:
+	var result: Dictionary = {"adults": 0, "children": 0, "elders": 0, "assigned": 0, "available": 0, "military": military_count, "total": villagers.size()}
+	for id: Variant in villagers.keys():
+		var data: VillagerData = villagers[id] as VillagerData
+		if data == null:
+			continue
+		match data.life_stage:
+			GameEnums.LifeStage.CHILD:
+				result["children"] += 1
+			GameEnums.LifeStage.ELDER:
+				result["elders"] += 1
+			_:
+				result["adults"] += 1
+				if data.workplace_id >= 0 and data.profession_id != "soldier":
+					result["assigned"] += 1
+	result["available"] = get_idle_ids().size()
+	return result
+
+
 ## Free villagers: standing still, no workplace, not soldiers.
 func get_idle_ids() -> Array[int]:
 	var result: Array[int] = []
@@ -280,7 +306,7 @@ func command_gather(villager_ids: Array, cell: Vector2i, automatic: bool = false
 		var villager_id: int = int(value)
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null or (automatic and is_off_duty(villager_id)):
+		if node == null or data == null or data.life_stage != GameEnums.LifeStage.ADULT or (automatic and is_off_duty(villager_id)):
 			continue
 		var offset: Vector2i = _adjacent_offset(index)
 		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + offset)
@@ -305,7 +331,7 @@ func command_mine(villager_ids: Array, cell: Vector2i, profession_id: String, au
 		var villager_id: int = int(value)
 		var node: Villager = get_villager_node(villager_id)
 		var data: VillagerData = get_villager_data(villager_id)
-		if node == null or data == null or (automatic and is_off_duty(villager_id)):
+		if node == null or data == null or data.life_stage != GameEnums.LifeStage.ADULT or (automatic and is_off_duty(villager_id)):
 			continue
 		var work_cell: Vector2i = world_manager.grid.clamp_cell(cell + _adjacent_offset(commanded))
 		var work_position: Vector2 = navigation.get_nearest_walkable_world(world_manager.grid.cell_to_world(work_cell))
@@ -325,7 +351,7 @@ func assign_builders(
 	var candidates: Array[int] = []
 	for value: Variant in preferred_ids:
 		var villager_id: int = int(value)
-		if has_villager(villager_id) and not candidates.has(villager_id):
+		if has_villager(villager_id) and is_working_age(villager_id) and not candidates.has(villager_id):
 			candidates.append(villager_id)
 	# Villagers the player selected all go to work; only automatic helpers are capped.
 	var explicit: bool = not candidates.is_empty()
@@ -355,7 +381,7 @@ func _find_nearest_idle_villagers(origin: Vector2i, footprint: Vector2i, limit: 
 		var villager_id: int = int(id)
 		var data: VillagerData = get_villager_data(villager_id)
 		var node: Villager = get_villager_node(villager_id)
-		if data == null or node == null:
+		if data == null or node == null or data.life_stage != GameEnums.LifeStage.ADULT:
 			continue
 		# Automatic helpers never come from a workplace or the army.
 		if data.workplace_id >= 0 or data.profession_id == "soldier":
@@ -712,6 +738,8 @@ func assign_workplace(villager_id: int, building_id: int, profession_id: String)
 	var data: VillagerData = get_villager_data(villager_id)
 	if data == null or profession_id.is_empty():
 		return false
+	if data.life_stage != GameEnums.LifeStage.ADULT and (building_id >= 0 or profession_id == "soldier"):
+		return false  # children and elders hold no jobs and never become soldiers
 	data.workplace_id = building_id
 	data.profession_id = profession_id
 	EventBus.villager_state_changed.emit(villager_id)

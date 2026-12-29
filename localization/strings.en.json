@@ -1632,6 +1632,9 @@
     "t:bridge": "bridge",
     "t:A finished barracks or archery range is needed to train soldiers.": "A finished barracks or archery range is needed to train soldiers.",
     "t:Archers are trained at the archery range, spearmen at the barracks.": "Archers are trained at the archery range, spearmen at the barracks.",
-    "t:Archers: \"Target out of range, sir!\"": "Archers: \"Target out of range, sir!\""
+    "t:Archers: \"Target out of range, sir!\"": "Archers: \"Target out of range, sir!\"",
+    "t:Adults %d · Children %d · Elders %d": "Adults %d · Children %d · Elders %d",
+    "t:Workforce: %d at work, %d available · Soldiers %d": "Workforce: %d at work, %d available · Soldiers %d",
+    "t:Children and elders need housing but do not work.": "Children and elders need housing but do not work."
   }
 }

@@ -193,6 +193,7 @@ func _run() -> void:
 	TestResearchScript.new().run(assertions, session)
 	TestAudioScript.new().run(assertions, session)
 	TestWorkAreasScript.new().run(assertions, session)
+	TestWorkAreasScript.new().test_children(assertions, session)
 	TestEndingScript.new().run(assertions, session)
 	TestBuildingLifeScript.new().run(assertions, session)
 	TestThemeScript.new().run(assertions)

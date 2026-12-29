@@ -50,3 +50,27 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.equal(areas.selected_id, -1, "deselecting clears the selection")
 	a.check(not areas.select_at(centre + Vector2(60.0 * cell_size, 0)), "a click far away selects nothing")
 	areas.remove_area(id)
+
+
+## Children and elders are housed and counted but never put to work.
+func test_children(a: TestAssertions, session: GameSession) -> void:
+	a.section("Children are not workers")
+	var population: PopulationManager = session.population_manager
+	var ids: Array = population.villagers.keys()
+	var kid: int = int(ids[0])
+	var adult: int = int(ids[1])
+	var kid_data: VillagerData = population.get_villager_data(kid)
+	var saved_stage: int = kid_data.life_stage
+	kid_data.life_stage = GameEnums.LifeStage.CHILD
+	kid_data.workplace_id = -1
+	a.check(not population.is_working_age(kid), "a child is not of working age")
+	a.check(population.is_working_age(adult) or population.get_villager_data(adult).life_stage != GameEnums.LifeStage.ADULT, "adults are of working age")
+	a.check(not population.get_idle_ids().has(kid), "a child is never in the idle workforce")
+	a.check(not population.assign_workplace(kid, 1, "farmer"), "a child cannot be given a job")
+	a.check(not population.assign_workplace(kid, -1, "soldier"), "a child cannot be made a soldier")
+	var site: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position()) + Vector2i(14, 0)
+	a.equal(population.command_mine([kid], site, "stone_miner"), 0, "a child cannot be sent to mine")
+	var census: Dictionary = population.census(0)
+	a.check(int(census["children"]) >= 1, "the census counts the child")
+	a.equal(int(census["adults"]) + int(census["children"]) + int(census["elders"]), int(census["total"]), "adults, children and elders add up to the population")
+	kid_data.life_stage = saved_stage
