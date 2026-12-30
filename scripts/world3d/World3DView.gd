@@ -100,6 +100,10 @@ var _mirror_clock: float = 0.0
 var _slow_time: float = 0.0
 var _mirror_frames: int = 0
 var _mirror_shows_water: bool = false
+var _gov_time: float = 0.0
+var _gov_frames: int = 0
+var _gov_warmup: int = 1
+var auto_lowered: String = ""
 var _biomes: PackedByteArray = PackedByteArray()
 var _dirty_masks: bool = false
 var _decor_root: Node3D = null
@@ -1382,6 +1386,7 @@ func _process(delta: float) -> void:
 	_ease_camera(delta)
 	_update_territory_border()
 	_update_mirror(delta)
+	_update_governor(delta)
 	_update_wind(delta)
 	if _fog_plane != null and fog != null:
 		_fog_plane.visible = fog.enabled
@@ -2655,6 +2660,44 @@ func _apply_depth_effects(enabled: bool) -> void:
 		world_environment.camera_attributes = attributes
 	else:
 		world_environment.camera_attributes = null
+
+
+## What the slow-machine governor does after a stretch of frames averaging `avg_delta` seconds: below 22
+## frames a second it drops to Low, and if that is still slow it renders at 0.6 scale. Returns the new
+## {"quality", "scale"}; unchanged when the game runs well enough or there is nothing left to lower.
+static func governor_step(avg_delta: float, level: int, scale: float) -> Dictionary:
+	if avg_delta <= 1.0 / 22.0:
+		return {"quality": level, "scale": scale}
+	if level != GraphicsQuality.LOW:
+		return {"quality": GraphicsQuality.LOW, "scale": minf(scale, GraphicsQuality.PRESETS[GraphicsQuality.LOW]["scale"] as float)}
+	if scale > 0.62:
+		return {"quality": level, "scale": 0.6}
+	return {"quality": level, "scale": scale}
+
+
+## Called every frame: after 6 seconds of frames that are too slow, lowers the graphics (for this run only;
+## the saved choice is not changed). Not in headless runs, whose frame times mean nothing.
+func _update_governor(delta: float) -> void:
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	_gov_time += delta
+	_gov_frames += 1
+	if _gov_time < 6.0:
+		return
+	var avg: float = _gov_time / float(maxi(1, _gov_frames))
+	_gov_time = 0.0
+	_gov_frames = 0
+	if _gov_warmup > 0:
+		_gov_warmup -= 1
+		return
+	var viewport: Viewport = get_viewport()
+	var step: Dictionary = governor_step(avg, quality, viewport.scaling_3d_scale)
+	if int(step["quality"]) != quality:
+		apply_quality(int(step["quality"]))
+		auto_lowered = "graphics lowered to Low automatically (%.0f FPS)" % (1.0 / avg)
+	elif not is_equal_approx(float(step["scale"]), viewport.scaling_3d_scale):
+		viewport.scaling_3d_scale = float(step["scale"])
+		auto_lowered = "render scale lowered to 0.6 automatically (%.0f FPS)" % (1.0 / avg)
 
 
 ## The mirror: a second viewport that shares this world and renders it from a camera reflected in the water
