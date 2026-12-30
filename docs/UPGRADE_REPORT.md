@@ -154,6 +154,13 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | Trees/ground-mask rebuild | Fixed, measured | `_rebuild_masks` took 89 ms and `_rebuild_resources` 30 ms in one frame, and they re-ran every 2.5 s whenever a tree was cut (a freeze, not a smooth cost). Mask rebuild now keeps the water layer between calls, fills layers from the set cells only and uses a two-pass blur: 89 ms to 34 ms (same numbers, unit-tested). After a rebuild the next one waits 30 times as long as it took (2.5-20 s) so it costs at most about 3% of the time |
 | Still unknown | Not verified | Real frames on the user's big colony; the F5 table from that machine is still the data needed. These changes are measured only in software GL |
 
+### Fourteenth batch
+
+| Item | Status | What was found and done |
+|---|---|---|
+| F6 one-key report | Added, tested | In the F3 overlay, F6 runs the drawing probe, then the game-code probe, then writes one file `perf_report.txt` (system line, map/villager/building counts, both tables) |
+| Miners flip between mining and idle | Seen in the user's log, not fixed | Several stone miners at the same two work spots alternate "Mining 1-2 s, idle 2-3 s" on days 72-98. Reading `WorkAreaSystem._mine_by_hand` and `nearest_deposit` I found no cause (both check the stock limit the same way); it may be a harmless reassign gap or a real loop. Not reproduced here |
+
 ### Not started
 
 A real hand-painted set by an artist.

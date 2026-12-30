@@ -100,6 +100,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			if (perf._sp_targets[index] as Node).process_mode != snapshot[index]:
 				restored = false
 		a.check(restored, "the script probe puts every part of the game back as it was")
+		perf.start_full_report()
+		for _j: int in range(2000):
+			perf._run_probe(0.5)
+			perf._run_script_probe(0.5)
+			if perf._probe_step < 0 and perf._sp_step < 0 and not perf._chain_all:
+				break
+		var full: String = perf.full_report_text()
+		a.check(not perf._chain_all and full.contains("DRAWING (F4)") and full.contains("everything running") and full.contains("everything on"), "the one-key report runs both probes and joins their tables")
 		perf.toggle()
 	# the faster blur gives the same numbers as the plain 3x3 average
 	var blur_renderer := TerrainRenderer.new()
