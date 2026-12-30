@@ -2775,7 +2775,7 @@ func set_popularity_system(system: PopularitySystem) -> void:
 
 func _build_kingdom_panel(_theme: Theme) -> void:
 	kingdom_panel = _make_panel(
-		"KingdomPanel", Control.PRESET_BOTTOM_LEFT, 8.0, -BOTTOM_H - 200.0, 288.0, -BOTTOM_H - 4.0
+		"KingdomPanel", Control.PRESET_BOTTOM_LEFT, 8.0, -BOTTOM_H - 260.0, 288.0, -BOTTOM_H - 4.0
 	)
 	kingdom_panel.visible = false
 	kingdom_label = Label.new()
@@ -2951,7 +2951,19 @@ func _update_kingdom_panel() -> void:
 		if not is_zero_approx(amount):
 			lines.append("%s %+d" % [String(key).capitalize(), roundi(amount)])
 	lines.append(Tx.t("Tax income: %.1f gold/day") % popularity_system.get_tax_gold_per_day())
+	if population_manager != null:
+		lines.append("")
+		lines.append_array(population_lines(population_manager.census(military_system.get_soldier_ids().size() if military_system != null else 0)))
 	kingdom_label.text = "\n".join(lines)
+
+
+## The population section of the kingdom panel, one line each.
+static func population_lines(census: Dictionary) -> PackedStringArray:
+	var lines := PackedStringArray()
+	lines.append(Tx.t("Population: %d") % int(census["total"]))
+	lines.append(Tx.t("Adults %d · Children %d · Elders %d") % [census["adults"], census["children"], census["elders"]])
+	lines.append(Tx.t("Workforce: %d at work, %d available · Soldiers %d") % [census["assigned"], census["available"], census["military"]])
+	return lines
 
 
 func set_ending_system(system: EndingSystem) -> void:

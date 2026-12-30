@@ -119,6 +119,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				blur_ok = false
 	a.check(blur_ok, "the two-pass blur equals the plain 3x3 average")
 	blur_renderer.free()
+	var census_lines: PackedStringArray = HUD.population_lines({"total": 12, "adults": 8, "children": 2, "elders": 2, "assigned": 5, "available": 3, "military": 1})
+	a.check(census_lines.size() == 3 and census_lines[0].contains("12") and census_lines[1].contains("2") and census_lines[2].contains("5"), "the kingdom panel lists the population census")
 	# slow-machine governor
 	var calm: Dictionary = World3DView.governor_step(1.0 / 40.0, GraphicsQuality.HIGH, 1.0)
 	a.check(int(calm["quality"]) == GraphicsQuality.HIGH and is_equal_approx(float(calm["scale"]), 1.0), "a smooth game is left alone")
