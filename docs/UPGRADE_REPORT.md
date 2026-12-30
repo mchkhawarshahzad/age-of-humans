@@ -121,9 +121,18 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | Automatic quality governor | Done, unit-tested logic | If frames average under 22 FPS for 6 seconds the game drops to Low for this run (saved setting unchanged), and if still slow renders at 0.6 scale. The first window after loading is skipped. Not in headless runs. Tested the decision function only; not run on slow hardware |
 | F4 cost probe | Done, not run on a GPU | With the F3 overlay open, F4 switches shadows, glow/AO, ground, water, buildings, trees, grass, people and resolution off one at a time and tabulates the GPU time each saves (also written to perf_probe.txt). The steps and restoring are unit-tested; the numbers need a real GPU |
 
+### Slow-machine findings (tenth batch)
+
+| Item | Status | What was found and done |
+|---|---|---|
+| The "133 ms, 7 FPS" reading | Explained | It is a **cap, not a measurement**: the engine limits a frame step to 8 physics steps (133.3 ms). On the user's machine the same 133.3 ms appeared on Custom, Medium and Low, and the log files confirm it. The real frame time is longer (the overlay's engine figure said 440-600 ms). The overlay now times frames with the wall clock |
+| Scrolling "slow" | Fixed in code, unverified on the user's machine | Camera panning used the capped step, so on a slow machine it crawled at a third of its speed. It now uses the real elapsed time (up to half a second). Frames stay choppy while they are slow; the camera just covers the right distance |
+| Script cost | Ruled out | With the renderer switched off the same save runs at about 7 ms per frame (paused or at speed 4), so scripts are not what is slow. Measured with `tools/bench_frames.gd` |
+| GPU cost | Partly known, cause not found | User's overlay: Low at 0.6 scale showed GPU 30 ms, Medium 134-159 ms. Neither explains a frame of several hundred ms, so something outside what the renderer timer covers is still unaccounted for. The overlay now also names the graphics adapter (to rule out software rendering) |
+
 ### Not started
 
-Hand-painted textures. The cause of the GPU cost is still **not identified**; the probe is there to find it.
+Hand-painted textures. The cause of the slowness is **not found**.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 

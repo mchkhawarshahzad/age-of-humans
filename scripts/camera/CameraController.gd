@@ -7,6 +7,7 @@ extends Camera2D
 var grid: GridManager = null
 var config: ConfigRepository = null
 var orientation: int = 0
+var _last_scroll_usec: int = 0
 var pan_speed: float = 480.0
 var edge_scroll_speed: float = 420.0
 var edge_margin: float = 14.0
@@ -52,9 +53,16 @@ func _apply_limits() -> void:
 	limit_bottom = int(bounds.end.y)
 
 
-func _process(delta: float) -> void:
+func _process(engine_delta: float) -> void:
 	if grid == null:
 		return
+	# The engine clamps the frame step to 133 ms; on a slow machine that made scrolling crawl at a third of
+	# its speed. Use the real time since the last frame (up to half a second) so the camera keeps its speed.
+	var now: int = Time.get_ticks_usec()
+	var delta: float = engine_delta
+	if _last_scroll_usec > 0:
+		delta = maxf(engine_delta, minf(float(now - _last_scroll_usec) / 1000000.0, 0.5))
+	_last_scroll_usec = now
 	if view3d != null:
 		view3d.set_view(position, zoom.x, rotation)
 	var screen_direction := Vector2.ZERO
