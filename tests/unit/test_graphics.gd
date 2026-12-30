@@ -336,6 +336,24 @@ func _check_models_and_materials(a: TestAssertions, view: World3DView) -> void:
 			dark_pixel = minf(dark_pixel, occlusion.get_pixel(k % 64 * 4, k / 64 * 4 % 256).a)
 		a.check(dark_pixel < 0.95, "the %s map carries ambient occlusion" % layer)
 	a.check(TerrainMaterials.mean_brightness("grass") != TerrainMaterials.mean_brightness("rock"), "the layers differ in colour")
+	# painted colour maps: strokes are visible, the picture repeats seamlessly and a seed always paints the same
+	var palette: Array[Color] = [Color(0.2, 0.4, 0.2), Color(0.5, 0.7, 0.3)]
+	var canvas_a: PackedFloat32Array = PaintedTextures.paint(32, Color(0.35, 0.55, 0.25), palette, 40, Vector2(6, 10), Vector2(3, 5), 0.5, 0.3, 5)
+	var canvas_b: PackedFloat32Array = PaintedTextures.paint(32, Color(0.35, 0.55, 0.25), palette, 40, Vector2(6, 10), Vector2(3, 5), 0.5, 0.3, 5)
+	a.check(canvas_a == canvas_b, "the same seed paints the same picture")
+	var painted_low: float = 1.0
+	var painted_high: float = 0.0
+	for i: int in range(32 * 32):
+		painted_low = minf(painted_low, canvas_a[i * 3 + 1])
+		painted_high = maxf(painted_high, canvas_a[i * 3 + 1])
+	a.check(painted_high - painted_low > 0.05, "brush strokes vary the colour (%.2f)" % (painted_high - painted_low))
+	var seam_jump: float = 0.0
+	var inner_jump: float = 0.0
+	for k: int in range(32):
+		seam_jump += absf(canvas_a[(k * 32) * 3 + 1] - canvas_a[(k * 32 + 31) * 3 + 1])
+		inner_jump += absf(canvas_a[(k * 32 + 15) * 3 + 1] - canvas_a[(k * 32 + 16) * 3 + 1])
+	a.check(seam_jump < inner_jump * 3.0 + 0.5, "painting wraps around, so it tiles (seam %.2f, inside %.2f)" % [seam_jump, inner_jump])
+	a.check(FileAccess.file_exists("res://tools/paint_atlas.py") and FileAccess.file_exists("res://tools/art_source/aoh_atlas_albedo_source.png"), "the building atlas painter and its unpainted source are kept in the repository")
 	a.check(not World3DView.reflections_supported(), "headless test runs report no water reflections")
 	# The mirror camera: a point on the water plane must land at the same screen x and the flipped screen y.
 	var level: float = TerrainRenderer.water_level()

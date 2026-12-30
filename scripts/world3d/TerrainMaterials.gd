@@ -18,6 +18,12 @@ const ALBEDO: Dictionary = {
 	"rock": {"dark": Color(0.36, 0.34, 0.33), "light": Color(0.62, 0.59, 0.55), "fine": 0.3, "fine_freq": 0.12, "seed": 103},
 	"dirt": {"dark": Color(0.40, 0.33, 0.27), "light": Color(0.60, 0.50, 0.40), "fine": 0.5, "fine_freq": 0.3, "seed": 107},
 }
+## Brush work per layer: strokes, their length and width in pixels, mean direction and its spread.
+const PAINT: Dictionary = {
+	"grass": {"strokes": 700, "length": Vector2(14, 30), "width": Vector2(3, 7), "angle": 1.35, "spread": 0.45, "seed": 301},
+	"rock": {"strokes": 800, "length": Vector2(6, 14), "width": Vector2(9, 18), "angle": 0.5, "spread": 1.3, "seed": 303},
+	"dirt": {"strokes": 850, "length": Vector2(10, 20), "width": Vector2(7, 13), "angle": 0.1, "spread": 0.8, "seed": 307},
+}
 static var _cache: Dictionary = {}
 static var _albedo_cache: Dictionary = {}
 
@@ -64,41 +70,19 @@ static func bumpiness(layer: String) -> float:
 	return total / float(maxi(1, samples))
 
 
-## Tileable colour map for a layer: RGB is the colour variation (mean near 0.5), alpha is ambient occlusion
-## (crevices and the gaps between blades are darker). Built from the same seamless noise as the normal map.
+## Tileable colour map for a layer, painted with brush strokes (see PaintedTextures): RGB is the colour
+## variation (mean near 0.5), alpha is ambient occlusion (darker where the paint is darker).
 static func albedo_map(layer: String) -> ImageTexture:
 	if _albedo_cache.has(layer):
 		return _albedo_cache[layer] as ImageTexture
 	var look: Dictionary = ALBEDO[layer] as Dictionary
-	var spec: Dictionary = LAYERS[layer] as Dictionary
-	var broad := FastNoiseLite.new()
-	broad.seed = int(spec["seed"])
-	broad.noise_type = int(spec["type"]) as FastNoiseLite.NoiseType
-	broad.frequency = float(spec["frequency"])
-	broad.fractal_octaves = int(spec["octaves"])
-	var fine := FastNoiseLite.new()
-	fine.seed = int(look["seed"])
-	fine.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	fine.frequency = float(look["fine_freq"])
-	fine.fractal_octaves = 3
-	var a: PackedByteArray = broad.get_seamless_image(SIZE, SIZE, false, false, 0.2).get_data()
-	var b: PackedByteArray = fine.get_seamless_image(SIZE, SIZE, false, false, 0.2).get_data()
+	var paint: Dictionary = PAINT[layer] as Dictionary
 	var dark: Color = look["dark"] as Color
 	var light: Color = look["light"] as Color
-	var fine_k: float = float(look["fine"])
-	var out := PackedByteArray()
-	out.resize(SIZE * SIZE * 4)
-	for i: int in range(SIZE * SIZE):
-		var h: float = float(a[i]) / 255.0
-		var f: float = float(b[i]) / 255.0
-		var t: float = clampf(h * (1.0 - fine_k) + f * fine_k, 0.0, 1.0)
-		var c: Color = dark.lerp(light, t)
-		var o: int = i * 4
-		out[o] = int(c.r * 255.0)
-		out[o + 1] = int(c.g * 255.0)
-		out[o + 2] = int(c.b * 255.0)
-		out[o + 3] = int(lerpf(0.55, 1.0, smoothstep(0.1, 0.7, t)) * 255.0)
-	var image: Image = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, out)
+	var mid: Color = dark.lerp(light, 0.5)
+	var palette: Array[Color] = [dark.lerp(light, 0.1), dark.lerp(light, 0.3), mid, mid, dark.lerp(light, 0.7), dark.lerp(light, 0.9)]
+	var canvas: PackedFloat32Array = PaintedTextures.paint(SIZE, mid, palette, int(paint["strokes"]), paint["length"] as Vector2, paint["width"] as Vector2, float(paint["angle"]), float(paint["spread"]), int(paint["seed"]))
+	var image: Image = PaintedTextures.to_image(canvas, SIZE, 0.55)
 	image.generate_mipmaps()
 	var texture: ImageTexture = ImageTexture.create_from_image(image)
 	_albedo_cache[layer] = texture

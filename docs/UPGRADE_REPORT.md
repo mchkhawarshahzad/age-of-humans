@@ -130,9 +130,17 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | Script cost | Ruled out | With the renderer switched off the same save runs at about 7 ms per frame (paused or at speed 4), so scripts are not what is slow. Measured with `tools/bench_frames.gd` |
 | GPU cost | Partly known, cause not found | User's overlay: Low at 0.6 scale showed GPU 30 ms, Medium 134-159 ms. Neither explains a frame of several hundred ms, so something outside what the renderer timer covers is still unaccounted for. The overlay now also names the graphics adapter (to rule out software rendering) |
 
+### Painted textures (eleventh batch)
+
+| Item | Status | What was done and how it was checked |
+|---|---|---|
+| Painted ground colour maps | Done, looked at in software GL | Grass, rock and dirt colour maps are now painted from brush strokes (soft round brush dragged along a bending path, bristle streaks, strokes wrap at the edges so the map tiles) instead of smooth noise. Original, generated from a seed, no files. Unit-tested: same seed gives the same picture, strokes vary the colour, the picture wraps. Costs about one second of start-up in a debug build. Whether it looks better than the noise version on your screen is your call |
+| Painted building surfaces | Done, looked at in software GL | The packed surface atlas used by every authored building (planks, timber, stone, cobble, plaster, shingle and more) has brush streaks and soft stepped tone patches painted over it by `tools/paint_atlas.py`, per cell and wrap-around so each surface still tiles. Seams, mortar lines and shingle edges are kept. Each surface keeps its original average brightness so the lighting balance is unchanged. The unpainted original is kept in `tools/art_source/` so the script can be re-run or reverted |
+| "Hand-painted" | Wording | Nothing here was painted by a person: it is a generated brush-stroke look, not artwork from an artist. A real painted set would still be better |
+
 ### Not started
 
-Hand-painted textures. The cause of the slowness is **not found**.
+A real hand-painted set by an artist. The slow-machine problem is **still not solved** (see the tenth batch).
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
