@@ -78,6 +78,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.check(perf.visible, "F3 shows the overlay")
 		a.check(perf.report_text().contains("FPS") and perf.report_text().contains("graphics: High"), "the read-out names the graphics level")
 		a.equal(perf.csv_line().split(",").size(), PerfOverlay.LOG_HEADER.split(",").size(), "a log line has one value per column")
+		a.check(perf.report_text().contains("render cpu") and perf.report_text().contains("build"), "the read-out splits render CPU, GPU and script time and names the build")
 		perf.toggle()
 	# rain wetness, lightning and weather grading
 	a.check(World3DView.wetness_for("clear") == 0.0 and World3DView.wetness_for("rain") < World3DView.wetness_for("storm"), "storms are wetter than rain, clear is dry")
