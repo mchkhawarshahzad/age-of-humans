@@ -76,6 +76,7 @@ static func build(definition_id: String, footprint: Vector2i) -> Node3D:
 			_chapel(st, width, depth)
 			light_colour = Color("#ffe6b0")
 	holder.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
+	holder.set_meta("size", Vector2(width, depth))
 	var glow := OmniLight3D.new()
 	glow.light_color = light_colour
 	glow.omni_range = maxf(width, depth) * 1.6
@@ -83,6 +84,17 @@ static func build(definition_id: String, footprint: Vector2i) -> Node3D:
 	glow.position = light_at
 	holder.add_child(glow)
 	return holder
+
+
+## Where the `index`-th resident of a garrison stands on the floor of an interior of the given size: two
+## rows across the room, a little apart so the figures do not overlap. Returns the position and the yaw.
+static func garrison_spot(index: int, size: Vector2) -> Dictionary:
+	var columns: int = 4
+	var col: int = index % columns
+	var row: int = index / columns
+	var x: float = lerpf(-size.x * 0.34, size.x * 0.34, float(col) / float(columns - 1))
+	var z: float = size.y * 0.04 - float(row) * 0.9 + 0.2
+	return {"position": Vector3(x, 0.06, z), "yaw": 0.35 * (float(col) - 1.5)}
 
 
 # --- Furniture helpers (all take the surface being built) -------------------------------

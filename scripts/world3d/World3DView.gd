@@ -62,6 +62,11 @@ var grid: GridManager = null
 var definitions: Dictionary = {}
 var terrain_definitions: Array[TerrainDefinition] = []
 var population_manager: PopulationManager = null
+var garrison_system: GarrisonSystem = null
+## Figures standing inside the open cut-away, and the residents they stand for.
+var _garrison_figures: Array[Node3D] = []
+var _garrison_shown: Array = []
+const GARRISON_FIGURES_MAX: int = 12
 var military_system: MilitarySystem = null
 var placement_manager: PlacementManager = null
 var hauling_system: HaulingSystem = null
@@ -166,6 +171,9 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 
 var projectile_system: ProjectileSystem = null
 var _effects: Effects3D = null
+## Asks "is this building training anyone?" (set by the game session); drives the drill dust.
+var training_probe: Callable = Callable()
+const DRILL_BUILDINGS: Array[String] = ["barracks", "archery_range", "stable", "siege_workshop"]
 ## Optional sound player (set by the session) for felled trees and ships.
 var sfx: SfxPlayer = null
 var _felled_seen: Dictionary = {}
@@ -2007,6 +2015,7 @@ func inspected_interior() -> int:
 func _update_interior() -> void:
 	if _inspect_applied == _inspect_id:
 		_spin_interior()
+		_update_garrison_figures()
 		return
 	var old: Dictionary = _building_nodes.get(_inspect_applied, {}) as Dictionary
 	if not old.is_empty():
@@ -2014,6 +2023,8 @@ func _update_interior() -> void:
 	if _inspect_node != null:
 		_inspect_node.queue_free()
 		_inspect_node = null
+	_garrison_figures.clear()
+	_garrison_shown = []
 	_inspect_applied = _inspect_id
 	var entry: Dictionary = _building_nodes.get(_inspect_id, {}) as Dictionary
 	if entry.is_empty() or not bool(entry["complete"]):
@@ -2030,6 +2041,33 @@ func _update_interior() -> void:
 	else:
 		_inspect_node = Models3D.house_interior()
 	holder.add_child(_inspect_node)
+
+
+## Soldiers and villagers sheltering in a building are hidden in the world; in the open cut-away they stand
+## inside, so a garrisoned tower shows its crew.
+func _update_garrison_figures() -> void:
+	if _inspect_node == null or garrison_system == null or not _inspect_node.has_meta("size"):
+		return
+	var residents: Array = (garrison_system.garrisons.get(_inspect_id, []) as Array).duplicate()
+	if residents == _garrison_shown:
+		return
+	_garrison_shown = residents
+	for figure: Node3D in _garrison_figures:
+		if is_instance_valid(figure):
+			figure.queue_free()
+	_garrison_figures.clear()
+	var size: Vector2 = _inspect_node.get_meta("size") as Vector2
+	for index: int in range(mini(residents.size(), GARRISON_FIGURES_MAX)):
+		var data: VillagerData = population_manager.villagers.get(int(residents[index]), null) as VillagerData if population_manager != null else null
+		var profession: String = data.profession_id if data != null and data.profession_id != "" else "soldier"
+		var rig: Dictionary = Models3D.build_person(profession, int(residents[index]))
+		var figure: Node3D = rig["root"] as Node3D
+		Models3D.dye_cloth(figure, Models3D.clothing_color(player_color, int(residents[index])))
+		var spot: Dictionary = BuildingInteriors.garrison_spot(index, size)
+		figure.position = spot["position"] as Vector3
+		figure.rotation.y = float(spot["yaw"])
+		_inspect_node.add_child(figure)
+		_garrison_figures.append(figure)
 
 
 ## Millstones and gear wheels in an open building turn: the interior shows work in progress.
@@ -2931,6 +2969,11 @@ func _animate_buildings() -> void:
 			entry["working_next"] = _time + 0.2 + float(int(id) % 4) * 0.03
 			entry["working"] = workplace_system != null and workplace_system.is_working(int(id))
 		var working: bool = bool(entry["working"])
+		if training_probe.is_valid() and DRILL_BUILDINGS.has(String(entry["definition_id"])) and _effects != null and _time >= float(entry.get("drill_next", 0.0)):
+			# Soldiers in training: a puff of drill-yard dust by the door every second or so.
+			entry["drill_next"] = _time + 1.1 + float(int(id) % 5) * 0.12
+			if bool(training_probe.call(int(id))):
+				_effects.burst("dust", (entry["position"] as Vector3) + Vector3(0.0, 0.3, 1.8), 0.8)
 		var sails: Node3D = entry["sails"] as Node3D
 		if sails != null and working:
 			sails.rotation.z += get_process_delta_time() * 1.4

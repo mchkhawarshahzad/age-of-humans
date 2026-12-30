@@ -119,6 +119,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				blur_ok = false
 	a.check(blur_ok, "the two-pass blur equals the plain 3x3 average")
 	blur_renderer.free()
+	var census_lines: PackedStringArray = HUD.population_lines({"total": 12, "adults": 8, "children": 2, "elders": 2, "assigned": 5, "available": 3, "military": 1})
+	a.check(census_lines.size() == 3 and census_lines[0].contains("12") and census_lines[1].contains("2") and census_lines[2].contains("5"), "the kingdom panel lists the population census")
 	# slow-machine governor
 	var calm: Dictionary = World3DView.governor_step(1.0 / 40.0, GraphicsQuality.HIGH, 1.0)
 	a.check(int(calm["quality"]) == GraphicsQuality.HIGH and is_equal_approx(float(calm["scale"]), 1.0), "a smooth game is left alone")
@@ -189,6 +191,36 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view._damage_timer = 10.0
 	view._update_damage_effects(0.0)
 	a.equal(float(keep_entry.get("worn", 1.0)), 0.0, "repair clears the scorch")
+
+	# a building that is training soldiers raises drill dust; an idle one does not
+	keep_entry["definition_id"] = "barracks"
+	view.training_probe = func(_id: int) -> bool: return false
+	keep_entry["drill_next"] = 0.0
+	view._effects.burst_count = 0
+	view._animate_buildings()
+	a.equal(view._effects.burst_count, 0, "an idle barracks raises no drill dust")
+	view.training_probe = func(_id: int) -> bool: return true
+	keep_entry["drill_next"] = 0.0
+	view._animate_buildings()
+	a.check(view._effects.burst_count > 0, "a barracks that is training soldiers raises drill dust")
+	keep_entry["definition_id"] = "keep"
+	view.training_probe = Callable()
+
+	# a garrisoned building shows its crew inside when opened
+	view.inspect_interior(keep_instance.id)
+	view._update_interior()
+	var crew: Array = session.population_manager.villagers.keys().slice(0, 3)
+	session.garrison_system.garrisons[keep_instance.id] = crew.duplicate()
+	view._update_interior()
+	a.equal(view._garrison_figures.size(), crew.size(), "an opened garrisoned building draws one figure per resident")
+	var spot_a: Dictionary = BuildingInteriors.garrison_spot(0, Vector2(6.0, 6.0))
+	var spot_b: Dictionary = BuildingInteriors.garrison_spot(1, Vector2(6.0, 6.0))
+	a.check((spot_a["position"] as Vector3).distance_to(spot_b["position"] as Vector3) > 0.5, "garrison figures stand apart")
+	session.garrison_system.garrisons.erase(keep_instance.id)
+	view._update_interior()
+	a.equal(view._garrison_figures.size(), 0, "the figures leave when the garrison is released")
+	view.inspect_interior(-1)
+	view._update_interior()
 
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller
