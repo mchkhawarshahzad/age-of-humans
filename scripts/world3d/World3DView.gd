@@ -97,6 +97,9 @@ var _height_wanted: bool = false
 var _mirror_view: SubViewport = null
 var _mirror_camera: Camera3D = null
 var _mirror_clock: float = 0.0
+var _slow_time: float = 0.0
+var _mirror_frames: int = 0
+var _mirror_shows_water: bool = false
 var _biomes: PackedByteArray = PackedByteArray()
 var _dirty_masks: bool = false
 var _decor_root: Node3D = null
@@ -699,7 +702,7 @@ func _rebuild_terrain() -> void:
 				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
 			)
 	_renderer.build(grid.size, cs, corner_colors)
-	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN)
+	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, GameEnums.Terrain.WATER)
 	_renderer.set_snow(_snow)
 	_renderer.set_wet(_wet)
 	_rebuild_masks()
@@ -2688,15 +2691,31 @@ func _set_up_mirror(enabled: bool) -> void:
 func _update_mirror(delta: float) -> void:
 	if _mirror_view == null or camera == null or not camera.is_inside_tree():
 		return
+	# A slow machine gets no mirror: if the game stays under 24 frames a second for 3 seconds with it on,
+	# it and the parallax are switched off for good (the next graphics change may turn them on again).
+	_slow_time = _slow_time + delta if delta > 1.0 / 24.0 else maxf(0.0, _slow_time - delta)
+	if _slow_time > 3.0:
+		_slow_time = 0.0
+		_reflections_wanted = false
+		_height_wanted = false
+		if _renderer != null:
+			_renderer.set_reflections(false, null)
+			_renderer.set_height_detail(false)
+		_set_up_mirror(false)
+		return
 	_mirror_clock -= delta
+	_mirror_frames += 1
 	if _mirror_clock <= 0.0:
 		_mirror_clock = 0.5
 		var window: Vector2i = get_viewport().get_visible_rect().size as Vector2i
-		var wanted := Vector2i(maxi(256, window.x / 2), maxi(144, window.y / 2))
+		var wanted := Vector2i(maxi(192, window.x / 3), maxi(108, window.y / 3))
 		if wanted != _mirror_view.size:
 			_mirror_view.size = wanted
 		var shows_water: bool = water_nearby() > 0.0 or _water_is_visible()
-		_mirror_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shows_water else SubViewport.UPDATE_DISABLED
+		_mirror_shows_water = shows_water
+	# Redraw the mirror only every third frame, and only while water is in view.
+	if _mirror_shows_water and _mirror_frames % 3 == 0:
+		_mirror_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_mirror_camera.global_transform = mirrored_transform(camera.global_transform, TerrainRenderer.water_level())
 	_mirror_camera.fov = camera.fov
 	_mirror_camera.near = camera.near

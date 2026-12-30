@@ -13,6 +13,9 @@ const WATER_LEVEL: float = -0.14
 const HILL_HEIGHT: float = 0.5
 const MOUNTAIN_HEIGHT: float = 4.5
 const MASK_SCALE: int = 4
+## Height of the biggest mound on open ground (3D units).
+const BUMP_HEIGHT: float = 0.16
+static var _bump_noise: FastNoiseLite = null
 const DETAIL_TEXTURE: String = "res://assets/terrain3d/ground_detail.png"
 
 const SHORE_GLSL: String = """
@@ -408,7 +411,7 @@ func _materials() -> void:
 
 ## Builds the height map from the terrain: hills and mountains rise, everything
 ## else stays at zero. Blurred and smoothly upscaled so slopes are gentle.
-func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int) -> void:
+func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int, water_value: int = -1) -> void:
 	var w: int = _grid_size.x
 	var h: int = _grid_size.y
 	if w <= 0 or terrain.size() < w * h:
@@ -429,6 +432,7 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 	image.resize(w * MASK_SCALE, h * MASK_SCALE, Image.INTERPOLATE_CUBIC)
 	_relief_size = Vector2i(image.get_width(), image.get_height())
 	_relief = image.get_data().to_float32_array()
+	_add_ground_bumps(terrain, w, h, water_value)
 	var bytes := PackedByteArray()
 	bytes.resize(_relief.size())
 	for i: int in range(_relief.size()):
@@ -442,6 +446,44 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 	if _ground_material != null:
 		_ground_material.set_shader_parameter("relief_map", _relief_texture)
 		_water_material.set_shader_parameter("relief_map", _relief_texture)
+
+
+## Real mesh displacement on open ground: low rounded mounds, rising from the flat level, baked into the
+## relief texture so the vertex shader and `height_at` read the very same heights (units and buildings
+## stand on them). Fades to nothing towards water, so shores and the lake bed are untouched.
+func _add_ground_bumps(terrain: PackedByteArray, w: int, h: int, water_value: int) -> void:
+	if water_value < 0 or BUMP_HEIGHT <= 0.0:
+		return
+	var land := PackedFloat32Array()
+	land.resize(w * h)
+	for i: int in range(w * h):
+		land[i] = 0.0 if int(terrain[i]) == water_value else 1.0
+	for _pass: int in range(2):
+		land = _blur(land, w, h)
+	var land_image: Image = Image.create_from_data(w, h, false, Image.FORMAT_RF, land.to_byte_array())
+	land_image.resize(_relief_size.x, _relief_size.y, Image.INTERPOLATE_BILINEAR)
+	var land_full: PackedFloat32Array = land_image.get_data().to_float32_array()
+	var texel: float = float(_grid_size.x) * _cell / float(_relief_size.x)
+	for z: int in range(_relief_size.y):
+		for x: int in range(_relief_size.x):
+			var i: int = z * _relief_size.x + x
+			var near_land: float = smoothstep(0.75, 0.97, land_full[i])
+			if near_land <= 0.0:
+				continue
+			var bump: float = ground_bump((float(x) + 0.5) * texel, (float(z) + 0.5) * texel)
+			_relief[i] += bump * near_land * BUMP_HEIGHT / MOUNTAIN_HEIGHT
+
+
+## The mound height 0..1 at a world position (before scaling by BUMP_HEIGHT).
+static func ground_bump(x: float, z: float) -> float:
+	if _bump_noise == null:
+		_bump_noise = FastNoiseLite.new()
+		_bump_noise.seed = 4711
+		_bump_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_bump_noise.frequency = 0.11
+		_bump_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var n: float = _bump_noise.get_noise_2d(x, z) * 0.5 + 0.5
+	return smoothstep(0.42, 0.85, n)
 
 
 ## Ground height (3D units) at a 3D-world x/z position, matching the shader

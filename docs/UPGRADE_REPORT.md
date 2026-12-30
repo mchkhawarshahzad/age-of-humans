@@ -106,9 +106,16 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | 2 Planar water mirror | Done on Ultra/Cinematic / looked at in software GL only | A second viewport renders the world from a camera reflected in the water plane at half the window's size, and the water shader reads it flipped (with the water's ripples bending it). The lake bed is clipped in that pass so the mirror camera is not blocked by the ground. It sleeps when no water is on screen. It **replaces the screen-space reflection** from the previous batch, which was never run. Rendered a lake with trees in software GL: the water turns sky-coloured and soft tree silhouettes appear under the island and shore trees; the geometry maths (same screen x, flipped y) is unit-tested. **Cost on your GPU is unmeasured** (it renders the scene a second time, though at a quarter of the pixels), and I have only seen it under overcast rain; sun glare and night were not checked |
 | 2 Height terrain | Partly (a visual effect, not geometry) | Steep parallax mapping with a height map for each ground layer (grass, rock, dirt; six steps, near the camera only, Ultra/Cinematic) so relief shifts with the viewing angle. The mesh itself is **not** displaced: characters, buildings and the CPU height lookups would all have to match, so macro height is still the existing hills and mountains. Unit-tested that each layer's height map has real relief; renders without shader errors, but I **could not tell by eye that it helps** at the camera angles the game uses |
 
+### Geometric displacement and slow-machine guard (eighth batch)
+
+| Item | Status | What was done and how it was checked |
+|---|---|---|
+| Geometric ground displacement | Done, small amplitude | Open land now has low rounded mounds (up to 0.16 units, about a twelfth of a cell) that are real mesh displacement: they are baked into the relief texture the vertex shader reads, so `height_at` (used by units, buildings, trees) returns the same heights. They fade to zero at shores, so the lake bed and waterline are unchanged. Unit-tested (mounds exist, never go below the flat level, lake stays flat, lookups are continuous); a village and a lake rendered in software GL with no buried decals or floating buildings. Mounds are subtle at the game camera angle; I could not judge the look on your GPU. Mounds are not flattened under buildings, so a building can sit up to the mound height off level |
+| Water mirror cost | Reduced after a report of 7 FPS | The user's FPS overlay showed 7 FPS with 1856 draw calls on a Custom preset. The mirror viewport is now a third of the window size, redrawn every third frame and only while water is in view; and if the game stays under 24 FPS for 3 seconds with the mirror on, the mirror and parallax switch themselves off. The real cause of the 7 FPS is **not confirmed**: I cannot measure on that GPU |
+
 ### Not started
 
-Real geometric displacement of the ground (needs the height lookups for units and buildings changed to match), hand-painted textures. Nothing was claimed for them.
+Hand-painted textures.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
