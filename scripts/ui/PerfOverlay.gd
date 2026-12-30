@@ -8,7 +8,7 @@ extends CanvasLayer
 const HISTORY: int = 120
 const LOG_PATH: String = "user://perf_log.csv"
 const LOG_EVERY: float = 2.0
-const LOG_HEADER: String = "time_s,fps,avg_ms,worst_ms,draw_calls,objects,primitives,graphics,map_cells,villagers,buildings"
+const LOG_HEADER: String = "time_s,fps,avg_ms,worst_ms,draw_calls,objects,primitives,graphics,map_cells,villagers,buildings,render_cpu_ms,render_gpu_ms,script_ms,debug_build,renderer,resolution"
 
 var session: Node = null
 var _label: Label = null
@@ -51,6 +51,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func toggle() -> void:
 	visible = not visible
 	set_process(visible)
+	# Ask the renderer to time itself (CPU side and GPU side), so the read-out can tell which one is slow.
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), visible)
 	if visible:
 		_log_clock = LOG_EVERY
 
@@ -111,27 +113,41 @@ func _counts() -> Dictionary:
 	return out
 
 
+## "render cpu 4.1 ms · gpu 118.0 ms · scripts 3.2 ms": whichever is near the frame time is the bottleneck.
+func timing_text() -> String:
+	var rid: RID = get_viewport().get_viewport_rid()
+	var build: String = "DEBUG build" if OS.is_debug_build() else "release build"
+	return "render cpu %.1f ms   gpu %.1f ms   scripts %.1f ms\n%s · %s · %dx%d" % [
+		RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, build,
+		RenderingServer.get_current_rendering_method(), get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]
+
+
 func report_text() -> String:
 	var stats: Dictionary = summarize(_times)
 	var counts: Dictionary = _counts()
-	return "%d FPS   %.1f ms (worst %.1f)\ndraw calls %d   objects %d   triangles %dk\ngraphics: %s   map: %d x %d\nvillagers %d   buildings %d\nF3 hides · log: %s" % [
+	return "%d FPS   %.1f ms (worst %.1f)\ndraw calls %d   objects %d   triangles %dk\ngraphics: %s   map: %d x %d\nvillagers %d   buildings %d\n%s\nF3 hides · log: %s" % [
 		roundi(float(stats["fps"])), float(stats["avg_ms"]), float(stats["worst_ms"]),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000,
 		_graphics_name(), int(counts["cells"]), int(counts["cells"]),
-		int(counts["villagers"]), int(counts["buildings"]), "perf_log.csv"]
+		int(counts["villagers"]), int(counts["buildings"]), timing_text(), "perf_log.csv"]
 
 
 func csv_line() -> String:
 	var stats: Dictionary = summarize(_times)
 	var counts: Dictionary = _counts()
-	return "%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%s,%d,%d,%d" % [
+	var rid: RID = get_viewport().get_viewport_rid()
+	return "%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%s,%d,%d,%d,%.2f,%.2f,%.2f,%s,%s,%dx%d" % [
 		_elapsed, float(stats["fps"]), float(stats["avg_ms"]), float(stats["worst_ms"]),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
-		_graphics_name(), int(counts["cells"]), int(counts["villagers"]), int(counts["buildings"])]
+		_graphics_name(), int(counts["cells"]), int(counts["villagers"]), int(counts["buildings"]),
+		RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, str(OS.is_debug_build()), RenderingServer.get_current_rendering_method(),
+		get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]
 
 
 func _append_log() -> void:
