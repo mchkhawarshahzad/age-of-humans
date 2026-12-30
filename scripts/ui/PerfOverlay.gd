@@ -80,12 +80,14 @@ func toggle() -> void:
 
 
 func _process(delta: float) -> void:
-	_run_probe(delta)
 	# The engine clamps `delta` to 8 physics steps (133 ms), which hid how slow frames really were: time
 	# the frames with the wall clock instead.
 	var now: int = Time.get_ticks_usec()
 	var real_ms: float = float(now - _last_usec) / 1000.0 if _last_usec > 0 else delta * 1000.0
 	_last_usec = now
+	# The probe runs on real time: the engine's `delta` is capped at 133 ms, which stretched an 80 second
+	# probe into ten minutes on a machine running at one frame a second.
+	_run_probe(minf(real_ms, 5000.0) / 1000.0)
 	_times[_next] = minf(real_ms, 5000.0)
 	_next = (_next + 1) % HISTORY
 	_elapsed += delta
@@ -202,6 +204,8 @@ func _run_probe(delta: float) -> void:
 		_probe_restore()
 		_probe_step = -1
 		probe_text = format_probe(probe_results, probe_gpu_results)
+		probe_text += "\nsaved to " + ProjectSettings.globalize_path("user://perf_probe.txt")
+		print("COST PROBE\n", probe_text)
 		var file: FileAccess = FileAccess.open("user://perf_probe.txt", FileAccess.WRITE)
 		if file != null:
 			file.store_string(probe_text + "\n")
