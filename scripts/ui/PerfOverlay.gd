@@ -21,15 +21,17 @@ var last_text: String = ""
 var last_log_line: String = ""
 ## F4 cost probe: switches one thing off at a time and records the GPU time, so the table says what the
 ## frame is spent on. `_probe_step` is -1 when idle.
-const PROBE_NAMES: Array[String] = ["everything on", "no shadows", "no glow / ambient occlusion", "no ground", "no water", "no buildings", "no trees and rocks", "no grass and flowers", "no people", "half resolution"]
-const PROBE_SETTLE: float = 1.6
-const PROBE_SAMPLE: float = 1.6
+const PROBE_NAMES: Array[String] = ["everything on", "no shadows", "no glow / ambient occlusion", "no ground", "no water", "no buildings", "no trees and rocks", "no grass and flowers", "no people", "half resolution", "no 3D at all"]
+const PROBE_SETTLE: float = 3.0
+const PROBE_SAMPLE: float = 4.0
 var _probe_step: int = -1
 var _last_usec: int = 0
 var _probe_clock: float = 0.0
 var _probe_gpu: float = 0.0
 var _probe_n: int = 0
 var probe_results: Array[float] = []
+var probe_gpu_results: Array[float] = []
+var _probe_ms: float = 0.0
 var _probe_saved: Dictionary = {}
 var probe_text: String = ""
 
@@ -101,6 +103,8 @@ func _process(delta: float) -> void:
 
 func start_probe() -> void:
 	probe_results.clear()
+	probe_gpu_results.clear()
+	_probe_ms = 0.0
 	probe_text = ""
 	_probe_step = 0
 	_probe_clock = 0.0
@@ -145,6 +149,9 @@ func _probe_apply(i: int) -> void:
 		9:
 			_probe_saved["scale"] = get_viewport().scaling_3d_scale
 			get_viewport().scaling_3d_scale = 0.5
+		10:
+			_probe_saved["disable_3d"] = get_viewport().disable_3d
+			get_viewport().disable_3d = true
 
 
 func _probe_hide(node: Node3D) -> void:
@@ -168,6 +175,8 @@ func _probe_restore() -> void:
 		(_probe_saved["node"] as Node3D).visible = true
 	if _probe_saved.has("scale"):
 		get_viewport().scaling_3d_scale = float(_probe_saved["scale"])
+	if _probe_saved.has("disable_3d"):
+		get_viewport().disable_3d = bool(_probe_saved["disable_3d"])
 	_probe_saved.clear()
 
 
@@ -178,10 +187,13 @@ func _run_probe(delta: float) -> void:
 	if _probe_clock < PROBE_SETTLE:
 		return
 	_probe_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	_probe_ms += _times[(_next + HISTORY - 1) % HISTORY]
 	_probe_n += 1
 	if _probe_clock < PROBE_SETTLE + PROBE_SAMPLE:
 		return
-	probe_results.append(_probe_gpu / float(maxi(1, _probe_n)))
+	probe_results.append(_probe_ms / float(maxi(1, _probe_n)))
+	probe_gpu_results.append(_probe_gpu / float(maxi(1, _probe_n)))
+	_probe_ms = 0.0
 	_probe_step += 1
 	_probe_clock = 0.0
 	_probe_gpu = 0.0
@@ -189,7 +201,7 @@ func _run_probe(delta: float) -> void:
 	if _probe_step >= PROBE_NAMES.size():
 		_probe_restore()
 		_probe_step = -1
-		probe_text = format_probe(probe_results)
+		probe_text = format_probe(probe_results, probe_gpu_results)
 		var file: FileAccess = FileAccess.open("user://perf_probe.txt", FileAccess.WRITE)
 		if file != null:
 			file.store_string(probe_text + "\n")
@@ -199,16 +211,17 @@ func _run_probe(delta: float) -> void:
 
 
 ## One line per probe step: GPU time and how much less than "everything on" it is.
-static func format_probe(results: Array[float]) -> String:
+static func format_probe(results: Array[float], gpu: Array[float] = []) -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	if results.is_empty():
 		return ""
 	var base: float = results[0]
 	for i: int in range(mini(results.size(), PROBE_NAMES.size())):
+		var gpu_text: String = "  gpu %.0f" % gpu[i] if i < gpu.size() else ""
 		if i == 0:
-			lines.append("%-30s %6.1f ms gpu" % [PROBE_NAMES[0], base])
+			lines.append("%-28s frame %5.0f ms%s" % [PROBE_NAMES[0], base, gpu_text])
 		else:
-			lines.append("%-30s %6.1f ms gpu  (saves %.1f)" % [PROBE_NAMES[i], results[i], base - results[i]])
+			lines.append("%-28s frame %5.0f ms (saves %.0f)%s" % [PROBE_NAMES[i], results[i], base - results[i], gpu_text])
 	return "\n".join(lines)
 
 
@@ -271,7 +284,7 @@ func report_text() -> String:
 	elif probe_text != "":
 		probe_line = "\n" + probe_text
 	else:
-		probe_line = "\nF4: find what the GPU time is spent on (10 steps, 30 s)"
+		probe_line = "\nF4: find what the GPU time is spent on (11 steps, 80 s)"
 	var view: Variant = _probe_view()
 	if view != null and String(view.auto_lowered) != "":
 		probe_line = "\n" + String(view.auto_lowered) + probe_line
