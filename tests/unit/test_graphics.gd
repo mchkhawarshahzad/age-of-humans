@@ -320,6 +320,29 @@ func _check_models_and_materials(a: TestAssertions, view: World3DView) -> void:
 		a.check(dark_pixel < 0.95, "the %s map carries ambient occlusion" % layer)
 	a.check(TerrainMaterials.mean_brightness("grass") != TerrainMaterials.mean_brightness("rock"), "the layers differ in colour")
 	a.check(not World3DView.reflections_supported(), "headless test runs report no water reflections")
+	# The mirror camera: a point on the water plane must land at the same screen x and the flipped screen y.
+	var level: float = TerrainRenderer.water_level()
+	var rig := Transform3D(Basis.looking_at(Vector3(0.3, -0.8, -0.5).normalized(), Vector3.UP), Vector3(12.0, 18.0, 30.0))
+	var mirror_rig: Transform3D = World3DView.mirrored_transform(rig, level)
+	a.check(is_equal_approx(mirror_rig.origin.y, 2.0 * level - 18.0) and is_equal_approx(mirror_rig.origin.x, 12.0), "the mirror camera sits as far below the water as the camera is above it")
+	var tilt_ok: bool = true
+	for point: Vector3 in [Vector3(8, level, 14), Vector3(20, level, 5), Vector3(-3, level, 22)]:
+		var seen: Vector3 = rig.affine_inverse() * point
+		var mirrored: Vector3 = mirror_rig.affine_inverse() * point
+		var seen_x: float = seen.x / -seen.z
+		var seen_y: float = seen.y / -seen.z
+		var mirror_x: float = mirrored.x / -mirrored.z
+		var mirror_y: float = mirrored.y / -mirrored.z
+		# The image of a water point in the mirror camera is the camera's own image of the same point, upside
+		# down: same screen x, opposite screen y (the water shader reads the mirror at (x, 1 - y)).
+		tilt_ok = tilt_ok and absf(seen_x - mirror_x) < 0.0001 and absf(seen_y + mirror_y) < 0.0001 and mirrored.z < 0.0
+	a.check(tilt_ok, "water points land at the same x and the flipped y in the mirror camera")
+	for layer: String in TerrainMaterials.LAYERS.keys():
+		a.check(TerrainMaterials.height_range(layer) > 0.5, "the %s height map has real relief (%.2f)" % [layer, TerrainMaterials.height_range(layer)])
+	if view._renderer != null:
+		view._renderer.set_height_detail(true)
+		a.check(view._renderer.height_detail_enabled(), "height detail can be switched on")
+		view._renderer.set_height_detail(false)
 	if view._renderer != null:
 		view._renderer.set_reflections(true)
 		a.check(view._renderer.reflections_enabled(), "water reflections can be switched on")

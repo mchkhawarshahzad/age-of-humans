@@ -99,9 +99,16 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | Icons for tech, diplomacy and market | Done / viewed on a contact sheet | 36 technology icons (one per tech, replacing the shared category icon), 7 diplomacy icons (gift, ceasefire, peace, alliance, tribute, war, incite) and buy/sell icons for the market, all code-drawn and original (`TechIcons`, `tools/icon_sheet.gd`). Tech cards, diplomacy buttons and market buy/sell buttons use them. Unit-tested: every technology in the data has an icon, none is blank, no two are identical. Looked at on a generated sheet at 64 px: most read clearly, a few (peace, scythe) are weaker; **not looked at in the actual panels** |
 | 2 Terrain sets | Partly (look unverified) | Each ground layer (grass, rock, dirt) now has a generated tileable colour map with baked ambient occlusion on top of the normal map from the previous batch, tiled at two scales and multiplied into the existing tint. About 240 ms extra at start-up. Renders in software GL with visible soft mottling; unit-tested for brightness, occlusion and layer differences. These are generated, not hand-painted, sets: **no height/parallax, no sand or snow layers of their own, and I cannot say whether they look better on your GPU** |
 
+### Planar mirror and height detail (seventh batch)
+
+| Request item | Status | What was done and how it was checked |
+|---|---|---|
+| 2 Planar water mirror | Done on Ultra/Cinematic / looked at in software GL only | A second viewport renders the world from a camera reflected in the water plane at half the window's size, and the water shader reads it flipped (with the water's ripples bending it). The lake bed is clipped in that pass so the mirror camera is not blocked by the ground. It sleeps when no water is on screen. It **replaces the screen-space reflection** from the previous batch, which was never run. Rendered a lake with trees in software GL: the water turns sky-coloured and soft tree silhouettes appear under the island and shore trees; the geometry maths (same screen x, flipped y) is unit-tested. **Cost on your GPU is unmeasured** (it renders the scene a second time, though at a quarter of the pixels), and I have only seen it under overcast rain; sun glare and night were not checked |
+| 2 Height terrain | Partly (a visual effect, not geometry) | Steep parallax mapping with a height map for each ground layer (grass, rock, dirt; six steps, near the camera only, Ultra/Cinematic) so relief shifts with the viewing angle. The mesh itself is **not** displaced: characters, buildings and the CPU height lookups would all have to match, so macro height is still the existing hills and mountains. Unit-tested that each layer's height map has real relief; renders without shader errors, but I **could not tell by eye that it helps** at the camera angles the game uses |
+
 ### Not started
 
-Planar water mirror, height/parallax terrain, hand-painted textures. Nothing was claimed for them.
+Real geometric displacement of the ground (needs the height lookups for units and buildings changed to match), hand-painted textures. Nothing was claimed for them.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
