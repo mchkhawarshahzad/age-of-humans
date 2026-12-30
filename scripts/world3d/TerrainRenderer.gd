@@ -353,6 +353,8 @@ var _rims: Array[MeshInstance3D] = []
 var _ground_material: ShaderMaterial = null
 var _water_material: ShaderMaterial = null
 var _reflections: bool = false
+var _water_layer: PackedFloat32Array = PackedFloat32Array()
+var _water_key: int = 0
 var _mirror_texture: Texture2D = null
 var _height_detail: bool = false
 var _mask_texture: ImageTexture = null
@@ -554,23 +556,26 @@ func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictio
 	var h: int = _grid_size.y
 	if w <= 0 or terrain.size() < w * h:
 		return
-	var water := PackedFloat32Array()
+	# Water never changes while the terrain does not, so its (blurred) layer is kept between calls; the
+	# other layers are filled from the cells that are set instead of asking every cell.
+	var terrain_key: int = hash(terrain)
+	if terrain_key != _water_key or _water_layer.size() != w * h:
+		var raw := PackedFloat32Array()
+		raw.resize(w * h)
+		for i: int in range(w * h):
+			raw[i] = 1.0 if int(terrain[i]) == water_value else 0.0
+		_water_layer = _blur(_blur(raw, w, h), w, h)
+		_water_key = terrain_key
+	var water: PackedFloat32Array = _water_layer
 	var yard := PackedFloat32Array()
 	var rubble := PackedFloat32Array()
-	water.resize(w * h)
+	var forest := PackedFloat32Array()
 	yard.resize(w * h)
 	rubble.resize(w * h)
-	var forest := PackedFloat32Array()
 	forest.resize(w * h)
-	for y: int in range(h):
-		for x: int in range(w):
-			var i: int = y * w + x
-			water[i] = 1.0 if int(terrain[i]) == water_value else 0.0
-			var key := Vector2i(x, y)
-			yard[i] = 1.0 if yard_cells.has(key) else 0.0
-			rubble[i] = 1.0 if rubble_cells.has(key) else 0.0
-			forest[i] = 1.0 if forest_cells.has(key) else 0.0
-	water = _blur(_blur(water, w, h), w, h)
+	_mark_cells(yard, yard_cells, w, h)
+	_mark_cells(rubble, rubble_cells, w, h)
+	_mark_cells(forest, forest_cells, w, h)
 	yard = _blur(yard, w, h)
 	rubble = _blur(rubble, w, h)
 	forest = _blur(_blur(forest, w, h), w, h)
@@ -592,17 +597,37 @@ func update_masks(terrain: PackedByteArray, water_value: int, yard_cells: Dictio
 		_water_material.set_shader_parameter("shore_mask", _mask_texture)
 
 
-## 3x3 box blur with edge clamping.
+static func _mark_cells(layer: PackedFloat32Array, cells: Dictionary, w: int, h: int) -> void:
+	for key: Variant in cells.keys():
+		var cell: Vector2i = key as Vector2i
+		if cell.x >= 0 and cell.y >= 0 and cell.x < w and cell.y < h:
+			layer[cell.y * w + cell.x] = 1.0
+
+
+## 3x3 box blur with edge clamping, done as a horizontal pass then a vertical pass (6 reads a cell, no
+## clamping inside the map).
 func _blur(source: PackedFloat32Array, w: int, h: int) -> PackedFloat32Array:
+	var across := PackedFloat32Array()
+	across.resize(w * h)
+	for y: int in range(h):
+		var row: int = y * w
+		across[row] = (source[row] * 2.0 + source[row + mini(1, w - 1)]) / 3.0
+		for x: int in range(1, w - 1):
+			across[row + x] = (source[row + x - 1] + source[row + x] + source[row + x + 1]) / 3.0
+		if w > 1:
+			across[row + w - 1] = (source[row + w - 2] + source[row + w - 1] * 2.0) / 3.0
 	var out := PackedFloat32Array()
 	out.resize(w * h)
-	for y: int in range(h):
+	for x: int in range(w):
+		out[x] = (across[x] * 2.0 + across[x + w * mini(1, h - 1)]) / 3.0
+	for y: int in range(1, h - 1):
+		var row2: int = y * w
 		for x: int in range(w):
-			var sum: float = 0.0
-			for dy: int in range(-1, 2):
-				for dx: int in range(-1, 2):
-					sum += source[clampi(y + dy, 0, h - 1) * w + clampi(x + dx, 0, w - 1)]
-			out[y * w + x] = sum / 9.0
+			out[row2 + x] = (across[row2 - w + x] + across[row2 + x] + across[row2 + w + x]) / 3.0
+	if h > 1:
+		var last: int = (h - 1) * w
+		for x: int in range(w):
+			out[last + x] = (across[last - w + x] + across[last + x] * 2.0) / 3.0
 	return out
 
 

@@ -101,6 +101,24 @@ func run(a: TestAssertions, session: GameSession) -> void:
 				restored = false
 		a.check(restored, "the script probe puts every part of the game back as it was")
 		perf.toggle()
+	# the faster blur gives the same numbers as the plain 3x3 average
+	var blur_renderer := TerrainRenderer.new()
+	var blur_src := PackedFloat32Array()
+	blur_src.resize(7 * 5)
+	for i: int in range(blur_src.size()):
+		blur_src[i] = float((i * 37) % 11) / 10.0
+	var blurred: PackedFloat32Array = blur_renderer._blur(blur_src, 7, 5)
+	var blur_ok: bool = true
+	for y: int in range(5):
+		for x: int in range(7):
+			var sum: float = 0.0
+			for dy: int in range(-1, 2):
+				for dx: int in range(-1, 2):
+					sum += blur_src[clampi(y + dy, 0, 4) * 7 + clampi(x + dx, 0, 6)]
+			if absf(blurred[y * 7 + x] - sum / 9.0) > 0.0001:
+				blur_ok = false
+	a.check(blur_ok, "the two-pass blur equals the plain 3x3 average")
+	blur_renderer.free()
 	# slow-machine governor
 	var calm: Dictionary = World3DView.governor_step(1.0 / 40.0, GraphicsQuality.HIGH, 1.0)
 	a.check(int(calm["quality"]) == GraphicsQuality.HIGH and is_equal_approx(float(calm["scale"]), 1.0), "a smooth game is left alone")

@@ -101,6 +101,8 @@ var _slow_time: float = 0.0
 var _mirror_frames: int = 0
 var _mirror_shows_water: bool = false
 var _gov_time: float = 0.0
+## How long the last trees-and-ground rebuild took (seconds), for the overlay.
+var rebuild_seconds: float = 0.0
 var _gov_frames: int = 0
 var _gov_warmup: int = 1
 var auto_lowered: String = ""
@@ -1402,6 +1404,9 @@ func _process(delta: float) -> void:
 		_snow = move_toward(_snow, _snow_target, delta * 0.25)
 		if _renderer != null:
 			_renderer.set_snow(_snow)
+	var rebuild_started: int = 0
+	if (_dirty_masks and not _dirty_terrain and _resource_cooldown <= 0.0) or (_dirty_resources and _resource_cooldown <= 0.0):
+		rebuild_started = Time.get_ticks_usec()
 	if _dirty_masks and not _dirty_terrain and _resource_cooldown <= 0.0:
 		_rebuild_masks()
 	if _dirty_terrain:
@@ -1410,6 +1415,12 @@ func _process(delta: float) -> void:
 	if _dirty_resources and _resource_cooldown <= 0.0:
 		_resource_cooldown = 2.5
 		_rebuild_resources()
+	if rebuild_started > 0:
+		# Rebuilding trees and ground masks stalls a frame; on big maps it took half a second. Wait long
+		# enough afterwards that it costs at most about three percent of the time.
+		var spent: float = float(Time.get_ticks_usec() - rebuild_started) / 1000000.0
+		_resource_cooldown = clampf(spent * 30.0, 2.5, 20.0)
+		rebuild_seconds = spent
 	if _dirty_buildings:
 		_rebuild_buildings()
 	_animate_buildings()
