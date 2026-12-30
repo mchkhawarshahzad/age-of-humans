@@ -25,6 +25,7 @@ const PROBE_NAMES: Array[String] = ["everything on", "no shadows", "no glow / am
 const PROBE_SETTLE: float = 1.6
 const PROBE_SAMPLE: float = 1.6
 var _probe_step: int = -1
+var _last_usec: int = 0
 var _probe_clock: float = 0.0
 var _probe_gpu: float = 0.0
 var _probe_n: int = 0
@@ -66,6 +67,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func toggle() -> void:
 	visible = not visible
 	set_process(visible)
+	_last_usec = 0
 	if not visible and _probe_step >= 0:
 		_probe_restore()
 		_probe_step = -1
@@ -77,7 +79,12 @@ func toggle() -> void:
 
 func _process(delta: float) -> void:
 	_run_probe(delta)
-	_times[_next] = delta * 1000.0
+	# The engine clamps `delta` to 8 physics steps (133 ms), which hid how slow frames really were: time
+	# the frames with the wall clock instead.
+	var now: int = Time.get_ticks_usec()
+	var real_ms: float = float(now - _last_usec) / 1000.0 if _last_usec > 0 else delta * 1000.0
+	_last_usec = now
+	_times[_next] = minf(real_ms, 5000.0)
 	_next = (_next + 1) % HISTORY
 	_elapsed += delta
 	_text_clock += delta
@@ -249,9 +256,9 @@ func _counts() -> Dictionary:
 func timing_text() -> String:
 	var rid: RID = get_viewport().get_viewport_rid()
 	var build: String = "DEBUG build" if OS.is_debug_build() else "release build"
-	return "render cpu %.1f ms   gpu %.1f ms   frame %.1f ms\n%s · %s · %dx%d" % [
+	return "render cpu %.1f ms   gpu %.1f ms   frame %.1f ms\n%s\n%s · %s · %dx%d" % [
 		RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid),
-		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, build,
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.get_video_adapter_name() + " (" + RenderingServer.get_video_adapter_vendor() + ")", build,
 		RenderingServer.get_current_rendering_method(), get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]
 
 
