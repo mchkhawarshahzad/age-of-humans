@@ -166,6 +166,8 @@ var navigation: AStarNavigationService = null
 ## Fog of war: enemy units are drawn only where the player can see; buildings where explored.
 var fog: FogOfWar = null
 var _detours: Dictionary = {}
+## Terrain id of a cell (set by the session); lets an arrow's line of flight be checked for mountains.
+var terrain_at: Callable = Callable()
 
 var projectiles: ProjectileSystem = null
 var research: ResearchSystem = null
@@ -1166,7 +1168,8 @@ func _tick_soldiers(step: float) -> void:
 				orders[villager_id] = wall_id
 				_chase_destinations.erase(villager_id)
 				continue
-		if distance > reach:
+		var no_clear_shot: bool = archer and distance <= reach and shot_blocked(node.global_position, raider.position)
+		if distance > reach or no_clear_shot:
 			if not chosen_by_player and (stance == SoldierOrders.STAND_GROUND or stance == SoldierOrders.HOLD):
 				continue  # holds the line: only what comes within reach is hit
 			var last: Vector2 = _chase_destinations.get(villager_id, Vector2(INF, INF))
@@ -1199,6 +1202,26 @@ func _tick_soldiers(step: float) -> void:
 			else:
 				_soldier_cooldowns[villager_id] = SOLDIER_COOLDOWN
 				damage_enemy(target_id, SOLDIER_DAMAGE * _research_bonus("melee_damage") * damage_multiplier_of(villager_id) * (HORSEMAN_DAMAGE if cavalry.has(villager_id) else 1.0), villager_id)
+
+
+## True when a mountain stands in the line of flight between two world positions. Only mountains block
+## a shot (walls, trees and houses do not, so wall archers and towers fire as before), and the two cells
+## at either end never block, so an archer on a slope can still hit what is right next to it.
+func shot_blocked(from: Vector2, to: Vector2) -> bool:
+	if not terrain_at.is_valid() or grid == null:
+		return false
+	var span: float = from.distance_to(to)
+	var cell: float = float(grid.cell_size)
+	if span <= cell * 3.0:
+		return false
+	var steps: int = int(span / (cell * 0.5))
+	for i: int in range(1, steps):
+		var here: Vector2 = from.lerp(to, float(i) / float(steps))
+		if here.distance_to(from) < cell * 1.5 or here.distance_to(to) < cell * 1.5:
+			continue
+		if int(terrain_at.call(grid.world_to_cell(here))) == GameEnums.Terrain.MOUNTAIN:
+			return true
+	return false
 
 
 ## A move the soldiers decided on themselves (chasing, returning to post, following a route):

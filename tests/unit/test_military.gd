@@ -6,6 +6,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.section("Barracks, soldiers and combat")
 	session.start_new_game(7171)
 	var military: MilitarySystem = session.military_system
+	_check_line_of_sight(a, session)
 	var population: PopulationManager = session.population_manager
 	var resources: ResourceManager = session.resource_manager
 	a.check(military != null, "session owns a military system")
@@ -397,3 +398,22 @@ func check_siege(a: TestAssertions, session: GameSession) -> void:
 	military.restore(saved)
 	a.check(military.siege.get(catapult_id, "") == "catapult", "engines survive a save")
 	session.resource_manager.capacity_provider = saved_cap
+
+
+## Archers cannot shoot through a mountain, but can through anything else.
+func _check_line_of_sight(a: TestAssertions, session: GameSession) -> void:
+	var military: MilitarySystem = session.military_system
+	var cell: float = float(session.grid.cell_size)
+	var from := Vector2(cell * 20.5, cell * 20.5)
+	var to := Vector2(cell * 30.5, cell * 20.5)
+	var saved: Callable = military.terrain_at
+	military.terrain_at = func(_c: Vector2i) -> int: return GameEnums.Terrain.GRASS
+	a.check(not military.shot_blocked(from, to), "open ground does not block a shot")
+	military.terrain_at = func(c: Vector2i) -> int: return GameEnums.Terrain.MOUNTAIN if c.x == 25 else GameEnums.Terrain.GRASS
+	a.check(military.shot_blocked(from, to), "a mountain between archer and target blocks the shot")
+	a.check(not military.shot_blocked(from, from + Vector2(cell * 2.0, 0.0)), "a target right next to the archer is always in view")
+	military.terrain_at = func(c: Vector2i) -> int: return GameEnums.Terrain.MOUNTAIN if c.x == 21 else GameEnums.Terrain.GRASS
+	a.check(not military.shot_blocked(from, to), "a mountain at the archer's own feet does not block")
+	military.terrain_at = Callable()
+	a.check(not military.shot_blocked(from, to), "without terrain data nothing blocks")
+	military.terrain_at = saved
