@@ -8,7 +8,7 @@ extends CanvasLayer
 const HISTORY: int = 120
 const LOG_PATH: String = "user://perf_log.csv"
 const LOG_EVERY: float = 2.0
-const LOG_HEADER: String = "time_s,fps,avg_ms,worst_ms,draw_calls,objects,primitives,graphics,map_cells,villagers,buildings,render_cpu_ms,render_gpu_ms,script_ms,debug_build,renderer,resolution"
+const LOG_HEADER: String = "time_s,fps,avg_ms,worst_ms,draw_calls,objects,primitives,graphics,map_cells,villagers,buildings,render_cpu_ms,render_gpu_ms,engine_frame_ms,debug_build,renderer,resolution"
 
 var session: Node = null
 var _label: Label = null
@@ -19,6 +19,18 @@ var _log_clock: float = 0.0
 var _elapsed: float = 0.0
 var last_text: String = ""
 var last_log_line: String = ""
+## F4 cost probe: switches one thing off at a time and records the GPU time, so the table says what the
+## frame is spent on. `_probe_step` is -1 when idle.
+const PROBE_NAMES: Array[String] = ["everything on", "no shadows", "no glow / ambient occlusion", "no ground", "no water", "no buildings", "no trees and rocks", "no grass and flowers", "no people", "half resolution"]
+const PROBE_SETTLE: float = 1.6
+const PROBE_SAMPLE: float = 1.6
+var _probe_step: int = -1
+var _probe_clock: float = 0.0
+var _probe_gpu: float = 0.0
+var _probe_n: int = 0
+var probe_results: Array[float] = []
+var _probe_saved: Dictionary = {}
+var probe_text: String = ""
 
 
 func _ready() -> void:
@@ -46,11 +58,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_F3:
 		toggle()
 		get_viewport().set_input_as_handled()
+	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F4 and visible and _probe_step < 0:
+		start_probe()
+		get_viewport().set_input_as_handled()
 
 
 func toggle() -> void:
 	visible = not visible
 	set_process(visible)
+	if not visible and _probe_step >= 0:
+		_probe_restore()
+		_probe_step = -1
 	# Ask the renderer to time itself (CPU side and GPU side), so the read-out can tell which one is slow.
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), visible)
 	if visible:
@@ -58,6 +76,7 @@ func toggle() -> void:
 
 
 func _process(delta: float) -> void:
+	_run_probe(delta)
 	_times[_next] = delta * 1000.0
 	_next = (_next + 1) % HISTORY
 	_elapsed += delta
@@ -71,6 +90,119 @@ func _process(delta: float) -> void:
 	if _log_clock >= LOG_EVERY:
 		_log_clock = 0.0
 		_append_log()
+
+
+func start_probe() -> void:
+	probe_results.clear()
+	probe_text = ""
+	_probe_step = 0
+	_probe_clock = 0.0
+	_probe_gpu = 0.0
+	_probe_n = 0
+	_probe_apply(0)
+
+
+func _probe_view() -> Variant:
+	return session.get("view3d") if session != null else null
+
+
+## Switches the thing named by step `i` off (and the previous one back on).
+func _probe_apply(i: int) -> void:
+	var view: Variant = _probe_view()
+	if view == null:
+		return
+	_probe_restore()
+	match i:
+		1:
+			if view.sun != null:
+				_probe_saved["shadow"] = view.sun.shadow_enabled
+				view.sun.shadow_enabled = false
+		2:
+			var env: Environment = view.world_environment.environment
+			_probe_saved["glow"] = env.glow_enabled
+			_probe_saved["ssao"] = env.ssao_enabled
+			env.glow_enabled = false
+			env.ssao_enabled = false
+		3:
+			_probe_hide(view._renderer._ground if view._renderer != null else null)
+		4:
+			_probe_hide(view._renderer._water if view._renderer != null else null)
+		5:
+			_probe_hide(view._building_root)
+		6:
+			_probe_hide(view._resource_root)
+		7:
+			_probe_hide(view._decor_root)
+		8:
+			_probe_hide(view._people_root)
+		9:
+			_probe_saved["scale"] = get_viewport().scaling_3d_scale
+			get_viewport().scaling_3d_scale = 0.5
+
+
+func _probe_hide(node: Node3D) -> void:
+	if node != null:
+		_probe_saved["node"] = node
+		node.visible = false
+
+
+func _probe_restore() -> void:
+	var view: Variant = _probe_view()
+	if view == null:
+		_probe_saved.clear()
+		return
+	if _probe_saved.has("shadow"):
+		view.sun.shadow_enabled = bool(_probe_saved["shadow"])
+	if _probe_saved.has("glow"):
+		var env: Environment = view.world_environment.environment
+		env.glow_enabled = bool(_probe_saved["glow"])
+		env.ssao_enabled = bool(_probe_saved["ssao"])
+	if _probe_saved.has("node") and is_instance_valid(_probe_saved["node"]):
+		(_probe_saved["node"] as Node3D).visible = true
+	if _probe_saved.has("scale"):
+		get_viewport().scaling_3d_scale = float(_probe_saved["scale"])
+	_probe_saved.clear()
+
+
+func _run_probe(delta: float) -> void:
+	if _probe_step < 0:
+		return
+	_probe_clock += delta
+	if _probe_clock < PROBE_SETTLE:
+		return
+	_probe_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	_probe_n += 1
+	if _probe_clock < PROBE_SETTLE + PROBE_SAMPLE:
+		return
+	probe_results.append(_probe_gpu / float(maxi(1, _probe_n)))
+	_probe_step += 1
+	_probe_clock = 0.0
+	_probe_gpu = 0.0
+	_probe_n = 0
+	if _probe_step >= PROBE_NAMES.size():
+		_probe_restore()
+		_probe_step = -1
+		probe_text = format_probe(probe_results)
+		var file: FileAccess = FileAccess.open("user://perf_probe.txt", FileAccess.WRITE)
+		if file != null:
+			file.store_string(probe_text + "\n")
+			file.close()
+		return
+	_probe_apply(_probe_step)
+
+
+## One line per probe step: GPU time and how much less than "everything on" it is.
+static func format_probe(results: Array[float]) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	if results.is_empty():
+		return ""
+	var base: float = results[0]
+	for i: int in range(mini(results.size(), PROBE_NAMES.size())):
+		if i == 0:
+			lines.append("%-30s %6.1f ms gpu" % [PROBE_NAMES[0], base])
+		else:
+			lines.append("%-30s %6.1f ms gpu  (saves %.1f)" % [PROBE_NAMES[i], results[i], base - results[i]])
+	return "\n".join(lines)
 
 
 ## Average and worst frame time (ms) and the frame rate that average gives. Zero entries are unused.
@@ -117,7 +249,7 @@ func _counts() -> Dictionary:
 func timing_text() -> String:
 	var rid: RID = get_viewport().get_viewport_rid()
 	var build: String = "DEBUG build" if OS.is_debug_build() else "release build"
-	return "render cpu %.1f ms   gpu %.1f ms   scripts %.1f ms\n%s · %s · %dx%d" % [
+	return "render cpu %.1f ms   gpu %.1f ms   frame %.1f ms\n%s · %s · %dx%d" % [
 		RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, build,
 		RenderingServer.get_current_rendering_method(), get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]
@@ -126,13 +258,23 @@ func timing_text() -> String:
 func report_text() -> String:
 	var stats: Dictionary = summarize(_times)
 	var counts: Dictionary = _counts()
-	return "%d FPS   %.1f ms (worst %.1f)\ndraw calls %d   objects %d   triangles %dk\ngraphics: %s   map: %d x %d\nvillagers %d   buildings %d\n%s\nF3 hides · log: %s" % [
+	var probe_line: String = ""
+	if _probe_step >= 0:
+		probe_line = "\nCOST PROBE running: %s (%d/%d)..." % [PROBE_NAMES[_probe_step], _probe_step + 1, PROBE_NAMES.size()]
+	elif probe_text != "":
+		probe_line = "\n" + probe_text
+	else:
+		probe_line = "\nF4: find what the GPU time is spent on (10 steps, 30 s)"
+	var view: Variant = _probe_view()
+	if view != null and String(view.auto_lowered) != "":
+		probe_line = "\n" + String(view.auto_lowered) + probe_line
+	return "%d FPS   %.1f ms (worst %.1f)\ndraw calls %d   objects %d   triangles %dk\ngraphics: %s   map: %d x %d\nvillagers %d   buildings %d\n%s%s\nF3 hides · log: %s" % [
 		roundi(float(stats["fps"])), float(stats["avg_ms"]), float(stats["worst_ms"]),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000,
 		_graphics_name(), int(counts["cells"]), int(counts["cells"]),
-		int(counts["villagers"]), int(counts["buildings"]), timing_text(), "perf_log.csv"]
+		int(counts["villagers"]), int(counts["buildings"]), timing_text(), probe_line, "perf_log.csv"]
 
 
 func csv_line() -> String:

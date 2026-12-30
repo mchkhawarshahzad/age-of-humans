@@ -113,9 +113,17 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | Geometric ground displacement | Done, small amplitude | Open land now has low rounded mounds (up to 0.16 units, about a twelfth of a cell) that are real mesh displacement: they are baked into the relief texture the vertex shader reads, so `height_at` (used by units, buildings, trees) returns the same heights. They fade to zero at shores, so the lake bed and waterline are unchanged. Unit-tested (mounds exist, never go below the flat level, lake stays flat, lookups are continuous); a village and a lake rendered in software GL with no buried decals or floating buildings. Mounds are subtle at the game camera angle; I could not judge the look on your GPU. Mounds are not flattened under buildings, so a building can sit up to the mound height off level |
 | Water mirror cost | Reduced after a report of 7 FPS | The user's FPS overlay showed 7 FPS with 1856 draw calls on a Custom preset. The mirror viewport is now a third of the window size, redrawn every third frame and only while water is in view; and if the game stays under 24 FPS for 3 seconds with the mirror on, the mirror and parallax switch themselves off. The real cause of the 7 FPS is **not confirmed**: I cannot measure on that GPU |
 
+### Slow-machine work (ninth batch)
+
+| Item | Status | What was done and how it was checked |
+|---|---|---|
+| Diagnosis from a user recording | Measured | On the Medium preset, 1407x720, Forward+, debug build, 157 buildings: frame about 133 ms, **render CPU 3-18 ms, GPU 83-159 ms**. The renderer's CPU side is not the problem; the GPU is. The "scripts" number in the overlay was mislabelled (it is the engine's whole-frame process time) and is renamed |
+| Automatic quality governor | Done, unit-tested logic | If frames average under 22 FPS for 6 seconds the game drops to Low for this run (saved setting unchanged), and if still slow renders at 0.6 scale. The first window after loading is skipped. Not in headless runs. Tested the decision function only; not run on slow hardware |
+| F4 cost probe | Done, not run on a GPU | With the F3 overlay open, F4 switches shadows, glow/AO, ground, water, buildings, trees, grass, people and resolution off one at a time and tabulates the GPU time each saves (also written to perf_probe.txt). The steps and restoring are unit-tested; the numbers need a real GPU |
+
 ### Not started
 
-Hand-painted textures.
+Hand-painted textures. The cause of the GPU cost is still **not identified**; the probe is there to find it.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
