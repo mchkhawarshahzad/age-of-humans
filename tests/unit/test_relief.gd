@@ -39,3 +39,42 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	a.check(slope_a > slope_b, "ground climbs smoothly towards the mountain")
 	a.check(renderer.height_at(-5.0, -5.0) >= 0.0 and renderer.height_at(999.0, 999.0) >= 0.0, "lookups outside the map are safe")
 	renderer.free()
+	_check_bumps(a)
+
+
+## Mesh displacement: mounds on open land that stop at the shore, and the CPU lookup follows them.
+func _check_bumps(a: TestAssertions) -> void:
+	var size := Vector2i(40, 40)
+	var terrain := PackedByteArray()
+	terrain.resize(size.x * size.y)
+	terrain.fill(GameEnums.Terrain.GRASS)
+	for y: int in range(0, 40):
+		for x: int in range(0, 10):
+			terrain[y * size.x + x] = GameEnums.Terrain.WATER
+	var renderer := TerrainRenderer.new()
+	var colors: Array[Color] = []
+	colors.resize((size.x + 1) * (size.y + 1))
+	colors.fill(Color(0.3, 0.5, 0.25))
+	renderer.build(size, 2.0, colors)
+	renderer.update_relief(terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, GameEnums.Terrain.WATER)
+	var high: float = 0.0
+	var low: float = 1.0
+	var lake_high: float = 0.0
+	for gz: int in range(0, 80, 2):
+		for gx: int in range(40, 80, 2):
+			var y: float = renderer.height_at(float(gx) + 0.3, float(gz) + 0.7)
+			high = maxf(high, y)
+			low = minf(low, y)
+	for gz: int in range(0, 80, 2):
+		for gx: int in range(0, 14, 2):
+			lake_high = maxf(lake_high, renderer.height_at(float(gx), float(gz)))
+	a.check(high > 0.05 and high <= TerrainRenderer.BUMP_HEIGHT + 0.03, "open land has mounds up to the set height (%.3f)" % high)
+	a.check(low >= -0.001, "mounds only rise from the flat level (%.3f)" % low)
+	a.check(lake_high < 0.01, "the lake bed and shore stay flat (%.3f)" % lake_high)
+	# The lookup is continuous: neighbouring points never jump.
+	var smooth: bool = true
+	for gx: int in range(40, 78):
+		if absf(renderer.height_at(float(gx), 30.0) - renderer.height_at(float(gx) + 0.25, 30.0)) > 0.05:
+			smooth = false
+	a.check(smooth, "ground height changes smoothly along the land")
+	renderer.free()
