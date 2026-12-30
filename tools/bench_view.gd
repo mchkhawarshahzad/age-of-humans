@@ -12,7 +12,10 @@ const STEPS: Array[String] = [
 	"_update_hover", "_update_people_lod", "_update_markers", "_update_route_overlay", "_update_area_rings",
 	"_update_object_ring", "_sync_banners", "_update_shoppers", "_sync_people", "_sync_enemies", "_sync_ships",
 	"_sync_arrows", "_update_falling", "_update_corpses", "_update_ghost",
+	"_ease_camera", "_update_wind", "_update_birds", "_update_lightning", "_update_fire_pit", "_update_mirror", "_update_governor",
+	"_rebuild_masks", "_rebuild_resources", "_rebuild_buildings", "_process",
 ]
+const WITH_DELTA: Array[String] = ["_update_damage_effects", "_update_people_lod", "_sync_people", "_sync_enemies", "_sync_ships", "_sync_arrows", "_update_falling", "_update_corpses", "_update_shoppers", "_update_markers", "_ease_camera", "_update_wind", "_update_birds", "_update_lightning", "_update_mirror", "_update_governor", "_process"]
 
 func _process(_d) -> bool:
 	n += 1
@@ -36,13 +39,14 @@ func _process(_d) -> bool:
 		var view = session.view3d
 		var rows: Array = []
 		for step: String in STEPS:
+			var reps: int = 3 if step.begins_with("_rebuild") else runs
 			var started: int = Time.get_ticks_usec()
-			for _i in range(runs):
-				if step in ["_update_damage_effects", "_update_people_lod", "_sync_people", "_sync_enemies", "_sync_ships", "_sync_arrows", "_update_falling", "_update_corpses", "_update_shoppers", "_update_markers"]:
+			for _i in range(reps):
+				if step in WITH_DELTA:
 					view.call(step, 0.016)
 				else:
 					view.call(step)
-			rows.append([float(Time.get_ticks_usec() - started) / float(runs), step])
+			rows.append([float(Time.get_ticks_usec() - started) / float(reps), step])
 		# Inside _animate_buildings: what one pass over every building costs, helper by helper.
 		var entries: Dictionary = view._building_nodes
 		var probes := {

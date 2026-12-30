@@ -146,9 +146,17 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | F5 script probe | Added, not run on the user's machine | Stops one part of the game at a time (HUD, 3D view, simulation, weather and so on) and tables the frame time, so the biggest consumer of the game's own code is named. Parts are always put back; tested that every part is restored |
 | Earlier 1 FPS reports | Unexplained | Those were on a larger colony (48 villagers, 157 buildings); the cost clearly grows with colony size. The F5 table on such a colony is the next thing needed |
 
+### Thirteenth batch: the first stall found
+
+| Item | Status | What was found and done |
+|---|---|---|
+| F5 probe run by me (software GL, 3D off, 128-cell save) | Measured | Frame 33 ms; stopping the 3D view saves 11 ms, simulation 6 ms, the rest is spread thin. No single part dominates, so this is many small costs plus stalls |
+| Trees/ground-mask rebuild | Fixed, measured | `_rebuild_masks` took 89 ms and `_rebuild_resources` 30 ms in one frame, and they re-ran every 2.5 s whenever a tree was cut (a freeze, not a smooth cost). Mask rebuild now keeps the water layer between calls, fills layers from the set cells only and uses a two-pass blur: 89 ms to 34 ms (same numbers, unit-tested). After a rebuild the next one waits 30 times as long as it took (2.5-20 s) so it costs at most about 3% of the time |
+| Still unknown | Not verified | Real frames on the user's big colony; the F5 table from that machine is still the data needed. These changes are measured only in software GL |
+
 ### Not started
 
-A real hand-painted set by an artist. The cost of the game's own code on a big colony is **not yet found**.
+A real hand-painted set by an artist.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 
