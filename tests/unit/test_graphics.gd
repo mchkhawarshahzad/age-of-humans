@@ -80,7 +80,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		a.equal(perf.csv_line().split(",").size(), PerfOverlay.LOG_HEADER.split(",").size(), "a log line has one value per column")
 		a.check(perf.report_text().contains("render cpu") and perf.report_text().contains("build"), "the read-out splits render CPU, GPU and script time and names the build")
 		perf.start_probe()
-		for _i: int in range(120):
+		for _i: int in range(200):
 			perf._run_probe(0.5)
 		a.check(perf.probe_results.size() == PerfOverlay.PROBE_NAMES.size() and perf.probe_text != "", "the cost probe runs through all its steps")
 		a.check(view._building_root.visible and view._people_root.visible and view._resource_root.visible and view._decor_root.visible and view.sun.shadow_enabled == view._quality_shadows, "the cost probe puts everything back")
@@ -94,8 +94,8 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(is_equal_approx(float(slower["scale"]), 0.6) and int(slower["quality"]) == GraphicsQuality.LOW, "still slow on Low: render scale drops to 0.6")
 	var floor_step: Dictionary = World3DView.governor_step(0.13, GraphicsQuality.LOW, 0.6)
 	a.check(is_equal_approx(float(floor_step["scale"]), 0.6), "nothing is lowered past the floor")
-	a.check(PerfOverlay.format_probe([100.0, 80.0]).contains("saves 20.0"), "the cost probe table shows what each switch saves")
-	a.equal(PerfOverlay.PROBE_NAMES.size(), 10, "the cost probe has ten steps")
+	a.check(PerfOverlay.format_probe([100.0, 80.0]).contains("saves 20"), "the cost probe table shows what each switch saves")
+	a.equal(PerfOverlay.PROBE_NAMES.size(), 11, "the cost probe has eleven steps")
 	# rain wetness, lightning and weather grading
 	a.check(World3DView.wetness_for("clear") == 0.0 and World3DView.wetness_for("rain") < World3DView.wetness_for("storm"), "storms are wetter than rain, clear is dry")
 	view.set_climate("summer", "rain")

@@ -11,7 +11,7 @@ var started := 0
 var sum_process := 0.0
 var phase_start := 0
 
-const PHASES: Array = [["paused", 0.0], ["speed 1", 1.0], ["speed 2", 2.0], ["speed 4", 4.0]]
+const PHASES: Array = [["paused", 0.0], ["paused-no3d", 0.0], ["speed 1-no3d", 1.0], ["speed 1", 1.0]]
 
 func _process(_d) -> bool:
 	n += 1
@@ -45,6 +45,7 @@ func _process(_d) -> bool:
 			sim.set_paused(PHASES[phase][1] == 0.0)
 			if PHASES[phase][1] > 0.0:
 				sim.set_speed(PHASES[phase][1])
+			root.get_viewport().disable_3d = String(PHASES[phase][0]).contains("no3d")
 			session.fog.reveal_everything()
 	return false
 
