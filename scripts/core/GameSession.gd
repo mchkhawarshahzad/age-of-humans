@@ -783,6 +783,7 @@ func _connect_signals() -> void:
 	view3d.work_area_system = work_area_system
 	view3d.daily_life = daily_life
 	view3d.garrison_system = garrison_system
+	military_system.terrain_at = func(cell: Vector2i) -> int: return world_manager.get_terrain_value(cell)
 	view3d.area_localization = hud.localization if hud != null else null
 	view3d.banner_system = banner_system
 	hud.banner_system = banner_system
