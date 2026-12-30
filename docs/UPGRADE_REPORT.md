@@ -138,9 +138,17 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | Painted building surfaces | Done, looked at in software GL | The packed surface atlas used by every authored building (planks, timber, stone, cobble, plaster, shingle and more) has brush streaks and soft stepped tone patches painted over it by `tools/paint_atlas.py`, per cell and wrap-around so each surface still tiles. Seams, mortar lines and shingle edges are kept. Each surface keeps its original average brightness so the lighting balance is unchanged. The unpainted original is kept in `tools/art_source/` so the script can be re-run or reverted |
 | "Hand-painted" | Wording | Nothing here was painted by a person: it is a generated brush-stroke look, not artwork from an artist. A real painted set would still be better |
 
+### First real probe table (twelfth batch)
+
+| Item | Status | What was found and done |
+|---|---|---|
+| F4 table from the user's laptop | Measured | New 256x256 game, 10 villagers, 21 buildings, Low, Intel UHD 620, Forward+, debug build: 43 ms a frame (23 FPS). With **no 3D drawing at all the frame is still 38 ms** and the GPU 1 ms, so about 90% of the frame is the game's own code and interface, not graphics. Trees and rocks are the only drawing item that matters (saves 11 ms); shadows, water, buildings, people and glow save nothing measurable on Low |
+| F5 script probe | Added, not run on the user's machine | Stops one part of the game at a time (HUD, 3D view, simulation, weather and so on) and tables the frame time, so the biggest consumer of the game's own code is named. Parts are always put back; tested that every part is restored |
+| Earlier 1 FPS reports | Unexplained | Those were on a larger colony (48 villagers, 157 buildings); the cost clearly grows with colony size. The F5 table on such a colony is the next thing needed |
+
 ### Not started
 
-A real hand-painted set by an artist. The slow-machine problem is **still not solved** (see the tenth batch).
+A real hand-painted set by an artist. The cost of the game's own code on a big colony is **not yet found**.
 
 ## Already in the game before this upgrade (checked, not rebuilt)
 

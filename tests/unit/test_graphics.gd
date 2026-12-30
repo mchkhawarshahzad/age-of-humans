@@ -84,6 +84,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			perf._run_probe(0.5)
 		a.check(perf.probe_results.size() == PerfOverlay.PROBE_NAMES.size() and perf.probe_text != "", "the cost probe runs through all its steps")
 		a.check(view._building_root.visible and view._people_root.visible and view._resource_root.visible and view._decor_root.visible and view.sun.shadow_enabled == view._quality_shadows, "the cost probe puts everything back")
+		perf.start_script_probe()
+		var target_count: int = perf._sp_targets.size()
+		a.check(target_count >= 5, "the script probe finds the game's parts (%d)" % target_count)
+		var snapshot: Array[int] = []
+		for target: Node in perf._sp_targets:
+			snapshot.append(target.process_mode)
+		for _i: int in range(400):
+			perf._run_script_probe(0.5)
+			if perf._sp_step < 0:
+				break
+		a.check(perf._sp_step < 0 and perf.sp_text.begins_with("everything running"), "the script probe runs through every part and writes its table")
+		var restored: bool = true
+		for index: int in range(target_count):
+			if (perf._sp_targets[index] as Node).process_mode != snapshot[index]:
+				restored = false
+		a.check(restored, "the script probe puts every part of the game back as it was")
 		perf.toggle()
 	# slow-machine governor
 	var calm: Dictionary = World3DView.governor_step(1.0 / 40.0, GraphicsQuality.HIGH, 1.0)

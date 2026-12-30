@@ -26,6 +26,16 @@ const PROBE_SETTLE: float = 3.0
 const PROBE_SAMPLE: float = 4.0
 var _probe_step: int = -1
 var _last_usec: int = 0
+## F5 script probe: stops one part of the game at a time (its _process and _physics_process) and records the
+## frame time, so the table names which part of the game's own code the frame goes to.
+var _sp_targets: Array[Node] = []
+var _sp_modes: Array[int] = []
+var _sp_step: int = -1
+var _sp_clock: float = 0.0
+var _sp_ms: float = 0.0
+var _sp_n: int = 0
+var sp_results: Array[float] = []
+var sp_text: String = ""
 var _probe_clock: float = 0.0
 var _probe_gpu: float = 0.0
 var _probe_n: int = 0
@@ -61,8 +71,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_F3:
 		toggle()
 		get_viewport().set_input_as_handled()
-	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F4 and visible and _probe_step < 0:
+	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F4 and visible and _probe_step < 0 and _sp_step < 0:
 		start_probe()
+		get_viewport().set_input_as_handled()
+	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F5 and visible and _probe_step < 0 and _sp_step < 0:
+		start_script_probe()
 		get_viewport().set_input_as_handled()
 
 
@@ -73,6 +86,12 @@ func toggle() -> void:
 	if not visible and _probe_step >= 0:
 		_probe_restore()
 		_probe_step = -1
+	if not visible and _sp_step >= 0:
+		var stopped: int = _sp_step - 1
+		if not _sp_modes.is_empty() and stopped >= 0 and stopped < _sp_targets.size() and is_instance_valid(_sp_targets[stopped]):
+			_sp_targets[stopped].process_mode = _sp_modes[0] as Node.ProcessMode
+		_sp_modes.clear()
+		_sp_step = -1
 	# Ask the renderer to time itself (CPU side and GPU side), so the read-out can tell which one is slow.
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), visible)
 	if visible:
@@ -88,6 +107,7 @@ func _process(delta: float) -> void:
 	# The probe runs on real time: the engine's `delta` is capped at 133 ms, which stretched an 80 second
 	# probe into ten minutes on a machine running at one frame a second.
 	_run_probe(minf(real_ms, 5000.0) / 1000.0)
+	_run_script_probe(minf(real_ms, 5000.0) / 1000.0)
 	_times[_next] = minf(real_ms, 5000.0)
 	_next = (_next + 1) % HISTORY
 	_elapsed += delta
@@ -214,6 +234,100 @@ func _run_probe(delta: float) -> void:
 	_probe_apply(_probe_step)
 
 
+func start_script_probe() -> void:
+	_sp_targets.clear()
+	sp_results.clear()
+	sp_text = ""
+	var main: Node = session.get_parent() if session != null else null
+	var tree_root: Node = get_tree().root
+	for holder: Node in [session, main, tree_root]:
+		if holder == null:
+			continue
+		for child: Node in holder.get_children():
+			if child == self or child.is_ancestor_of(self) or _sp_targets.has(child) or child == main or child == session:
+				continue
+			if child is Window or child is Viewport:
+				continue
+			_sp_targets.append(child)
+	_sp_step = 0
+	_sp_clock = 0.0
+	_sp_ms = 0.0
+	_sp_n = 0
+	_sp_apply(-1)
+
+
+## Step `i`: everything runs (-1 = baseline is recorded first as target index -1 via step 0).
+func _sp_apply(index: int) -> void:
+	_sp_restore()
+	if index >= 0 and index < _sp_targets.size():
+		var node: Node = _sp_targets[index]
+		if is_instance_valid(node):
+			_sp_modes.clear()
+			_sp_modes.append(node.process_mode)
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _sp_restore() -> void:
+	if _sp_modes.is_empty():
+		return
+	var index: int = _sp_step - 2  # step 0 = baseline, step k stopped target k-1; the previous one is k-2
+	if index >= 0 and index < _sp_targets.size() and is_instance_valid(_sp_targets[index]):
+		_sp_targets[index].process_mode = _sp_modes[0] as Node.ProcessMode
+	_sp_modes.clear()
+
+
+func _run_script_probe(delta: float) -> void:
+	if _sp_step < 0:
+		return
+	_sp_clock += delta
+	if _sp_clock < PROBE_SETTLE:
+		return
+	_sp_ms += _times[(_next + HISTORY - 1) % HISTORY]
+	_sp_n += 1
+	if _sp_clock < PROBE_SETTLE + 2.5:
+		return
+	sp_results.append(_sp_ms / float(maxi(1, _sp_n)))
+	_sp_step += 1
+	_sp_clock = 0.0
+	_sp_ms = 0.0
+	_sp_n = 0
+	if _sp_step > _sp_targets.size():
+		_sp_restore_all()
+		_sp_step = -1
+		sp_text = format_script_probe(sp_results, _sp_targets)
+		print("SCRIPT PROBE\n", sp_text)
+		var file: FileAccess = FileAccess.open("user://perf_script_probe.txt", FileAccess.WRITE)
+		if file != null:
+			file.store_string(sp_text + "\n")
+			file.close()
+		return
+	_sp_apply(_sp_step - 1)
+
+
+func _sp_restore_all() -> void:
+	# a stopped node is always put back: the one stopped by the step that just ended
+	var index: int = _sp_step - 2
+	if not _sp_modes.is_empty() and index >= 0 and index < _sp_targets.size() and is_instance_valid(_sp_targets[index]):
+		_sp_targets[index].process_mode = _sp_modes[0] as Node.ProcessMode
+	_sp_modes.clear()
+
+
+## The script probe table, biggest saving first.
+static func format_script_probe(results: Array[float], targets: Array[Node]) -> String:
+	if results.is_empty():
+		return ""
+	var base: float = results[0]
+	var rows: Array = []
+	for i: int in range(1, mini(results.size(), targets.size() + 1)):
+		var name_text: String = String(targets[i - 1].name) if is_instance_valid(targets[i - 1]) else "?"
+		rows.append([base - results[i], name_text, results[i]])
+	rows.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+	var lines: PackedStringArray = PackedStringArray(["everything running: frame %.0f ms" % base])
+	for row: Array in rows:
+		lines.append("%-30s stopped: frame %5.0f ms (saves %.0f)" % [row[1], row[2], row[0]])
+	return "\n".join(lines)
+
+
 ## One line per probe step: GPU time and how much less than "everything on" it is.
 static func format_probe(results: Array[float], gpu: Array[float] = []) -> String:
 	var lines: PackedStringArray = PackedStringArray()
@@ -285,10 +399,14 @@ func report_text() -> String:
 	var probe_line: String = ""
 	if _probe_step >= 0:
 		probe_line = "\nCOST PROBE running: %s (%d/%d)..." % [PROBE_NAMES[_probe_step], _probe_step + 1, PROBE_NAMES.size()]
+	elif _sp_step >= 0:
+		probe_line = "\nSCRIPT PROBE running (%d/%d)..." % [_sp_step, _sp_targets.size() + 1]
+	elif sp_text != "":
+		probe_line = "\n" + sp_text
 	elif probe_text != "":
 		probe_line = "\n" + probe_text
 	else:
-		probe_line = "\nF4: find what the GPU time is spent on (11 steps, 80 s)"
+		probe_line = "\nF4: what the drawing costs (80 s)   F5: what the game code costs"
 	var view: Variant = _probe_view()
 	if view != null and String(view.auto_lowered) != "":
 		probe_line = "\n" + String(view.auto_lowered) + probe_line
