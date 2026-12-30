@@ -192,6 +192,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	view._update_damage_effects(0.0)
 	a.equal(float(keep_entry.get("worn", 1.0)), 0.0, "repair clears the scorch")
 
+	# a building that is training soldiers raises drill dust; an idle one does not
+	keep_entry["definition_id"] = "barracks"
+	view.training_probe = func(_id: int) -> bool: return false
+	keep_entry["drill_next"] = 0.0
+	view._effects.burst_count = 0
+	view._animate_buildings()
+	a.equal(view._effects.burst_count, 0, "an idle barracks raises no drill dust")
+	view.training_probe = func(_id: int) -> bool: return true
+	keep_entry["drill_next"] = 0.0
+	view._animate_buildings()
+	a.check(view._effects.burst_count > 0, "a barracks that is training soldiers raises drill dust")
+	keep_entry["definition_id"] = "keep"
+	view.training_probe = Callable()
+
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller
 	view.smooth_camera = false

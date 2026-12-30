@@ -476,6 +476,8 @@ func _build_systems() -> void:
 	hud.goal_provider = Callable(self, "goal_lines")
 	hud.training_provider = Callable(self, "training_text")
 	hud.queue_provider = Callable(training_queue, "jobs_at")
+	view3d.training_probe = func(building_id: int) -> bool:
+		return training_queue.queued_at(building_id) > 0 and not training_queue.is_paused(building_id)
 	hud.queue_status_provider = func(building_id: int) -> Array:
 		return [training_queue.is_paused(building_id), training_queue.is_repeating(building_id), training_queue.status_reason(building_id, Tx.t("Paused"))]
 	hud.name = "HUD"

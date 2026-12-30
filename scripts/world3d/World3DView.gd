@@ -166,6 +166,9 @@ func setup(grid_manager: GridManager, building_definitions: Dictionary, terrains
 
 var projectile_system: ProjectileSystem = null
 var _effects: Effects3D = null
+## Asks "is this building training anyone?" (set by the game session); drives the drill dust.
+var training_probe: Callable = Callable()
+const DRILL_BUILDINGS: Array[String] = ["barracks", "archery_range", "stable", "siege_workshop"]
 ## Optional sound player (set by the session) for felled trees and ships.
 var sfx: SfxPlayer = null
 var _felled_seen: Dictionary = {}
@@ -2931,6 +2934,11 @@ func _animate_buildings() -> void:
 			entry["working_next"] = _time + 0.2 + float(int(id) % 4) * 0.03
 			entry["working"] = workplace_system != null and workplace_system.is_working(int(id))
 		var working: bool = bool(entry["working"])
+		if training_probe.is_valid() and DRILL_BUILDINGS.has(String(entry["definition_id"])) and _effects != null and _time >= float(entry.get("drill_next", 0.0)):
+			# Soldiers in training: a puff of drill-yard dust by the door every second or so.
+			entry["drill_next"] = _time + 1.1 + float(int(id) % 5) * 0.12
+			if bool(training_probe.call(int(id))):
+				_effects.burst("dust", (entry["position"] as Vector3) + Vector3(0.0, 0.3, 1.8), 0.8)
 		var sails: Node3D = entry["sails"] as Node3D
 		if sails != null and working:
 			sails.rotation.z += get_process_delta_time() * 1.4
