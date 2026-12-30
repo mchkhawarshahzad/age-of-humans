@@ -31,6 +31,7 @@ var _last_usec: int = 0
 var _sp_targets: Array[Node] = []
 var _sp_modes: Array[int] = []
 var _sp_step: int = -1
+var _chain_all: bool = false
 var _sp_clock: float = 0.0
 var _sp_ms: float = 0.0
 var _sp_n: int = 0
@@ -74,6 +75,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F4 and visible and _probe_step < 0 and _sp_step < 0:
 		start_probe()
 		get_viewport().set_input_as_handled()
+	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F6 and visible and _probe_step < 0 and _sp_step < 0:
+		start_full_report()
+		get_viewport().set_input_as_handled()
 	elif key != null and key.pressed and not key.echo and key.keycode == KEY_F5 and visible and _probe_step < 0 and _sp_step < 0:
 		start_script_probe()
 		get_viewport().set_input_as_handled()
@@ -83,6 +87,8 @@ func toggle() -> void:
 	visible = not visible
 	set_process(visible)
 	_last_usec = 0
+	if not visible:
+		_chain_all = false
 	if not visible and _probe_step >= 0:
 		_probe_restore()
 		_probe_step = -1
@@ -230,8 +236,29 @@ func _run_probe(delta: float) -> void:
 		if file != null:
 			file.store_string(probe_text + "\n")
 			file.close()
+		if _chain_all:
+			start_script_probe()
 		return
 	_probe_apply(_probe_step)
+
+
+## F6: the drawing probe, then the game-code probe, then one file with everything (about two minutes).
+func start_full_report() -> void:
+	_chain_all = true
+	start_probe()
+
+
+func full_report_text() -> String:
+	var counts: Dictionary = _counts()
+	var lines: PackedStringArray = PackedStringArray(["AGE OF HUMANS performance report", timing_text().replace("\n", " | ")])
+	lines.append("map %s x %s · villagers %s · buildings %s" % [counts.get("cells", "?"), counts.get("cells", "?"), counts.get("villagers", "?"), counts.get("buildings", "?")])
+	lines.append("")
+	lines.append("DRAWING (F4):")
+	lines.append(probe_text)
+	lines.append("")
+	lines.append("GAME CODE (F5):")
+	lines.append(sp_text)
+	return "\n".join(lines)
 
 
 func start_script_probe() -> void:
@@ -300,6 +327,13 @@ func _run_script_probe(delta: float) -> void:
 		if file != null:
 			file.store_string(sp_text + "\n")
 			file.close()
+		if _chain_all:
+			_chain_all = false
+			var report: FileAccess = FileAccess.open("user://perf_report.txt", FileAccess.WRITE)
+			if report != null:
+				report.store_string(full_report_text() + "\n")
+				report.close()
+			sp_text += "\nsaved to " + ProjectSettings.globalize_path("user://perf_report.txt")
 		return
 	_sp_apply(_sp_step - 1)
 
@@ -406,7 +440,7 @@ func report_text() -> String:
 	elif probe_text != "":
 		probe_line = "\n" + probe_text
 	else:
-		probe_line = "\nF4: what the drawing costs (80 s)   F5: what the game code costs"
+		probe_line = "\nF4: what the drawing costs (80 s)   F5: what the game code costs   F6: both, one file"
 	var view: Variant = _probe_view()
 	if view != null and String(view.auto_lowered) != "":
 		probe_line = "\n" + String(view.auto_lowered) + probe_line
