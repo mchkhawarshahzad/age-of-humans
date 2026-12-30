@@ -782,6 +782,7 @@ func _connect_signals() -> void:
 	selection_controller.work_area_system = work_area_system
 	view3d.work_area_system = work_area_system
 	view3d.daily_life = daily_life
+	view3d.garrison_system = garrison_system
 	view3d.area_localization = hud.localization if hud != null else null
 	view3d.banner_system = banner_system
 	hud.banner_system = banner_system

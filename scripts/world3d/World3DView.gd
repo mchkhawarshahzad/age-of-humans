@@ -62,6 +62,11 @@ var grid: GridManager = null
 var definitions: Dictionary = {}
 var terrain_definitions: Array[TerrainDefinition] = []
 var population_manager: PopulationManager = null
+var garrison_system: GarrisonSystem = null
+## Figures standing inside the open cut-away, and the residents they stand for.
+var _garrison_figures: Array[Node3D] = []
+var _garrison_shown: Array = []
+const GARRISON_FIGURES_MAX: int = 12
 var military_system: MilitarySystem = null
 var placement_manager: PlacementManager = null
 var hauling_system: HaulingSystem = null
@@ -2010,6 +2015,7 @@ func inspected_interior() -> int:
 func _update_interior() -> void:
 	if _inspect_applied == _inspect_id:
 		_spin_interior()
+		_update_garrison_figures()
 		return
 	var old: Dictionary = _building_nodes.get(_inspect_applied, {}) as Dictionary
 	if not old.is_empty():
@@ -2017,6 +2023,8 @@ func _update_interior() -> void:
 	if _inspect_node != null:
 		_inspect_node.queue_free()
 		_inspect_node = null
+	_garrison_figures.clear()
+	_garrison_shown = []
 	_inspect_applied = _inspect_id
 	var entry: Dictionary = _building_nodes.get(_inspect_id, {}) as Dictionary
 	if entry.is_empty() or not bool(entry["complete"]):
@@ -2033,6 +2041,33 @@ func _update_interior() -> void:
 	else:
 		_inspect_node = Models3D.house_interior()
 	holder.add_child(_inspect_node)
+
+
+## Soldiers and villagers sheltering in a building are hidden in the world; in the open cut-away they stand
+## inside, so a garrisoned tower shows its crew.
+func _update_garrison_figures() -> void:
+	if _inspect_node == null or garrison_system == null or not _inspect_node.has_meta("size"):
+		return
+	var residents: Array = (garrison_system.garrisons.get(_inspect_id, []) as Array).duplicate()
+	if residents == _garrison_shown:
+		return
+	_garrison_shown = residents
+	for figure: Node3D in _garrison_figures:
+		if is_instance_valid(figure):
+			figure.queue_free()
+	_garrison_figures.clear()
+	var size: Vector2 = _inspect_node.get_meta("size") as Vector2
+	for index: int in range(mini(residents.size(), GARRISON_FIGURES_MAX)):
+		var data: VillagerData = population_manager.villagers.get(int(residents[index]), null) as VillagerData if population_manager != null else null
+		var profession: String = data.profession_id if data != null and data.profession_id != "" else "soldier"
+		var rig: Dictionary = Models3D.build_person(profession, int(residents[index]))
+		var figure: Node3D = rig["root"] as Node3D
+		Models3D.dye_cloth(figure, Models3D.clothing_color(player_color, int(residents[index])))
+		var spot: Dictionary = BuildingInteriors.garrison_spot(index, size)
+		figure.position = spot["position"] as Vector3
+		figure.rotation.y = float(spot["yaw"])
+		_inspect_node.add_child(figure)
+		_garrison_figures.append(figure)
 
 
 ## Millstones and gear wheels in an open building turn: the interior shows work in progress.

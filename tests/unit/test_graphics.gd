@@ -206,6 +206,22 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	keep_entry["definition_id"] = "keep"
 	view.training_probe = Callable()
 
+	# a garrisoned building shows its crew inside when opened
+	view.inspect_interior(keep_instance.id)
+	view._update_interior()
+	var crew: Array = session.population_manager.villagers.keys().slice(0, 3)
+	session.garrison_system.garrisons[keep_instance.id] = crew.duplicate()
+	view._update_interior()
+	a.equal(view._garrison_figures.size(), crew.size(), "an opened garrisoned building draws one figure per resident")
+	var spot_a: Dictionary = BuildingInteriors.garrison_spot(0, Vector2(6.0, 6.0))
+	var spot_b: Dictionary = BuildingInteriors.garrison_spot(1, Vector2(6.0, 6.0))
+	a.check((spot_a["position"] as Vector3).distance_to(spot_b["position"] as Vector3) > 0.5, "garrison figures stand apart")
+	session.garrison_system.garrisons.erase(keep_instance.id)
+	view._update_interior()
+	a.equal(view._garrison_figures.size(), 0, "the figures leave when the garrison is released")
+	view.inspect_interior(-1)
+	view._update_interior()
+
 	# Camera: tilt is clamped and changes the view.
 	var cam: CameraController = session.camera_controller
 	view.smooth_camera = false

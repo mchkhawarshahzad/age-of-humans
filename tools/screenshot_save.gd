@@ -10,6 +10,7 @@ var zoom_steps := 0
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
+var garrison_count := 0
 var mirror := false
 var shot_frame := 260
 var locale := ""
@@ -31,6 +32,7 @@ func _process(_d) -> bool:
 			if a.begins_with("open="): open_building = a.substr(5)
 			if a == "mirror=1":
 				mirror = true
+			if a.begins_with("garrison="): garrison_count = int(a.substr(9))
 			if a == "damage=1":
 				damage = true
 				shot_frame = 420
@@ -71,8 +73,13 @@ func _process(_d) -> bool:
 		for b in session.building_manager.get_all():
 			if b.definition_id == open_building and (b.is_complete() or true):
 				session.camera_controller.center_on(session.grid.cell_to_world(b.origin) + Vector2(32, 32))
+				if garrison_count > 0:
+					session.garrison_system.garrisons[b.id] = session.population_manager.villagers.keys().slice(0, garrison_count)
 				session.selection_controller.selected_building_id = b.id
 				session.selection_controller._publish_selection()
+				if garrison_count > 0:
+					session.view3d.inspect_interior(b.id)
+					session.garrison_system.garrisons[b.id] = session.population_manager.villagers.keys().slice(0, garrison_count)
 				break
 	if _loaded and n == 230 and open_settings:
 		if locale != "":
