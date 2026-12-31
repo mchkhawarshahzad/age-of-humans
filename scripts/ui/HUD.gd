@@ -222,7 +222,8 @@ var _build_costs: Dictionary = {}
 var _selected_villagers: Array = []
 var military_panel: VBoxContainer = null
 var stance_buttons: Array[Button] = []
-var formation_selector: OptionButton = null
+var formation_row: HFlowContainer = null
+var formation_buttons: Array[Button] = []
 var _selected_villager_ids: Dictionary = {}
 var _selection_refresh_pending: bool = false
 var _selected_building_id: int = -1
@@ -587,9 +588,8 @@ func _build_ui() -> void:
 	health_bar.add_theme_stylebox_override("background", ThemeFactory.inset_style())
 	info_column.add_child(health_bar)
 	var stop_button := _make_button("", theme, false)
-	_bind_localized(stop_button, "hud.command.stop", "Stop")
 	stop_button.name = "Command_stop"
-	stop_button.custom_minimum_size = Vector2(0, 24)
+	_iconize(stop_button, "stop", localization.translate("hud.command.stop", "Stop") + " (S)", 36, "hud.command.stop", "Stop", " (S)")
 	stop_button.visible = false
 	stop_button.pressed.connect(Callable(self, "_on_stop_command"))
 	command_buttons["stop"] = stop_button
@@ -1053,7 +1053,7 @@ func _build_ui() -> void:
 	tech_button.theme = theme
 	tech_button.visible = false
 	tech_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tech_button.text = localization.translate("hud.research.open", "Research [T]")
+	_iconize(tech_button, "research", localization.translate("hud.research.open", "Research [T]"), 44, "hud.research.open", "Research [T]")
 	tech_button.pressed.connect(func() -> void: EventBus.command_toggle_research.emit())
 	card_buttons.add_child(tech_button)
 	training_label = Label.new()
@@ -1076,8 +1076,7 @@ func _build_ui() -> void:
 	queue_pause_button.name = "QueuePause"
 	queue_pause_button.theme = theme
 	queue_pause_button.toggle_mode = true
-	queue_pause_button.text = Tx.t("Pause")
-	queue_pause_button.tooltip_text = Tx.t("Stop production here without losing the queue.")
+	_iconize(queue_pause_button, "queue_pause", Tx.t("Pause") + ": " + Tx.t("Stop production here without losing the queue."), 34)
 	queue_pause_button.toggled.connect(func(on: bool) -> void:
 		if not _queue_refreshing:
 			EventBus.command_queue_pause.emit(_selected_building_id, on))
@@ -1086,8 +1085,7 @@ func _build_ui() -> void:
 	queue_repeat_button.name = "QueueRepeat"
 	queue_repeat_button.theme = theme
 	queue_repeat_button.toggle_mode = true
-	queue_repeat_button.text = Tx.t("Repeat")
-	queue_repeat_button.tooltip_text = Tx.t("Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it.")
+	_iconize(queue_repeat_button, "queue_repeat", Tx.t("Repeat") + ": " + Tx.t("Continuous production: queue the same unit again whenever the queue runs dry. Resources and housing still limit it."), 34)
 	queue_repeat_button.toggled.connect(func(on: bool) -> void:
 		if not _queue_refreshing:
 			EventBus.command_queue_repeat.emit(_selected_building_id, on))
@@ -1159,7 +1157,7 @@ func _build_ui() -> void:
 	rally_clear_button.name = "RallyClearButton"
 	rally_clear_button.theme = theme
 	rally_clear_button.visible = false
-	rally_clear_button.text = Tx.t("Remove rally")
+	_iconize(rally_clear_button, "rally_clear", Tx.t("Remove rally"))
 	rally_clear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rally_clear_button.pressed.connect(func() -> void: EventBus.command_rally_set.emit(_selected_building_id, Vector2(-1, -1)))
 	card_buttons.add_child(rally_clear_button)
@@ -1176,14 +1174,14 @@ func _build_ui() -> void:
 	garrison_one_button = Button.new()
 	garrison_one_button.name = "GarrisonOneButton"
 	garrison_one_button.theme = theme
-	garrison_one_button.text = localization.translate("hud.garrison.one", "Send out one")
+	_iconize(garrison_one_button, "release_one", localization.translate("hud.garrison.one", "Send out one"))
 	garrison_one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	garrison_one_button.pressed.connect(func() -> void: EventBus.command_garrison_release.emit(_selected_building_id, 1))
 	garrison_box.add_child(garrison_one_button)
 	garrison_all_button = Button.new()
 	garrison_all_button.name = "GarrisonAllButton"
 	garrison_all_button.theme = theme
-	garrison_all_button.text = localization.translate("hud.garrison.all", "Send out all")
+	_iconize(garrison_all_button, "release_all", localization.translate("hud.garrison.all", "Send out all"))
 	garrison_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	garrison_all_button.pressed.connect(func() -> void: EventBus.command_garrison_release.emit(_selected_building_id, -1))
 	garrison_box.add_child(garrison_all_button)
@@ -1214,8 +1212,7 @@ func _build_ui() -> void:
 	ship_recall_button = Button.new()
 	ship_recall_button.name = "ShipRecall"
 	ship_recall_button.theme = theme
-	ship_recall_button.text = Tx.t("Recall ship")
-	ship_recall_button.tooltip_text = Tx.t("Send the selected ship back to its berth.")
+	_iconize(ship_recall_button, "ship_recall", Tx.t("Recall ship") + ": " + Tx.t("Send the selected ship back to its berth."))
 	ship_recall_button.pressed.connect(func() -> void: EventBus.command_ship_recall.emit())
 	card_column.add_child(ship_recall_button)
 	post_box = HBoxContainer.new()
@@ -1226,23 +1223,19 @@ func _build_ui() -> void:
 	post_man_button = Button.new()
 	post_man_button.name = "PostManButton"
 	post_man_button.theme = theme
-	post_man_button.text = localization.translate("hud.post.man", "Post a soldier")
-	post_man_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_iconize(post_man_button, "post_man", localization.translate("hud.post.man", "Post a soldier"))
 	post_man_button.pressed.connect(func() -> void: EventBus.command_post_man.emit(_selected_building_id))
 	post_box.add_child(post_man_button)
 	post_release_button = Button.new()
 	post_release_button.name = "PostReleaseButton"
 	post_release_button.theme = theme
-	post_release_button.text = localization.translate("hud.post.release", "Stand down")
-	post_release_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_iconize(post_release_button, "post_release", localization.translate("hud.post.release", "Stand down"))
 	post_release_button.pressed.connect(func() -> void: EventBus.command_post_release.emit(_selected_building_id))
 	post_box.add_child(post_release_button)
 	post_all_button = Button.new()
 	post_all_button.name = "PostAllButton"
 	post_all_button.theme = theme
-	post_all_button.text = localization.translate("hud.post.all", "Man all")
-	post_all_button.tooltip_text = localization.translate("hud.post.all.tip", "Post soldiers at every one of these")
-	post_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_iconize(post_all_button, "post_all", localization.translate("hud.post.all", "Man all") + ": " + localization.translate("hud.post.all.tip", "Post soldiers at every one of these"))
 	post_all_button.pressed.connect(func() -> void:
 		var picked: BuildingInstance = building_manager.get_instance(_selected_building_id)
 		if picked != null:
@@ -1251,9 +1244,7 @@ func _build_ui() -> void:
 	post_select_button = Button.new()
 	post_select_button.name = "PostSelectButton"
 	post_select_button.theme = theme
-	post_select_button.text = Tx.t("Select garrison")
-	post_select_button.tooltip_text = Tx.t("Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it.")
-	post_select_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_iconize(post_select_button, "post_select", Tx.t("Select garrison") + ": " + Tx.t("Select the soldiers in this tower. Right-click the ground to send them out, or an enemy to attack it."))
 	post_select_button.pressed.connect(func() -> void:
 		if post_system != null:
 			EventBus.command_select_garrison.emit(post_system.posted_in(_selected_building_id)))
@@ -1398,7 +1389,8 @@ func set_locale(code: String) -> bool:
 		var control: Control = binding["control"] as Control
 		if is_instance_valid(control):
 			control.set(
-				"text", localization.translate(String(binding["key"]), String(binding["fallback"]))
+				String(binding.get("prop", "text")),
+				localization.translate(String(binding["key"]), String(binding["fallback"])) + String(binding.get("suffix", ""))
 			)
 	if notification_toggle_button != null:
 		notification_toggle_button.text = (
@@ -1494,6 +1486,23 @@ func _top_divider() -> Control:
 	rule.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rule
+
+
+## Turns a button into an icon tile (no text) with a tooltip, like the command tiles of other medieval
+## strategy games. `icon_id` comes from OrderIcons or CommandIcons.
+func _iconize(button: Button, icon_id: String, tip: String, side: int = 44, key: String = "", fallback: String = "", suffix: String = "") -> void:
+	if key != "":
+		_localized_controls.append({"control": button, "key": key, "fallback": fallback, "prop": "tooltip_text", "suffix": suffix})
+	button.text = ""
+	button.icon = OrderIcons.make(icon_id) if OrderIcons.has(icon_id) else CommandIcons.make(icon_id)
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width", side - 14)
+	button.custom_minimum_size = Vector2(side, side)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.tooltip_text = tip
+	ThemeFactory.style_tile_button(button)
 
 
 ## Square toggle button showing one of the code-drawn command icons.
@@ -2905,8 +2914,7 @@ func _build_card_sections(card_column: VBoxContainer, theme: Theme, info_box: VB
 		row.add_child(label)
 		var toggle := _make_button("", theme, false)
 		toggle.name = "Eat_" + resource_id
-		toggle.custom_minimum_size = Vector2(84, 24)
-		toggle.add_theme_font_size_override("font_size", 12)
+		_iconize(toggle, "eat_on", "", 30)
 		toggle.pressed.connect(Callable(self, "_on_food_toggle").bind(resource_id))
 		row.add_child(toggle)
 		food_rows[resource_id] = {"label": label, "button": toggle}
@@ -3005,7 +3013,9 @@ func _update_card_sections() -> void:
 			(entry["label"] as Label).add_theme_color_override(
 				"font_color", ThemeFactory.INK if eating else Color("#8a8070")
 			)
-			(entry["button"] as Button).text = Tx.t("Eating") if eating else Tx.t("Stopped")
+			var eat_button: Button = entry["button"] as Button
+			eat_button.icon = OrderIcons.make("eat_on" if eating else "eat_off")
+			eat_button.tooltip_text = Tx.t("Eating: the people eat this. Click to stop.") if eating else Tx.t("Stopped: nobody eats this. Click to allow.")
 	if keep_box.visible:
 		var lines: PackedStringArray = PackedStringArray()
 		lines.append(Tx.t("Population mood: %s (%d)") % [popularity_system.get_mood_text(), roundi(popularity_system.popularity)])
@@ -3211,7 +3221,7 @@ func _update_building_card() -> void:
 		_queue_refreshing = true
 		var status: Array = queue_status_provider.call(instance.id) if queue_status_provider.is_valid() else [false, false, ""]
 		queue_pause_button.button_pressed = bool(status[0])
-		queue_pause_button.text = Tx.t("Resume") if bool(status[0]) else Tx.t("Pause")
+		queue_pause_button.icon = OrderIcons.make("queue_resume" if bool(status[0]) else "queue_pause")
 		queue_repeat_button.button_pressed = bool(status[1])
 		queue_status_label.text = String(status[2])
 		_queue_refreshing = false
@@ -3907,9 +3917,8 @@ func _build_military_panel(theme: Theme, parent: Control) -> void:
 	]
 	for entry: Array in entries:
 		var button := _make_button("", theme, true)
-		_bind_localized(button, String(entry[1]), String(entry[2]))
 		button.name = "Military_" + String(entry[0])
-		button.tooltip_text = localization.translate(String(entry[1]) + ".tip", String(entry[3]))
+		_iconize(button, "mil_" + String(entry[0]), localization.translate(String(entry[1]), String(entry[2])) + ": " + localization.translate(String(entry[1]) + ".tip", String(entry[3])))
 		var tool_id: int = int(entry[4])
 		button.toggled.connect(func(on: bool) -> void:
 			EventBus.command_tool_selected.emit(tool_id if on else GameEnums.Tool.SELECT))
@@ -3917,9 +3926,8 @@ func _build_military_panel(theme: Theme, parent: Control) -> void:
 		orders.add_child(button)
 	for entry: Array in [["garrison", "hud.mil.garrison", "Garrison", "Send the selected soldiers into the nearest tower, gate or keep with room."], ["ungarrison", "hud.mil.ungarrison", "Ungarrison", "Bring garrisoned soldiers out (to their rally point if one is set)."]]:
 		var button := _make_button("", theme, false)
-		_bind_localized(button, String(entry[1]), String(entry[2]))
 		button.name = "Military_" + String(entry[0])
-		button.tooltip_text = localization.translate(String(entry[1]) + ".tip", String(entry[3]))
+		_iconize(button, "mil_" + String(entry[0]), localization.translate(String(entry[1]), String(entry[2])) + ": " + localization.translate(String(entry[1]) + ".tip", String(entry[3])))
 		var signal_name: String = "command_" + String(entry[0]) + "_selected"
 		button.pressed.connect(func() -> void: EventBus.get(signal_name).emit())
 		orders.add_child(button)
@@ -3930,22 +3938,26 @@ func _build_military_panel(theme: Theme, parent: Control) -> void:
 	military_panel.add_child(stances)
 	for index: int in range(SoldierOrders.NAMES.size()):
 		var button := _make_button("", theme, true)
-		_bind_localized(button, "hud.mil.stance.%d" % index, SoldierOrders.NAMES[index])
 		button.name = "Stance_%d" % index
-		button.tooltip_text = localization.translate("hud.mil.stance.%d.tip" % index, SoldierOrders.HINTS[index])
+		_iconize(button, OrderIcons.STANCE_IDS[index], localization.translate("hud.mil.stance.%d" % index, SoldierOrders.NAMES[index]) + ": " + localization.translate("hud.mil.stance.%d.tip" % index, SoldierOrders.HINTS[index]))
 		var stance: int = index
 		button.pressed.connect(func() -> void: EventBus.command_set_stance.emit(stance))
 		stance_buttons.append(button)
 		stances.add_child(button)
-	formation_selector = OptionButton.new()
-	formation_selector.name = "FormationSelector"
-	formation_selector.theme = theme
-	formation_selector.focus_mode = Control.FOCUS_NONE
+	formation_row = HFlowContainer.new()
+	formation_row.name = "FormationRow"
+	formation_row.add_theme_constant_override("h_separation", 3)
+	formation_row.add_theme_constant_override("v_separation", 3)
+	military_panel.add_child(formation_row)
 	for index: int in range(Formation.NAMES.size()):
-		formation_selector.add_item(localization.translate("hud.mil.formation.%d" % index, Formation.NAMES[index]), index)
-	formation_selector.tooltip_text = localization.translate("hud.mil.formation.tip", "Marching formation for group orders (C cycles).")
-	formation_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_formation.emit(index))
-	military_panel.add_child(formation_selector)
+		var tile := _make_button("", theme, true)
+		tile.name = "Formation_%d" % index
+		var hint: String = Formation.HINTS[index] if index < Formation.HINTS.size() else ""
+		_iconize(tile, OrderIcons.FORMATION_IDS[index], localization.translate("hud.mil.formation.%d" % index, Formation.NAMES[index]) + ((": " + hint) if hint != "" else "") + "  (C)", 38)
+		var formation_index: int = index
+		tile.pressed.connect(func() -> void: EventBus.command_set_formation.emit(formation_index))
+		formation_buttons.append(tile)
+		formation_row.add_child(tile)
 
 
 ## Shows the soldier commands when soldiers are selected and highlights the shared stance.
@@ -3968,7 +3980,8 @@ func _refresh_military_panel() -> void:
 	for index: int in range(stance_buttons.size()):
 		(stance_buttons[index] as Button).set_pressed_no_signal(index == shared)
 	if population_manager != null:
-		formation_selector.select(clampi(population_manager.formation, 0, formation_selector.item_count - 1))
+		for index: int in range(formation_buttons.size()):
+			formation_buttons[index].set_pressed_no_signal(index == population_manager.formation)
 
 
 func _on_stop_command() -> void:
