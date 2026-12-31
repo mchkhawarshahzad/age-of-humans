@@ -39,3 +39,16 @@ for source, target in IDS.items():
     for cached in glob.glob(os.path.join(DST, target + ".gltf.import")):
         os.remove(cached)
     print("installed", target)
+
+# Civilization architecture models: assets/models_pilot/arch/<name>.gltf -> assets/models/arch/<name>.gltf
+os.makedirs(os.path.join(DST, "arch"), exist_ok=True)
+for gltf in glob.glob(os.path.join(SRC, "arch", "*.gltf")):
+    name = os.path.splitext(os.path.basename(gltf))[0]
+    data = json.load(open(gltf))
+    for buffer in data["buffers"]:
+        buffer["uri"] = name + ".bin"
+    shutil.copy(os.path.join(SRC, "arch", name + ".bin"), os.path.join(DST, "arch", name + ".bin"))
+    json.dump(data, open(os.path.join(DST, "arch", name + ".gltf"), "w"), indent=1)
+    for cached in glob.glob(os.path.join(DST, "arch", name + ".gltf.import")):
+        os.remove(cached)
+    print("installed arch", name)

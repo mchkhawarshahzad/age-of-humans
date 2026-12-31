@@ -218,6 +218,31 @@ class Pal:
 		roof = _lift(roof)
 		stone = _lift(stone)
 		accent = _lift(accent, 1.15)
+		_tag_materials()
+
+	## Every palette colour carries the material it is made of (the alpha channel picks the atlas cell), so the
+	## walls read as plaster, planks or ashlar, the roofs as thatch, turf, clay or slate, and so on.
+	func _tag_materials() -> void:
+		var wall_surface: int = LowPoly.PLASTER
+		var roof_surface: int = LowPoly.SHINGLE
+		match civ:
+			"aldmere":
+				wall_surface = LowPoly.PLASTER
+				roof_surface = LowPoly.THATCH if stage < 2 else LowPoly.TILE
+			"skarhold":
+				wall_surface = LowPoly.PLANKS
+				roof_surface = LowPoly.SOIL if stage < 3 else LowPoly.SHINGLE
+			"sahrabad":
+				wall_surface = LowPoly.PLASTER
+				roof_surface = LowPoly.TILE
+			"valmont":
+				wall_surface = LowPoly.STONE
+				roof_surface = LowPoly.SHINGLE
+		wall = LowPoly.tag(wall, wall_surface)
+		beam = LowPoly.tag(beam, LowPoly.TIMBER)
+		roof = LowPoly.tag(roof, roof_surface)
+		stone = LowPoly.tag(stone, LowPoly.STONE)
+		door = LowPoly.tag(door, LowPoly.PLANKS)
 
 	static func _lift(c: Color, amount: float = 1.45) -> Color:
 		return Color(minf(1.0, c.r * amount), minf(1.0, c.g * amount), minf(1.0, c.b * amount), c.a)

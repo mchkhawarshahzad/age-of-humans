@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "house_valmont_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "house_valmont_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 27024,
+   "max": [
+    2.446402072906494,
+    5.154987812042236,
+    2.309058904647827
+   ],
+   "min": [
+    -2.198943853378296,
+    0,
+    -2.0989437103271484
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 27024,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 27024,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 27024,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 37368,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 324288,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 324288,
+   "byteOffset": 324288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 216192,
+   "byteOffset": 648576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 216192,
+   "byteOffset": 864768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 74736,
+   "byteOffset": 1080960,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 1155696,
+   "uri": "house_valmont_2.bin"
+  }
+ ]
+}

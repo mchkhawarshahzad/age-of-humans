@@ -2292,6 +2292,12 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 	var shell: Node3D = null
 	if civ != "" and ArchitectureKit.has_shell(definition_id):
 		shell = ArchitectureKit.build(definition_id, cells, civ, stage)
+		var detailed: Node3D = authored_civ_model(definition_id, civ, stage)
+		if detailed != null:
+			# Distance LOD: the hand-modelled mesh (thousands of triangles) near the camera, the light code-built shell far away.
+			_set_visibility_range(detailed, 0.0, LOD_DETAIL_RANGE)
+			_set_visibility_range(shell, LOD_DETAIL_RANGE, 0.0)
+			shell.add_child(detailed)
 	if shell != null:
 		# A civilization-specific building: its own walls, roof and ornament, not a recoloured copy.
 		result = {"sails": null, "smoke": null, "root": shell}
@@ -2328,6 +2334,31 @@ static func _dressable(definition_id: String) -> bool:
 
 
 static var _variant: int = -1
+
+
+## Distance (metres from the camera) beyond which a building falls back from its authored mesh to the simple shell.
+const LOD_DETAIL_RANGE: float = 55.0
+
+
+static func _set_visibility_range(node: Node, from_range: float, to_range: float) -> void:
+	if node is GeometryInstance3D:
+		var geometry: GeometryInstance3D = node as GeometryInstance3D
+		geometry.visibility_range_begin = from_range
+		geometry.visibility_range_end = to_range
+		geometry.visibility_range_begin_margin = 4.0 if from_range > 0.0 else 0.0
+		geometry.visibility_range_end_margin = 4.0 if to_range > 0.0 else 0.0
+		geometry.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	for child: Node in node.get_children():
+		_set_visibility_range(child, from_range, to_range)
+
+
+## Hand-modelled (Blender) civilization building, or null: res://assets/models/arch/<id>_<civ>_<tier>.gltf, where
+## the tier is 0 for stages 0-1, 1 for stages 2-3 and 2 for stage 4. Only fixed footprints can use one.
+static func authored_civ_model(definition_id: String, civ: String, stage: int) -> Node3D:
+	if definition_id != "house":
+		return null
+	var tier: int = 0 if stage < 2 else (1 if stage < 4 else 2)
+	return authored("arch/%s_%s_%d" % [definition_id, civ, tier])
 
 
 static func _build_building_core(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:

@@ -9,6 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(4242)
 	_test_catalogue(a)
 	_test_architecture(a)
+	_test_authored_houses(a)
 	_test_slope(a, session)
 	_test_session(a, session)
 	_test_rivals(a, session)
@@ -208,3 +209,31 @@ func _test_rivals(a: TestAssertions, session: GameSession) -> void:
 	a.equal(council.civ_of_unit(987654), lord.civ, "a lord's soldier wears its civilization")
 	lord.field_ids.clear()
 	session.set_player_civ(Civilizations.DEFAULT_ID, false)
+
+
+func _test_authored_houses(a: TestAssertions) -> void:
+	a.section("Authored civilization houses and distance LOD")
+	var tagged: Color = LowPoly.tag(Color(0.5, 0.5, 0.5), LowPoly.STONE)
+	a.check(tagged.a < 0.99, "a tagged surface colour is told apart from an untagged one")
+	a.check(LowPoly.tag(Color.WHITE, LowPoly.PLANKS).a < LowPoly.tag(Color.WHITE, LowPoly.TILE).a, "surface ids are ordered in the alpha")
+	for civ: String in ["skarhold", "valmont", "sahrabad"]:
+		for tier: int in range(3):
+			a.check(Models3D.authored_exists("arch/house_%s_%d" % [civ, tier]), "authored house %s tier %d exists" % [civ, tier])
+		var built: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, civ, 3)
+		var root: Node3D = built.get("root") as Node3D
+		a.check(root != null, "%s house builds" % civ)
+		if root == null:
+			continue
+		var near: int = 0
+		var far: int = 0
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance: MeshInstance3D = node as MeshInstance3D
+			if mesh_instance.visibility_range_end > 0.0:
+				near += 1
+			if mesh_instance.visibility_range_begin > 0.0:
+				far += 1
+		a.check(near > 0 and far > 0, "%s house has a near mesh and a far mesh" % civ)
+		root.free()
+	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "aldmere", 3)
+	if plain.get("root") != null:
+		(plain["root"] as Node3D).free()

@@ -239,3 +239,25 @@ presets, civilization architecture with ages, scaffold + progressive constructio
 4-17 million triangles of scanned foliage and cannot be decimated into usable game meshes, so they were not imported.
 Not verified: the construction-stage look on screen (the screenshot tool got a `site=` option but the test frame was not
 centred on the changed building). Not done: new hand-authored building/character meshes and animations.
+
+## Visual pass 3 (buildings: materials and authored civilization houses)
+
+Done and visually checked (software GL, gameplay camera plus lineup close-ups; not on a real GPU):
+
+- **Code-built civilization shells now use the photo-scanned atlas.** `LowPoly` colours can carry a surface id
+  (`LowPoly.tag`); tagged vertices are textured with world-space projection (no UVs needed) from the same CC0 Poly
+  Haven atlas as the authored models, with normal mapping, drift tone and a contact shade towards the ground.
+  `ArchitectureKit.Pal._tag_materials` assigns surfaces per civilization and stage (plaster / planks / stone, thatch → tile,
+  turf → shingle, slate). Palette hues are compressed in brightness so dark timber no longer renders as black slabs.
+- **Box edges are chamfered and roofs have thickness** (fascia, soffit, capped ridge) so silhouettes catch the light.
+- **Authored Blender houses for Skarhold, Valmont and Sahrabad** (`tools/blender/build_arch_houses.py`, three tiers each,
+  chosen from the architecture stage: 0-1, 2-3, 4): notched log walls with turf/board roofs and carved gables; ashlar with
+  quoins, voussoir arches, slate roofs, crow-steps and a turret; rendered walls with vigas, lattice windows, awning and dome.
+  `Models3D.authored_civ_model` uses them when present and falls back to the code-built shell. Aldmere keeps the
+  existing authored house.
+
+Preview (top: Skarhold before, middle: Skarhold after, bottom: Valmont after): `docs/previews/visual_buildings_pass3.png`.
+
+Not done in this pass: other building types still use the code-built shell (with the new materials); construction/destruction
+stages not re-verified; each authored house is 6-17k triangles, so per-building LOD is required before large settlements
+(next).
