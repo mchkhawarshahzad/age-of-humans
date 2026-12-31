@@ -1679,6 +1679,13 @@
     "t:Remove units (%d)": "Eliminar unidades (%d)",
     "t:Remove units?": "¿Eliminar unidades?",
     "t:Selected: %s": "Seleccionado: %s",
-    "t:Spearmen": "Lanceros"
+    "t:Spearmen": "Lanceros",
+    "t:Colour grade": "Gradación de color",
+    "t:Natural": "Natural",
+    "t:Warm": "Cálido",
+    "t:Cool": "Frío",
+    "t:Vivid": "Vívido",
+    "t:Muted": "Apagado",
+    "t:Storybook": "Cuento"
   }
 }

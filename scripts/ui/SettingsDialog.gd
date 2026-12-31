@@ -51,6 +51,16 @@ func setup_dialog(owner_hud: Object, theme: Theme) -> void:
 	graphics_selector.select(GraphicsQuality.saved_level())
 	graphics_selector.item_selected.connect(func(index: int) -> void: EventBus.command_set_graphics.emit(index))
 	_row(body, Tx.t("Quality"), graphics_selector)
+	var grade_selector := OptionButton.new()
+	grade_selector.name = "ColorGradeSelector"
+	grade_selector.theme = theme
+	for label: String in ColorGrade.NAMES:
+		grade_selector.add_item(Tx.t(label))
+	grade_selector.select(ColorGrade.saved_index())
+	grade_selector.item_selected.connect(func(index: int) -> void:
+		ColorGrade.store(index)
+		EventBus.command_set_color_grade.emit(index))
+	_row(body, Tx.t("Colour grade"), grade_selector)
 	# Custom: each of these starts from the current level and switches the quality to Custom.
 	for entry: Array in [["shadows", "Shadows"], ["ssao", "Ambient occlusion"], ["glow", "Glow"]]:
 		var toggle := CheckButton.new()

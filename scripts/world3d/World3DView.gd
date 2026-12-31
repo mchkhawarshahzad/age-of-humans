@@ -37,6 +37,8 @@ var _night: float = 0.0
 var _tint_colour: Color = Color(1, 1, 1)
 var player_color: int = 0
 var _season_id: String = "spring"
+## Player-chosen grading preset (see ColorGrade).
+var color_grade: int = 0
 var _weather_id: String = "clear"
 var _deposit_marks: Node3D = null
 var _range_ring: MeshInstance3D = null
@@ -2958,6 +2960,10 @@ func _update_sun() -> void:
 			"rain": saturation = 0.88
 			"snow": saturation = 0.92
 		saturation *= {"autumn": 1.06, "winter": 0.94}.get(_season_id, 1.0)
+		var grade: Dictionary = ColorGrade.preset(color_grade)
+		saturation *= float(grade["sat"])
+		env.adjustment_contrast = 1.08 * float(grade["contrast"])
+		env.tonemap_exposure = 1.05 * float(grade["exposure"])
 		env.adjustment_saturation = lerpf(env.adjustment_saturation, saturation, clampf(get_process_delta_time() * 0.8, 0.0, 1.0))
 	if night_lights != null:
 		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())

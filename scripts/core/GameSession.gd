@@ -840,6 +840,8 @@ func _connect_signals() -> void:
 	EventBus.command_post_man.connect(func(building_id: int) -> void:
 		post_system.man(building_id, 1)
 		hud.refresh())
+	view3d.color_grade = ColorGrade.saved_index()
+	EventBus.command_set_color_grade.connect(func(index: int) -> void: view3d.color_grade = index)
 	EventBus.command_set_graphics.connect(func(level: int) -> void:
 		GameSettings.preferences.set_value(GraphicsQuality.PREFERENCE_KEY, float(level))
 		view3d.apply_quality(level)
