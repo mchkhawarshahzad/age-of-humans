@@ -226,3 +226,16 @@ screenshots: `docs/previews/visual_*_before_after.png` (software GL, rain scene)
 
 Not done: new building/character meshes, new animations, trees/vegetation replacement, water shader work, LOD changes.
 The network allowed Poly Haven and ambientCG; Quaternius packs are served via itch.io/Google Drive and could not be fetched.
+
+## Visual pass 2 (water)
+
+The lake shader had regular horizontal banding from fixed-direction sine waves and sparkle/caustic grids. It now
+domain-warps the wave coordinates, fades fine ripple, sparkle and caustic detail with camera distance, breaks the
+sparkle up with noise, darkens/cools deeper water, and samples the planar reflection with a soft 9-tap blur at a lower
+cap. Before/after: `docs/previews/visual_water_before_after.png` (software GL, rain).
+
+Looked at and left alone: Quaternius CC0 trees/bushes/rocks are already used (MultiMesh, visibility ranges, Low..Cinematic
+presets, civilization architecture with ages, scaffold + progressive construction materials). Poly Haven's trees are
+4-17 million triangles of scanned foliage and cannot be decimated into usable game meshes, so they were not imported.
+Not verified: the construction-stage look on screen (the screenshot tool got a `site=` option but the test frame was not
+centred on the changed building). Not done: new hand-authored building/character meshes and animations.

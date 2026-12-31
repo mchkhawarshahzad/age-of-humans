@@ -10,6 +10,7 @@ var zoom_steps := 0
 var tilt_amount := 0.0
 var select_soldiers := false
 var dump_buttons := false
+var site_progress := -1.0
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
@@ -35,6 +36,7 @@ func _process(_d) -> bool:
 			if a == "area=1": area = true
 			if a == "soldiers=1": select_soldiers = true
 			if a == "dump=1": dump_buttons = true
+			if a.begins_with("site="): site_progress = float(a.substr(5))
 			if a.begins_with("open="): open_building = a.substr(5)
 			if a == "mirror=1":
 				mirror = true
@@ -113,6 +115,12 @@ func _process(_d) -> bool:
 				print("TEXTBTN ", node.get_path(), " | ", (node as Button).text, " | icon=", (node as Button).icon != null)
 			for child in node.get_children():
 				stack.append(child)
+	if _loaded and n == 213 and site_progress >= 0.0 and open_building != "":
+		for b in session.building_manager.get_all():
+			if b.definition_id == open_building:
+				b.state = GameEnums.BuildingState.UNDER_CONSTRUCTION
+				b.progress = site_progress
+				break
 	if _loaded and n == 230 and open_settings:
 		if locale != "":
 			TranslationServer.set_locale(locale)

@@ -283,8 +283,14 @@ void fragment() {
 	vec2 p = world_pos.xz;
 	float w = shore_w(p);
 	float depth = -0.14 - (-0.62 * smoothstep(0.36, 0.64, w));
+	// Distance from the camera: fine detail fades out so far water does not shimmer into stripes.
+	float view_dist = length((VIEW_MATRIX * vec4(world_pos, 1.0)).xyz);
+	float detail = 1.0 - smoothstep(18.0, 75.0, view_dist);
+	// Domain warp: the straight wave fronts bend, which removes the regular banding of plain sines.
+	vec2 pw = p + (vec2(vnoise(p * 0.17 + vec2(3.7, 1.3)), vnoise(p * 0.17 + vec2(11.3, 6.1))) - 0.5) * 5.0;
 	vec2 slope;
-	float h = waves(p, TIME, slope);
+	float h = waves(pw, TIME, slope);
+	slope *= mix(0.55, 1.0, detail);
 	// Flow map: a slowly turning current (noise direction field) carries a fine ripple layer; two
 	// phase-shifted copies cross-fade so the drift never visibly loops.
 	vec2 current = (vec2(vnoise(p * 0.05 + vec2(3.0, 1.0)), vnoise(p * 0.05 + vec2(9.0, 5.0))) - 0.5) * 0.9;
@@ -292,9 +298,9 @@ void fragment() {
 	float phase_b = fract(TIME * 0.12 + 0.5);
 	vec2 ripple_a;
 	vec2 ripple_b;
-	waves(p * 2.3 - current * phase_a * 6.0, TIME * 0.7, ripple_a);
-	waves(p * 2.3 - current * phase_b * 6.0, TIME * 0.7, ripple_b);
-	slope += mix(ripple_a, ripple_b, abs(phase_a * 2.0 - 1.0)) * 0.45;
+	waves(pw * 2.3 - current * phase_a * 6.0, TIME * 0.7, ripple_a);
+	waves(pw * 2.3 - current * phase_b * 6.0, TIME * 0.7, ripple_b);
+	slope += mix(ripple_a, ripple_b, abs(phase_a * 2.0 - 1.0)) * 0.45 * detail;
 	vec3 n = normalize(vec3(-slope.x * 0.2, 1.0, -slope.y * 0.2));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float t = smoothstep(0.0, 0.5, depth);
@@ -308,22 +314,32 @@ void fragment() {
 	float lap = 0.5 + 0.5 * sin(TIME * 1.3 + p.x * 0.7 + p.y * 0.5);
 	float rim = 1.0 - smoothstep(0.0, 0.05 + 0.04 * lap, depth);
 	float ring = exp(-pow((depth - (0.09 + 0.06 * lap)) / 0.028, 2.0));
-	float sparkle = smoothstep(0.82, 1.0, sin(p.x * 11.0 + TIME * 2.3) * sin(p.y * 9.0 - TIME * 1.9));
+	float glint_mask = smoothstep(0.45, 0.8, vnoise(p * 1.3 + vec2(TIME * 0.05, 4.0)));
+	float sparkle = smoothstep(0.84, 1.0, sin(pw.x * 11.0 + TIME * 2.3 + 3.0 * vnoise(p * 2.0)) * sin(pw.y * 9.0 - TIME * 1.9 + 3.0 * vnoise(p * 2.0 + 8.0))) * glint_mask * detail;
 	// Foam: a broken, drifting line along the shore instead of a solid stripe.
 	float breakup = smoothstep(0.3, 0.7, vnoise(p * 5.0 + vec2(TIME * 0.4, -TIME * 0.25)) * 0.65 + vnoise(p * 13.0 - vec2(TIME * 0.3, 0.0)) * 0.35);
 	float foam = clamp(rim * (0.35 + 0.65 * breakup) + ring * 0.5 * breakup, 0.0, 1.0);
 	// Light caustics on the shallow bed.
-	float caustic = pow(1.0 - abs(sin(p.x * 3.1 + TIME * 0.8 + 2.0 * vnoise(p * 1.7)) * sin(p.y * 2.7 - TIME * 0.7 + 2.0 * vnoise(p * 1.9 + 5.0))), 6.0);
-	col += vec3(0.16, 0.2, 0.14) * caustic * (1.0 - smoothstep(0.0, 0.3, depth));
+	float caustic = pow(1.0 - abs(sin(pw.x * 3.1 + TIME * 0.8 + 2.0 * vnoise(p * 1.7)) * sin(pw.y * 2.7 - TIME * 0.7 + 2.0 * vnoise(p * 1.9 + 5.0))), 6.0);
+	col += vec3(0.16, 0.2, 0.14) * caustic * (1.0 - smoothstep(0.0, 0.3, depth)) * detail;
+	// Deep water darkens and cools with depth; a faint green-blue scatter keeps shallows lively.
+	col = mix(col, col * vec3(0.55, 0.72, 0.85), smoothstep(0.15, 0.6, depth) * 0.6);
+	col += vec3(0.0, 0.035, 0.03) * (1.0 - t) * (0.5 + 0.5 * h);
 	// Sky reflection grows towards grazing angles.
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	col = mix(col, vec3(0.62, 0.78, 0.92), fres * 0.45);
 	if (planar > 0.0 && depth > 0.03) {
 		// The mirror image is the screen flipped upside down, rippled by the water's normal.
 		vec2 ruv = clamp(vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + NORMAL.xy * 0.025, vec2(0.002), vec2(0.998));
-		vec3 mirrored = textureLod(reflect_tex, ruv, 0.0).rgb;
-		float mirror_k = planar * (0.2 + 0.65 * fres) * smoothstep(0.03, 0.2, depth);
-		col = mix(col, mirrored, clamp(mirror_k, 0.0, 0.85));
+		// A soft 9-tap blur (wider with the ripples) so reflections read as shimmering colour, not hard blocks.
+		float blur = 0.006 + 0.012 * (1.0 - detail);
+		vec3 mirrored = textureLod(reflect_tex, ruv, 0.0).rgb * 0.28;
+		for (int k = 0; k < 8; k++) {
+			float a = float(k) * 0.7853982;
+			mirrored += textureLod(reflect_tex, clamp(ruv + vec2(cos(a), sin(a)) * blur, vec2(0.002), vec2(0.998)), 0.0).rgb * 0.09;
+		}
+		float mirror_k = planar * (0.2 + 0.55 * fres) * smoothstep(0.03, 0.2, depth);
+		col = mix(col, mirrored, clamp(mirror_k, 0.0, 0.6));
 	}
 	col = mix(col, vec3(0.96, 0.99, 1.0), foam);
 	col += vec3(sparkle * 0.12 * t);
