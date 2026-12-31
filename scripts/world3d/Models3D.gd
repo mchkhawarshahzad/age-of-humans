@@ -435,6 +435,44 @@ static func set_wall_style(node: Node, style: int, level: int = 1) -> void:
 		set_wall_style(child, style, level)
 
 
+## Roof damage you can see against the sky: a charred hole with snapped rafters, and past `severity` 0.5 a
+## slumped corner with fallen beams. `severity` is 0..1 (steps of 0.25); `top` is the roof height.
+## Returns an empty node for 0.
+static func damage_geometry(cells: Vector2i, top: float, severity: float, seed_value: int) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "RoofDamage"
+	if severity <= 0.0:
+		return holder
+	var w: float = float(cells.x) * 2.0
+	var d: float = float(cells.y) * 2.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 31 + 7
+	var st: SurfaceTool = LowPoly.begin()
+	var char := Color("#1b1613")
+	var beam := Color("#4a3320")
+	var hole_w: float = minf(w, d) * (0.22 + 0.3 * severity)
+	var at := Vector3(rng.randf_range(-0.05, 0.05) * w, top + 0.03, rng.randf_range(-0.05, 0.05) * d)
+	# The hole: a dark charred slab just above the roof surface.
+	LowPoly.box(st, at, Vector3(hole_w, 0.12, hole_w * 0.8), char)
+	# Snapped rafters poking up around it.
+	var count: int = 3 + int(severity * 6.0)
+	for i: int in range(count):
+		var a: float = float(i) / float(count) * TAU + rng.randf() * 0.4
+		var from: Vector3 = at + Vector3(cos(a) * hole_w * 0.55, 0.0, sin(a) * hole_w * 0.45)
+		var tilt := Transform3D(Basis(Vector3(0, 1, 0), a) * Basis(Vector3(0, 0, 1), rng.randf_range(-0.7, 0.7)), from + Vector3(0, 0.35, 0))
+		LowPoly.box(st, Vector3.ZERO, Vector3(0.14, rng.randf_range(0.6, 1.2), 0.14), beam, tilt)
+	if severity >= 0.5:
+		# A slumped corner and beams that fell to the ground.
+		var corner := Vector3(w * 0.38 * (1.0 if rng.randf() < 0.5 else -1.0), top * 0.55, d * 0.38 * (1.0 if rng.randf() < 0.5 else -1.0))
+		var slump := Transform3D(Basis(Vector3(1, 0, 0), 0.5) * Basis(Vector3(0, 0, 1), 0.35), corner)
+		LowPoly.box(st, Vector3.ZERO, Vector3(w * 0.3, 0.25, d * 0.3), char.lightened(0.06), slump)
+		for i: int in range(2 + int(severity * 4.0)):
+			var fallen := Transform3D(Basis(Vector3(0, 1, 0), rng.randf() * PI) * Basis(Vector3(0, 0, 1), 1.45), Vector3(rng.randf_range(-0.5, 0.5) * w, 0.16, (0.5 + rng.randf() * 0.25) * d * (1.0 if i % 2 == 0 else -1.0)))
+			LowPoly.box(st, Vector3.ZERO, Vector3(0.18, rng.randf_range(1.0, 1.8), 0.18), beam.darkened(0.2), fallen)
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
+
+
 ## Battle damage look: 0 sound .. 1 wrecked (scorch and grime in the building shader).
 static func set_damage(node: Node, amount: float) -> void:
 	if node is MeshInstance3D:

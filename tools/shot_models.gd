@@ -3,6 +3,7 @@ extends SceneTree
 ##   xvfb-run -a godot4 --rendering-method gl_compatibility --path . --script tools/shot_models.gd -- out=/abs/file.png ids=stable,siege_workshop,house cells=4 variants=0,1,2
 var n := 0
 var out := "/tmp/models.png"
+var damage: float = 0.0
 var ids: PackedStringArray = ["stable", "siege_workshop"]
 var cells := 4
 var variants: PackedStringArray = []
@@ -15,6 +16,7 @@ func _process(_d) -> bool:
 	if n == 1:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("out="): out = a.substr(4)
+			if a.begins_with("damage="): damage = float(a.substr(7))
 			if a.begins_with("ids="): ids = a.substr(4).split(",")
 			if a.begins_with("cells="): cells = int(a.substr(6))
 			if a.begins_with("variants="): variants = a.substr(9).split(",")
@@ -45,6 +47,8 @@ func _process(_d) -> bool:
 			var node := built["root"] as Node3D
 			node.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 0)
 			root.add_child(node)
+			if damage > 0.0:
+				node.add_child(Models3D.damage_geometry(Vector2i(cells, cells), 2.5, damage * float(i + 1) / float(count), i))
 		var cam := Camera3D.new(); root.add_child(cam)
 		var span := float(count) * step * 0.35 + 4.0
 		cam.position = Vector3(0, span * 0.55, span * 0.9)

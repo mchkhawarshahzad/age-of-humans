@@ -82,6 +82,11 @@ func _test_architecture(a: TestAssertions) -> void:
 			if annex_id == "gate":
 				a.check(annex_built.get("leaves") != null, "%s gate keeps its swinging leaves" % civ)
 		a.equal(seen_shapes.size(), Civilizations.ids().size(), "%s is built differently in every civilization" % annex_id)
+	a.equal(Models3D.damage_geometry(Vector2i(2, 2), 4.0, 0.0, 1).get_child_count(), 0, "an undamaged roof gets no damage geometry")
+	var light_damage: Node3D = Models3D.damage_geometry(Vector2i(2, 2), 4.0, 0.25, 1)
+	var heavy_damage: Node3D = Models3D.damage_geometry(Vector2i(2, 2), 4.0, 1.0, 1)
+	a.check(light_damage.get_child_count() == 1 and heavy_damage.get_child_count() == 1, "damage is one mesh")
+	a.check((heavy_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size() > (light_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size(), "a wrecked roof has more broken geometry than a scorched one")
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
 	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D

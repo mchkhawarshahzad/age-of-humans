@@ -2045,6 +2045,18 @@ func _update_damage_effects(delta: float) -> void:
 		if not is_equal_approx(worn, float(entry.get("worn", 0.0))):
 			entry["worn"] = worn
 			Models3D.set_damage(entry["model"] as Node3D, worn)
+		# Real roof damage once a building is badly hurt: a charred hole, snapped rafters, a fallen corner.
+		var severity: float = snappedf(clampf((0.5 - ratio) / 0.5, 0.0, 1.0), 0.25)
+		if not is_equal_approx(severity, float(entry.get("roof_damage", 0.0))):
+			entry["roof_damage"] = severity
+			var old_damage: Node = holder.get_node_or_null("RoofDamage")
+			if old_damage != null:
+				old_damage.queue_free()
+			if severity > 0.0:
+				if not entry.has("top"):
+					entry["top"] = _model_top(entry["model"] as Node3D)
+				var cells_here: Vector2i = building_manager.get_definition(instance.definition_id).footprint
+				holder.add_child(Models3D.damage_geometry(cells_here, float(entry["top"]), severity, int(id)))
 		if ratio >= 0.6 or ratio <= 0.0:
 			continue
 		if not entry.has("top"):

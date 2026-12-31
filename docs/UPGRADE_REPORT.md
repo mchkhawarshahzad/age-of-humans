@@ -185,14 +185,14 @@ Rival AI with skill levels, personalities, planner, formations (line, wedge, box
 
 ## Not done
 
-- Terrain: authored PBR texture sets with normal maps and erosion. The ground is still one detail texture plus shader noise (now with a procedural micro bump and cliff rock).
-- Water: no refraction or planar reflection, no depth fog.
-- Vegetation: no new species or LOD scheme beyond what exists.
-- Post-processing: no depth of field, no colour-grading presets, no motion blur.
-- New building models, construction stage meshes, roof damage geometry.
-- AI: only the counter-weighting against horsemen and siege; no new strategies.
-- UI polish beyond the new menu rows and icons.
-- Performance: script-side trimming only (see the fourth batch); nothing profiled on a real GPU.
+Checked against the code in the sixteenth batch: several items that older versions of this list called "not done" already exist (construction-stage meshes `Models3D.site_materials`/`scaffold`, vegetation distance culling via `visibility_range_end`, depth of field and volumetric haze, planar water reflection, refracted water bed, tonemapping). What is genuinely not there:
+
+- Authored PBR texture sets (image files with normal maps made in an art tool). The ground uses one detail texture, generated normal/albedo sets and shader noise, plus seeded thermal and hydraulic erosion of the height field and a per-map rock colour/snow line.
+- Motion blur: Godot 4's Environment has none, so it would need a custom post-process pass.
+- New AI strategy systems (utility/behaviour trees, influence maps, naval AI). Rivals do get civilization plans, research and counter-weighting against horsemen and siege.
+- Unit animation rigs with inverse kinematics.
+- Per-civilization soldier *models* (uniform colours exist).
+- Performance work was only script-side; nothing profiled on a real GPU.
 
 ## Not verified anywhere
 
@@ -205,6 +205,6 @@ Everything visual was rendered with software OpenGL (Mesa) on a CPU. Not seen on
 
 ## Not done, or not verified
 
-- Not done: terrain PBR textures and erosion, water upgrades, vegetation species and LOD work, weather/atmosphere effects beyond what already existed, new building models and construction stages, unit animation and IK, new AI systems (naval, siege, utility/behaviour trees, influence maps), formations, roads/walls/bridges/docks upgrades, camera/post-processing additions, audio, UI polish, performance work (LOD, culling) and a full asset-licence audit.
+- Not done: see the "Not done" list above. Roof damage now has geometry (charred hole, snapped rafters, slumped corner, fallen beams) and colour grading has six presets; the hole slab did not show in my one software render of a thatched house, the rafters, corner and beams did.
 - Needs a real GPU or a long play session and could not be verified here: frame rate and look of any of the above (especially Huge/Gigantic maps and Cinematic), the new menu rows in a running window, how Highland/Marshlands/other new maps play, long games at large sizes with a grown colony, combat between lords and the player.
 - Day length: one game day is 24 real seconds at normal speed (the config value), so the sun now cycles that fast. Not changed because it was not requested.
