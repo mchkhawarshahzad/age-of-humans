@@ -451,6 +451,7 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 				var rise: float = rolling.get_noise_2d(float(x) + 91.0, float(y) - 37.0) * 0.5 + 0.5
 				heights[j] = clampf(0.62 + 0.38 * crest * (0.6 + 0.4 * rise), 0.5, 1.0)
 	heights = _erode(heights, w, h, 6, 0.12)
+	heights = _rain_erode(heights, w, h, seed_value, terrain, mountain_value, hills_value)
 	for _pass: int in range(3):
 		heights = _blur(heights, w, h)
 	# Blurring thins narrow ridges; lift them back so ranges still read as peaks.
@@ -523,6 +524,53 @@ static func _erode(source: PackedFloat32Array, w: int, h: int, iterations: int, 
 						var moved: float = (drop - talus) * 0.25
 						heights[here] -= moved
 						heights[other] += moved
+	return heights
+
+
+## Hydraulic erosion: seeded raindrops land on hills and mountains, run downhill and carve the cells they
+## cross, dropping the sediment where the slope flattens. Gullies and valleys form down the flanks.
+## Only rock and hills are touched, so open ground and shores stay level. Deterministic per seed.
+static func _rain_erode(source: PackedFloat32Array, w: int, h: int, seed_value: int, terrain: PackedByteArray, mountain_value: int, hills_value: int) -> PackedFloat32Array:
+	var heights: PackedFloat32Array = source.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 977 + 13
+	var drops: int = clampi(w * h / 6, 200, 4000)
+	for _d: int in range(drops):
+		var x: int = rng.randi_range(0, w - 1)
+		var y: int = rng.randi_range(0, h - 1)
+		var kind: int = int(terrain[y * w + x])
+		if kind != mountain_value and kind != hills_value:
+			continue
+		var sediment: float = 0.0
+		for _step: int in range(24):
+			var here: int = y * w + x
+			var best: int = here
+			var bx: int = x
+			var by: int = y
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: int = x + step.x
+				var ny: int = y + step.y
+				if nx < 0 or ny < 0 or nx >= w or ny >= h:
+					continue
+				var other: int = ny * w + nx
+				if heights[other] < heights[best]:
+					best = other
+					bx = nx
+					by = ny
+			if best == here:
+				heights[here] += sediment
+				break
+			var drop: float = heights[here] - heights[best]
+			var kind_here: int = int(terrain[here])
+			if kind_here == mountain_value or kind_here == hills_value:
+				var carve: float = minf(drop * 0.3, 0.02)
+				heights[here] -= carve
+				sediment += carve
+			else:
+				heights[here] += sediment
+				sediment = 0.0
+			x = bx
+			y = by
 	return heights
 
 

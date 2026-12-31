@@ -41,6 +41,16 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	var ridge := PackedFloat32Array([0.0, 0.0, 1.0, 0.0, 0.0])
 	var worn: PackedFloat32Array = TerrainRenderer._erode(ridge, 5, 1, 4, 0.1)
 	a.check(worn[2] < 1.0 and worn[1] > 0.0 and absf(worn[0] + worn[1] + worn[2] + worn[3] + worn[4] - 1.0) < 0.001, "erosion wears a crest down and keeps the material")
+	var hill_ground := PackedByteArray([7, 7, 7, 7, 7, 7, 7, 7])
+	var slope := PackedFloat32Array([1.0, 0.8, 0.6, 0.4, 0.2, 0.1, 0.05, 0.0])
+	var carved: PackedFloat32Array = TerrainRenderer._rain_erode(slope, 8, 1, 5, hill_ground, 7, 3)
+	var total_before: float = 0.0
+	var total_after: float = 0.0
+	for k: int in range(8):
+		total_before += slope[k]
+		total_after += carved[k]
+	a.check(carved != slope and total_after <= total_before + 0.0001, "rain carves the slope and never makes new material")
+	a.check(TerrainRenderer._rain_erode(slope, 8, 1, 5, hill_ground, 7, 3) == carved, "rain erosion is the same for the same seed")
 	# Same seed, same land; another seed, another land.
 	var heights_a: Array[float] = []
 	var heights_b: Array[float] = []
