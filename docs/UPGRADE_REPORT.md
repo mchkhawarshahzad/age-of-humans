@@ -208,3 +208,10 @@ Everything visual was rendered with software OpenGL (Mesa) on a CPU. Not seen on
 - Not done: see the "Not done" list above. Roof damage now has geometry (charred hole, snapped rafters, slumped corner, fallen beams) and colour grading has six presets; the hole slab did not show in my one software render of a thatched house, the rafters, corner and beams did.
 - Needs a real GPU or a long play session and could not be verified here: frame rate and look of any of the above (especially Huge/Gigantic maps and Cinematic), the new menu rows in a running window, how Highland/Marshlands/other new maps play, long games at large sizes with a grown colony, combat between lords and the player.
 - Day length: one game day is 24 real seconds at normal speed (the config value), so the sun now cycles that fast. Not changed because it was not requested.
+
+## Final checks (seventeenth pass)
+
+- Continue/Load: a unit test saves a named slot, changes the stockpile, loads the slot through `GameManager.load_game()` (the core of Continue) and checks stockpile and civilization come back; the menu's `latest_save_slot()` finds the save. The loading-screen overlay itself is skipped when headless and was not seen.
+- Input: real `InputEventKey` (Space, E) and `InputEventMouseButton` (double-click) events are fed to `InputRouter` / `SelectionController`; Space toggles the panel, E is one exact quarter turn, a double-click on a house selects all houses in view.
+- Villager ping-pong: a 205-day headless soak (`tools/soak.gd`, 2 years requested, cut at 280 s) printed no `ping_pong` warning from the behaviour recorder. That is absence of evidence in one colony, not proof; the soak colony also ended small (8 people) with several workplaces blocked on missing storage, which I did not investigate.
+- Mountain relief: one software-GL render of a `mountain_pass` colony at a lowered camera shows the ground rising into a rock ridge. Frame rate and look on a real GPU remain unchecked.
