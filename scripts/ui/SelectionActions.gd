@@ -33,12 +33,18 @@ func setup(theme: Theme) -> void:
 	remove_button.name = "RemoveUnitsButton"
 	remove_button.theme = theme
 	remove_button.focus_mode = Control.FOCUS_NONE
+	remove_button.expand_icon = true
+	remove_button.custom_minimum_size = Vector2(64, 34)
+	remove_button.add_theme_constant_override("icon_max_width", 24)
 	remove_button.pressed.connect(func() -> void: remove_units_requested.emit(unit_ids.duplicate()))
 	row.add_child(remove_button)
 	demolish_button = Button.new()
 	demolish_button.name = "DemolishSelectedButton"
 	demolish_button.theme = theme
 	demolish_button.focus_mode = Control.FOCUS_NONE
+	demolish_button.expand_icon = true
+	demolish_button.custom_minimum_size = Vector2(64, 34)
+	demolish_button.add_theme_constant_override("icon_max_width", 24)
 	demolish_button.pressed.connect(func() -> void: demolish_requested.emit(building_ids.duplicate()))
 	row.add_child(demolish_button)
 	visible = false
@@ -55,8 +61,10 @@ func show_selection(units: Array[int], buildings: Array[int], demolishable: Arra
 		return
 	summary_label.text = Tx.t("Selected: %s") % summary
 	remove_button.visible = not units.is_empty()
-	remove_button.text = Tx.t("Remove units (%d)") % units.size()
-	remove_button.tooltip_text = Tx.t("Remove the selected units from the game. You are asked to confirm.")
+	remove_button.icon = OrderIcons.make("remove_units")
+	remove_button.text = " %d" % units.size()
+	remove_button.tooltip_text = Tx.t("Remove units (%d)") % units.size() + ": " + Tx.t("Remove the selected units from the game. You are asked to confirm.")
 	demolish_button.visible = not demolishable.is_empty()
-	demolish_button.text = Tx.t("Demolish (%d)") % demolishable.size()
-	demolish_button.tooltip_text = Tx.t("Pull down the selected buildings and get part of their cost back. You are asked to confirm.")
+	demolish_button.icon = CommandIcons.make("demolish")
+	demolish_button.text = " %d" % demolishable.size()
+	demolish_button.tooltip_text = Tx.t("Demolish (%d)") % demolishable.size() + ": " + Tx.t("Pull down the selected buildings and get part of their cost back. You are asked to confirm.")

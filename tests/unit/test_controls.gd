@@ -30,6 +30,29 @@ func _spot(session: GameSession, id: String, skip: int) -> Vector2i:
 
 
 func _test_space_and_camera(a: TestAssertions, session: GameSession) -> void:
+	a.section("Order panels use icons, not text buttons")
+	a.equal(OrderIcons.FORMATION_IDS.size(), Formation.NAMES.size(), "every formation has an icon")
+	a.equal(OrderIcons.STANCE_IDS.size(), SoldierOrders.NAMES.size(), "every stance has an icon")
+	for icon_id: String in OrderIcons._ids():
+		var icon: Texture2D = OrderIcons.make(icon_id)
+		var img: Image = icon.get_image()
+		var opaque: int = 0
+		for y: int in range(0, img.get_height(), 4):
+			for x: int in range(0, img.get_width(), 4):
+				if img.get_pixel(x, y).a > 0.5:
+					opaque += 1
+		a.check(opaque > 12, "icon %s is drawn" % icon_id)
+	var panel_hud: HUD = session.hud
+	var icon_buttons: Array[Button] = [panel_hud.post_man_button, panel_hud.post_release_button, panel_hud.post_all_button, panel_hud.post_select_button, panel_hud.queue_pause_button, panel_hud.queue_repeat_button, panel_hud.rally_clear_button, panel_hud.garrison_one_button, panel_hud.garrison_all_button, panel_hud.tech_button]
+	icon_buttons.append_array(panel_hud.stance_buttons)
+	icon_buttons.append_array(panel_hud.formation_buttons)
+	icon_buttons.append_array(panel_hud.gate_mode_buttons)
+	for button: Button in icon_buttons:
+		a.check(button.icon != null and button.text == "" and button.tooltip_text != "", "%s is an icon with a tooltip" % button.name)
+	for resource_id: String in panel_hud.food_rows.keys():
+		var eat: Button = panel_hud.food_rows[resource_id]["button"] as Button
+		a.check(eat.icon != null and eat.text == "", "the %s ration toggle is an icon" % resource_id)
+
 	a.section("Space toggles the bottom panel; camera turns in quarters")
 	var hud: HUD = session.hud
 	a.check(hud.bottom_panel_shown, "the bottom panel starts shown")

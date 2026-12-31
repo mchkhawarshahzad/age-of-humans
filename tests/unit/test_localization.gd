@@ -76,7 +76,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"HUD uses localized population label"
 	)
 	a.check(
-		session.hud.command_buttons["stop"].text.begins_with("Stop"),
+		session.hud.command_buttons["stop"].tooltip_text.begins_with("Stop"),
 		"HUD uses localized tool label"
 	)
 
@@ -185,7 +185,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		"inactive placement instructions are localized"
 	)
 	a.check(
-		hud.command_buttons["stop"].text.begins_with("Detener"),
+		hud.command_buttons["stop"].tooltip_text.begins_with("Detener"),
 		"tool button updates without rebuilding"
 	)
 	a.check(hud.top_labels["wood"].tooltip_text.begins_with("Madera"), "live resource counter updates")
@@ -253,7 +253,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	reloaded_preferences.setup(GameSettings.preferences.path)
 	a.equal(reloaded_preferences.get_locale("es"), "en", "switching back persists English")
 	a.check(
-		hud.command_buttons["stop"].text.begins_with("Stop"),
+		hud.command_buttons["stop"].tooltip_text.begins_with("Stop"),
 		"static tool text switches back"
 	)
 	a.check(

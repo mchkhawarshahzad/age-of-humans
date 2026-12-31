@@ -8,6 +8,8 @@ var out := "/tmp/shots"
 var look := Vector2(-1, -1)
 var zoom_steps := 0
 var tilt_amount := 0.0
+var select_soldiers := false
+var dump_buttons := false
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
@@ -31,6 +33,8 @@ func _process(_d) -> bool:
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
 			if a == "settings=1": open_settings = true
 			if a == "area=1": area = true
+			if a == "soldiers=1": select_soldiers = true
+			if a == "dump=1": dump_buttons = true
 			if a.begins_with("open="): open_building = a.substr(5)
 			if a == "mirror=1":
 				mirror = true
@@ -85,6 +89,30 @@ func _process(_d) -> bool:
 					session.view3d.inspect_interior(b.id)
 					session.garrison_system.garrisons[b.id] = session.population_manager.villagers.keys().slice(0, garrison_count)
 				break
+	if _loaded and n == 214 and select_soldiers:
+		var ids: Array = session.military_system.get_soldier_ids()
+		if ids.is_empty():
+			ids = session.population_manager.villagers.keys().slice(0, 4)
+			for id in ids:
+				session.military_system.enlist(int(id)) if session.military_system.has_method("enlist") else null
+		session.selection_controller.selected_villagers.clear()
+		for id in ids:
+			session.selection_controller.selected_villagers.append(int(id))
+		session.selection_controller._publish_selection()
+	if _loaded and n == 222 and select_soldiers:
+		var node: Node = session.hud.military_panel
+		while node != null and not (node is ScrollContainer):
+			node = node.get_parent()
+		if node != null:
+			(node as ScrollContainer).scroll_vertical = 100000
+	if _loaded and n == 216 and dump_buttons:
+		var stack: Array = [session.hud]
+		while not stack.is_empty():
+			var node: Node = stack.pop_back()
+			if node is Button and not (node is OptionButton) and (node as Button).text != "":
+				print("TEXTBTN ", node.get_path(), " | ", (node as Button).text, " | icon=", (node as Button).icon != null)
+			for child in node.get_children():
+				stack.append(child)
 	if _loaded and n == 230 and open_settings:
 		if locale != "":
 			TranslationServer.set_locale(locale)
