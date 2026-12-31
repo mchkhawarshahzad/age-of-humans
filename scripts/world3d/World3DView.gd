@@ -89,6 +89,8 @@ var player_civ: String = Civilizations.DEFAULT_ID
 var stage_probe: Callable = Callable()
 ## `(enemy_id) -> {"civ": String, "stage": int}` for a rival lord's fort or building ("" when unknown).
 var rival_style_probe: Callable = Callable()
+## `(enemy_id) -> String`: the civilization whose uniform a rival soldier wears.
+var rival_unit_civ_probe: Callable = Callable()
 
 
 func _rival_style(enemy_id: int) -> Dictionary:
@@ -3824,6 +3826,11 @@ func _sync_enemies(delta: float) -> void:
 				# The role shows in size and colour: big steel-grey heavies, golden riders, pale shield men.
 				Models3D.tint_team(rig["root"] as Node3D, role_look.get("tint", Color(1.0, 0.62, 0.55)) as Color)
 				(rig["root"] as Node3D).scale *= float(role_look.get("scale", 1.0))
+				var unit_civ: String = String(rival_unit_civ_probe.call(int(id))) if rival_unit_civ_probe.is_valid() else ""
+				if unit_civ != "":
+					# Each civilization's soldiers wear its own colours.
+					var look: Dictionary = Civilizations.info(unit_civ).get("army_look", {}) as Dictionary
+					Models3D.dye_cloth(rig["root"] as Node3D, Color(String(look.get("tunic", "#a02a24"))), 0.8)
 			if raider.role == UnitRoles.LIGHT_CAVALRY or raider.role == UnitRoles.HEAVY_CAVALRY:
 				Models3D.mount_horse(rig, Color("#7a5236") if raider.role == UnitRoles.LIGHT_CAVALRY else Color("#3a2e2a"))
 			rig["profession"] = fighter

@@ -63,6 +63,17 @@ func style_of(enemy_id: int) -> Dictionary:
 	return {}
 
 
+## The civilization of the lord that fields this soldier ("" when it belongs to none: wolves, bandits).
+func civ_of_unit(enemy_id: int) -> String:
+	for lord: RivalLord in lords:
+		if lord.field_ids.has(enemy_id) or lord.army_ids.has(enemy_id) or lord.scout_ids.has(enemy_id):
+			return lord.civ
+		for member: Dictionary in lord.base.garrison:
+			if int(member.get("unit", -1)) == enemy_id:
+				return lord.civ
+	return ""
+
+
 func set_site_check(check: Callable) -> void:
 	for lord: RivalLord in lords:
 		lord.set_site_check(check)

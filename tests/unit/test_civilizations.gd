@@ -130,4 +130,8 @@ func _test_rivals(a: TestAssertions, session: GameSession) -> void:
 	a.equal(copy.civ, lord.civ, "a lord's civilization survives save and load")
 	a.check(copy.research.is_done(tech), "a lord's research survives save and load")
 	a.check(not council.style_of(-12345).has("civ"), "an unknown enemy has no style")
+	a.equal(council.civ_of_unit(-12345), "", "an unknown soldier wears no civilization's colours")
+	lord.field_ids.append(987654)
+	a.equal(council.civ_of_unit(987654), lord.civ, "a lord's soldier wears its civilization")
+	lord.field_ids.clear()
 	session.set_player_civ(Civilizations.DEFAULT_ID, false)

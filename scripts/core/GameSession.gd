@@ -482,6 +482,7 @@ func _build_systems() -> void:
 	hud.queue_provider = Callable(training_queue, "jobs_at")
 	research_system.civ_source = func() -> String: return player_civ if player_civ_chosen else ""
 	view3d.rival_style_probe = Callable(rival_council, "style_of")
+	view3d.rival_unit_civ_probe = Callable(rival_council, "civ_of_unit")
 	view3d.player_civ = player_civ
 	view3d.stage_probe = func() -> int: return age_system.current() if age_system != null else 0
 	hud.selection_summary_provider = func() -> String: return SelectionController.summary_text(selection_controller.selection_summary())
