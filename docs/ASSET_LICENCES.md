@@ -18,6 +18,28 @@ from here. It is not legal advice.
 | Fonts | none shipped | `ThemeFactory.serif_font()` asks the operating system for a serif `SystemFont` | The OS font's licence; nothing is redistributed | The look depends on the player's installed fonts |
 | UI icons | `scripts/ui/BuildingIcons.gd` and `assets/buildings/*.png` | Drawn in code / generated sprites | MIT (project) | Road and bridge icons added in this branch are code-drawn |
 
+## Downloaded third-party assets (Poly Haven, CC0)
+
+Fetched with `tools/fetch_polyhaven.py` / `tools/build_ground.py` (which resize and normalise them) and baked into
+`assets/models/aoh_tex/aoh_atlas_*.png` (via `tools/build_atlas.py`) and `assets/terrain3d/pbr/*`. Poly Haven
+assets are CC0 (https://polyhaven.com/license); attribution is not required but is given here. The per-asset
+author list comes from the Poly Haven API at download time.
+
+| Asset id | Used for | Authors | Licence | Source |
+|---|---|---|---|---|
+| `weathered_planks` | planks | Dario Barresi, Dimitrios Savva | CC0 | https://polyhaven.com/a/weathered_planks |
+| `dark_wood` | timber | Dario Barresi, Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/dark_wood |
+| `rustic_stone_wall` | stone | Dimitrios Savva | CC0 | https://polyhaven.com/a/rustic_stone_wall |
+| `patterned_cobblestone` | cobble | Rob Tuytel | CC0 | https://polyhaven.com/a/patterned_cobblestone |
+| `clay_plaster` | plaster | Amal Kumar | CC0 | https://polyhaven.com/a/clay_plaster |
+| `roof_slates_02` | shingle | Rob Tuytel | CC0 | https://polyhaven.com/a/roof_slates_02 |
+| `clay_roof_tiles_03` | tile | Amal Kumar | CC0 | https://polyhaven.com/a/clay_roof_tiles_03 |
+| `thatch_roof_angled` | thatch | Rob Tuytel, Dimitrios Savva | CC0 | https://polyhaven.com/a/thatch_roof_angled |
+| `dirt` | soil | Charlotte Baglioni | CC0 | https://polyhaven.com/a/dirt |
+| `sparse_grass` | grass | Amal Kumar | CC0 | https://polyhaven.com/a/sparse_grass |
+| `forest_ground_04` | dirt | Rob Tuytel, Rico Cilliers | CC0 | https://polyhaven.com/a/forest_ground_04 |
+| `rock_ground` | rock | Rob Tuytel | CC0 | https://polyhaven.com/a/rock_ground |
+
 ## Gaps worth closing before a public release
 
 1. Ship the Quaternius licence/credit text with `assets/models/nature`, `props` and `chars`

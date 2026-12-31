@@ -215,3 +215,49 @@ Everything visual was rendered with software OpenGL (Mesa) on a CPU. Not seen on
 - Input: real `InputEventKey` (Space, E) and `InputEventMouseButton` (double-click) events are fed to `InputRouter` / `SelectionController`; Space toggles the panel, E is one exact quarter turn, a double-click on a house selects all houses in view.
 - Villager ping-pong: a 205-day headless soak (`tools/soak.gd`, 2 years requested, cut at 280 s) printed no `ping_pong` warning from the behaviour recorder. That is absence of evidence in one colony, not proof; the soak colony also ended small (8 people) with several workplaces blocked on missing storage, which I did not investigate.
 - Mountain relief: one software-GL render of a `mountain_pass` colony at a lowered camera shows the ground rising into a rock ridge. Frame rate and look on a real GPU remain unchecked.
+
+## Visual pass 1 (photo-scanned materials)
+
+First, partial step of the visual overhaul request. Real CC0 Poly Haven scans (see `docs/ASSET_LICENCES.md`) replace the
+procedural building-atlas cells for planks, timber, stone, cobble, plaster, shingle, tile, thatch and soil
+(`tools/build_atlas.py`), and the grass/dirt/rock ground layers (`tools/build_ground.py`, with real AO, height, normal and
+roughness). The steppe and desert ground tints were toned down because they gave the yellow wash. Before/after
+screenshots: `docs/previews/visual_*_before_after.png` (software GL, rain scene).
+
+Not done: new building/character meshes, new animations, trees/vegetation replacement, water shader work, LOD changes.
+The network allowed Poly Haven and ambientCG; Quaternius packs are served via itch.io/Google Drive and could not be fetched.
+
+## Visual pass 2 (water)
+
+The lake shader had regular horizontal banding from fixed-direction sine waves and sparkle/caustic grids. It now
+domain-warps the wave coordinates, fades fine ripple, sparkle and caustic detail with camera distance, breaks the
+sparkle up with noise, darkens/cools deeper water, and samples the planar reflection with a soft 9-tap blur at a lower
+cap. Before/after: `docs/previews/visual_water_before_after.png` (software GL, rain).
+
+Looked at and left alone: Quaternius CC0 trees/bushes/rocks are already used (MultiMesh, visibility ranges, Low..Cinematic
+presets, civilization architecture with ages, scaffold + progressive construction materials). Poly Haven's trees are
+4-17 million triangles of scanned foliage and cannot be decimated into usable game meshes, so they were not imported.
+Not verified: the construction-stage look on screen (the screenshot tool got a `site=` option but the test frame was not
+centred on the changed building). Not done: new hand-authored building/character meshes and animations.
+
+## Visual pass 3 (buildings: materials and authored civilization houses)
+
+Done and visually checked (software GL, gameplay camera plus lineup close-ups; not on a real GPU):
+
+- **Code-built civilization shells now use the photo-scanned atlas.** `LowPoly` colours can carry a surface id
+  (`LowPoly.tag`); tagged vertices are textured with world-space projection (no UVs needed) from the same CC0 Poly
+  Haven atlas as the authored models, with normal mapping, drift tone and a contact shade towards the ground.
+  `ArchitectureKit.Pal._tag_materials` assigns surfaces per civilization and stage (plaster / planks / stone, thatch → tile,
+  turf → shingle, slate). Palette hues are compressed in brightness so dark timber no longer renders as black slabs.
+- **Box edges are chamfered and roofs have thickness** (fascia, soffit, capped ridge) so silhouettes catch the light.
+- **Authored Blender houses for Skarhold, Valmont and Sahrabad** (`tools/blender/build_arch_houses.py`, three tiers each,
+  chosen from the architecture stage: 0-1, 2-3, 4): notched log walls with turf/board roofs and carved gables; ashlar with
+  quoins, voussoir arches, slate roofs, crow-steps and a turret; rendered walls with vigas, lattice windows, awning and dome.
+  `Models3D.authored_civ_model` uses them when present and falls back to the code-built shell. Aldmere keeps the
+  existing authored house.
+
+Preview (top: Skarhold before, middle: Skarhold after, bottom: Valmont after): `docs/previews/visual_buildings_pass3.png`.
+
+Not done in this pass: other building types still use the code-built shell (with the new materials); construction/destruction
+stages not re-verified; each authored house is 6-17k triangles, so per-building LOD is required before large settlements
+(next).

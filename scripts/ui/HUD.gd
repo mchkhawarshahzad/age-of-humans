@@ -2931,12 +2931,12 @@ func _build_card_sections(card_column: VBoxContainer, theme: Theme, info_box: VB
 func _make_step_row(kind: String, theme: Theme) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var less := _make_button("◀", theme, false)
+	var less := _make_button("", theme, false)
 	less.name = "%sLess" % kind.capitalize()
-	less.custom_minimum_size = Vector2(32, 26)
-	var more := _make_button("▶", theme, false)
+	_iconize(less, "step_less", Tx.t("Lower"), 30)
+	var more := _make_button("", theme, false)
 	more.name = "%sMore" % kind.capitalize()
-	more.custom_minimum_size = Vector2(32, 26)
+	_iconize(more, "step_more", Tx.t("Raise"), 30)
 	var label := Label.new()
 	label.custom_minimum_size = Vector2(150, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3232,13 +3232,16 @@ func _update_building_card() -> void:
 	repair_button.visible = false
 	recruit_button.visible = (instance.definition_id == "barracks" or instance.definition_id == "archery_range") and instance.is_complete() and military_system != null
 	if recruit_button.visible:
-		_set_command_text(
-			recruit_button, "Archers" if military_system.recruit_archers else "Spears",
-			"Villagers you send here become %s (%d wood each). Click to switch." % [
-				"archers" if military_system.recruit_archers else "spearmen",
-				MilitarySystem.unit_cost(military_system.recruit_archers)
-			]
-		)
+		recruit_button.text = ""
+		recruit_button.icon = CommandIcons.make("train_archer" if military_system.recruit_archers else "train_spear")
+		recruit_button.expand_icon = true
+		recruit_button.add_theme_constant_override("icon_max_width", 30)
+		recruit_button.custom_minimum_size = Vector2(44, 44)
+		recruit_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		recruit_button.tooltip_text = "Villagers you send here become %s (%d wood each). Click to switch." % [
+			"archers" if military_system.recruit_archers else "spearmen",
+			MilitarySystem.unit_cost(military_system.recruit_archers)
+		]
 	var is_barracks: bool = instance.definition_id == "barracks" and instance.is_complete()
 	var is_range: bool = instance.definition_id == "archery_range" and instance.is_complete()
 	train_spear_button.visible = is_barracks

@@ -29,7 +29,7 @@ static func has(id: String) -> bool:
 
 
 static func _ids() -> Array[String]:
-	var all: Array[String] = ["mil_attack_move", "mil_patrol", "mil_garrison", "mil_ungarrison", "post_man", "post_all", "post_release", "post_select", "eat_on", "eat_off", "stop", "ship_recall", "queue_pause", "queue_resume", "queue_repeat", "research", "rally_clear", "release_one", "release_all", "gate_auto", "gate_open", "gate_closed", "rotate", "remove_units"]
+	var all: Array[String] = ["mil_attack_move", "mil_patrol", "mil_garrison", "mil_ungarrison", "post_man", "post_all", "post_release", "post_select", "eat_on", "eat_off", "stop", "ship_recall", "queue_pause", "queue_resume", "queue_repeat", "research", "rally_clear", "release_one", "release_all", "gate_auto", "gate_open", "gate_closed", "rotate", "remove_units", "step_less", "step_more"]
 	all.append_array(FORMATION_IDS)
 	all.append_array(STANCE_IDS)
 	return all
@@ -133,6 +133,10 @@ static func make(id: String) -> Texture2D:
 			CommandIcons._disc(image, Vector2(50, 16), 11.0, DARK)
 			CommandIcons._seg(image, Vector2(44, 10), Vector2(56, 22), 4.0, RED)
 			CommandIcons._seg(image, Vector2(56, 10), Vector2(44, 22), 4.0, RED)
+		"step_less":
+			CommandIcons._poly(image, [Vector2(46, 8), Vector2(46, 56), Vector2(14, 32)], GOLD)
+		"step_more":
+			CommandIcons._poly(image, [Vector2(18, 8), Vector2(18, 56), Vector2(50, 32)], GOLD)
 		"stance_aggressive":
 			_sword(image, Vector2(10, 54), Vector2(50, 12))
 			_sword(image, Vector2(54, 54), Vector2(14, 12))

@@ -1688,6 +1688,8 @@
     "t:Muted": "Apagado",
     "t:Storybook": "Cuento",
     "t:Eating: the people eat this. Click to stop.": "Comiendo: la gente come esto. Pulsa para detener.",
-    "t:Stopped: nobody eats this. Click to allow.": "Detenido: nadie come esto. Pulsa para permitirlo."
+    "t:Stopped: nobody eats this. Click to allow.": "Detenido: nadie come esto. Pulsa para permitirlo.",
+    "t:Lower": "Bajar",
+    "t:Raise": "Subir"
   }
 }

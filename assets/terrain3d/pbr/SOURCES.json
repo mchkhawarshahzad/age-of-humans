@@ -1,0 +1,27 @@
+{
+ "sparse_grass": {
+  "layer": "grass",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/sparse_grass"
+ },
+ "forest_ground_04": {
+  "layer": "dirt",
+  "authors": [
+   "Rob Tuytel",
+   "Rico Cilliers"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/forest_ground_04"
+ },
+ "rock_ground": {
+  "layer": "rock",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/rock_ground"
+ }
+}
