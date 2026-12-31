@@ -450,6 +450,7 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 				var crest: float = ridges.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
 				var rise: float = rolling.get_noise_2d(float(x) + 91.0, float(y) - 37.0) * 0.5 + 0.5
 				heights[j] = clampf(0.62 + 0.38 * crest * (0.6 + 0.4 * rise), 0.5, 1.0)
+	heights = _erode(heights, w, h, 6, 0.12)
 	for _pass: int in range(3):
 		heights = _blur(heights, w, h)
 	# Blurring thins narrow ridges; lift them back so ranges still read as peaks.
@@ -500,6 +501,29 @@ func _add_ground_bumps(terrain: PackedByteArray, w: int, h: int, water_value: in
 				continue
 			var bump: float = ground_bump((float(x) + 0.5) * texel, (float(z) + 0.5) * texel)
 			_relief[i] += bump * near_land * BUMP_HEIGHT / MOUNTAIN_HEIGHT
+
+
+## Thermal erosion: wherever a cell stands more than `talus` above a neighbour, part of the excess slides
+## down to it. Crests wear down and gather as scree at their feet, so ridges get believable flanks.
+## Deterministic (fixed scan order, no randomness).
+static func _erode(source: PackedFloat32Array, w: int, h: int, iterations: int, talus: float) -> PackedFloat32Array:
+	var heights: PackedFloat32Array = source.duplicate()
+	for _i: int in range(iterations):
+		for y: int in range(h):
+			for x: int in range(w):
+				var here: int = y * w + x
+				for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+					var nx: int = x + step.x
+					var ny: int = y + step.y
+					if nx < 0 or ny < 0 or nx >= w or ny >= h:
+						continue
+					var other: int = ny * w + nx
+					var drop: float = heights[here] - heights[other]
+					if drop > talus:
+						var moved: float = (drop - talus) * 0.25
+						heights[here] -= moved
+						heights[other] += moved
+	return heights
 
 
 ## The mound height 0..1 at a world position (before scaling by BUMP_HEIGHT).

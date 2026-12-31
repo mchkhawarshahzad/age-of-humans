@@ -38,6 +38,9 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	var slope_b: float = renderer.height_at(19.0, 25.0)
 	a.check(slope_a > slope_b, "ground climbs smoothly towards the mountain")
 	a.check(renderer.height_at(-5.0, -5.0) >= 0.0 and renderer.height_at(999.0, 999.0) >= 0.0, "lookups outside the map are safe")
+	var ridge := PackedFloat32Array([0.0, 0.0, 1.0, 0.0, 0.0])
+	var worn: PackedFloat32Array = TerrainRenderer._erode(ridge, 5, 1, 4, 0.1)
+	a.check(worn[2] < 1.0 and worn[1] > 0.0 and absf(worn[0] + worn[1] + worn[2] + worn[3] + worn[4] - 1.0) < 0.001, "erosion wears a crest down and keeps the material")
 	# Same seed, same land; another seed, another land.
 	var heights_a: Array[float] = []
 	var heights_b: Array[float] = []
