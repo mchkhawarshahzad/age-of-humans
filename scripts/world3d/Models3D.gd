@@ -1298,6 +1298,46 @@ const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b
 const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
 
 
+## Headgear and a sash that mark a soldier as one civilization's: Aldmere a plumed open helm, Skarhold a
+## horned iron cap with a fur collar, Sahrabad a wound turban with a gem, Valmont a tall crested helm with a
+## blue-white sash. Added to the rig's body so it follows the walk and shows on authored or built figures alike.
+static func add_civ_gear(rig: Dictionary, civ: String) -> void:
+	var body: Node3D = rig.get("body") as Node3D
+	if body == null or civ == "":
+		return
+	var old: Node = body.get_node_or_null("CivGear")
+	if old != null:
+		old.free()
+	var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
+	var accent := Color(String(look.get("tunic", "#a02a24")))
+	var st: SurfaceTool = LowPoly.begin()
+	var steel := Color("#9aa0a8")
+	match civ:
+		"aldmere":
+			LowPoly.sphere(st, Vector3(0, 1.66, 0), 0.22, steel, Vector3(1, 0.8, 1), 3, 7)
+			LowPoly.box(st, Vector3(0, 1.72, 0.0), Vector3(0.05, 0.3, 0.3), Color("#b8322a"))
+		"skarhold":
+			LowPoly.sphere(st, Vector3(0, 1.67, 0), 0.215, steel.darkened(0.25), Vector3(1, 0.75, 1), 3, 7)
+			for side: float in [-1.0, 1.0]:
+				var horn := Transform3D(Basis(Vector3(0, 0, 1), -side * 0.7), Vector3(side * 0.2, 1.78, 0))
+				LowPoly.cone(st, Vector3.ZERO, 0.045, 0.3, 4, Color("#e8e2d2"), horn)
+			LowPoly.cylinder(st, Vector3(0, 1.36, 0), 0.3, 0.1, 8, Color("#6b5a48"))
+		"sahrabad":
+			LowPoly.sphere(st, Vector3(0, 1.7, 0), 0.24, Color("#e8e2d2"), Vector3(1, 0.85, 1), 3, 8)
+			LowPoly.sphere(st, Vector3(0.0, 1.72, 0.2), 0.045, Color("#1f9aa0"), Vector3.ONE, 3, 5)
+		_:
+			LowPoly.sphere(st, Vector3(0, 1.66, 0), 0.22, steel.lightened(0.1), Vector3(1, 0.85, 1), 3, 7)
+			LowPoly.box(st, Vector3(0, 1.88, -0.02), Vector3(0.04, 0.22, 0.34), accent)
+			for cheek: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(cheek * 0.2, 1.52, 0.02), Vector3(0.05, 0.16, 0.2), steel.lightened(0.1))
+	# A sash across the chest in the civilization's colour.
+	var sash := Transform3D(Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 1.05, 0.0))
+	LowPoly.box(st, Vector3.ZERO, Vector3(0.1, 0.78, 0.34), accent.lightened(0.1), sash)
+	var gear := mesh_instance(LowPoly.finish(st))
+	gear.name = "CivGear"
+	body.add_child(gear)
+
+
 ## Builds one person with pivots for animation. Returned dictionary keys:
 ## root, body, leg_l, leg_r, arm_l, arm_r, ring, sack.
 static func build_person(profession: String, seed_value: int) -> Dictionary:

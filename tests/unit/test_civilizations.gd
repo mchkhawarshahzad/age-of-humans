@@ -87,6 +87,17 @@ func _test_architecture(a: TestAssertions) -> void:
 	var heavy_damage: Node3D = Models3D.damage_geometry(Vector2i(2, 2), 4.0, 1.0, 1)
 	a.check(light_damage.get_child_count() == 1 and heavy_damage.get_child_count() == 1, "damage is one mesh")
 	a.check((heavy_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size() > (light_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size(), "a wrecked roof has more broken geometry than a scorched one")
+	var gear_faces: Dictionary = {}
+	for civ_id: String in Civilizations.ids():
+		var soldier: Dictionary = Models3D.build_person("soldier", 3)
+		Models3D.add_civ_gear(soldier, civ_id)
+		var gear: MeshInstance3D = (soldier["body"] as Node3D).get_node_or_null("CivGear") as MeshInstance3D
+		a.check(gear != null, "%s soldiers wear gear" % civ_id)
+		if gear != null:
+			gear_faces[gear.mesh.get_faces().size()] = true
+		Models3D.add_civ_gear(soldier, civ_id)
+		a.equal((soldier["body"] as Node3D).get_children().filter(func(n: Node) -> bool: return n.name == "CivGear").size(), 1, "gear is not stacked twice")
+	a.equal(gear_faces.size(), Civilizations.ids().size(), "every civilization's soldiers look different")
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
 	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D

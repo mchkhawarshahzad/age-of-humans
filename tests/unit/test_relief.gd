@@ -59,6 +59,10 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	a.equal(ColorGrade.PRESETS.size(), ColorGrade.NAMES.size(), "every colour grade has a name")
 	a.check(float(ColorGrade.preset(3)["sat"]) > float(ColorGrade.preset(0)["sat"]) and float(ColorGrade.preset(4)["sat"]) < 1.0, "Vivid saturates and Muted desaturates")
 	a.equal(ColorGrade.preset(99), ColorGrade.preset(ColorGrade.PRESETS.size() - 1), "an out-of-range grade is clamped")
+	a.equal(MotionBlur.blur_vector(Vector2.ZERO, 0.0, 0.016, 60.0), Vector2.ZERO, "a still camera does not blur")
+	var panning: Vector2 = MotionBlur.blur_vector(Vector2(2.0, 0.0), 0.0, 0.016, 30.0)
+	a.check(panning.x > 0.0 and absf(panning.y) < 0.0001, "panning right blurs sideways")
+	a.check(MotionBlur.blur_vector(Vector2(900.0, 900.0), 3.0, 0.016, 5.0).length() <= MotionBlur.MAX_BLUR + 0.00001, "the blur is capped")
 	# Same seed, same land; another seed, another land.
 	var heights_a: Array[float] = []
 	var heights_b: Array[float] = []

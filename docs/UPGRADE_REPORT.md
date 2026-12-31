@@ -188,10 +188,10 @@ Rival AI with skill levels, personalities, planner, formations (line, wedge, box
 Checked against the code in the sixteenth batch: several items that older versions of this list called "not done" already exist (construction-stage meshes `Models3D.site_materials`/`scaffold`, vegetation distance culling via `visibility_range_end`, depth of field and volumetric haze, planar water reflection, refracted water bed, tonemapping). What is genuinely not there:
 
 - Authored PBR texture sets (image files with normal maps made in an art tool). The ground uses one detail texture, generated normal/albedo sets and shader noise, plus seeded thermal and hydraulic erosion of the height field and a per-map rock colour/snow line.
-- Motion blur: Godot 4's Environment has none, so it would need a custom post-process pass.
-- New AI strategy systems (utility/behaviour trees, influence maps, naval AI). Rivals do get civilization plans, research and counter-weighting against horsemen and siege.
+- Motion blur is a custom full-screen pass (`MotionBlur.gd`, Ultra/Cinematic): pan/turn blur from the camera's own movement. Unit-tested on the blur vector only; **never seen running**.
+- AI: naval fleets (`NavalAi`), a sector defence/heat map (`DefenceMap`, `AttackPlanner`) already exist; there is no general utility or behaviour-tree layer. Rivals also get civilization plans, research and counter-weighting against horsemen and siege.
 - Unit animation rigs with inverse kinematics.
-- Per-civilization soldier *models* (uniform colours exist).
+- Per-civilization soldier *bodies*: soldiers share one body but now differ by uniform colour, sash and headgear (plumed helm, horned cap with fur collar, turban with gem, crested helm with cheek plates). Rendered once in software GL.
 - Performance work was only script-side; nothing profiled on a real GPU.
 
 ## Not verified anywhere

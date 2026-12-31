@@ -127,6 +127,7 @@ var _resource_cooldown: float = 0.0
 var _renderer: TerrainRenderer = null
 var _reflections_wanted: bool = false
 var _height_wanted: bool = false
+var _motion_blur: MotionBlur = null
 var _mirror_view: SubViewport = null
 var _mirror_camera: Camera3D = null
 var _mirror_clock: float = 0.0
@@ -1441,6 +1442,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if _motion_blur != null:
+		_motion_blur.track(camera, delta)
 	if celebration_left > 0.0:
 		var before: int = int(celebration_left * 2.0)
 		celebration_left -= delta
@@ -2758,6 +2761,10 @@ func _apply_depth_effects(enabled: bool) -> void:
 		_renderer.set_reflections(_reflections_wanted, _mirror_view.get_texture() if _mirror_view != null else null)
 		_renderer.set_height_detail(enabled)
 	_height_wanted = enabled
+	if _motion_blur == null:
+		_motion_blur = MotionBlur.new()
+		add_child(_motion_blur)
+	_motion_blur.enabled = enabled
 	var env: Environment = world_environment.environment
 	env.volumetric_fog_enabled = enabled
 	if enabled:
@@ -3849,6 +3856,7 @@ func _sync_enemies(delta: float) -> void:
 					# Each civilization's soldiers wear its own colours.
 					var look: Dictionary = Civilizations.info(unit_civ).get("army_look", {}) as Dictionary
 					Models3D.dye_cloth(rig["root"] as Node3D, Color(String(look.get("tunic", "#a02a24"))), 0.8)
+					Models3D.add_civ_gear(rig, unit_civ)
 			if raider.role == UnitRoles.LIGHT_CAVALRY or raider.role == UnitRoles.HEAVY_CAVALRY:
 				Models3D.mount_horse(rig, Color("#7a5236") if raider.role == UnitRoles.LIGHT_CAVALRY else Color("#3a2e2a"))
 			rig["profession"] = fighter
