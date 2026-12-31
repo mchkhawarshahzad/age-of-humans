@@ -190,7 +190,7 @@ Checked against the code in the sixteenth batch: several items that older versio
 - Authored PBR texture sets (image files with normal maps made in an art tool). The ground uses one detail texture, generated normal/albedo sets and shader noise, plus seeded thermal and hydraulic erosion of the height field and a per-map rock colour/snow line.
 - Motion blur is a custom full-screen pass (`MotionBlur.gd`, Ultra/Cinematic): pan/turn blur from the camera's own movement. Unit-tested on the blur vector only; **never seen running**.
 - AI: naval fleets (`NavalAi`), a sector defence/heat map (`DefenceMap`, `AttackPlanner`) already exist; rival research is now chosen by a utility scorer (`UtilityAi`: outmatched, hungry, raided or at peace, plus the civilization's plan as a bonus); building and attack decisions still use the earlier rule-based planners, and there are no behaviour trees. Rivals also get civilization plans, research and counter-weighting against horsemen and siege.
-- Unit animation rigs with inverse kinematics.
+- Foot IK on slopes: I tried Godot 4.8's `TwoBoneIK3D` on the villager skeleton (thigh/shin/foot bones). The node was configured correctly and its target moved, but the foot bone never followed it (a render with and without IK was pixel-identical), and I could not find out why. I removed the code instead of shipping something inert. Characters still walk with their flat-ground animation on relief.
 - Per-civilization soldier *bodies*: soldiers share one body but now differ by uniform colour, sash and headgear (plumed helm, horned cap with fur collar, turban with gem, crested helm with cheek plates). Rendered once in software GL.
 - Performance work was only script-side; nothing profiled on a real GPU.
 
