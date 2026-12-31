@@ -1,0 +1,78 @@
+{
+ "weathered_planks": {
+  "surface": "planks",
+  "authors": [
+   "Dario Barresi",
+   "Dimitrios Savva"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/weathered_planks"
+ },
+ "dark_wood": {
+  "surface": "timber",
+  "authors": [
+   "Dario Barresi",
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/dark_wood"
+ },
+ "rustic_stone_wall": {
+  "surface": "stone",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/rustic_stone_wall"
+ },
+ "patterned_cobblestone": {
+  "surface": "cobble",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/patterned_cobblestone"
+ },
+ "clay_plaster": {
+  "surface": "plaster",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/clay_plaster"
+ },
+ "roof_slates_02": {
+  "surface": "shingle",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/roof_slates_02"
+ },
+ "clay_roof_tiles_03": {
+  "surface": "tile",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/clay_roof_tiles_03"
+ },
+ "thatch_roof_angled": {
+  "surface": "thatch",
+  "authors": [
+   "Rob Tuytel",
+   "Dimitrios Savva"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/thatch_roof_angled"
+ },
+ "dirt": {
+  "surface": "soil",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "licence": "CC0",
+  "url": "https://polyhaven.com/a/dirt"
+ }
+}

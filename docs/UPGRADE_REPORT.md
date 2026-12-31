@@ -215,3 +215,14 @@ Everything visual was rendered with software OpenGL (Mesa) on a CPU. Not seen on
 - Input: real `InputEventKey` (Space, E) and `InputEventMouseButton` (double-click) events are fed to `InputRouter` / `SelectionController`; Space toggles the panel, E is one exact quarter turn, a double-click on a house selects all houses in view.
 - Villager ping-pong: a 205-day headless soak (`tools/soak.gd`, 2 years requested, cut at 280 s) printed no `ping_pong` warning from the behaviour recorder. That is absence of evidence in one colony, not proof; the soak colony also ended small (8 people) with several workplaces blocked on missing storage, which I did not investigate.
 - Mountain relief: one software-GL render of a `mountain_pass` colony at a lowered camera shows the ground rising into a rock ridge. Frame rate and look on a real GPU remain unchecked.
+
+## Visual pass 1 (photo-scanned materials)
+
+First, partial step of the visual overhaul request. Real CC0 Poly Haven scans (see `docs/ASSET_LICENCES.md`) replace the
+procedural building-atlas cells for planks, timber, stone, cobble, plaster, shingle, tile, thatch and soil
+(`tools/build_atlas.py`), and the grass/dirt/rock ground layers (`tools/build_ground.py`, with real AO, height, normal and
+roughness). The steppe and desert ground tints were toned down because they gave the yellow wash. Before/after
+screenshots: `docs/previews/visual_*_before_after.png` (software GL, rain scene).
+
+Not done: new building/character meshes, new animations, trees/vegetation replacement, water shader work, LOD changes.
+The network allowed Poly Haven and ambientCG; Quaternius packs are served via itch.io/Google Drive and could not be fetched.

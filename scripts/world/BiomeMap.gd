@@ -22,11 +22,11 @@ const NAMES: Dictionary = {"temperate": "Temperate", "steppe": "Steppe", "boreal
 ## Farm yield multiplier per biome (applied on top of the ground type's own yield).
 const FARM_YIELD: Array[float] = [1.0, 0.8, 0.7, 1.2, 0.75, 0.65, 0.7]
 ## Ground tint per biome, multiplied into the terrain colour.
-const TINTS: Array[Color] = [Color(1, 1, 1), Color(1.2, 1.08, 0.72), Color(0.82, 0.95, 1.02), Color(0.88, 1.08, 0.86), Color.WHITE, Color.WHITE, Color.WHITE]
+const TINTS: Array[Color] = [Color(1, 1, 1), Color(1.06, 1.03, 0.88), Color(0.82, 0.95, 1.02), Color(0.88, 1.08, 0.86), Color.WHITE, Color.WHITE, Color.WHITE]
 ## Desert, snow and volcanic ground is repainted rather than tinted (a tint cannot turn grass white):
 ## the ground colour moves this far (second value) towards the first.
 const GROUND_BLEND: Dictionary = {
-	4: [Color(0.84, 0.72, 0.46), 0.8],
+	4: [Color(0.78, 0.68, 0.5), 0.7],
 	5: [Color(1.0, 1.0, 1.0), 0.97],
 	6: [Color(0.21, 0.18, 0.17), 0.78],
 }
