@@ -4197,7 +4197,15 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 	var posed_now: bool = not moving and (String(rig.get("life_base", "")) != "" or String(rig.get("life_arm", "")) != "")
 	if (life_tool != "" or posed_now) and carried.is_empty():
 		_show_tool(rig, life_tool)  # off-duty: no axe in hand
+	var foot_ik: FootIk = rig.get("foot_ik") as FootIk
+	if foot_ik != null:
+		# Feet plant on the sloping ground at High quality and above (never while sitting or lying).
+		foot_ik.ground = Callable(self, "ground_y")
+		foot_ik.body_ground = root.position.y
+		foot_ik.active = quality >= GraphicsQuality.HIGH and quality != GraphicsQuality.CUSTOM
 	if rig.has("pilot") and _apply_life_pose(rig, root, moving):
+		if foot_ik != null:
+			foot_ik.active = false
 		_place_grip(rig)
 		return
 	var wanted: String = "idle"

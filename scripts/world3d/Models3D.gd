@@ -1660,6 +1660,9 @@ static func _apply_skinned_person(rig: Dictionary, profession: String, seed_valu
 	var skeleton: Skeleton3D = built["skeleton"] as Skeleton3D
 	if skeleton != null and skeleton.find_bone("Palm.R") >= 0:
 		_attach_hand_tools(rig, skeleton, "Palm.R", Vector3.UP, Vector3(0, -0.05, 0))
+	var skinned_ik: FootIk = FootIk.attach(skeleton)
+	if skinned_ik != null:
+		rig["foot_ik"] = skinned_ik
 	return true
 
 
@@ -1762,6 +1765,9 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	rig["clip"] = ""
 	if not PILOT_ARMED.has(profession):
 		_attach_hand_tools(rig, skeleton, "hand.R", Vector3.DOWN, Vector3(0, 0.06, 0))
+	var pilot_ik: FootIk = FootIk.attach(skeleton)
+	if pilot_ik != null:
+		rig["foot_ik"] = pilot_ik
 	return true
 
 

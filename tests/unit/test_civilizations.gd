@@ -109,6 +109,17 @@ func _test_architecture(a: TestAssertions) -> void:
 	a.check(UtilityAi.tech_score(ploughs, hunger, -1) > UtilityAi.tech_score(swords, hunger, -1), "hungry, a rival picks farming")
 	a.equal(UtilityAi.best([swords, ploughs, trade], func(t: Dictionary) -> float: return UtilityAi.tech_score(t, hunger, -1)), "plough", "best() returns the top-scoring id")
 	a.equal(UtilityAi.best([], func(_t: Dictionary) -> float: return 0.0), "", "no options, no pick")
+	a.equal(FootIk.foot_offset(1.0, 1.0), 0.0, "level ground leaves the feet alone")
+	a.check(FootIk.foot_offset(3.0, 1.0) == FootIk.MAX_OFFSET and FootIk.foot_offset(-3.0, 1.0) == -FootIk.MAX_OFFSET, "a step is limited so the leg cannot fold")
+	var hip := Vector3(0, 1.0, 0)
+	var knee: Vector3 = FootIk.knee_position(hip, Vector3(0, 0.3, 0.0), 0.5, 0.5, Vector3(0, 0, 1))
+	a.check(absf(hip.distance_to(knee) - 0.5) < 0.001 and absf(knee.distance_to(Vector3(0, 0.3, 0)) - 0.5) < 0.001, "the knee sits one leg-length from hip and ankle")
+	a.check(knee.z > 0.0, "the knee bends the way the animation bent it")
+	var stretched: Vector3 = FootIk.knee_position(hip, Vector3(0, -5.0, 0.0), 0.5, 0.5, Vector3(0, 0, 1))
+	a.check(absf(hip.distance_to(stretched) - 0.5) < 0.001 and stretched.y > -0.1, "an out-of-reach target straightens the leg without overstretching")
+	var ik_rig: Dictionary = Models3D.build_person("farmer", 4)
+	if ik_rig.has("skeleton"):
+		a.check(ik_rig.get("foot_ik") is FootIk, "a skinned person gets foot IK")
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
 	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
