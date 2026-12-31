@@ -40,6 +40,20 @@ func _test_space_and_camera(a: TestAssertions, session: GameSession) -> void:
 	EventBus.command_toggle_bottom_panel.emit()
 	a.check(hud.bottom_panel_shown, "Space shows it again")
 	a.equal(KeyBindings.default_key("toggle_panel"), KEY_SPACE, "Space is the bound key for the panel toggle")
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	session.input_router._unhandled_input(space)
+	a.check(not hud.bottom_panel_shown, "a real Space key event hides the panel")
+	session.input_router._unhandled_input(space)
+	a.check(hud.bottom_panel_shown, "and the next one shows it again")
+	var key_e := InputEventKey.new()
+	key_e.keycode = KEY_E
+	key_e.pressed = true
+	session.camera_controller.set_orientation(0)
+	session.input_router._unhandled_input(key_e)
+	a.equal(session.camera_controller.orientation, 1, "a real E key event turns the camera exactly one quarter")
+	session.camera_controller.set_orientation(0)
 	var camera: CameraController = session.camera_controller
 	camera.set_orientation(0)
 	var zoom_before: Vector2 = camera.zoom
@@ -89,6 +103,22 @@ func _test_group_selection(a: TestAssertions, session: GameSession) -> void:
 		a.check(all_same and selection.selected_villagers.has(pick), "everyone selected shares the type")
 	selection.clear_selection()
 	a.check(selection.selected_building_ids.is_empty(), "clearing empties the building group")
+	# The same thing through real input events: a double click on a house.
+	var spot: Vector2 = session.camera_controller.world_to_screen(session.grid.cell_to_world(first.origin) + Vector2(16, 16))
+	selection.set_tool(GameEnums.Tool.SELECT)
+	for double: bool in [false, true]:
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = spot
+		press.double_click = double
+		selection._handle_mouse_button(press)
+		var release := InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_LEFT
+		release.pressed = false
+		release.position = spot
+		selection._handle_mouse_button(release)
+	a.check(selection.selected_building_ids.has(first.id) and selection.selected_building_ids.has(second.id), "a real double-click event selects every house in view")
 
 
 func _test_remove(a: TestAssertions, session: GameSession) -> void:

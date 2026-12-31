@@ -10,6 +10,24 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(slot == "named:Test Save  One", "save names are made file-safe: " + slot)
 	SaveManager.current_slot = slot
 	a.check(GameManager.save_game(), "a named save is written")
+	# Continue / Load restores the saved world, not the current one.
+	var wood_saved: int = session.resource_manager.get_quantity("wood")
+	var civ_saved: String = session.player_civ
+	var load_slot: String = SaveManager.named_slot("Continue Check")
+	SaveManager.current_slot = load_slot
+	a.check(GameManager.save_game(), "a save to continue from is written")
+	var menu_slot: String = session.main_menu.latest_save_slot()
+	a.check(menu_slot != "" and session.main_menu.has_any_save(), "the menu offers Continue once a save exists (%s)" % menu_slot)
+	session.resource_manager.debit_rations(0, "test")
+	var transaction := ResourceTransaction.create("test_change", "test")
+	transaction.add_credit("wood", 25)
+	session.resource_manager.try_apply(transaction)
+	a.check(session.resource_manager.get_quantity("wood") != wood_saved, "the world changes after the save")
+	SaveManager.current_slot = load_slot
+	a.check(GameManager.load_game(), "loading the saved slot succeeds")
+	a.equal(session.resource_manager.get_quantity("wood"), wood_saved, "Continue restores the saved stockpile")
+	a.equal(session.player_civ, civ_saved, "and the saved civilization")
+	SaveManager.current_slot = slot
 	var found: bool = false
 	for entry: Dictionary in SaveManager.list_saves():
 		if String(entry["slot"]) == slot and not String(entry["stamp"]).is_empty():
