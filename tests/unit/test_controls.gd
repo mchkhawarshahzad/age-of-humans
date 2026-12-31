@@ -46,6 +46,7 @@ func _test_space_and_camera(a: TestAssertions, session: GameSession) -> void:
 	var icon_buttons: Array[Button] = [panel_hud.post_man_button, panel_hud.post_release_button, panel_hud.post_all_button, panel_hud.post_select_button, panel_hud.queue_pause_button, panel_hud.queue_repeat_button, panel_hud.rally_clear_button, panel_hud.garrison_one_button, panel_hud.garrison_all_button, panel_hud.tech_button]
 	icon_buttons.append_array(panel_hud.stance_buttons)
 	icon_buttons.append_array(panel_hud.formation_buttons)
+	icon_buttons.append_array(panel_hud.gate_mode_buttons)
 	for button: Button in icon_buttons:
 		a.check(button.icon != null and button.text == "" and button.tooltip_text != "", "%s is an icon with a tooltip" % button.name)
 	for resource_id: String in panel_hud.food_rows.keys():
