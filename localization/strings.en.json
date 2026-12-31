@@ -1688,6 +1688,8 @@
     "t:Muted": "Muted",
     "t:Storybook": "Storybook",
     "t:Eating: the people eat this. Click to stop.": "Eating: the people eat this. Click to stop.",
-    "t:Stopped: nobody eats this. Click to allow.": "Stopped: nobody eats this. Click to allow."
+    "t:Stopped: nobody eats this. Click to allow.": "Stopped: nobody eats this. Click to allow.",
+    "t:Lower": "Lower",
+    "t:Raise": "Raise"
   }
 }
