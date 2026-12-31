@@ -394,14 +394,17 @@ func _check_models_and_materials(a: TestAssertions, view: World3DView) -> void:
 	a.check(tavern_meshes >= 1 and tavern_node.get_child_count() >= 2, "the authored tavern now carries its sign and barrels")
 	tavern_node.free()
 	for layer: String in TerrainMaterials.LAYERS.keys():
+		for kind: String in ["albedo", "normal", "rough"]:
+			a.check(TerrainMaterials.authored(layer, kind) != null, "the authored %s %s map ships with the game" % [layer, kind])
+		a.check(TerrainMaterials.roughness_map(layer).get_width() >= 256, "the %s roughness map is a real texture" % layer)
 		var map: ImageTexture = TerrainMaterials.normal_map(layer)
-		a.check(map != null and map.get_width() == TerrainMaterials.SIZE, "the %s normal map exists" % layer)
+		a.check(map != null and map.get_width() >= TerrainMaterials.SIZE, "the %s normal map exists" % layer)
 		var bump: float = TerrainMaterials.bumpiness(layer)
 		a.check(bump > 0.01 and bump < 0.9, "the %s normal map has a sensible bumpiness (%.2f)" % [layer, bump])
 	a.check(TerrainMaterials.bumpiness("rock") > TerrainMaterials.bumpiness("grass"), "rock is bumpier than grass")
 	for layer: String in TerrainMaterials.LAYERS.keys():
 		var colour_map: ImageTexture = TerrainMaterials.albedo_map(layer)
-		a.check(colour_map != null and colour_map.get_width() == TerrainMaterials.SIZE, "the %s colour map exists" % layer)
+		a.check(colour_map != null and colour_map.get_width() >= TerrainMaterials.SIZE, "the %s colour map exists" % layer)
 		var mean: float = TerrainMaterials.mean_brightness(layer)
 		a.check(mean > 0.35 and mean < 0.65, "the %s colour map is mid-brightness so it tints rather than recolours (%.2f)" % [layer, mean])
 		var occlusion: Image = colour_map.get_image()

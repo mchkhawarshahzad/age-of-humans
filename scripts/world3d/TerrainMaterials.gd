@@ -24,13 +24,55 @@ const PAINT: Dictionary = {
 	"rock": {"strokes": 800, "length": Vector2(6, 14), "width": Vector2(9, 18), "angle": 0.5, "spread": 1.3, "seed": 303},
 	"dirt": {"strokes": 850, "length": Vector2(10, 20), "width": Vector2(7, 13), "angle": 0.1, "spread": 0.8, "seed": 307},
 }
+## Authored sets (tools/generate_pbr_ground.py) shipped as files: <layer>_albedo / _normal / _rough.
+const PBR_DIR: String = "res://assets/terrain3d/pbr/"
 static var _cache: Dictionary = {}
+static var _rough_cache: Dictionary = {}
+
+
+## The authored image for `layer`/`kind`, or null when the file is absent (the generated fallback is used then).
+static func authored(layer: String, kind: String) -> Image:
+	var path: String = "%s%s_%s.png" % [PBR_DIR, layer, kind]
+	if not ResourceLoader.exists(path):
+		return null
+	var texture: Texture2D = load(path) as Texture2D
+	if texture == null:
+		return null
+	var image: Image = texture.get_image()
+	if image == null or image.is_empty():
+		return null
+	if image.is_compressed():
+		image.decompress()
+	return image
+
+
+## Roughness map for a layer (R channel, 0..1); a flat mid-rough texture when there is no authored file.
+static func roughness_map(layer: String) -> ImageTexture:
+	if _rough_cache.has(layer):
+		return _rough_cache[layer] as ImageTexture
+	var image: Image = authored(layer, "rough")
+	if image == null:
+		image = Image.create_empty(4, 4, false, Image.FORMAT_L8)
+		image.fill(Color(0.35, 0.35, 0.35))
+	else:
+		image.convert(Image.FORMAT_L8)
+		image.generate_mipmaps()
+	var texture: ImageTexture = ImageTexture.create_from_image(image)
+	_rough_cache[layer] = texture
+	return texture
 static var _albedo_cache: Dictionary = {}
 
 
 static func normal_map(layer: String) -> ImageTexture:
 	if _cache.has(layer):
 		return _cache[layer] as ImageTexture
+	var shipped: Image = authored(layer, "normal")
+	if shipped != null:
+		shipped.convert(Image.FORMAT_RGBA8)
+		shipped.generate_mipmaps()
+		var shipped_texture: ImageTexture = ImageTexture.create_from_image(shipped)
+		_cache[layer] = shipped_texture
+		return shipped_texture
 	var spec: Dictionary = LAYERS[layer] as Dictionary
 	var noise := FastNoiseLite.new()
 	noise.seed = int(spec["seed"])
@@ -75,6 +117,13 @@ static func bumpiness(layer: String) -> float:
 static func albedo_map(layer: String) -> ImageTexture:
 	if _albedo_cache.has(layer):
 		return _albedo_cache[layer] as ImageTexture
+	var shipped: Image = authored(layer, "albedo")
+	if shipped != null:
+		shipped.convert(Image.FORMAT_RGBA8)
+		shipped.generate_mipmaps()
+		var shipped_texture: ImageTexture = ImageTexture.create_from_image(shipped)
+		_albedo_cache[layer] = shipped_texture
+		return shipped_texture
 	var look: Dictionary = ALBEDO[layer] as Dictionary
 	var paint: Dictionary = PAINT[layer] as Dictionary
 	var dark: Color = look["dark"] as Color

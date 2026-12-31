@@ -64,6 +64,9 @@ uniform sampler2D grass_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_a : filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_r : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_r : filter_linear_mipmap, repeat_enable;
+uniform sampler2D dirt_r : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_a : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_a : filter_linear_mipmap, repeat_enable;
 uniform float material_bump = 1.0;
@@ -232,6 +235,9 @@ void fragment() {
 		vec2 nd = (d1 + d2 * 0.7) * 0.5 * (1.0 - 0.4 * sand_mix);
 		vec2 nm = ng * w_grass + nr * w_rock + nd * w_dirt;
 		layer_rough = length(nm);
+		// Authored roughness maps nudge it further: rock and dry soil are rougher than damp grass.
+		float rm = texture(grass_r, pg / 2.6).r * w_grass + texture(rock_r, pr / 3.4).r * w_rock + texture(dirt_r, pd / 2.2).r * w_dirt;
+		layer_rough = mix(layer_rough, (rm - 0.35) * 1.4 + 0.35, 0.5);
 		vec3 nw = normalize(wnormal + vec3(nm.x, 0.0, nm.y) * bump_k);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	}
@@ -396,6 +402,7 @@ func _materials() -> void:
 		for layer: String in TerrainMaterials.LAYERS.keys():
 			_ground_material.set_shader_parameter(layer + "_n", TerrainMaterials.normal_map(layer))
 			_ground_material.set_shader_parameter(layer + "_a", TerrainMaterials.albedo_map(layer))
+			_ground_material.set_shader_parameter(layer + "_r", TerrainMaterials.roughness_map(layer))
 		_ground_material.set_shader_parameter("height_detail", 1.0 if _height_detail else 0.0)
 		_water_material = ShaderMaterial.new()
 		_water_material.shader = _water_shader
