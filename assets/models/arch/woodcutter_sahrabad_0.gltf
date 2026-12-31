@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "woodcutter_sahrabad_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "woodcutter_sahrabad_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 11784,
+   "max": [
+    1.9615634679794312,
+    3.1229958534240723,
+    2.7320446968078613
+   ],
+   "min": [
+    -2.410175323486328,
+    -0.008072074502706528,
+    -1.7104943990707397
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 11784,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 11784,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 11784,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 16392,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 141408,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 141408,
+   "byteOffset": 141408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 94272,
+   "byteOffset": 282816,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 94272,
+   "byteOffset": 377088,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 32784,
+   "byteOffset": 471360,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 504144,
+   "uri": "woodcutter_sahrabad_0.bin"
+  }
+ ]
+}

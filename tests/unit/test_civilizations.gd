@@ -218,7 +218,7 @@ func _test_authored_houses(a: TestAssertions) -> void:
 	a.check(LowPoly.tag(Color.WHITE, LowPoly.PLANKS).a < LowPoly.tag(Color.WHITE, LowPoly.TILE).a, "surface ids are ordered in the alpha")
 	for civ: String in ["skarhold", "valmont", "sahrabad"]:
 		for tier: int in range(3):
-			for kind: String in ["house", "tower", "barracks"]:
+			for kind: String in ["house", "tower", "barracks", "market", "storage", "woodcutter", "keep"]:
 				a.check(Models3D.authored_exists("arch/%s_%s_%d" % [kind, civ, tier]), "authored %s %s tier %d exists" % [kind, civ, tier])
 		var built: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, civ, 3)
 		var root: Node3D = built.get("root") as Node3D

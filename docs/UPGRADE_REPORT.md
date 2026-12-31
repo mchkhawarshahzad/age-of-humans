@@ -273,3 +273,15 @@ stages not re-verified; each authored house is 6-17k triangles, so per-building 
   Preview: `docs/previews/visual_buildings_pass4.png` (top: house site 15/45/75/100 %, middle: towers, bottom: barracks).
 - Still not done: market, farm, resource buildings and the keep as authored models; destruction stages not re-checked;
   characters and animations; terrain; character LOD.
+
+## Visual pass 5 (markets, storehouses, woodcutters, keeps)
+
+- Authored Blender **markets** (paved square, striped-awning stalls, well, trading hall from tier 1), **storehouses**,
+  **woodcutter lodges** (chopping block, log pile, drying rack) and **keeps** (battered plinth, courses, four corner
+  towers with conical or domed roofs, gatehouse with portcullis, battlements, banner) for Skarhold, Valmont and
+  Sahrabad, three tiers each (`tools/blender/build_arch_civic.py`, 4–8k triangles), with the near/far LOD swap.
+- Checked in a lineup and at the gameplay camera on a Valmont settlement (`docs/previews/visual_buildings_pass5.png`;
+  software GL only). The Valmont town now reads as stone houses under slate with a towered keep instead of grey blocks.
+- Still on the code-built shell: farms, quarry, mines, mills, bakery, smithy, tavern, chapel, granary and the rest.
+  Aldmere keeps its earlier authored models. Destruction stages not re-checked. Characters, animations, terrain and
+  character LOD are untouched.

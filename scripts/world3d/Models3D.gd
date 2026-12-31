@@ -2355,7 +2355,7 @@ static func _set_visibility_range(node: Node, from_range: float, to_range: float
 ## Hand-modelled (Blender) civilization building, or null: res://assets/models/arch/<id>_<civ>_<tier>.gltf, where
 ## the tier is 0 for stages 0-1, 1 for stages 2-3 and 2 for stage 4. Only fixed footprints can use one.
 static func authored_civ_model(definition_id: String, civ: String, stage: int) -> Node3D:
-	if not ["house", "tower", "barracks"].has(definition_id):
+	if not ["house", "tower", "barracks", "market", "storage", "woodcutter", "keep"].has(definition_id):
 		return null
 	var tier: int = 0 if stage < 2 else (1 if stage < 4 else 2)
 	return authored("arch/%s_%s_%d" % [definition_id, civ, tier])

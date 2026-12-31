@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "storage_sahrabad_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "storage_sahrabad_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 9857,
+   "max": [
+    2.11041522026062,
+    3.4255480766296387,
+    2.513052225112915
+   ],
+   "min": [
+    -2.106328010559082,
+    0,
+    -2.0110561847686768
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 9857,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 9857,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 9857,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 14160,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 118284,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 118284,
+   "byteOffset": 118284,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 78856,
+   "byteOffset": 236568,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 78856,
+   "byteOffset": 315424,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 28320,
+   "byteOffset": 394280,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 422600,
+   "uri": "storage_sahrabad_0.bin"
+  }
+ ]
+}
