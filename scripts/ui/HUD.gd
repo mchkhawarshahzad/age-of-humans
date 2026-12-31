@@ -1288,13 +1288,12 @@ func _build_ui() -> void:
 		var mode_button := Button.new()
 		mode_button.name = "GateMode%d" % mode
 		mode_button.theme = theme
-		mode_button.text = localization.translate("hud.gate_mode.%d" % mode, ["Auto", "Hold open", "Hold closed"][mode])
-		mode_button.tooltip_text = [
+		var mode_tips: Array[String] = [
 			"Opens for villagers and soldiers, shuts when raiders come.",
 			"Stays open, but shuts automatically when raiders come.",
 			"Stays shut for everyone until you change it.",
-		][mode]
-		mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		]
+		_iconize(mode_button, ["gate_auto", "gate_open", "gate_closed"][mode], localization.translate("hud.gate_mode.%d" % mode, ["Auto", "Hold open", "Hold closed"][mode]) + ": " + mode_tips[mode], 40, "hud.gate_mode.%d" % mode, ["Auto", "Hold open", "Hold closed"][mode], ": " + mode_tips[mode])
 		mode_button.pressed.connect(func() -> void: EventBus.command_gate_mode.emit(_selected_building_id, mode))
 		gate_mode_box.add_child(mode_button)
 		gate_mode_buttons.append(mode_button)
@@ -1340,8 +1339,7 @@ func _build_ui() -> void:
 	placement_row.add_child(placement_status_label)
 	var rotate_button := Button.new()
 	rotate_button.focus_mode = Control.FOCUS_NONE
-	rotate_button.tooltip_text = Tx.t("Turn the building a quarter turn (R)")
-	_bind_localized(rotate_button, "hud.placement.rotate", "Rotate [R]")
+	_iconize(rotate_button, "rotate", localization.translate("hud.placement.rotate", "Rotate [R]") + ": " + Tx.t("Turn the building a quarter turn (R)"), 36, "hud.placement.rotate", "Rotate [R]", ": " + Tx.t("Turn the building a quarter turn (R)"))
 	rotate_button.pressed.connect(func() -> void: EventBus.command_rotate_building.emit())
 	placement_row.add_child(rotate_button)
 

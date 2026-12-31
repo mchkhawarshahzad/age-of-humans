@@ -9,6 +9,7 @@ var look := Vector2(-1, -1)
 var zoom_steps := 0
 var tilt_amount := 0.0
 var select_soldiers := false
+var dump_buttons := false
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
@@ -33,6 +34,7 @@ func _process(_d) -> bool:
 			if a == "settings=1": open_settings = true
 			if a == "area=1": area = true
 			if a == "soldiers=1": select_soldiers = true
+			if a == "dump=1": dump_buttons = true
 			if a.begins_with("open="): open_building = a.substr(5)
 			if a == "mirror=1":
 				mirror = true
@@ -103,6 +105,14 @@ func _process(_d) -> bool:
 			node = node.get_parent()
 		if node != null:
 			(node as ScrollContainer).scroll_vertical = 100000
+	if _loaded and n == 216 and dump_buttons:
+		var stack: Array = [session.hud]
+		while not stack.is_empty():
+			var node: Node = stack.pop_back()
+			if node is Button and not (node is OptionButton) and (node as Button).text != "":
+				print("TEXTBTN ", node.get_path(), " | ", (node as Button).text, " | icon=", (node as Button).icon != null)
+			for child in node.get_children():
+				stack.append(child)
 	if _loaded and n == 230 and open_settings:
 		if locale != "":
 			TranslationServer.set_locale(locale)

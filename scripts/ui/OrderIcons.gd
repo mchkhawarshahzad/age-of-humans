@@ -29,7 +29,7 @@ static func has(id: String) -> bool:
 
 
 static func _ids() -> Array[String]:
-	var all: Array[String] = ["mil_attack_move", "mil_patrol", "mil_garrison", "mil_ungarrison", "post_man", "post_all", "post_release", "post_select", "eat_on", "eat_off", "stop", "ship_recall", "queue_pause", "queue_resume", "queue_repeat", "research", "rally_clear", "release_one", "release_all"]
+	var all: Array[String] = ["mil_attack_move", "mil_patrol", "mil_garrison", "mil_ungarrison", "post_man", "post_all", "post_release", "post_select", "eat_on", "eat_off", "stop", "ship_recall", "queue_pause", "queue_resume", "queue_repeat", "research", "rally_clear", "release_one", "release_all", "gate_auto", "gate_open", "gate_closed", "rotate", "remove_units"]
 	all.append_array(FORMATION_IDS)
 	all.append_array(STANCE_IDS)
 	return all
@@ -110,6 +110,29 @@ static func make(id: String) -> Texture2D:
 			_tower(image, 0.8)
 			for k: int in range(3):
 				CommandIcons._person(image, Vector2(34 + k * 10, 42 + (k % 2) * 4), GOLD, 0.5)
+		"gate_auto":
+			_gate_frame(image)
+			CommandIcons._poly(image, [Vector2(32, 18), Vector2(44, 30), Vector2(32, 42), Vector2(20, 30)], GOLD)
+		"gate_open":
+			_gate_frame(image)
+			CommandIcons._rect(image, 18, 20, 5, 34, WOOD)
+			CommandIcons._rect(image, 41, 20, 5, 34, WOOD)
+		"gate_closed":
+			_gate_frame(image)
+			CommandIcons._rect(image, 18, 20, 28, 34, WOOD)
+			for k: int in range(3):
+				CommandIcons._rect(image, 18, 26 + k * 10, 28, 3, DARK)
+		"rotate":
+			CommandIcons._poly(image, [Vector2(10, 40), Vector2(32, 28), Vector2(54, 40), Vector2(32, 52)], STONE)
+			CommandIcons._poly(image, [Vector2(10, 40), Vector2(32, 52), Vector2(32, 58), Vector2(10, 46)], STONE.darkened(0.3))
+			CommandIcons._poly(image, [Vector2(54, 40), Vector2(32, 52), Vector2(32, 58), Vector2(54, 46)], STONE.darkened(0.15))
+			CommandIcons._seg(image, Vector2(14, 22), Vector2(40, 10), 4.5, GOLD)
+			CommandIcons._poly(image, [Vector2(38, 2), Vector2(52, 14), Vector2(34, 20)], GOLD)
+		"remove_units":
+			CommandIcons._person(image, Vector2(28, 38), GOLD, 0.95)
+			CommandIcons._disc(image, Vector2(50, 16), 11.0, DARK)
+			CommandIcons._seg(image, Vector2(44, 10), Vector2(56, 22), 4.0, RED)
+			CommandIcons._seg(image, Vector2(56, 10), Vector2(44, 22), 4.0, RED)
 		"stance_aggressive":
 			_sword(image, Vector2(10, 54), Vector2(50, 12))
 			_sword(image, Vector2(54, 54), Vector2(14, 12))
@@ -132,6 +155,13 @@ static func make(id: String) -> Texture2D:
 	var texture := ImageTexture.create_from_image(image)
 	_cache[id] = texture
 	return texture
+
+
+static func _gate_frame(image: Image) -> void:
+	CommandIcons._rect(image, 8, 8, 48, 8, STONE)
+	CommandIcons._rect(image, 8, 8, 8, 48, STONE)
+	CommandIcons._rect(image, 48, 8, 8, 48, STONE)
+	CommandIcons._poly(image, [Vector2(16, 16), Vector2(48, 16), Vector2(48, 56), Vector2(16, 56)], DARK)
 
 
 static func _sword(image: Image, hilt: Vector2, tip: Vector2) -> void:
