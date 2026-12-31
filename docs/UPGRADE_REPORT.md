@@ -261,3 +261,15 @@ Preview (top: Skarhold before, middle: Skarhold after, bottom: Valmont after): `
 Not done in this pass: other building types still use the code-built shell (with the new materials); construction/destruction
 stages not re-verified; each authored house is 6-17k triangles, so per-building LOD is required before large settlements
 (next).
+
+## Visual pass 4 (watchtowers, barracks, construction stages)
+
+- Authored Blender **watchtowers** and **barracks** for Skarhold, Valmont and Sahrabad, three tiers each
+  (`tools/blender/build_arch_military.py`, 2.5k–5.3k triangles): Skarhold's tapering timber tower with a shingled
+  gallery, Valmont's ashlar tower with crenellations and slate cone, Sahrabad's rendered tower with a tiled cone;
+  long barracks halls with weapon racks, a training dummy and banners. They use the same near/far LOD swap as houses.
+- **Construction stages verified visually** with a new `site=` option in `tools/shot_models.gd`
+  (footing → rising walls with scaffold → roof → finished). The rising-wall cut works on the authored meshes too.
+  Preview: `docs/previews/visual_buildings_pass4.png` (top: house site 15/45/75/100 %, middle: towers, bottom: barracks).
+- Still not done: market, farm, resource buildings and the keep as authored models; destruction stages not re-checked;
+  characters and animations; terrain; character LOD.

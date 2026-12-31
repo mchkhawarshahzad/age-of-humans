@@ -11,6 +11,7 @@ var civ := ""
 var stage := 0
 var civs: PackedStringArray = []
 var stages: PackedStringArray = []
+var sites: PackedStringArray = []   # site=0.2,0.5,0.9 renders construction sites at those progress values
 func _process(_d) -> bool:
 	n += 1
 	if n == 1:
@@ -24,6 +25,7 @@ func _process(_d) -> bool:
 			if a.begins_with("stage="): stage = int(a.substr(6))
 			if a.begins_with("civs="): civs = a.substr(5).split(",")
 			if a.begins_with("stages="): stages = a.substr(7).split(",")
+			if a.begins_with("site="): sites = a.substr(5).split(",")
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color("#9bb7d4")
@@ -37,9 +39,10 @@ func _process(_d) -> bool:
 		var count := ids.size() if variants.is_empty() else variants.size()
 		if not civs.is_empty(): count = civs.size()
 		if not stages.is_empty(): count = stages.size()
+		if not sites.is_empty(): count = sites.size()
 		var step := 8.0
 		for i in range(count):
-			var id: String = ids[0] if (not civs.is_empty() or not stages.is_empty() or not variants.is_empty()) else ids[i]
+			var id: String = ids[0] if (not sites.is_empty() or not civs.is_empty() or not stages.is_empty() or not variants.is_empty()) else ids[i]
 			var this_civ := civs[i] if not civs.is_empty() else civ
 			var this_stage := int(stages[i]) if not stages.is_empty() else stage
 			var v := -1 if variants.is_empty() else int(variants[i])
@@ -47,6 +50,16 @@ func _process(_d) -> bool:
 			var node := built["root"] as Node3D
 			node.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 0)
 			root.add_child(node)
+			if not sites.is_empty():
+				var progress := float(sites[i])
+				node.add_child(Models3D.scaffold(Vector2i(cells, cells)))
+				node.add_child(Models3D.site_materials(Vector2i(cells, cells), progress))
+				var top := 0.0
+				for m in node.find_children("*", "MeshInstance3D", true, false):
+					top = maxf(top, (m as MeshInstance3D).get_aabb().end.y)
+				var cut: float = top * 1.05 * progress
+				for m in node.find_children("*", "MeshInstance3D", true, false):
+					(m as MeshInstance3D).set_instance_shader_parameter("build_cut", cut)
 			if damage > 0.0:
 				node.add_child(Models3D.damage_geometry(Vector2i(cells, cells), 2.5, damage * float(i + 1) / float(count), i))
 		var cam := Camera3D.new(); root.add_child(cam)
