@@ -34,6 +34,7 @@ func setup(theme: Theme) -> void:
 	remove_button.theme = theme
 	remove_button.focus_mode = Control.FOCUS_NONE
 	remove_button.expand_icon = true
+	remove_button.custom_minimum_size = Vector2(64, 34)
 	remove_button.add_theme_constant_override("icon_max_width", 24)
 	remove_button.pressed.connect(func() -> void: remove_units_requested.emit(unit_ids.duplicate()))
 	row.add_child(remove_button)
@@ -42,6 +43,7 @@ func setup(theme: Theme) -> void:
 	demolish_button.theme = theme
 	demolish_button.focus_mode = Control.FOCUS_NONE
 	demolish_button.expand_icon = true
+	demolish_button.custom_minimum_size = Vector2(64, 34)
 	demolish_button.add_theme_constant_override("icon_max_width", 24)
 	demolish_button.pressed.connect(func() -> void: demolish_requested.emit(building_ids.duplicate()))
 	row.add_child(demolish_button)
