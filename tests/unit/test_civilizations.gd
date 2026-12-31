@@ -9,6 +9,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(4242)
 	_test_catalogue(a)
 	_test_architecture(a)
+	_test_slope(a, session)
 	_test_session(a, session)
 	_test_rivals(a, session)
 	session.start_new_game(1)
@@ -66,6 +67,21 @@ func _test_architecture(a: TestAssertions) -> void:
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
 	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
 	a.check(dressed != null and dressed.get_child_count() >= 2, "buildings that keep their own model get the civilization's signature added")
+
+
+func _test_slope(a: TestAssertions, session: GameSession) -> void:
+	a.section("Steep ground at a mountain's foot")
+	var world: WorldManager = session.world_manager
+	var target := Vector2i(-1, -1)
+	for cell: Vector2i in [Vector2i(30, 30), Vector2i(40, 40)]:
+		pass
+	var spot: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65)) + Vector2i(12, 0)
+	var saved: int = world.get_terrain_value(spot + Vector2i(2, 0))
+	world.terrain[session.grid.index(spot + Vector2i(2, 0))] = GameEnums.Terrain.MOUNTAIN
+	a.check(not bool(session.building_manager.slope_check("house", spot, 0)["ok"]), "a house cannot stand right at a mountain's foot")
+	a.check(bool(session.building_manager.slope_check("tower", spot, 0)["ok"]), "a tower may")
+	world.terrain[session.grid.index(spot + Vector2i(2, 0))] = saved
+	a.check(bool(session.building_manager.slope_check("house", spot, 0)["ok"]), "and the same spot is fine without the mountain")
 
 
 func _test_session(a: TestAssertions, session: GameSession) -> void:

@@ -113,6 +113,10 @@ func _validate() -> void:
 	var result: Dictionary = building_manager.validate_placement(
 		active_definition_id, hover_cell, rotation
 	)
+	if bool(result.get("ok", false)):
+		var slope: Dictionary = building_manager.slope_check(active_definition_id, hover_cell, rotation)
+		if not bool(slope["ok"]):
+			result = {"ok": false, "reason": slope["reason"], "reason_code": slope["reason_code"], "footprint": result.get("footprint", Vector2i.ONE)}
 	valid = bool(result.get("ok", false))
 	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
 	var expected_footprint: Vector2i = (
