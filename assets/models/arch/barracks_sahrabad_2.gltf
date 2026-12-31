@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "barracks_sahrabad_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "barracks_sahrabad_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 11532,
+   "max": [
+    3.3597559928894043,
+    4.725271701812744,
+    2.5474166870117188
+   ],
+   "min": [
+    -3.35544490814209,
+    -0.0009048856445588171,
+    -2.011894702911377
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 11532,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 11532,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 11532,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 16032,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 138384,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 138384,
+   "byteOffset": 138384,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 92256,
+   "byteOffset": 276768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 92256,
+   "byteOffset": 369024,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 32064,
+   "byteOffset": 461280,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 493344,
+   "uri": "barracks_sahrabad_2.bin"
+  }
+ ]
+}
