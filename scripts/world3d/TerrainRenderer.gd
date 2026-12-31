@@ -10,8 +10,9 @@ const SUBDIVISIONS: int = 2
 const WATER_LEVEL: float = -0.14
 ## Relief: rocky hills are gentle swells, mountains real massifs. The grid stays
 ## flat for gameplay; this is only how high the ground is drawn.
-const HILL_HEIGHT: float = 0.5
-const MOUNTAIN_HEIGHT: float = 4.5
+## Metres a hill swells and a mountain stands above the plain (hills roll between 40% and 130% of this).
+const HILL_HEIGHT: float = 1.1
+const MOUNTAIN_HEIGHT: float = 8.0
 const MASK_SCALE: int = 4
 ## Height of the biggest mound on open ground (3D units).
 const BUMP_HEIGHT: float = 0.16
@@ -413,7 +414,7 @@ func _materials() -> void:
 
 ## Builds the height map from the terrain: hills and mountains rise, everything
 ## else stays at zero. Blurred and smoothly upscaled so slopes are gentle.
-func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int, water_value: int = -1) -> void:
+func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int, water_value: int = -1, seed_value: int = 0) -> void:
 	var w: int = _grid_size.x
 	var h: int = _grid_size.y
 	if w <= 0 or terrain.size() < w * h:
@@ -424,6 +425,31 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 	for i: int in range(w * h):
 		var kind: int = int(terrain[i])
 		heights[i] = 1.0 if kind == mountain_value else (hill_level if kind == hills_value else 0.0)
+	# Fractal noise gives the land its character: hills roll (low swells and tall knolls), mountains
+	# form ridges with sharp crests and notched saddles. The same seed always gives the same land.
+	var rolling := FastNoiseLite.new()
+	rolling.seed = seed_value * 31 + 7
+	rolling.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	rolling.frequency = 0.07
+	rolling.fractal_type = FastNoiseLite.FRACTAL_FBM
+	rolling.fractal_octaves = 4
+	var ridges := FastNoiseLite.new()
+	ridges.seed = seed_value * 17 + 3
+	ridges.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridges.frequency = 0.09
+	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridges.fractal_octaves = 3
+	for y: int in range(h):
+		for x: int in range(w):
+			var j: int = y * w + x
+			var kind_here: int = int(terrain[j])
+			if kind_here == hills_value:
+				var swell: float = rolling.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+				heights[j] *= 0.4 + 0.9 * swell
+			elif kind_here == mountain_value:
+				var crest: float = ridges.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+				var rise: float = rolling.get_noise_2d(float(x) + 91.0, float(y) - 37.0) * 0.5 + 0.5
+				heights[j] = clampf(0.62 + 0.38 * crest * (0.6 + 0.4 * rise), 0.5, 1.0)
 	for _pass: int in range(3):
 		heights = _blur(heights, w, h)
 	# Blurring thins narrow ridges; lift them back so ranges still read as peaks.

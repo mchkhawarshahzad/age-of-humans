@@ -1,0 +1,133 @@
+class_name TestCivilizations
+extends RefCounted
+
+## Civilization catalogue, architecture shells per civilization and stage, rival civilizations,
+## research for rival lords, saving and loading.
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	session.start_new_game(4242)
+	_test_catalogue(a)
+	_test_architecture(a)
+	_test_session(a, session)
+	_test_rivals(a, session)
+	session.start_new_game(1)
+
+
+func _test_catalogue(a: TestAssertions) -> void:
+	a.section("Civilization catalogue")
+	var ids: Array[String] = Civilizations.ids()
+	a.check(ids.size() >= 4, "at least four civilizations are defined")
+	for id: String in ids:
+		a.check(Civilizations.display_name(id) != id, "%s has a display name" % id)
+		a.check(not Civilizations.ai_plan(id).is_empty(), "%s has an AI plan" % id)
+	a.equal(Civilizations.stage_for_age(9), 4, "stages clamp to the last")
+	a.equal(Civilizations.stage_for_day(41), 2, "a rival's stage is one per 20 days")
+	var seen: Dictionary = {}
+	for i: int in range(3):
+		var rival: String = Civilizations.rival_civ("aldmere", i)
+		a.check(rival != "aldmere", "rival %d is not the player's civilization" % i)
+		seen[rival] = true
+	a.equal(seen.size(), 3, "three rivals get three different civilizations")
+	a.equal(Civilizations.info("nonsense").get("id", ""), Civilizations.DEFAULT_ID, "an unknown id falls back to the default")
+
+
+func _test_architecture(a: TestAssertions) -> void:
+	a.section("Architecture differs by civilization and by stage")
+	var signatures: Dictionary = {}
+	for civ: String in Civilizations.ids():
+		for id: String in ["house", "keep", "tower", "barracks", "storage", "market", "chapel", "tech_center", "wall", "gate", "smithy"]:
+			var cells: Vector2i = Vector2i(3, 3) if id == "keep" or id == "barracks" else Vector2i(2, 2)
+			if id == "gate":
+				cells = Vector2i(4, 1)
+			if id == "wall":
+				cells = Vector2i(1, 1)
+			var built: Dictionary = Models3D.build_building(id, cells, 1, 0, false, -1, civ, 2)
+			var root: Node3D = built.get("root") as Node3D
+			a.check(root != null and root.get_child_count() > 0, "%s %s has a model" % [civ, id])
+			if root == null:
+				continue
+			var mesh: MeshInstance3D = root.get_child(0) as MeshInstance3D
+			if mesh != null and mesh.mesh != null:
+				var key: String = id
+				var shape: String = "%d:%s" % [mesh.mesh.get_faces().size(), str(mesh.get_aabb().size)]
+				if not signatures.has(key):
+					signatures[key] = {}
+				signatures[key][shape] = true
+	for id: String in ["house", "keep", "tower", "barracks", "chapel", "market"]:
+		a.equal((signatures[id] as Dictionary).size(), Civilizations.ids().size(), "%s has a different shape in every civilization" % id)
+	var sizes: Dictionary = {}
+	for stage: int in range(Civilizations.STAGES):
+		var node: Node3D = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "valmont", stage).get("root") as Node3D
+		var house_mesh: MeshInstance3D = node.get_child(0) as MeshInstance3D
+		sizes[house_mesh.mesh.get_faces().size()] = true
+	a.check(sizes.size() >= 3, "a house grows through the stages (%d distinct meshes)" % sizes.size())
+	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
+	a.check(plain.get("root") != null, "a building without a civilization still builds")
+	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
+	a.check(dressed != null and dressed.get_child_count() >= 2, "buildings that keep their own model get the civilization's signature added")
+
+
+func _test_session(a: TestAssertions, session: GameSession) -> void:
+	a.section("The player's civilization")
+	session.set_player_civ("skarhold")
+	a.equal(session.view3d.player_civ, "skarhold", "the view uses the chosen civilization")
+	a.equal(session.view3d.kit_civ(), "skarhold", "a chosen civilization is built from the architecture kit")
+	session.set_player_civ("aldmere")
+	a.equal(session.view3d.kit_civ(), "", "Aldmere keeps the settlement's hand-modelled look")
+	session.set_player_civ("skarhold")
+	a.check(session.research_system.bonus("soldier_armor") >= 0.08 - 0.0001, "Skarhold soldiers take less damage")
+	session.set_player_civ("valmont")
+	a.check(session.research_system.bonus("build_speed") >= 0.1 - 0.0001, "Valmont builds faster")
+	session.set_player_civ("sahrabad")
+	a.check(session.research_system.bonus("trade_sell") >= 0.15 - 0.0001, "Sahrabad trades better")
+	session.set_player_civ("aldmere")
+	a.check(session.research_system.bonus("yield", "wheat") >= 0.1 - 0.0001, "Aldmere farms yield more")
+	session.set_player_civ("sahrabad")
+	var saved: Dictionary = session.serialize()
+	a.equal(String(saved.get("civilization", "")), "sahrabad", "the civilization is saved")
+	session.set_player_civ("valmont")
+	saved.erase("civilization")
+	session.set_player_civ(String(saved.get("civilization", Civilizations.DEFAULT_ID)))
+	a.equal(session.player_civ, Civilizations.DEFAULT_ID, "an old save without one loads with the default")
+	session.set_player_civ("nonsense")
+	a.equal(session.player_civ, Civilizations.DEFAULT_ID, "an unknown civilization falls back")
+
+
+func _test_rivals(a: TestAssertions, session: GameSession) -> void:
+	a.section("Rivals follow the same civilization and research rules")
+	session.set_player_civ("aldmere")
+	var council: RivalCouncil = session.rival_council
+	council.assign_civilizations("aldmere", 4242)
+	var civs: Dictionary = {}
+	for lord: RivalLord in council.lords:
+		a.check(lord.civ != "" and lord.civ != "aldmere", "%s has its own civilization (%s)" % [lord.name if false else str(lord.index), lord.civ])
+		civs[lord.civ] = true
+	a.equal(civs.size(), council.lords.size(), "each lord has a different civilization")
+	var lord: RivalLord = council.lords[0]
+	a.equal(lord.stage(), 0, "a new lord is at stage 0")
+	lord.days = 80
+	a.equal(lord.stage(), 4, "80 days: the last stage")
+	lord.days = 20
+	for n: int in range(6):
+		lord.base.structures.append({"id": -1 - n})
+	lord.base.stock = {"wood": 600.0, "stone": 600.0, "food": 900.0}
+	lord._research_day()
+	a.check(lord.research.current_id != "", "a lord starts researching when it can pay (%s / %s / structures %d days %d)" % [lord.research.current_id, str(lord.research.can_start("crop_rotation")), lord.base.structures.size(), lord.days])
+	var tech: String = lord.research.current_id
+	var needed: int = int(lord.research.get_tech(tech).get("days", 1))
+	a.equal(lord.research.days_left(), needed, "research takes the technology's in-game days")
+	for i: int in range(needed - 1):
+		lord.research.on_day_passed(0, "", 0)
+	a.equal(lord.research.days_left(), 1, "one day left after %d days" % (needed - 1))
+	lord.research.on_day_passed(0, "", 0)
+	a.check(lord.research.is_done(tech), "research completes after its days")
+	lord.base.structures.clear()
+	var state: Dictionary = lord.serialize()
+	var copy := RivalLord.new()
+	copy.setup(session.military_system, session.ending_system)
+	copy.restore(state)
+	a.equal(copy.civ, lord.civ, "a lord's civilization survives save and load")
+	a.check(copy.research.is_done(tech), "a lord's research survives save and load")
+	a.check(not council.style_of(-12345).has("civ"), "an unknown enemy has no style")
+	session.set_player_civ(Civilizations.DEFAULT_ID, false)

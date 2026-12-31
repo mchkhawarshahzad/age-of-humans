@@ -103,6 +103,10 @@ var lone: bool = true
 var fallen_callback: Callable = Callable()
 ## The lord's working economy and buildings (peasants, stockpile, build order).
 var base := RivalBase.new()
+## This lord's civilization (look, bonus and way of playing) and its research. Both follow the same
+## rules as the player's: technologies take in-game days, and civilization stages follow the lord's days.
+var civ: String = ""
+var research := ResearchSystem.new()
 ## Soldiers the fortress's own guards add every day, with or without barracks.
 const LEVY_PER_DAY: float = 0.0
 
@@ -113,6 +117,10 @@ const MAX_TIER: int = 3
 
 
 func setup(military: MilitarySystem, ending: EndingSystem) -> void:
+	research.setup(null)
+	research.age_check = Callable(self, "stage")
+	research.afford = Callable(base, "can_pay_tech")
+	research.charge = Callable(base, "pay_tech")
 	military_system = military
 	ending_system = ending
 	military_system.enemy_killed.connect(_on_enemy_killed)
@@ -167,6 +175,7 @@ func reset() -> void:
 	intel.render = false
 	intel.reset()
 	base.reset()
+	research.reset()
 
 
 ## Founds the rival fortress at `position`. Returns false when it could not be placed.
@@ -221,15 +230,47 @@ func _unit_home(unit: Raider) -> void:
 
 ## Days between attacks for this lord's personality (never under 5).
 func attack_interval() -> int:
-	return maxi(5, int(round(11.0 * float(skill()["interval"]) * float(profile()["interval"]))))
+	# An aggressive civilization strikes more often, a cautious one waits longer.
+	var pace: float = float(civ_plan().get("aggression", 1.0))
+	return maxi(5, int(round(11.0 * float(skill()["interval"]) * float(profile()["interval"]) / maxf(0.5, pace))))
 
 
 func tier() -> int:
-	return mini(MAX_TIER, days / TIER_DAYS)
+		return mini(MAX_TIER, days / TIER_DAYS)
+
+
+## The architecture stage of this lord's buildings (0..4): the same stage ladder as the player's ages.
+func stage() -> int:
+	return Civilizations.stage_for_day(days)
+
+
+func civ_plan() -> Dictionary:
+	return Civilizations.ai_plan(civ)
+
+
+## Picks the next technology from the civilization's research order (then any that is open) and
+## starts it when it can be paid; called once a day.
+func _research_day() -> void:
+	research.on_day_passed(days, "", 0)
+	if research.current_id != "":
+		return
+	var order: Array = civ_plan().get("research_order", []) as Array
+	var candidates: Array[String] = []
+	for id: Variant in order:
+		candidates.append(String(id))
+	for tech: Dictionary in research.technologies:
+		candidates.append(String(tech["id"]))
+	# Research waits until the lord has a working base, so it never starves construction.
+	if days < 12 or base.structures.size() < 6:
+		return
+	for id: String in candidates:
+		if research.can_start(id)["ok"]:
+			research.start(id)
+			return
 
 
 func _toughen(ids: Array[int]) -> void:
-	var factor: float = 1.0 + 0.2 * float(tier())
+	var factor: float = 1.0 + 0.2 * float(tier()) + 0.03 * float(research.completed.size())
 	if factor <= 1.0:
 		return
 	for id: int in ids:
@@ -371,7 +412,10 @@ func on_day_passed(_day: Variant = 0, _season: Variant = "", _year: Variant = 0)
 		return
 	days += 1
 	strength += LEVY_PER_DAY
-	strength += float(base.on_day(days, fort_position, index, int(profile()["towers"]), int(profile()["barracks"]), INCOME_BASE * float(skill()["economy"]) * float(profile()["economy"]), tier()))
+	_research_day()
+	base.civ_plan = civ_plan()
+	var wanted_towers: int = int(round(float(profile()["towers"]) * float(civ_plan().get("tower_ratio", 1.0))))
+	strength += float(base.on_day(days, fort_position, index, wanted_towers, int(profile()["barracks"]), INCOME_BASE * float(skill()["economy"]) * float(profile()["economy"]), tier()))
 	repair_fort()
 	planner.on_day()
 	_maybe_send_fleet()
@@ -673,7 +717,7 @@ func serialize() -> Dictionary:
 		"attacks": attacks_launched, "difficulty": difficulty, "index": index, "lone": lone, "started": started,
 		"base": base.serialize(), "intel": intel.serialize(), "knows_keep": knows_keep, "scouts": scout_ids.duplicate(), "field": field_ids.duplicate(),
 		"army": army_ids.duplicate(), "army_start": army_start, "retreating": retreating,
-		"ai_level": ai_level, "yard": shipyard, "camp": camp_id, "cx": camp_pos.x, "cy": camp_pos.y, "camp_until": camp_until, "camp_next": camp_next_day, "camps": camps_built, "camp_men": camp_reinforced, "fleet_next": fleet_next_day, "fleets": fleets_sent, "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
+		"ai_level": ai_level, "yard": shipyard, "camp": camp_id, "cx": camp_pos.x, "cy": camp_pos.y, "camp_until": camp_until, "camp_next": camp_next_day, "camps": camps_built, "camp_men": camp_reinforced, "fleet_next": fleet_next_day, "fleets": fleets_sent, "civ": civ, "research": research.serialize(), "personality": personality_id, "planner": planner.serialize(), "commander": commander.serialize(), "plan": last_plan,
 	}
 
 
@@ -690,6 +734,9 @@ func restore(state: Dictionary) -> void:
 	difficulty = clampi(int(state.get("difficulty", 1)), 0, ATTACK_INTERVAL_DAYS.size() - 1)
 	index = clampi(int(state.get("index", 0)), 0, NAMES.size() - 1)
 	lone = bool(state.get("lone", true))
+	civ = String(state.get("civ", civ))
+	if state.has("research"):
+		research.restore(state["research"] as Dictionary)
 	knows_keep = bool(state.get("knows_keep", true))
 	for key: String in ["scouts", "field"]:
 		var saved_ids: Variant = state.get(key, [])

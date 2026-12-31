@@ -74,6 +74,10 @@ func can_start(id: String) -> Dictionary:
 		return {"ok": false, "reason": Tx.t("Another technology is being researched.")}
 	if not is_unlocked(id):
 		return {"ok": false, "reason": Tx.t("Research its prerequisite first.")}
+	if resource_manager == null:
+		if afford.is_valid() and not bool(afford.call(tech.get("cost", {}))):
+			return {"ok": false, "reason": Tx.t("Not enough resources.")}
+		return {"ok": true, "reason": ""}
 	if not resource_manager.can_afford(tech.get("cost", {})):
 		return {"ok": false, "reason": resource_manager.shortfall_text(tech.get("cost", {}))}
 	return {"ok": true, "reason": ""}
@@ -84,6 +88,12 @@ func start(id: String) -> Dictionary:
 	if not bool(check["ok"]):
 		return check
 	var tech: Dictionary = get_tech(id)
+	if resource_manager == null:
+		if charge.is_valid():
+			charge.call(tech.get("cost", {}))
+		current_id = id
+		days_done = 0
+		return {"ok": true, "reason": ""}
 	var transaction := ResourceTransaction.create("research:%s:%d" % [id, Time.get_ticks_usec()], "Research " + id)
 	var cost: Dictionary = tech.get("cost", {})
 	for resource_id: Variant in cost.keys():
@@ -119,8 +129,21 @@ var fear_work_source: Callable = Callable()
 
 
 ## Summed effect value of one kind (for "yield" the resource id must match).
+## A rival lord's research has no resource manager: these two callables pay for it from the lord's own
+## stockpile (`afford(cost) -> bool`, `charge(cost)`). Every other rule is the player's.
+var afford: Callable = Callable()
+var charge: Callable = Callable()
+
+## `() -> String`: the player's civilization, whose own small bonus counts like a technology.
+var civ_source: Callable = Callable()
+
+
 func bonus(kind: String, resource_id: String = "") -> float:
 	var total: float = 0.0
+	if civ_source.is_valid():
+		var civ_id: String = String(civ_source.call())
+		if civ_id != "":
+			total += Civilizations.yields_more(civ_id, resource_id) if kind == "yield" else Civilizations.bonus(civ_id, kind)
 	if kind == "work_speed" and fear_work_source.is_valid():
 		total += float(fear_work_source.call())
 	for id: Variant in completed.keys():

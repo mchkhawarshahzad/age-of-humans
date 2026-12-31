@@ -1660,6 +1660,25 @@
     "t:Catapult": "Catapulta",
     "t:Empty queue slot. Train units to fill it.": "Hueco de cola libre. Entrena unidades para llenarlo.",
     "t:Hide or show the bottom panel": "Ocultar o mostrar el panel inferior",
-    "t:%d days left": "faltan %d días"
+    "t:%d days left": "faltan %d días",
+    "t:Your civilization": "Tu civilización",
+    "t:Bonus:": "Bonificación:",
+    "t:%d unit(s) removed.": "%d unidad(es) eliminada(s).",
+    "t:Archers": "Arqueros",
+    "t:Battering rams": "Arietes",
+    "t:Catapults": "Catapultas",
+    "t:Demolish %d buildings": "Demoler %d edificios",
+    "t:Demolish %d selected building(s)? Part of their cost comes back, and this cannot be undone.": "¿Demoler %d edificio(s) seleccionado(s)? Recuperas parte del coste y no se puede deshacer.",
+    "t:Demolish (%d)": "Demoler (%d)",
+    "t:Demolish buildings?": "¿Demoler edificios?",
+    "t:Horsemen": "Jinetes",
+    "t:Pull down the selected buildings and get part of their cost back. You are asked to confirm.": "Derriba los edificios seleccionados y recupera parte de su coste. Se pide confirmación.",
+    "t:Remove %d selected unit(s) from the game? They die at once and this cannot be undone.": "¿Eliminar %d unidad(es) seleccionada(s) del juego? Mueren al instante y no se puede deshacer.",
+    "t:Remove %d units": "Eliminar %d unidades",
+    "t:Remove the selected units from the game. You are asked to confirm.": "Elimina las unidades seleccionadas del juego. Se pide confirmación.",
+    "t:Remove units (%d)": "Eliminar unidades (%d)",
+    "t:Remove units?": "¿Eliminar unidades?",
+    "t:Selected: %s": "Seleccionado: %s",
+    "t:Spearmen": "Lanceros"
   }
 }

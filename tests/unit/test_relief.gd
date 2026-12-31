@@ -31,13 +31,27 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 	var hill: float = renderer.height_at(10.0, 10.0)
 	var peak: float = renderer.height_at(25.0, 25.0)
 	a.check(absf(grass) < 0.01, "open grass stays at ground level")
-	a.check(hill > 0.2 and hill < 1.0, "hills are a gentle swell (%.2f)" % hill)
-	a.check(peak > 2.0, "mountains rise well above the plain (%.2f)" % peak)
+	a.check(hill > 0.2 and hill < 2.2, "hills are a rolling swell (%.2f)" % hill)
+	a.check(peak > 4.0, "mountains rise well above the plain (%.2f)" % peak)
 	a.check(peak > hill * 3.0, "mountains stand much higher than hills")
 	var slope_a: float = renderer.height_at(21.0, 25.0)
 	var slope_b: float = renderer.height_at(19.0, 25.0)
 	a.check(slope_a > slope_b, "ground climbs smoothly towards the mountain")
 	a.check(renderer.height_at(-5.0, -5.0) >= 0.0 and renderer.height_at(999.0, 999.0) >= 0.0, "lookups outside the map are safe")
+	# Same seed, same land; another seed, another land.
+	var heights_a: Array[float] = []
+	var heights_b: Array[float] = []
+	var heights_c: Array[float] = []
+	for probe: float in [8.0, 12.0, 24.0, 26.0, 28.0]:
+		heights_a.append(renderer.height_at(probe, probe))
+	renderer.update_relief(terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, -1, 0)
+	for probe: float in [8.0, 12.0, 24.0, 26.0, 28.0]:
+		heights_b.append(renderer.height_at(probe, probe))
+	renderer.update_relief(terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, -1, 1234)
+	for probe: float in [8.0, 12.0, 24.0, 26.0, 28.0]:
+		heights_c.append(renderer.height_at(probe, probe))
+	a.check(heights_a == heights_b, "the same seed gives identical land")
+	a.check(heights_a != heights_c, "a different seed gives different hills and ridges")
 	renderer.free()
 	_check_bumps(a)
 

@@ -1660,6 +1660,25 @@
     "t:Catapult": "Catapult",
     "t:Empty queue slot. Train units to fill it.": "Empty queue slot. Train units to fill it.",
     "t:Hide or show the bottom panel": "Hide or show the bottom panel",
-    "t:%d days left": "%d days left"
+    "t:%d days left": "%d days left",
+    "t:Your civilization": "Your civilization",
+    "t:Bonus:": "Bonus:",
+    "t:%d unit(s) removed.": "%d unit(s) removed.",
+    "t:Archers": "Archers",
+    "t:Battering rams": "Battering rams",
+    "t:Catapults": "Catapults",
+    "t:Demolish %d buildings": "Demolish %d buildings",
+    "t:Demolish %d selected building(s)? Part of their cost comes back, and this cannot be undone.": "Demolish %d selected building(s)? Part of their cost comes back, and this cannot be undone.",
+    "t:Demolish (%d)": "Demolish (%d)",
+    "t:Demolish buildings?": "Demolish buildings?",
+    "t:Horsemen": "Horsemen",
+    "t:Pull down the selected buildings and get part of their cost back. You are asked to confirm.": "Pull down the selected buildings and get part of their cost back. You are asked to confirm.",
+    "t:Remove %d selected unit(s) from the game? They die at once and this cannot be undone.": "Remove %d selected unit(s) from the game? They die at once and this cannot be undone.",
+    "t:Remove %d units": "Remove %d units",
+    "t:Remove the selected units from the game. You are asked to confirm.": "Remove the selected units from the game. You are asked to confirm.",
+    "t:Remove units (%d)": "Remove units (%d)",
+    "t:Remove units?": "Remove units?",
+    "t:Selected: %s": "Selected: %s",
+    "t:Spearmen": "Spearmen"
   }
 }

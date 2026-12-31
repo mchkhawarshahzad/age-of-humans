@@ -6,6 +6,10 @@ var out := "/tmp/models.png"
 var ids: PackedStringArray = ["stable", "siege_workshop"]
 var cells := 4
 var variants: PackedStringArray = []
+var civ := ""
+var stage := 0
+var civs: PackedStringArray = []
+var stages: PackedStringArray = []
 func _process(_d) -> bool:
 	n += 1
 	if n == 1:
@@ -14,6 +18,10 @@ func _process(_d) -> bool:
 			if a.begins_with("ids="): ids = a.substr(4).split(",")
 			if a.begins_with("cells="): cells = int(a.substr(6))
 			if a.begins_with("variants="): variants = a.substr(9).split(",")
+			if a.begins_with("civ="): civ = a.substr(4)
+			if a.begins_with("stage="): stage = int(a.substr(6))
+			if a.begins_with("civs="): civs = a.substr(5).split(",")
+			if a.begins_with("stages="): stages = a.substr(7).split(",")
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color("#9bb7d4")
@@ -25,11 +33,15 @@ func _process(_d) -> bool:
 		var ground := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(80, 30); ground.mesh = pm
 		var gm := StandardMaterial3D.new(); gm.albedo_color = Color("#6a8a4a"); ground.material_override = gm; root.add_child(ground)
 		var count := ids.size() if variants.is_empty() else variants.size()
+		if not civs.is_empty(): count = civs.size()
+		if not stages.is_empty(): count = stages.size()
 		var step := 8.0
 		for i in range(count):
-			var id: String = ids[i] if variants.is_empty() else ids[0]
+			var id: String = ids[0] if (not civs.is_empty() or not stages.is_empty() or not variants.is_empty()) else ids[i]
+			var this_civ := civs[i] if not civs.is_empty() else civ
+			var this_stage := int(stages[i]) if not stages.is_empty() else stage
 			var v := -1 if variants.is_empty() else int(variants[i])
-			var built: Dictionary = Models3D.build_building(id, Vector2i(cells, cells), 1, 0, false, v)
+			var built: Dictionary = Models3D.build_building(id, Vector2i(cells, cells), 1, 0, false, v, this_civ, this_stage)
 			var node := built["root"] as Node3D
 			node.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 0)
 			root.add_child(node)

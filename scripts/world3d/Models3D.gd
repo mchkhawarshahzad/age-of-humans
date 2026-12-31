@@ -1879,9 +1879,23 @@ static func _health_bar(root: Node3D, height: float) -> Dictionary:
 
 ## A wolf for the 3D view, or an empty dictionary when the model is missing.
 ## The rival lord's fortress: a walled keep with two towers and a red banner.
-static func build_fort() -> Dictionary:
+static func build_fort(civ: String = "", stage: int = 0) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "RivalFort"
+	if civ != "":
+		# A rival's stronghold is a keep in its own civilization's style, grown with its stage.
+		var keep: Node3D = ArchitectureKit.build("keep", Vector2i(3, 3), civ, stage)
+		root.add_child(keep)
+		var banner: SurfaceTool = LowPoly.begin()
+		LowPoly.box(banner, Vector3(0, 7.2, 0), Vector3(0.12, 3.0, 0.12), Color("#3a2a20"))
+		flag(Vector3(0.06, 8.3, 0), 1.4, 0.9, Color("#a02a24"))
+		root.add_child(mesh_instance(LowPoly.finish(banner)))
+		flush_flags(root)
+		var civ_rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "fort": true, "civ_key": "%s:%d" % [civ, stage]}
+		root.add_child(civ_rig["ring"] as Node3D)
+		root.add_child(civ_rig["sack"] as Node3D)
+		civ_rig.merge(_health_bar(root, 9.0), true)
+		return civ_rig
 	var st: SurfaceTool = LowPoly.begin()
 	var stone := Color("#7a7066")
 	var dark := Color("#5a524a")
@@ -1983,7 +1997,7 @@ static func _build_camp() -> Dictionary:
 	return rig
 
 
-static func build_rival_structure(type: String) -> Dictionary:
+static func build_rival_structure(type: String, civ: String = "", stage: int = 0) -> Dictionary:
 	if type == "camp":
 		return _build_camp()
 	var cells: Vector2i = Vector2i(2, 2)
@@ -1998,7 +2012,7 @@ static func build_rival_structure(type: String) -> Dictionary:
 	if type == "siege":
 		definition = "smithy"
 		cells = Vector2i(3, 3)
-	var built: Dictionary = build_building(definition, cells)
+	var built: Dictionary = build_building(definition, cells, 1, 0, false, -1, civ, stage)
 	var root := Node3D.new()
 	root.name = "RivalStructure_" + type
 	var inner: Node3D = built.get("root") as Node3D
@@ -2013,7 +2027,7 @@ static func build_rival_structure(type: String) -> Dictionary:
 		flag(Vector3(0.95, top + 0.6, 0), 1.0, 0.7, Color("#a02a24"))
 		root.add_child(mesh_instance(LowPoly.finish(st)))
 		flush_flags(root)
-	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails")}
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails"), "civ_key": "%s:%d" % [civ, stage]}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)
 	rig.merge(_health_bar(root, 5.0), true)
@@ -2187,16 +2201,37 @@ static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
 
 ## `variant` (any non-negative number, normally the building's id) picks one of several looks for the
 ## buildings that have them (houses); -1 is the standard look.
-static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false, variant: int = -1) -> Dictionary:
+static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false, variant: int = -1, civ: String = "", stage: int = 0) -> Dictionary:
 	_flag_queue.clear()
 	_variant = variant
-	var result: Dictionary = _build_building_core(definition_id, cells, level, rotation, open)
+	var result: Dictionary = {}
+	var shell: Node3D = null
+	if civ != "" and ArchitectureKit.has_shell(definition_id):
+		shell = ArchitectureKit.build(definition_id, cells, civ, stage)
+	if shell != null:
+		# A civilization-specific building: its own walls, roof and ornament, not a recoloured copy.
+		result = {"sails": null, "smoke": null, "root": shell}
+		if ["bakery", "smithy"].has(definition_id):
+			var shell_smoke := _smoke(float(cells.x) * CELL, float(cells.y) * CELL, definition_id)
+			shell.add_child(shell_smoke)
+			result["smoke"] = shell_smoke
+	else:
+		result = _build_building_core(definition_id, cells, level, rotation, open)
+		var plain_root: Node3D = result.get("root") as Node3D
+		if civ != "" and plain_root != null and _dressable(definition_id):
+			ArchitectureKit.dress(plain_root, definition_id, cells, civ, stage)
 	_variant = -1
 	var built_root: Node3D = result.get("root") as Node3D
 	if built_root != null:
 		flush_flags(built_root)
 	_flag_queue.clear()
 	return result
+
+
+## Buildings that keep their own working model but still show whose they are (roads, walls of the
+## fence kind and 1x1 garden pieces stay plain).
+static func _dressable(definition_id: String) -> bool:
+	return not ["road", "bridge", "moat", "platform", "flower_bed", "wayside_shrine", "wooden_cross", "heraldic_banners", "burning_stake", "pillory", "stocks", "whipping_post"].has(definition_id)
 
 
 static var _variant: int = -1

@@ -84,6 +84,30 @@ var _trees: Dictionary = {}
 var _stones: Dictionary = {}
 var _buildings: Array[BuildingInstance] = []
 var _selected_building_id: int = -1
+## The player's civilization (its architecture) and a `() -> int` giving the age index that sets its stage.
+var player_civ: String = Civilizations.DEFAULT_ID
+var stage_probe: Callable = Callable()
+## `(enemy_id) -> {"civ": String, "stage": int}` for a rival lord's fort or building ("" when unknown).
+var rival_style_probe: Callable = Callable()
+
+
+func _rival_style(enemy_id: int) -> Dictionary:
+	if rival_style_probe.is_valid():
+		var style: Variant = rival_style_probe.call(enemy_id)
+		if typeof(style) == TYPE_DICTIONARY and not (style as Dictionary).is_empty():
+			return style as Dictionary
+	return {"civ": "", "stage": 0}
+
+
+## The civilization whose architecture kit builds the player's models. Aldmere is the settlement's own
+## hand-modelled look (authored houses, towers and keep), so it keeps those; the other civilizations,
+## and every rival, use the architecture kit.
+func kit_civ() -> String:
+	return "" if player_civ == Civilizations.DEFAULT_ID else player_civ
+
+
+func civ_stage() -> int:
+	return Civilizations.stage_for_age(int(stage_probe.call()) if stage_probe.is_valid() else 0)
 var _rally_flag: Node3D = null
 var _rally_flag_color: int = -1
 var _deposit_label: Label3D = null
@@ -725,7 +749,7 @@ func _rebuild_terrain() -> void:
 				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
 			)
 	_renderer.build(grid.size, cs, corner_colors)
-	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, GameEnums.Terrain.WATER)
+	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, GameEnums.Terrain.WATER, _terrain_seed)
 	_renderer.set_snow(_snow)
 	_renderer.set_wet(_wet)
 	_rebuild_masks()
@@ -1213,7 +1237,8 @@ func _rebuild_buildings() -> void:
 		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
 		if definition == null:
 			continue
-		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0]
+		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), (building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0) * 10 + civ_stage()]
+		signature += ":" + player_civ
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty():
 			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
@@ -1321,7 +1346,7 @@ func _wall_level_of(instance: BuildingInstance) -> int:
 
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
-	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id, kit_civ(), civ_stage())
 	var model: Node3D = built["root"] as Node3D
 	Models3D.orient(model, instance.definition_id, instance.rotation)
 	var holder := Node3D.new()
@@ -3714,8 +3739,16 @@ func _sync_enemies(delta: float) -> void:
 		seen[id] = true
 		var rig: Dictionary = _enemy_people.get(id, {})
 		if raider.kind == "fort":
+			var fort_style: Dictionary = _rival_style(int(id))
+			var fort_key: String = "%s:%d" % [String(fort_style["civ"]), int(fort_style["stage"])]
+			if not rig.is_empty() and String(rig.get("civ_key", fort_key)) != fort_key:
+				# The lord has advanced a stage: the stronghold is rebuilt in the next one.
+				(rig["root"] as Node3D).queue_free()
+				rig = {}
+				_enemy_people.erase(id)
 			if rig.is_empty():
-				rig = Models3D.build_fort()
+				rig = Models3D.build_fort(String(fort_style["civ"]), int(fort_style["stage"]))
+				rig["civ_key"] = fort_key
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
 			if rig.get("placed_at", Vector2(INF, INF)) != raider.global_position or int(rig.get("placed_epoch", -1)) != _terrain_epoch:
@@ -3743,8 +3776,14 @@ func _sync_enemies(delta: float) -> void:
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.kind.begins_with("r_"):
+			var structure_style: Dictionary = _rival_style(int(id))
+			var structure_key: String = "%s:%d" % [String(structure_style["civ"]), int(structure_style["stage"])]
+			if not rig.is_empty() and String(rig.get("civ_key", structure_key)) != structure_key:
+				(rig["root"] as Node3D).queue_free()
+				rig = {}
+				_enemy_people.erase(id)
 			if rig.is_empty():
-				rig = Models3D.build_rival_structure(raider.structure_type())
+				rig = Models3D.build_rival_structure(raider.structure_type(), String(structure_style["civ"]), int(structure_style["stage"]))
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
 				if _people_synced:
@@ -4602,12 +4641,12 @@ func _clear_ghost_model() -> void:
 
 func _update_ghost_model(definition_id: String, cells: Vector2i, at: Vector3, valid: bool) -> void:
 	var level: int = building_manager.level_of(definition_id) if building_manager != null else 1
-	var key: String = "%s:%d:%d:%d:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation, level]
+	var key: String = "%s:%d:%d:%d:%d:%s:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation, level, player_civ, civ_stage()]
 	var recolour: bool = false
 	if key != _ghost_key or _ghost_model == null:
 		recolour = true
 		_clear_ghost_model()
-		var built: Dictionary = Models3D.build_building(definition_id, Models3D.unrotated_cells(definition_id, cells, placement_manager.rotation), level, placement_manager.rotation, false)
+		var built: Dictionary = Models3D.build_building(definition_id, Models3D.unrotated_cells(definition_id, cells, placement_manager.rotation), level, placement_manager.rotation, false, -1, kit_civ(), civ_stage())
 		var model: Node3D = built.get("root", null) as Node3D
 		if model == null:
 			return

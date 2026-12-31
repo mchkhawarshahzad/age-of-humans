@@ -370,6 +370,27 @@ func _build_skirmish() -> void:
 	_mode_text.custom_minimum_size = Vector2(420, 0)
 	_mode_text.text = _t("mode.desc.custom", ModeSystem.description_of(ModeSystem.CUSTOM))
 	_column.add_child(_mode_text)
+	# Civilization: sets how the player's buildings look and a small bonus; rivals always get others.
+	var civ_row := HBoxContainer.new()
+	var civ_label := Label.new()
+	civ_label.text = Tx.t("Your civilization")
+	civ_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	civ_row.add_child(civ_label)
+	_civ_picker = OptionButton.new()
+	_civ_picker.theme = _theme
+	for civ_id: String in Civilizations.ids():
+		_civ_picker.add_item("%s: %s" % [Civilizations.display_name(civ_id), String(Civilizations.info(civ_id).get("epithet", ""))])
+	var wanted: int = Civilizations.ids().find(session.player_civ) if session != null else 0
+	_civ_picker.select(maxi(0, wanted))
+	civ_row.add_child(_civ_picker)
+	_column.add_child(civ_row)
+	_civ_text = Label.new()
+	_civ_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_civ_text.custom_minimum_size = Vector2(420, 0)
+	_civ_text.add_theme_font_size_override("font_size", 12)
+	_column.add_child(_civ_text)
+	_civ_picker.item_selected.connect(func(index: int) -> void: _show_civ(index))
+	_show_civ(maxi(0, wanted))
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = _t("menu.difficulty", "Enemy skill")
@@ -691,6 +712,17 @@ func _refresh_map_preview() -> void:
 	_map_preview.texture = ImageTexture.create_from_image(MapBuilder.preview_image(session.config, size, built, 2))
 
 
+var _civ_picker: OptionButton = null
+var _civ_text: Label = null
+
+
+func _show_civ(index: int) -> void:
+	var civ_id: String = Civilizations.ids()[clampi(index, 0, Civilizations.ids().size() - 1)]
+	var info: Dictionary = Civilizations.info(civ_id)
+	if _civ_text != null:
+		_civ_text.text = "%s\n%s %s" % [String(info.get("description", "")), Tx.t("Bonus:"), String(info.get("bonus_text", ""))]
+
+
 func _start_skirmish_now() -> void:
 	var seed_value: int = int(Time.get_unix_time_from_system())
 	var typed: String = _seed_edit.text.strip_edges() if _seed_edit != null else ""
@@ -702,6 +734,8 @@ func _start_skirmish_now() -> void:
 	if _personality != null and _personality.selected > 0:
 		personality = String(AiProfile.PERSONALITIES[_personality.selected - 1]["id"])
 	_was_paused = false
+	if session != null and _civ_picker != null:
+		session.set_player_civ(Civilizations.ids()[clampi(_civ_picker.selected, 0, Civilizations.ids().size() - 1)])
 	if session != null and _clothing != null:
 		session.player_color = _clothing.selected
 	if session != null and _map_type != null:
