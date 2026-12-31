@@ -51,6 +51,11 @@ func run(a: TestAssertions, _session: GameSession) -> void:
 		total_after += carved[k]
 	a.check(carved != slope and total_after <= total_before + 0.0001, "rain carves the slope and never makes new material")
 	a.check(TerrainRenderer._rain_erode(slope, 8, 1, 5, hill_ground, 7, 3) == carved, "rain erosion is the same for the same seed")
+	var looks: Dictionary = {}
+	for map_seed: int in range(1, 13):
+		looks[str(TerrainRenderer.rock_look(map_seed)["tint"]) + str(snappedf(float(TerrainRenderer.rock_look(map_seed)["snow_line"]), 0.01))] = true
+	a.check(looks.size() >= 4, "different maps get different rock colour and snow line (%d looks in 12 seeds)" % looks.size())
+	a.check(TerrainRenderer.rock_look(77) == TerrainRenderer.rock_look(77), "a map's rock look is repeatable")
 	# Same seed, same land; another seed, another land.
 	var heights_a: Array[float] = []
 	var heights_b: Array[float] = []

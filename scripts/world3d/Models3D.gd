@@ -2218,7 +2218,16 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 	else:
 		result = _build_building_core(definition_id, cells, level, rotation, open)
 		var plain_root: Node3D = result.get("root") as Node3D
-		if civ != "" and plain_root != null and _dressable(definition_id):
+		if civ != "" and plain_root != null and ArchitectureKit.has_annex(definition_id):
+			var extra: Node3D = ArchitectureKit.annex(definition_id, cells, civ, stage)
+			if definition_id == "gate":
+				# The civilization's gatehouse replaces the plain posts; the swinging leaves stay.
+				for child: Node in plain_root.get_children():
+					if child is MeshInstance3D:
+						child.queue_free()
+						break
+			plain_root.add_child(extra)
+		if civ != "" and plain_root != null and _dressable(definition_id) and not ArchitectureKit.has_annex(definition_id):
 			ArchitectureKit.dress(plain_root, definition_id, cells, civ, stage)
 	_variant = -1
 	var built_root: Node3D = result.get("root") as Node3D

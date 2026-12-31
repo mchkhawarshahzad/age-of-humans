@@ -21,6 +21,87 @@ const FORMS: Dictionary = {
 }
 
 
+## Buildings whose working model (crops, animals, fruit, swinging gate leaves) stays, with the
+## civilization's own structures added to it: a farmhouse, a fence in its style, a shed, a gatehouse.
+const ANNEXES: Array[String] = ["farm", "orchard", "pasture", "sheep_pen", "gate"]
+
+
+static func has_annex(definition_id: String) -> bool:
+	return ANNEXES.has(definition_id)
+
+
+## The civilization's part of a farm, orchard, pasture, pen or gate. For a gate it is the whole gatehouse
+## (the caller drops the plain posts and keeps the leaves); for the others it is added around the fields.
+static func annex(definition_id: String, cells: Vector2i, civ: String, stage: int) -> Node3D:
+	var w: float = float(cells.x) * 2.0
+	var d: float = float(cells.y) * 2.0
+	stage = clampi(stage, 0, Civilizations.STAGES - 1)
+	var p := Pal.new(civ, stage)
+	var st: SurfaceTool = LowPoly.begin()
+	if definition_id == "gate":
+		_gate(st, p, w, d)
+	else:
+		_fence(st, p, w, d)
+		# A farmhouse (farm) or a shed (the rest) in the back corner, in the civilization's style.
+		var corner := Vector3(-w * 0.5 + 1.1, 0.0, -d * 0.5 + 1.1)
+		var scale: float = 0.42 if definition_id == "farm" else 0.3
+		var house := LowPoly.begin()
+		if definition_id == "farm":
+			_dwelling(house, p, w * scale * 2.0, d * scale * 2.0)
+		else:
+			_store(house, p, w * scale * 2.0, d * scale * 2.0)
+		var holder := MeshInstance3D.new()
+		holder.mesh = LowPoly.finish(house)
+		holder.position = corner
+		var node := Node3D.new()
+		node.name = "Annex_%s" % definition_id
+		node.add_child(holder)
+		node.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
+		node.set_meta("civilization", civ)
+		node.set_meta("stage", stage)
+		return node
+	var gate_node := Node3D.new()
+	gate_node.name = "AnnexGate"
+	gate_node.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
+	gate_node.set_meta("civilization", civ)
+	gate_node.set_meta("stage", stage)
+	return gate_node
+
+
+## A boundary in the civilization's own idiom: rail fence, sharpened stakes, low arched mud wall, dry-stone wall.
+static func _fence(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
+	var edges: Array = [
+		[Vector3(-w * 0.5, 0, d * 0.5), Vector3(w * 0.5, 0, d * 0.5)],
+		[Vector3(-w * 0.5, 0, -d * 0.5), Vector3(w * 0.5, 0, -d * 0.5)],
+		[Vector3(-w * 0.5, 0, -d * 0.5), Vector3(-w * 0.5, 0, d * 0.5)],
+		[Vector3(w * 0.5, 0, -d * 0.5), Vector3(w * 0.5, 0, d * 0.5)],
+	]
+	for edge: Array in edges:
+		var a: Vector3 = edge[0]
+		var b: Vector3 = edge[1]
+		var length: float = a.distance_to(b)
+		var count: int = maxi(2, int(length / 0.9))
+		var yaw: float = atan2(b.x - a.x, b.z - a.z) - PI * 0.5
+		var along := Transform3D(Basis(Vector3.UP, yaw), (a + b) * 0.5)
+		match p.civ:
+			"aldmere":
+				for i: int in range(count + 1):
+					LowPoly.cylinder(st, a.lerp(b, float(i) / float(count)), 0.07, 0.8, 5, p.beam)
+				LowPoly.box(st, Vector3.ZERO + Vector3(0, 0.6, 0), Vector3(length, 0.07, 0.06), p.beam.lightened(0.15), along)
+				LowPoly.box(st, Vector3(0, 0.35, 0), Vector3(length, 0.07, 0.06), p.beam.lightened(0.15), along)
+			"skarhold":
+				for i: int in range(count * 2 + 1):
+					var at: Vector3 = a.lerp(b, float(i) / float(count * 2))
+					LowPoly.cylinder(st, at, 0.07, 0.95, 5, p.beam.lightened(0.1), Transform3D.IDENTITY, 0.03)
+			"sahrabad":
+				LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(length, 0.6, 0.3), p.wall, along)
+				for i: int in range(count):
+					LowPoly.box(st, Vector3(((float(i) + 0.5) / float(count) - 0.5) * length, 0.68, 0), Vector3(length / float(count) * 0.5, 0.16, 0.3), p.wall.lightened(0.06), along)
+			_:
+				LowPoly.box(st, Vector3(0, 0.38, 0), Vector3(length, 0.76, 0.34), p.stone, along)
+				LowPoly.box(st, Vector3(0, 0.8, 0), Vector3(length, 0.1, 0.4), p.stone.darkened(0.1), along)
+
+
 static func has_shell(definition_id: String) -> bool:
 	return FORMS.has(definition_id)
 

@@ -71,6 +71,9 @@ uniform float material_colour = 0.75;
 // Height detail: steep parallax mapping with each layer's height map (alpha of its normal map), so
 // rock and dirt show relief when seen at an angle. 0 = off.
 uniform float height_detail = 0.0;
+// Each map has its own rock: grey granite, red sandstone, brown shale or pale limestone.
+uniform vec3 rock_tint = vec3(1.0);
+uniform float snow_line = 0.6;
 vec2 parallax_pos(sampler2D tex, vec2 p, float tile, vec2 dir, float depth_units) {
 	const int N = 6;
 	float layer_step = 1.0 / float(N);
@@ -158,12 +161,12 @@ void fragment() {
 	col = mix(col, vec3(0.88, 0.92, 0.97) * (0.94 + 0.08 * vnoise(p * 17.0)), clamp(snow_cover, 0.0, 0.8));
 	// Bare rock on the high ground, thin snow on the very top in winter.
 	float rock_mix = smoothstep(0.3, 0.7, high);
-	vec3 rock = vec3(0.47, 0.45, 0.42) * (0.8 + 0.35 * vnoise(p * 3.0) + 0.2 * vnoise(p * 11.0));
+	vec3 rock = vec3(0.47, 0.45, 0.42) * rock_tint * (0.8 + 0.35 * vnoise(p * 3.0) + 0.2 * vnoise(p * 11.0));
 	col = mix(col, rock, rock_mix * 0.7);
-	col = mix(col, vec3(0.9, 0.93, 0.97), snow * smoothstep(0.6, 0.85, high) * 0.8);
+	col = mix(col, vec3(0.9, 0.93, 0.97), snow * smoothstep(snow_line, snow_line + 0.25, high) * 0.8);
 	// Cliffs: steep slopes show layered bare rock whatever their height.
 	float cliff = smoothstep(0.1, 0.28, steep);
-	vec3 strata = vec3(0.5, 0.47, 0.43) * (0.78 + 0.3 * vnoise(vec2(p.x * 0.9 + p.y * 0.7, world_pos.y * 7.0)) + 0.2 * vnoise(p * 5.0));
+	vec3 strata = vec3(0.5, 0.47, 0.43) * rock_tint * (0.78 + 0.3 * vnoise(vec2(p.x * 0.9 + p.y * 0.7, world_pos.y * 7.0)) + 0.2 * vnoise(p * 5.0));
 	col = mix(col, strata, cliff * 0.8 * (1.0 - sand_mix));
 	// Erosion: ridged noise stretched down the slope cuts gullies into steep ground; the gully floors
 	// are darker, washed-out soil. Only slopes show it, so flat fields stay clean.
@@ -450,6 +453,11 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 				var crest: float = ridges.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
 				var rise: float = rolling.get_noise_2d(float(x) + 91.0, float(y) - 37.0) * 0.5 + 0.5
 				heights[j] = clampf(0.62 + 0.38 * crest * (0.6 + 0.4 * rise), 0.5, 1.0)
+	if _ground_material != null:
+		var look: Dictionary = rock_look(seed_value)
+		var tint: Color = look["tint"]
+		_ground_material.set_shader_parameter("rock_tint", Vector3(tint.r, tint.g, tint.b))
+		_ground_material.set_shader_parameter("snow_line", float(look["snow_line"]))
 	heights = _erode(heights, w, h, 6, 0.12)
 	heights = _rain_erode(heights, w, h, seed_value, terrain, mountain_value, hills_value)
 	for _pass: int in range(3):
@@ -507,6 +515,14 @@ func _add_ground_bumps(terrain: PackedByteArray, w: int, h: int, water_value: in
 ## Thermal erosion: wherever a cell stands more than `talus` above a neighbour, part of the excess slides
 ## down to it. Crests wear down and gather as scree at their feet, so ridges get believable flanks.
 ## Deterministic (fixed scan order, no randomness).
+## The look of a map's rock and the height of its snow line, from its seed: {"tint": Color, "snow_line": float}.
+static func rock_look(seed_value: int) -> Dictionary:
+	var palette: Array[Color] = [Color(1.0, 1.0, 1.0), Color(1.28, 0.9, 0.74), Color(0.92, 0.84, 0.76), Color(1.12, 1.1, 1.02)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 131 + 5
+	return {"tint": palette[rng.randi() % palette.size()], "snow_line": rng.randf_range(0.5, 0.72)}
+
+
 static func _erode(source: PackedFloat32Array, w: int, h: int, iterations: int, talus: float) -> PackedFloat32Array:
 	var heights: PackedFloat32Array = source.duplicate()
 	for _i: int in range(iterations):

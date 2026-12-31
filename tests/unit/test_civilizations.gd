@@ -63,6 +63,25 @@ func _test_architecture(a: TestAssertions) -> void:
 		var house_mesh: MeshInstance3D = node.get_child(0) as MeshInstance3D
 		sizes[house_mesh.mesh.get_faces().size()] = true
 	a.check(sizes.size() >= 3, "a house grows through the stages (%d distinct meshes)" % sizes.size())
+	for annex_id: String in ["farm", "orchard", "pasture", "sheep_pen", "gate"]:
+		var annex_cells: Vector2i = Vector2i(4, 1) if annex_id == "gate" else Vector2i(3, 3)
+		var seen_shapes: Dictionary = {}
+		for civ: String in Civilizations.ids():
+			var annex_built: Dictionary = Models3D.build_building(annex_id, annex_cells, 1, 0, false, -1, civ, 2)
+			var annex_root: Node3D = annex_built.get("root") as Node3D
+			var faces: int = 0
+			for child: Node in annex_root.get_children():
+				var mi: MeshInstance3D = child as MeshInstance3D
+				if mi != null and mi.mesh != null:
+					faces += mi.mesh.get_faces().size()
+				elif child.name.begins_with("Annex"):
+					for inner: Node in child.get_children():
+						if inner is MeshInstance3D and (inner as MeshInstance3D).mesh != null:
+							faces += (inner as MeshInstance3D).mesh.get_faces().size()
+			seen_shapes[faces] = true
+			if annex_id == "gate":
+				a.check(annex_built.get("leaves") != null, "%s gate keeps its swinging leaves" % civ)
+		a.equal(seen_shapes.size(), Civilizations.ids().size(), "%s is built differently in every civilization" % annex_id)
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
 	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
