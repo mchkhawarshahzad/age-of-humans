@@ -587,6 +587,8 @@ instance uniform float roof_open : hint_range(0.0, 1.0) = 0.0;
 // 0 limestone, 1 sandstone, 2 lime-washed plaster, 3 pale grey stone; level = upgrade tier (1..3)
 instance uniform float wall_style = 0.0;
 instance uniform float wall_level = 1.0;
+// how far the walls are pulled to the lime/sandstone look above; the civilization models keep their own colours (0)
+instance uniform float wall_mix = 0.88;
 instance uniform float build_cut = 100000.0;
 // 0 sound .. 1 wrecked: scorch blotches and grime spread over the walls and roof
 instance uniform float damage : hint_range(0.0, 1.0) = 0.0;
@@ -656,7 +658,7 @@ void fragment() {
 		float detail = clamp(dot(tex, vec3(0.3, 0.59, 0.11)) / 0.9, 0.55, 1.15);
 		float shade = mix(0.78, 1.0, clamp(vl / 0.3, 0.0, 1.0));
 		float tier = 0.93 + 0.05 * clamp(wall_level - 1.0, 0.0, 3.0);
-		base = mix(base, min(stone_col * detail * shade * tier, vec3(1.0)), 0.88);
+		base = mix(base, min(stone_col * detail * shade * tier, vec3(1.0)), wall_mix);
 	}
 	if (damage > 0.0) {
 		vec2 blot = floor(world_at.xz * 2.5 + vec2(world_at.y * 2.0, world_at.y * 1.3));
@@ -1298,9 +1300,8 @@ const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b
 const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
 
 
-## Headgear and a sash that mark a soldier as one civilization's: Aldmere a plumed open helm, Skarhold a
-## horned iron cap with a fur collar, Sahrabad a wound turban with a gem, Valmont a tall crested helm with a
-## blue-white sash. Added to the rig's body so it follows the walk and shows on authored or built figures alike.
+## Headgear and a sash that mark a soldier as one civilization's: Chinese a conical helm with a red plume, Mongol a
+## fur-brimmed felt cap, Turkish a wound turban with a gem, Indian a saffron turban with an aventail. Added to the rig's body so it follows the walk and shows on authored or built figures alike.
 static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	var body: Node3D = rig.get("body") as Node3D
 	if body == null or civ == "":
@@ -1313,23 +1314,28 @@ static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	var st: SurfaceTool = LowPoly.begin()
 	var steel := Color("#9aa0a8")
 	match civ:
-		"aldmere":
-			LowPoly.sphere(st, Vector3(0, 1.66, 0), 0.22, steel, Vector3(1, 0.8, 1), 3, 7)
-			LowPoly.box(st, Vector3(0, 1.72, 0.0), Vector3(0.05, 0.3, 0.3), Color("#b8322a"))
-		"skarhold":
-			LowPoly.sphere(st, Vector3(0, 1.67, 0), 0.215, steel.darkened(0.25), Vector3(1, 0.75, 1), 3, 7)
-			for side: float in [-1.0, 1.0]:
-				var horn := Transform3D(Basis(Vector3(0, 0, 1), -side * 0.7), Vector3(side * 0.2, 1.78, 0))
-				LowPoly.cone(st, Vector3.ZERO, 0.045, 0.3, 4, Color("#e8e2d2"), horn)
+		"chinese":
+			# Conical lamellar helm with a red plume and neck guard.
+			LowPoly.cone(st, Vector3(0, 1.62, 0), 0.25, 0.32, 8, steel)
+			LowPoly.cylinder(st, Vector3(0, 1.58, 0), 0.26, 0.06, 8, steel.darkened(0.2))
+			LowPoly.sphere(st, Vector3(0, 1.96, 0), 0.05, Color("#b8322a"), Vector3.ONE, 3, 5)
+			LowPoly.box(st, Vector3(0, 1.45, -0.2), Vector3(0.34, 0.2, 0.05), steel.darkened(0.15))
+		"mongol":
+			# Fur-brimmed pointed felt cap with a leather neck flap.
+			LowPoly.cylinder(st, Vector3(0, 1.6, 0), 0.25, 0.1, 8, Color("#4a3a2a"))
+			LowPoly.cone(st, Vector3(0, 1.68, 0), 0.2, 0.3, 8, Color("#2f5f8a"))
+			LowPoly.box(st, Vector3(0, 1.46, -0.2), Vector3(0.3, 0.2, 0.04), Color("#4a3a2a"))
 			LowPoly.cylinder(st, Vector3(0, 1.36, 0), 0.3, 0.1, 8, Color("#6b5a48"))
-		"sahrabad":
+		"turkish":
 			LowPoly.sphere(st, Vector3(0, 1.7, 0), 0.24, Color("#e8e2d2"), Vector3(1, 0.85, 1), 3, 8)
+			LowPoly.cylinder(st, Vector3(0, 1.62, 0), 0.25, 0.07, 8, accent.lightened(0.1))
 			LowPoly.sphere(st, Vector3(0.0, 1.72, 0.2), 0.045, Color("#1f9aa0"), Vector3.ONE, 3, 5)
 		_:
-			LowPoly.sphere(st, Vector3(0, 1.66, 0), 0.22, steel.lightened(0.1), Vector3(1, 0.85, 1), 3, 7)
-			LowPoly.box(st, Vector3(0, 1.88, -0.02), Vector3(0.04, 0.22, 0.34), accent)
-			for cheek: float in [-1.0, 1.0]:
-				LowPoly.box(st, Vector3(cheek * 0.2, 1.52, 0.02), Vector3(0.05, 0.16, 0.2), steel.lightened(0.1))
+			# Wound saffron turban with a jewel and a mail aventail.
+			LowPoly.sphere(st, Vector3(0, 1.7, 0), 0.25, Color("#e2a21f"), Vector3(1, 0.9, 1), 3, 8)
+			LowPoly.cylinder(st, Vector3(0, 1.61, 0), 0.26, 0.06, 8, Color("#b9801a"))
+			LowPoly.sphere(st, Vector3(0.0, 1.76, 0.22), 0.05, Color("#b8322a"), Vector3.ONE, 3, 5)
+			LowPoly.box(st, Vector3(0, 1.46, -0.2), Vector3(0.34, 0.18, 0.05), steel.darkened(0.1))
 	# A sash across the chest in the civilization's colour.
 	var sash := Transform3D(Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 1.05, 0.0))
 	LowPoly.box(st, Vector3.ZERO, Vector3(0.1, 0.78, 0.34), accent.lightened(0.1), sash)
@@ -2358,7 +2364,17 @@ static func authored_civ_model(definition_id: String, civ: String, stage: int) -
 	if not ["house", "tower", "barracks", "market", "storage", "woodcutter", "keep"].has(definition_id):
 		return null
 	var tier: int = 0 if stage < 2 else (1 if stage < 4 else 2)
-	return authored("arch/%s_%s_%d" % [definition_id, civ, tier])
+	var model: Node3D = authored("arch/%s_%s_%d" % [definition_id, civ, tier])
+	if model != null:
+		_keep_own_colours(model)
+	return model
+
+
+static func _keep_own_colours(node: Node) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("wall_mix", 0.0)
+	for child: Node in node.get_children():
+		_keep_own_colours(child)
 
 
 static func _build_building_core(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false) -> Dictionary:

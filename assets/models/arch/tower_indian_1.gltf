@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "tower_indian_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "tower_indian_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 9038,
+   "max": [
+    1.8141940832138062,
+    7.472172260284424,
+    1.8126109838485718
+   ],
+   "min": [
+    -1.8128283023834229,
+    0,
+    -1.8104597330093384
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 9038,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 9038,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 9038,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 12792,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 108456,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 108456,
+   "byteOffset": 108456,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 72304,
+   "byteOffset": 216912,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 72304,
+   "byteOffset": 289216,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 25584,
+   "byteOffset": 361520,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 387104,
+   "uri": "tower_indian_1.bin"
+  }
+ ]
+}

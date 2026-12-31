@@ -1,48 +1,217 @@
 {
   "civilizations": [
     {
-      "id": "aldmere",
-      "name": "Aldmere",
-      "epithet": "Timber and thatch",
-      "description": "Meadow farmers who frame their houses in oak and plaster the gaps. Steep thatched roofs, jettied upper floors and a love of fairs.",
-      "palette": {"wall": "#d9c9a0", "beam": "#4a3220", "roof": "#d4b565", "stone": "#8a8478", "accent": "#b6372f"},
-      "bonuses": {"yield": ["wheat", "apples"], "yield_bonus": 0.10, "build_speed": 0.0, "soldier_armor": 0.0},
+      "id": "chinese",
+      "name": "Chinese",
+      "epithet": "Vermilion halls, upswept roofs",
+      "description": "Rice-and-silk farmers of the great river plains. White walls on stone terraces, vermilion columns, bracketed eaves and sweeping grey-tiled roofs that turn to jade glaze and gold.",
+      "palette": {
+        "wall": "#ece4d0",
+        "beam": "#8e2a22",
+        "roof": "#566259",
+        "stone": "#a09f98",
+        "accent": "#d6a21e"
+      },
+      "bonuses": {
+        "yield": [
+          "wheat",
+          "apples"
+        ],
+        "yield_bonus": 0.1,
+        "build_speed": 0.0,
+        "soldier_armor": 0.0
+      },
       "bonus_text": "Farms and orchards yield 10% more.",
-      "ai": {"build_order": ["house", "farm", "storage", "woodcutter", "market", "barracks"], "strategy": "mass_levy", "defence": "wide_palisade", "economy": "farming", "army": ["spearman", "spearman", "archer"], "tower_ratio": 0.8, "wall_ratio": 1.0, "aggression": 0.9, "research_order": ["crop_rotation", "plough", "sharp_axes"]},
-      "army_look": {"tunic": "#6f8f4a", "trim": "#b6372f", "shield": "round"}
+      "ai": {
+        "build_order": [
+          "house",
+          "farm",
+          "storage",
+          "woodcutter",
+          "market",
+          "barracks"
+        ],
+        "strategy": "mass_levy",
+        "defence": "wide_palisade",
+        "economy": "farming",
+        "army": [
+          "spearman",
+          "spearman",
+          "archer"
+        ],
+        "tower_ratio": 0.8,
+        "wall_ratio": 1.0,
+        "aggression": 0.9,
+        "research_order": [
+          "crop_rotation",
+          "plough",
+          "sharp_axes"
+        ]
+      },
+      "army_look": {
+        "tunic": "#9a2a24",
+        "trim": "#d6a21e",
+        "shield": "round"
+      }
     },
     {
-      "id": "skarhold",
-      "name": "Skarhold",
-      "epithet": "Longhalls of the north",
-      "description": "Raiders and loggers of the cold coast. Long turf-roofed halls, carved gables ending in dragon heads and a ring of sharpened stakes.",
-      "palette": {"wall": "#6e4e30", "beam": "#2d1f14", "roof": "#4f6b3a", "stone": "#6b6b66", "accent": "#c98a2b"},
-      "bonuses": {"yield": ["wood"], "yield_bonus": 0.0, "build_speed": 0.0, "soldier_armor": 0.08},
+      "id": "mongol",
+      "name": "Mongol",
+      "epithet": "Felt gers of the steppe",
+      "description": "Horse-lords of the open grass. Round felt gers on timber lattice, painted doors, rope bands, wagon camps and a great golden-crowned khan's tent.",
+      "palette": {
+        "wall": "#e4dac2",
+        "beam": "#6b4a2a",
+        "roof": "#eee6d2",
+        "stone": "#7a746a",
+        "accent": "#c8571f"
+      },
+      "bonuses": {
+        "yield": [
+          "wood"
+        ],
+        "yield_bonus": 0.0,
+        "build_speed": 0.0,
+        "soldier_armor": 0.08
+      },
       "bonus_text": "Soldiers take 8% less damage.",
-      "ai": {"build_order": ["house", "woodcutter", "barracks", "storage", "tower", "farm"], "strategy": "early_raid", "defence": "stake_ring", "economy": "timber", "army": ["spearman", "spearman", "spearman", "archer"], "tower_ratio": 0.5, "wall_ratio": 0.7, "aggression": 1.3, "research_order": ["sharp_axes", "plough", "crop_rotation"]},
-      "army_look": {"tunic": "#4f5f78", "trim": "#c98a2b", "shield": "round"}
+      "ai": {
+        "build_order": [
+          "house",
+          "woodcutter",
+          "barracks",
+          "storage",
+          "tower",
+          "farm"
+        ],
+        "strategy": "early_raid",
+        "defence": "stake_ring",
+        "economy": "timber",
+        "army": [
+          "spearman",
+          "spearman",
+          "spearman",
+          "archer"
+        ],
+        "tower_ratio": 0.5,
+        "wall_ratio": 0.7,
+        "aggression": 1.3,
+        "research_order": [
+          "sharp_axes",
+          "plough",
+          "crop_rotation"
+        ]
+      },
+      "army_look": {
+        "tunic": "#2f5f8a",
+        "trim": "#c8571f",
+        "shield": "round"
+      }
     },
     {
-      "id": "sahrabad",
-      "name": "Sahrabad",
-      "epithet": "Sandstone and domes",
-      "description": "Caravan traders of the dry south. Thick sandstone walls, flat roofs with parapets, domes, horseshoe arches and slender minarets.",
-      "palette": {"wall": "#d8bf8a", "beam": "#7a5a34", "roof": "#c9a15a", "stone": "#bda877", "accent": "#2f8f8a"},
-      "bonuses": {"yield": [], "yield_bonus": 0.0, "build_speed": 0.0, "soldier_armor": 0.0, "trade_sell": 0.15},
+      "id": "turkish",
+      "name": "Turkish",
+      "epithet": "Domes and slender minarets",
+      "description": "Sultans and caravan merchants. White-washed stone, lead and terracotta domes, arched porticoes, turquoise tile and pencil-thin minarets.",
+      "palette": {
+        "wall": "#efe9dc",
+        "beam": "#6a4a2e",
+        "roof": "#b5482f",
+        "stone": "#cfc8b8",
+        "accent": "#1f7f9a"
+      },
+      "bonuses": {
+        "yield": [],
+        "yield_bonus": 0.0,
+        "build_speed": 0.0,
+        "soldier_armor": 0.0,
+        "trade_sell": 0.15
+      },
       "bonus_text": "Trade pays 15% more.",
-      "ai": {"build_order": ["house", "market", "storage", "farm", "barracks", "tower"], "strategy": "mounted_skirmish", "defence": "keep_and_towers", "economy": "trade", "army": ["archer", "horseman", "archer", "spearman"], "tower_ratio": 1.2, "wall_ratio": 0.8, "aggression": 1.0, "research_order": ["plough", "crop_rotation", "sharp_axes"]},
-      "army_look": {"tunic": "#2f6f8f", "trim": "#e0c070", "shield": "kite"}
+      "ai": {
+        "build_order": [
+          "house",
+          "market",
+          "storage",
+          "farm",
+          "barracks",
+          "tower"
+        ],
+        "strategy": "mounted_skirmish",
+        "defence": "keep_and_towers",
+        "economy": "trade",
+        "army": [
+          "archer",
+          "horseman",
+          "archer",
+          "spearman"
+        ],
+        "tower_ratio": 1.2,
+        "wall_ratio": 0.8,
+        "aggression": 1.0,
+        "research_order": [
+          "plough",
+          "crop_rotation",
+          "sharp_axes"
+        ]
+      },
+      "army_look": {
+        "tunic": "#9a2a2a",
+        "trim": "#e0c070",
+        "shield": "kite"
+      }
     },
     {
-      "id": "valmont",
-      "name": "Valmont",
-      "epithet": "Stone and spires",
-      "description": "Mason-lords of the highlands. Grey stone with buttresses, slate hip roofs, pointed arches, corner turrets and crowning spires.",
-      "palette": {"wall": "#a7a59c", "beam": "#54524c", "roof": "#4d5666", "stone": "#7e7c74", "accent": "#7a2f8a"},
-      "bonuses": {"yield": [], "yield_bonus": 0.0, "build_speed": 0.10, "soldier_armor": 0.0},
+      "id": "indian",
+      "name": "Indian",
+      "epithet": "Sandstone, domes and chhatris",
+      "description": "Mason-kings of the sandstone plains. Red and cream sandstone with carved jali screens, multifoil arches, stepped plinths, onion domes and pillared chhatri pavilions.",
+      "palette": {
+        "wall": "#c9704a",
+        "beam": "#6a3f26",
+        "roof": "#e3c68a",
+        "stone": "#b86a46",
+        "accent": "#e2a21f"
+      },
+      "bonuses": {
+        "yield": [],
+        "yield_bonus": 0.0,
+        "build_speed": 0.1,
+        "soldier_armor": 0.0
+      },
       "bonus_text": "Buildings are raised 10% faster.",
-      "ai": {"build_order": ["house", "storage", "tower", "barracks", "farm", "market"], "strategy": "fortress", "defence": "stone_curtain", "economy": "masonry", "army": ["spearman", "archer", "archer", "spearman"], "tower_ratio": 1.6, "wall_ratio": 1.4, "aggression": 0.7, "research_order": ["crop_rotation", "sharp_axes", "plough"]},
-      "army_look": {"tunic": "#7a2f8a", "trim": "#d8d8d0", "shield": "heater"}
+      "ai": {
+        "build_order": [
+          "house",
+          "storage",
+          "tower",
+          "barracks",
+          "farm",
+          "market"
+        ],
+        "strategy": "fortress",
+        "defence": "stone_curtain",
+        "economy": "masonry",
+        "army": [
+          "spearman",
+          "archer",
+          "archer",
+          "spearman"
+        ],
+        "tower_ratio": 1.6,
+        "wall_ratio": 1.4,
+        "aggression": 0.7,
+        "research_order": [
+          "crop_rotation",
+          "sharp_axes",
+          "plough"
+        ]
+      },
+      "army_look": {
+        "tunic": "#e2a21f",
+        "trim": "#7a2f2f",
+        "shield": "round"
+      }
     }
   ]
 }

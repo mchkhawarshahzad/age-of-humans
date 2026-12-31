@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "woodcutter_chinese_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "woodcutter_chinese_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4600,
+   "max": [
+    2.107642889022827,
+    3.5864689350128174,
+    2.6806094646453857
+   ],
+   "min": [
+    -2.308864116668701,
+    0,
+    -1.859483242034912
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4600,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4600,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4600,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 6516,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 55200,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 55200,
+   "byteOffset": 55200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 36800,
+   "byteOffset": 110400,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 36800,
+   "byteOffset": 147200,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 13032,
+   "byteOffset": 184000,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 197032,
+   "uri": "woodcutter_chinese_1.bin"
+  }
+ ]
+}

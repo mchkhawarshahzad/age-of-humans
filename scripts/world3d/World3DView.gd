@@ -107,7 +107,7 @@ func _rival_style(enemy_id: int) -> Dictionary:
 ## hand-modelled look (authored houses, towers and keep), so it keeps those; the other civilizations,
 ## and every rival, use the architecture kit.
 func kit_civ() -> String:
-	return "" if player_civ == Civilizations.DEFAULT_ID else player_civ
+	return player_civ
 
 
 func civ_stage() -> int:

@@ -44,6 +44,10 @@ PALETTE = [
     ("hay", "#d9bf62"), ("soil", "#6b4c32"), ("field_green", "#7fa04a"), ("field_gold", "#d1b24a"),
     ("water_blue", "#4f86a8"), ("canvas", "#d8d0b8"), ("banner_blue", "#2f4f86"), ("mortar", "#cfc7b4"),
     ("slate", "#4a5058"), ("plaster", "#d6c9ae"), ("cobble", "#7d7a72"), ("brick", "#9c5a44"),
+    # culture palette (Chinese, Mongol, Turkish, Indian)
+    ("tile_grey", "#5d6862"), ("tile_jade", "#3f7a62"), ("vermilion", "#a8302a"), ("felt", "#fff4dc"),
+    ("sandstone_red", "#b8603f"), ("sandstone_cream", "#f2d9a0"), ("dome_lead", "#8a96a0"), ("tile_terracotta", "#b5482f"),
+    ("turquoise", "#1f8f9a"), ("saffron", "#e2a21f"), ("imperial", "#d6a21e"), ("whitewash", "#fff7e8"),
 ]
 COLS, ROWS, CELL = 8, 9, 16
 
@@ -104,6 +108,9 @@ SURFACE = {
     "red": "cloth", "flag": "cloth", "banner_blue": "cloth", "canvas": "cloth", "shutter": "planks", "grass": "plain",
     "soil": "soil", "field_green": "soil", "field_gold": "thatch",
     "black": "plain", "eye": "plain",
+    "tile_grey": "tile", "tile_jade": "tile", "tile_terracotta": "tile", "turquoise": "tile", "dome_lead": "tile",
+    "imperial": "tile", "vermilion": "timber", "felt": "cloth", "sandstone_red": "stone", "sandstone_cream": "stone",
+    "saffron": "cloth", "whitewash": "plaster",
 }
 CHARACTER_SURFACE = {
     "skin": "skin", "skin_dark": "skin", "skin_light": "skin",

@@ -898,6 +898,7 @@ func finish_load_timings() -> void:
 
 ## Chooses the player's civilization (an unknown id falls back to the first) and restyles the buildings.
 func set_player_civ(id: String, chosen: bool = true) -> void:
+	id = Civilizations.canonical(id)
 	player_civ_chosen = chosen and Civilizations.has(id)
 	player_civ = id if Civilizations.has(id) else Civilizations.DEFAULT_ID
 	if rival_council != null and world_manager != null:

@@ -285,3 +285,28 @@ stages not re-verified; each authored house is 6-17k triangles, so per-building 
 - Still on the code-built shell: farms, quarry, mines, mills, bakery, smithy, tavern, chapel, granary and the rest.
   Aldmere keeps its earlier authored models. Destruction stages not re-checked. Characters, animations, terrain and
   character LOD are untouched.
+
+## Visual pass 6 (culture-based civilizations)
+
+The four fictional civilizations (Aldmere, Skarhold, Sahrabad, Valmont) are **replaced** by four real-culture ones, keeping each
+one's gameplay role. Old saves and ids map across (`Civilizations.LEGACY_IDS`): Aldmere → Chinese (farming bonus, default),
+Skarhold → Mongol (soldier armour), Sahrabad → Turkish (trade), Valmont → Indian (build speed).
+
+- **Chinese:** stone terraces, white walls between vermilion columns with bracket sets, curved hip roofs with swept-up eaves
+  (grey tile, jade at the last age, imperial yellow on the keep), a pagoda watchtower, a paifang market gate.
+- **Mongol:** felt gers on stone rings with rope bands, crown rings and painted doors; a stilted timber watchtower with a felt
+  hut; ger camps, a hitching rail, wagons; the khan's great gold-crowned ger inside a palisade with horsehair standards.
+- **Turkish:** whitewashed stone, lead and turquoise domes, arcaded barracks, a domed covered bazaar, minarets; a palace-mosque
+  keep with a great dome, half domes and four minarets.
+- **Indian:** red and cream sandstone with string courses, jali screens, multifoil arches, chhatri pavilions and onion domes;
+  a stepped tower, a pillared bazaar, a fort-palace keep with bastions.
+
+Authored Blender models (`tools/blender/build_cultures.py`, three tiers each, up to 10k triangles) for house, tower, barracks,
+market, storage, woodcutter and keep. The code-built shells (used at distance and for every other building type) were
+redrawn for the house form and re-tinted/re-textured for the rest. Soldier headgear is per culture.
+Preview: `docs/previews/visual_cultures.png` (gameplay camera, software GL).
+
+Honest limits: farms, mills, smithy, bakery, tavern, chapel, quarry/mines, walls, gates and the other building types still use the generic working
+models plus the culture palette and trim, so they are not yet culture-specific in form. The code-built far-LOD shells for
+tower/barracks/market/keep still follow the earlier generic shapes with the new palettes. Civilization names and descriptions are not localised.
+Units still wear the generic body models with a culture helmet; culture-specific clothing and animations are not done.

@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "woodcutter_mongol_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "woodcutter_mongol_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8046,
+   "max": [
+    1.8008694648742676,
+    2.125084161758423,
+    2.043236494064331
+   ],
+   "min": [
+    -1.911643385887146,
+    -0.003535535652190447,
+    -1.931372880935669
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 8046,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 8046,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 8046,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 11448,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 96552,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 96552,
+   "byteOffset": 96552,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 64368,
+   "byteOffset": 193104,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 64368,
+   "byteOffset": 257472,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 22896,
+   "byteOffset": 321840,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 344736,
+   "uri": "woodcutter_mongol_0.bin"
+  }
+ ]
+}
