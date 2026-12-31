@@ -1658,6 +1658,8 @@
     "t:Not enough resources for a siege engine.": "Recursos insuficientes para una máquina de asedio.",
     "t:Battering ram": "Ariete",
     "t:Catapult": "Catapulta",
-    "t:Empty queue slot. Train units to fill it.": "Hueco de cola libre. Entrena unidades para llenarlo."
+    "t:Empty queue slot. Train units to fill it.": "Hueco de cola libre. Entrena unidades para llenarlo.",
+    "t:Hide or show the bottom panel": "Ocultar o mostrar el panel inferior",
+    "t:%d days left": "faltan %d días"
   }
 }

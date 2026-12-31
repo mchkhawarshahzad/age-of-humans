@@ -286,6 +286,34 @@ static func can_train(definition_id: String, kind: String) -> bool:
 	return String(TRAINERS.get(definition_id, "")) == kind or (ALSO_TRAINS.get(definition_id, []) as Array).has(kind)
 
 
+## What kind of soldier this is: "archer", "horseman", "ram", "catapult" or "spearman" ("" for a civilian).
+func unit_type_of(villager_id: int) -> String:
+	if not is_soldier(villager_id):
+		return ""
+	if siege.has(villager_id):
+		return String(siege[villager_id])
+	if cavalry.has(villager_id):
+		return "horseman"
+	if archers.has(villager_id):
+		return "archer"
+	return "spearman"
+
+
+static func unit_type_label(type_id: String) -> String:
+	match type_id:
+		"archer":
+			return Tx.t("Archers")
+		"horseman":
+			return Tx.t("Horsemen")
+		"ram":
+			return Tx.t("Battering rams")
+		"catapult":
+			return Tx.t("Catapults")
+		"spearman":
+			return Tx.t("Spearmen")
+	return type_id.capitalize()
+
+
 func is_siege(villager_id: int) -> bool:
 	return siege.has(villager_id) and is_soldier(villager_id)
 
@@ -1062,6 +1090,21 @@ func die_naturally(villager_id: int) -> void:
 	if workplace_system != null:
 		workplace_system.unassign(villager_id)
 	population_manager.remove_villager(villager_id)
+
+
+## True while `villager_killed` is being emitted for a unit the player removed on purpose.
+var last_kill_by_order: bool = false
+
+
+## The player removes one of their own units: the same clean-up and death as a fallen one, without
+## counting it as a loss in battle.
+func remove_by_order(villager_id: int) -> bool:
+	if not population_manager.has_villager(villager_id):
+		return false
+	last_kill_by_order = true
+	kill_villager(villager_id)
+	last_kill_by_order = false
+	return true
 
 
 func kill_villager(villager_id: int) -> void:

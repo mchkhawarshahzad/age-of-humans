@@ -48,12 +48,14 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
-	for bed_name: String in ["wind", "water", "rain", "leaves"]:
+	for bed_name: String in ["wind", "water", "rain", "downpour", "leaves"]:
 		var bed := AudioStreamPlayer.new()
 		bed.stream = SfxBank.bed(bed_name)
 		bed.volume_db = -80.0
 		add_child(bed)
 		bed.play()
+		# Rain is only a stream that exists while it rains: parked silently until then.
+		bed.stream_paused = bed_name == "rain" or bed_name == "downpour"
 		_beds[bed_name] = bed
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = music_db
@@ -90,6 +92,7 @@ func _process(delta: float) -> void:
 	if _alarm_source != null and _alarm_source.bell_active and _clock >= _next_alarm:
 		_next_alarm = _clock + ALARM_INTERVAL
 		play("bell", -2.0)
+	_fade_rain(delta)
 	_bed_clock += delta
 	if _bed_clock >= 0.5:
 		_bed_clock = 0.0
@@ -135,7 +138,43 @@ var night_probe: Callable = Callable()
 var _music_adapt_db: float = 0.0
 ## Rain bed level for a wetness: silent when dry, rising as it pours.
 static func rain_bed_db(base_db: float, wet: float) -> float:
-	return -80.0 if wet <= 0.02 else base_db - 26.0 + 14.0 * clampf(wet, 0.0, 1.0)
+	return -80.0 if wet <= 0.02 else base_db - 36.0 + 12.0 * clampf(wet, 0.0, 1.0)
+
+
+## Light rain and a downpour are two different sounds (a thin patter and a dark roar) that trade places as
+## the wetness rises: {"rain": dB, "downpour": dB}, -80 for the one that is not heard.
+static func rain_levels(base_db: float, wet: float) -> Dictionary:
+	var level: float = rain_bed_db(base_db, wet)
+	if level <= -79.0:
+		return {"rain": -80.0, "downpour": -80.0}
+	var heavy: float = smoothstep(0.7, 1.0, wet)
+	return {
+		"rain": -80.0 if heavy >= 0.99 else level + linear_to_db(1.0 - heavy),
+		"downpour": -80.0 if heavy <= 0.01 else level + 2.0 + linear_to_db(heavy),
+	}
+
+
+## How fast a rain bed fades in or out (decibels a second): about three seconds from silence.
+const RAIN_FADE_DB_PER_SECOND: float = 14.0
+var _rain_targets: Dictionary = {"rain": -80.0, "downpour": -80.0}
+var _rain_now: Dictionary = {"rain": -80.0, "downpour": -80.0}
+## Optional `() -> bool`: false while the game is not being played (main menu), which silences the rain.
+var rain_gate: Callable = Callable()
+
+
+## Moves each rain bed towards its target level a little every frame, and parks the stream when silent.
+func _fade_rain(delta: float) -> void:
+	for bed_name: String in ["rain", "downpour"]:
+		if not _beds.has(bed_name):
+			continue
+		var bed: AudioStreamPlayer = _beds[bed_name] as AudioStreamPlayer
+		var target: float = float(_rain_targets[bed_name])
+		var now: float = move_toward(float(_rain_now[bed_name]), target, RAIN_FADE_DB_PER_SECOND * delta)
+		_rain_now[bed_name] = now
+		bed.volume_db = now
+		var silent: bool = now <= -79.0 and target <= -79.0
+		if silent != bed.stream_paused:
+			bed.stream_paused = silent
 
 
 ## How far the music is turned down: under threat it drops so alarms and fighting read clearly,
@@ -186,8 +225,8 @@ func _update_beds() -> void:
 	if _beds.has("leaves"):
 		var forest: float = float(forest_probe.call()) if forest_probe.is_valid() else 0.0
 		(_beds["leaves"] as AudioStreamPlayer).volume_db = -80.0 if (quiet or forest <= 0.02) else volume_db - 27.0 + 11.0 * forest + 4.0 * wet
-	if _beds.has("rain"):
-		(_beds["rain"] as AudioStreamPlayer).volume_db = -80.0 if quiet else rain_bed_db(volume_db, wet)
+	var playing: bool = not rain_gate.is_valid() or bool(rain_gate.call())
+	_rain_targets = {"rain": -80.0, "downpour": -80.0} if (quiet or not playing) else rain_levels(volume_db, wet)
 	if music_player != null:
 		var danger: float = float(danger_probe.call()) if danger_probe.is_valid() else 0.0
 		var night: float = float(night_probe.call()) if night_probe.is_valid() else 0.0

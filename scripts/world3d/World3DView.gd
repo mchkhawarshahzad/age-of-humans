@@ -257,6 +257,15 @@ func set_buildings(instances: Array[BuildingInstance]) -> void:
 	_dirty_buildings = true
 
 
+## Every selected building (the group a double-click picked); the first is the one the card shows.
+var _selected_building_ids: Array[int] = []
+var _group_marks: Dictionary = {}
+
+
+func set_selected_buildings(ids: Array[int]) -> void:
+	_selected_building_ids = ids.duplicate()
+
+
 func set_selected_building(building_id: int) -> void:
 	_selected_building_id = building_id
 
@@ -1243,10 +1252,25 @@ func _rebuild_buildings() -> void:
 				var span: float = float(gone["half_size"])
 				_effects.burst_area("debris", at + Vector3(0, 0.4, 0), span, 6, 1.0 + span * 0.2)
 				_effects.burst_area("dust", at, span, 6, 1.6)
-			(gone["root"] as Node3D).queue_free()
+			_collapse_and_free(gone["root"] as Node3D, effects_on)
 			if night_lights != null:
 				night_lights.unregister(int(id))
 			_building_nodes.erase(id)
+
+
+## A pulled-down building does not just vanish: it slumps, sinks and tilts for a moment, then goes.
+func _collapse_and_free(root: Node3D, animate: bool) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	if not animate or not root.is_inside_tree():
+		root.queue_free()
+		return
+	var tween: Tween = root.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(root, "scale:y", 0.08, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(root, "rotation:z", root.rotation.z + 0.12, 0.7)
+	tween.tween_property(root, "position:y", root.position.y - 0.4, 0.7)
+	tween.chain().tween_callback(root.queue_free)
 
 
 ## Which side of the building water is on, as a unit step (x, z), or ZERO when there is none.
@@ -3044,6 +3068,7 @@ func _animate_buildings() -> void:
 			_animate_bakery(int(id), entry, interior)
 	_update_rally_flag()
 	_update_deposit_label()
+	_update_group_marks()
 	# Highlight the selected building.
 	var selected: Dictionary = _building_nodes.get(_selected_building_id, {})
 	if selected.is_empty():
@@ -3061,6 +3086,38 @@ func _animate_buildings() -> void:
 	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+## A soft marker under every building of a multi-selection (the first one has the stronger highlight).
+func _update_group_marks() -> void:
+	var wanted: Array[int] = []
+	if _selected_building_ids.size() > 1:
+		for id: int in _selected_building_ids:
+			if id != _selected_building_id and _building_nodes.has(id):
+				wanted.append(id)
+	for id: Variant in _group_marks.keys():
+		if not wanted.has(int(id)) or not _building_nodes.has(int(id)):
+			(_group_marks[id] as Node3D).queue_free()
+			_group_marks.erase(id)
+	for id: int in wanted:
+		var mark: MeshInstance3D = _group_marks.get(id, null) as MeshInstance3D
+		if mark == null:
+			mark = MeshInstance3D.new()
+			mark.mesh = _highlight.mesh
+			mark.material_override = _highlight.material_override
+			add_child(mark)
+			_group_marks[id] = mark
+		var entry: Dictionary = _building_nodes[id]
+		var holder: Node3D = entry["root"] as Node3D
+		var instance: BuildingInstance = building_manager.get_instance(id) if building_manager != null else null
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition if instance != null else null
+		if definition == null:
+			mark.visible = false
+			continue
+		var cells: Vector2i = instance.get_footprint(definition)
+		mark.visible = true
+		mark.position = holder.position + Vector3(0, 0.06, 0)
+		mark.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 
 
 ## Top of a model in building-local metres (the tallest vertex of its meshes).

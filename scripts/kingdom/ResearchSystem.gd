@@ -95,6 +95,13 @@ func start(id: String) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
+## In-game days still to go for the technology being researched (0 when none).
+func days_left() -> int:
+	if current_id == "":
+		return 0
+	return maxi(0, int(get_tech(current_id).get("days", 1)) - days_done)
+
+
 func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
 	if current_id == "":
 		return
@@ -169,4 +176,5 @@ func restore(state: Dictionary) -> void:
 	var current: String = String(state.get("current", ""))
 	if current != "" and not get_tech(current).is_empty() and not is_done(current):
 		current_id = current
-		days_done = maxi(0, int(state.get("days", 0)))
+		# Older saves may hold a float or an out-of-range value: keep it inside the technology's own length.
+		days_done = clampi(int(float(state.get("days", 0))), 0, maxi(1, int(get_tech(current).get("days", 1))))

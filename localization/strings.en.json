@@ -1658,6 +1658,8 @@
     "t:Not enough resources for a siege engine.": "Not enough resources for a siege engine.",
     "t:Battering ram": "Battering ram",
     "t:Catapult": "Catapult",
-    "t:Empty queue slot. Train units to fill it.": "Empty queue slot. Train units to fill it."
+    "t:Empty queue slot. Train units to fill it.": "Empty queue slot. Train units to fill it.",
+    "t:Hide or show the bottom panel": "Hide or show the bottom panel",
+    "t:%d days left": "%d days left"
   }
 }

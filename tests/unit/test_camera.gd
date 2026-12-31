@@ -62,20 +62,20 @@ func run(a: TestAssertions, session: GameSession) -> void:
 			"orientation %d screen-up maps to correct world direction" % orientation
 		)
 
-	# Free rotation: any angle, nearest quarter tracked, Q/E snap to the next quarter, saved.
+	# Rotation is always an exact quarter turn: a turn request never leaves a free angle, and it is saved.
 	camera.set_orientation(0)
 	camera.turn_camera(0.3)
-	a.approx(camera.rotation, 0.3, 0.001, "free turn rotates by an arbitrary angle")
-	a.equal(camera.orientation, 0, "small free turn keeps the nearest quarter")
-	camera.turn_camera(0.9)
-	a.equal(camera.orientation, 1, "a larger free turn moves to the nearest quarter")
+	a.approx(camera.rotation, PI * 0.5, 0.001, "a turn request is one exact quarter turn")
+	a.equal(camera.orientation, 1, "a turn request moves one quarter")
+	camera.turn_camera(-0.9)
+	a.approx(camera.rotation, 0.0, 0.001, "turning back lands on an exact quarter")
+	camera.rotate_camera(1)
 	var saved_state: Dictionary = camera.serialize()
 	camera.rotate_camera(1)
-	a.approx(camera.rotation, PI * 0.5, 0.001, "Q/E snaps forward to the next quarter from a free angle")
 	camera.restore(saved_state)
-	a.approx(camera.rotation, 1.2, 0.001, "a free angle survives save and load")
+	a.approx(camera.rotation, PI * 0.5, 0.001, "the quarter turn survives save and load")
 	camera.rotate_camera(-1)
-	a.approx(camera.rotation, 0.0, 0.001, "Q/E snaps back to the previous quarter")
+	a.approx(camera.rotation, 0.0, 0.001, "Q/E goes back a quarter")
 	camera.set_orientation(0)
 
 	var hud_rect_after: Rect2 = hud.top_bar.get_global_rect()

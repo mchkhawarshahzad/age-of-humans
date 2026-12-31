@@ -199,7 +199,7 @@ func refresh() -> void:
 	if research.current_id != "":
 		var tech: Dictionary = research.get_tech(research.current_id)
 		var days: int = maxi(1, int(tech.get("days", 1)))
-		progress_label.text = "%s: %s (%d/%d %s)" % [_t("hud.research.current", "Researching"), tech_name(tech), research.days_done, days, _t("hud.research.days", "days")]
+		progress_label.text = "%s: %s (%d/%d %s · %s)" % [_t("hud.research.current", "Researching"), tech_name(tech), research.days_done, days, _t("hud.research.days", "days"), Tx.t("%d days left") % research.days_left()]
 		progress_bar.value = float(research.days_done) / float(days)
 	else:
 		progress_label.text = _t("hud.research.idle", "No research in progress.")

@@ -8,6 +8,9 @@ var camera_controller: CameraController = null
 ## Optional (direction, screen position) -> bool: a feature that wants the wheel (work-area sizing).
 var wheel_hook: Callable = Callable()
 var placement_manager: PlacementManager = null
+## Sideways middle-button drag accumulated towards the next quarter turn.
+var _turn_drag: float = 0.0
+const TURN_DRAG_PIXELS: float = 90.0
 
 
 func setup(camera: CameraController, placement: PlacementManager) -> void:
@@ -19,12 +22,18 @@ func setup(camera: CameraController, placement: PlacementManager) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 		var motion: InputEventMouseMotion = event as InputEventMouseMotion
-		camera_controller.turn_camera(-motion.relative.x * 0.006)
+		# The view turns in quarter turns only (like Q and E): dragging sideways far enough is one turn.
+		_turn_drag += motion.relative.x
+		if absf(_turn_drag) >= TURN_DRAG_PIXELS:
+			camera_controller.rotate_camera(-1 if _turn_drag > 0.0 else 1)
+			_turn_drag = 0.0
 		camera_controller.tilt_camera(-motion.relative.y * 0.2)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+		if mouse_event.button_index == MOUSE_BUTTON_MIDDLE:
+			_turn_drag = 0.0
 		if not mouse_event.pressed:
 			return
 		if mouse_event.ctrl_pressed and (mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP or mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -89,6 +98,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			EventBus.command_cancel.emit()
 		KEY_SPACE:
+			EventBus.command_toggle_bottom_panel.emit()
+		KEY_BACKSLASH:
 			EventBus.command_center_selection.emit()
 		KEY_K:
 			EventBus.command_ring_bell.emit()
