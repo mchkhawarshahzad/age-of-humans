@@ -91,12 +91,17 @@ signal command_set_home_visits(enabled)
 signal command_set_sleep(enabled)
 signal command_load_game
 signal command_center_selection
+signal command_toggle_bottom_panel
+## Everything selected: villager ids and building ids (the building card follows the first one).
+signal selection_set_changed(villager_ids, building_ids)
+signal command_remove_units(ids)
 signal command_center_keep
 signal command_ring_bell
 signal command_garrison_release(building_id, count)
 signal command_post_man(building_id)
 signal command_post_release(building_id)
 signal command_set_graphics(level)
+signal command_set_color_grade(index)
 signal command_post_man_all(definition_id)
 signal command_build_ship(building_id, kind)
 signal command_select_soldiers

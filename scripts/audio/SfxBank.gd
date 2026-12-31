@@ -18,8 +18,8 @@ static func bed(name: String) -> AudioStreamWAV:
 	var seconds: float = 6.0
 	var count: int = int(seconds * float(RATE))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 301 if name == "wind" else (303 if name == "rain" else (304 if name == "leaves" else 302))
-	var brightness: float = 0.03 if name == "wind" else (0.5 if name == "rain" else (0.22 if name == "leaves" else 0.09))
+	rng.seed = 301 if name == "wind" else (303 if name == "rain" else (305 if name == "downpour" else (304 if name == "leaves" else 302)))
+	var brightness: float = 0.03 if name == "wind" else (0.5 if name == "rain" else (0.3 if name == "downpour" else (0.22 if name == "leaves" else 0.09)))
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var last: float = 0.0
@@ -29,10 +29,13 @@ static func bed(name: String) -> AudioStreamWAV:
 		if name == "rain":
 			# Steady hiss with fast patter instead of a slow swell.
 			swell = 0.8 + 0.2 * sin(TAU * float(i) / float(count) * 29.0)
+		elif name == "downpour":
+			# Heavy rain: a darker, fuller roar with slow surges.
+			swell = 0.7 + 0.2 * sin(TAU * float(i) / float(count) * 5.0) + 0.1 * sin(TAU * float(i) / float(count) * 41.0)
 		elif name == "leaves":
 			# Wind in the canopy: slow gusts with a quick flutter on top of them.
 			swell = (0.45 + 0.55 * sin(TAU * float(i) / float(count) * 2.0) * sin(TAU * float(i) / float(count) * 2.0)) * (0.85 + 0.15 * sin(TAU * float(i) / float(count) * 37.0))
-		samples[i] = last * swell * (3.0 if name == "wind" else (0.9 if name == "rain" else (1.3 if name == "leaves" else 1.6)))
+		samples[i] = last * swell * (3.0 if name == "wind" else (0.5 if name == "rain" else (1.1 if name == "downpour" else (1.3 if name == "leaves" else 1.6))))
 	# Crossfade the tail into the head so the loop has no click.
 	var fade: int = int(0.5 * float(RATE))
 	for i: int in range(fade):

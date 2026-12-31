@@ -48,6 +48,11 @@ func render_buildings(instances: Array[BuildingInstance]) -> void:
 		view3d.set_buildings(instances)
 
 
+func set_selected_buildings(ids: Array[int]) -> void:
+	if view3d != null:
+		view3d.set_selected_buildings(ids)
+
+
 func set_selected_building(building_id: int) -> void:
 	if view3d != null:
 		view3d.set_selected_building(building_id)

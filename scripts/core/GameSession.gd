@@ -73,6 +73,10 @@ var camera_bookmarks: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
 ## Lifetime tallies for reports and milestones.
 var enemies_defeated: int = 0
 var villagers_lost: int = 0
+## The player's civilization: its architecture, bonus and (for rivals) which ones they are not.
+var player_civ: String = Civilizations.DEFAULT_ID
+## False until a civilization is picked (or loaded from a save that has one): its bonus then stays off.
+var player_civ_chosen: bool = false
 var _stock_yesterday: Dictionary = {}
 ## When on, damaged buildings are repaired each dawn while 20 stone stays in reserve (toggle: U).
 var auto_repair: bool = false
@@ -476,6 +480,12 @@ func _build_systems() -> void:
 	hud.goal_provider = Callable(self, "goal_lines")
 	hud.training_provider = Callable(self, "training_text")
 	hud.queue_provider = Callable(training_queue, "jobs_at")
+	research_system.civ_source = func() -> String: return player_civ if player_civ_chosen else ""
+	view3d.rival_style_probe = Callable(rival_council, "style_of")
+	view3d.rival_unit_civ_probe = Callable(rival_council, "civ_of_unit")
+	view3d.player_civ = player_civ
+	view3d.stage_probe = func() -> int: return age_system.current() if age_system != null else 0
+	hud.selection_summary_provider = func() -> String: return SelectionController.summary_text(selection_controller.selection_summary())
 	view3d.training_probe = func(building_id: int) -> bool:
 		return training_queue.queued_at(building_id) > 0 and not training_queue.is_paused(building_id)
 	hud.queue_status_provider = func(building_id: int) -> Array:
@@ -542,6 +552,7 @@ func _build_systems() -> void:
 	sfx.water_probe = Callable(view3d, "water_nearby")
 	sfx.forest_probe = Callable(view3d, "forest_nearby")
 	sfx.weather_probe = Callable(view3d, "wetness")
+	sfx.rain_gate = func() -> bool: return main_menu == null or not main_menu.visible
 	sfx.night_probe = Callable(view3d, "night_amount")
 	sfx.danger_probe = func() -> float: return clampf(float(military_system.enemies.size()) / 8.0, 0.0, 1.0)
 	view3d.lightning_struck.connect(sfx.on_lightning)
@@ -596,6 +607,9 @@ func _connect_signals() -> void:
 	EventBus.day_passed.connect(_on_day_passed_autosave)
 	EventBus.command_load_game.connect(_on_load_game)
 	EventBus.command_center_selection.connect(_on_center_selection)
+	EventBus.command_toggle_bottom_panel.connect(func() -> void:
+		if hud != null:
+			hud.toggle_bottom_panel())
 	EventBus.command_center_keep.connect(_on_center_keep)
 	EventBus.command_select_soldiers.connect(_on_select_soldiers)
 	EventBus.command_center_world.connect(_on_center_world)
@@ -632,6 +646,7 @@ func _connect_signals() -> void:
 			EventBus.notify("All clear: no enemies remain. Press K to let the villagers out.", GameEnums.NotificationKind.SUCCESS))
 	EventBus.command_demolish.connect(_on_demolish)
 	EventBus.command_demolish_many.connect(_on_demolish_many)
+	EventBus.command_remove_units.connect(remove_units)
 	EventBus.command_repair.connect(_on_repair)
 	EventBus.command_upgrade_defense.connect(_on_upgrade_defense)
 	EventBus.command_convert_gate.connect(_on_convert_gate)
@@ -698,7 +713,9 @@ func _connect_signals() -> void:
 		_check_campaign_goal()
 		if rival_council.any_active() and not rival_council.is_fort(_id):
 			resource_manager.credit("gold", 3, "rival_kill:%d" % _id, "Rival soldier slain"))
-	military_system.villager_killed.connect(func(_id: int) -> void: villagers_lost += 1)
+	military_system.villager_killed.connect(func(_id: int) -> void:
+		if not military_system.last_kill_by_order:
+			villagers_lost += 1)
 	calendar_manager.day_passed.connect(healing_system.on_day_passed)
 	calendar_manager.day_passed.connect(rival_council.on_day_passed)
 	EventBus.command_toggle_auto_repair.connect(func() -> void:
@@ -823,6 +840,8 @@ func _connect_signals() -> void:
 	EventBus.command_post_man.connect(func(building_id: int) -> void:
 		post_system.man(building_id, 1)
 		hud.refresh())
+	view3d.color_grade = ColorGrade.saved_index()
+	EventBus.command_set_color_grade.connect(func(index: int) -> void: view3d.color_grade = index)
 	EventBus.command_set_graphics.connect(func(level: int) -> void:
 		GameSettings.preferences.set_value(GraphicsQuality.PREFERENCE_KEY, float(level))
 		view3d.apply_quality(level)
@@ -877,9 +896,21 @@ func finish_load_timings() -> void:
 	_stage_text = ""
 
 
+## Chooses the player's civilization (an unknown id falls back to the first) and restyles the buildings.
+func set_player_civ(id: String, chosen: bool = true) -> void:
+	player_civ_chosen = chosen and Civilizations.has(id)
+	player_civ = id if Civilizations.has(id) else Civilizations.DEFAULT_ID
+	if rival_council != null and world_manager != null:
+		rival_council.assign_civilizations(player_civ, world_manager.seed_value)
+	if view3d != null:
+		view3d.player_civ = player_civ
+
+
 func start_new_game(seed_value: int) -> bool:
 	if world_manager == null:
 		return false
+	if rival_council != null:
+		rival_council.assign_civilizations(player_civ, seed_value)
 	_report_progress(0.1, "Clearing the old settlement…")
 	placement_manager.cancel()
 	selection_controller.clear_selection()
@@ -2263,8 +2294,22 @@ func _on_enemy_killed(_enemy_id: int) -> void:
 func _on_villager_killed(villager_id: int) -> void:
 	selection_controller.deselect_villager(villager_id)
 	construction_manager.reconcile_assignments()
-	EventBus.notify("A villager has fallen.", GameEnums.NotificationKind.ERROR)
+	if not military_system.last_kill_by_order:
+		EventBus.notify("A villager has fallen.", GameEnums.NotificationKind.ERROR)
 	hud.refresh()
+
+
+## The player dismisses units (the Kill button): each dies at once, with the usual death and clean-up.
+## Returns how many were removed; the player's own units only (ids that are not villagers are ignored).
+func remove_units(ids: Array) -> int:
+	var removed: int = 0
+	for value: Variant in ids.duplicate():
+		if military_system.remove_by_order(int(value)):
+			removed += 1
+	if removed > 0:
+		EventBus.notify(Tx.t("%d unit(s) removed.") % removed, GameEnums.NotificationKind.INFO)
+		hud.refresh()
+	return removed
 
 
 func _on_unassign_workers(building_id: int) -> void:
@@ -2311,6 +2356,8 @@ func serialize() -> Dictionary:
 	var population_state: Dictionary = population_manager.serialize()
 	return {
 		"map_seed": world_manager.seed_value,
+		"civilization": player_civ,
+		"civilization_chosen": player_civ_chosen,
 		"next_id": id_generator.serialize(),
 		"simulation": SimulationManager.serialize(),
 		"calendar": calendar_manager.serialize(),
@@ -2362,6 +2409,8 @@ func restore_state(state: Dictionary) -> bool:
 	if typeof(saved_size) == TYPE_ARRAY and (saved_size as Array).size() == 2 and (int(saved_size[0]) != grid.size.x or int(saved_size[1]) != grid.size.y):
 		EventBus.notify(Tx.t("This save is a %d x %d map but the game is set to %d x %d. Change the map size in the new-game menu and restart the game to open it.") % [int(saved_size[0]), int(saved_size[1]), grid.size.x, grid.size.y], GameEnums.NotificationKind.ERROR)
 		return false
+	# Older saves have no civilization: they were built with the first one, and keep that look.
+	set_player_civ(String(state.get("civilization", Civilizations.DEFAULT_ID)), bool(state.get("civilization_chosen", false)))
 	_report_progress(0.14, Tx.t("Clearing the previous settlement…"))
 	placement_manager.cancel()
 	selection_controller.clear_selection()

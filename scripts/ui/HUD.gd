@@ -16,6 +16,12 @@ var placement_manager: PlacementManager = null
 var root: Control = null
 var top_bar: PanelContainer = null
 var bottom_bar: PanelContainer = null
+## Space hides or shows the bottom panel; the selection stays as it is.
+var bottom_panel_shown: bool = true
+var selection_actions: SelectionActions = null
+var selection_summary_provider: Callable = Callable()
+var _bottom_tween: Tween = null
+const BOTTOM_SLIDE_SECONDS: float = 0.22
 var notification_box: VBoxContainer = null
 var objective_manager: ObjectiveManager = null
 var objectives_panel: ObjectivesPanel = null
@@ -810,6 +816,19 @@ func _build_ui() -> void:
 	)
 	menu_panel.visible = false
 	_build_kingdom_panel(theme)
+	selection_actions = SelectionActions.new()
+	selection_actions.setup(theme)
+	selection_actions.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	selection_actions.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	selection_actions.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	selection_actions.offset_right = -8.0
+	selection_actions.offset_bottom = -BOTTOM_H - 6.0
+	selection_actions.offset_left = -300.0
+	selection_actions.offset_top = -BOTTOM_H - 70.0
+	root.add_child(selection_actions)
+	selection_actions.remove_units_requested.connect(_confirm_remove_units)
+	selection_actions.demolish_requested.connect(_confirm_demolish)
+	EventBus.selection_set_changed.connect(_on_selection_set_changed)
 	var menu_column := VBoxContainer.new()
 	menu_column.add_theme_constant_override("separation", 4)
 	# The menu is tall (sliders, panels, language, log); it scrolls instead of
@@ -1985,6 +2004,87 @@ func set_age_system(system: AgeSystem) -> void:
 		_refresh_build_affordability()
 		_refresh_research())
 	EventBus.resource_inventory_changed.connect(func(_snapshot: Variant) -> void: _refresh_research())
+
+
+## Slides the bottom panel off the screen and back. Does not touch the selection or the game clock.
+func _on_selection_set_changed(villager_ids: Array, building_ids: Array) -> void:
+	if selection_actions == null or building_manager == null:
+		return
+	var units: Array[int] = []
+	for id: Variant in villager_ids:
+		units.append(int(id))
+	var buildings: Array[int] = []
+	var demolishable: Array[int] = []
+	for id: Variant in building_ids:
+		var instance: BuildingInstance = building_manager.get_instance(int(id))
+		if instance == null:
+			continue
+		buildings.append(instance.id)
+		if instance.definition_id != "keep":
+			demolishable.append(instance.id)
+	var summary: String = ""
+	if selection_summary_provider.is_valid():
+		summary = String(selection_summary_provider.call())
+	selection_actions.show_selection(units, buildings, demolishable, summary)
+
+
+## Asks before removing units; the number is in the question.
+func _confirm_remove_units(ids: Array) -> void:
+	if ids.is_empty() or choice_dialog == null:
+		return
+	choice_dialog.present({
+		"title": Tx.t("Remove units?"),
+		"body": Tx.t("Remove %d selected unit(s) from the game? They die at once and this cannot be undone.") % ids.size(),
+		"default": 1,
+		"options": [{"label": Tx.t("Remove %d units") % ids.size(), "tip": ""}, {"label": Tx.t("Cancel"), "tip": ""}],
+		"on_choice": func(choice: int) -> void:
+			if choice == 0:
+				EventBus.command_remove_units.emit(ids)})
+
+
+func _confirm_demolish(ids: Array) -> void:
+	if ids.is_empty() or choice_dialog == null:
+		return
+	choice_dialog.present({
+		"title": Tx.t("Demolish buildings?"),
+		"body": Tx.t("Demolish %d selected building(s)? Part of their cost comes back, and this cannot be undone.") % ids.size(),
+		"default": 1,
+		"options": [{"label": Tx.t("Demolish %d buildings") % ids.size(), "tip": ""}, {"label": Tx.t("Cancel"), "tip": ""}],
+		"on_choice": func(choice: int) -> void:
+			if choice == 0:
+				EventBus.command_demolish_many.emit(ids)})
+
+
+func toggle_bottom_panel() -> void:
+	set_bottom_panel_shown(not bottom_panel_shown)
+
+
+func set_bottom_panel_shown(shown: bool) -> void:
+	if bottom_bar == null:
+		return
+	bottom_panel_shown = shown
+	if _bottom_tween != null and _bottom_tween.is_valid():
+		_bottom_tween.kill()
+	var top: float = -BOTTOM_H if shown else 8.0
+	var bottom: float = 0.0 if shown else BOTTOM_H + 8.0
+	if shown:
+		bottom_bar.visible = true
+	if not is_inside_tree():
+		bottom_bar.offset_top = top
+		bottom_bar.offset_bottom = bottom
+		bottom_bar.visible = shown
+		return
+	_bottom_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_bottom_tween.tween_property(bottom_bar, "offset_top", top, BOTTOM_SLIDE_SECONDS)
+	_bottom_tween.tween_property(bottom_bar, "offset_bottom", bottom, BOTTOM_SLIDE_SECONDS)
+	if selection_actions != null:
+		var shift: float = 0.0 if shown else BOTTOM_H
+		_bottom_tween.tween_property(selection_actions, "offset_bottom", -BOTTOM_H - 6.0 + shift, BOTTOM_SLIDE_SECONDS)
+		_bottom_tween.tween_property(selection_actions, "offset_top", -BOTTOM_H - 70.0 + shift, BOTTOM_SLIDE_SECONDS)
+	if not shown:
+		_bottom_tween.chain().tween_callback(func() -> void:
+			if not bottom_panel_shown:
+				bottom_bar.visible = false)
 
 
 func refresh_build_buttons() -> void:

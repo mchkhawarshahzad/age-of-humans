@@ -1,0 +1,210 @@
+class_name TestCivilizations
+extends RefCounted
+
+## Civilization catalogue, architecture shells per civilization and stage, rival civilizations,
+## research for rival lords, saving and loading.
+
+
+func run(a: TestAssertions, session: GameSession) -> void:
+	session.start_new_game(4242)
+	_test_catalogue(a)
+	_test_architecture(a)
+	_test_slope(a, session)
+	_test_session(a, session)
+	_test_rivals(a, session)
+	session.start_new_game(1)
+
+
+func _test_catalogue(a: TestAssertions) -> void:
+	a.section("Civilization catalogue")
+	var ids: Array[String] = Civilizations.ids()
+	a.check(ids.size() >= 4, "at least four civilizations are defined")
+	for id: String in ids:
+		a.check(Civilizations.display_name(id) != id, "%s has a display name" % id)
+		a.check(not Civilizations.ai_plan(id).is_empty(), "%s has an AI plan" % id)
+	a.equal(Civilizations.stage_for_age(9), 4, "stages clamp to the last")
+	a.equal(Civilizations.stage_for_day(41), 2, "a rival's stage is one per 20 days")
+	var seen: Dictionary = {}
+	for i: int in range(3):
+		var rival: String = Civilizations.rival_civ("aldmere", i)
+		a.check(rival != "aldmere", "rival %d is not the player's civilization" % i)
+		seen[rival] = true
+	a.equal(seen.size(), 3, "three rivals get three different civilizations")
+	a.equal(Civilizations.info("nonsense").get("id", ""), Civilizations.DEFAULT_ID, "an unknown id falls back to the default")
+
+
+func _test_architecture(a: TestAssertions) -> void:
+	a.section("Architecture differs by civilization and by stage")
+	var signatures: Dictionary = {}
+	for civ: String in Civilizations.ids():
+		for id: String in ["house", "keep", "tower", "barracks", "storage", "market", "chapel", "tech_center", "wall", "gate", "smithy"]:
+			var cells: Vector2i = Vector2i(3, 3) if id == "keep" or id == "barracks" else Vector2i(2, 2)
+			if id == "gate":
+				cells = Vector2i(4, 1)
+			if id == "wall":
+				cells = Vector2i(1, 1)
+			var built: Dictionary = Models3D.build_building(id, cells, 1, 0, false, -1, civ, 2)
+			var root: Node3D = built.get("root") as Node3D
+			a.check(root != null and root.get_child_count() > 0, "%s %s has a model" % [civ, id])
+			if root == null:
+				continue
+			var mesh: MeshInstance3D = root.get_child(0) as MeshInstance3D
+			if mesh != null and mesh.mesh != null:
+				var key: String = id
+				var shape: String = "%d:%s" % [mesh.mesh.get_faces().size(), str(mesh.get_aabb().size)]
+				if not signatures.has(key):
+					signatures[key] = {}
+				signatures[key][shape] = true
+	for id: String in ["house", "keep", "tower", "barracks", "chapel", "market"]:
+		a.equal((signatures[id] as Dictionary).size(), Civilizations.ids().size(), "%s has a different shape in every civilization" % id)
+	var sizes: Dictionary = {}
+	for stage: int in range(Civilizations.STAGES):
+		var node: Node3D = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "valmont", stage).get("root") as Node3D
+		var house_mesh: MeshInstance3D = node.get_child(0) as MeshInstance3D
+		sizes[house_mesh.mesh.get_faces().size()] = true
+	a.check(sizes.size() >= 3, "a house grows through the stages (%d distinct meshes)" % sizes.size())
+	for annex_id: String in ["farm", "orchard", "pasture", "sheep_pen", "gate"]:
+		var annex_cells: Vector2i = Vector2i(4, 1) if annex_id == "gate" else Vector2i(3, 3)
+		var seen_shapes: Dictionary = {}
+		for civ: String in Civilizations.ids():
+			var annex_built: Dictionary = Models3D.build_building(annex_id, annex_cells, 1, 0, false, -1, civ, 2)
+			var annex_root: Node3D = annex_built.get("root") as Node3D
+			var faces: int = 0
+			for child: Node in annex_root.get_children():
+				var mi: MeshInstance3D = child as MeshInstance3D
+				if mi != null and mi.mesh != null:
+					faces += mi.mesh.get_faces().size()
+				elif child.name.begins_with("Annex"):
+					for inner: Node in child.get_children():
+						if inner is MeshInstance3D and (inner as MeshInstance3D).mesh != null:
+							faces += (inner as MeshInstance3D).mesh.get_faces().size()
+			seen_shapes[faces] = true
+			if annex_id == "gate":
+				a.check(annex_built.get("leaves") != null, "%s gate keeps its swinging leaves" % civ)
+		a.equal(seen_shapes.size(), Civilizations.ids().size(), "%s is built differently in every civilization" % annex_id)
+	a.equal(Models3D.damage_geometry(Vector2i(2, 2), 4.0, 0.0, 1).get_child_count(), 0, "an undamaged roof gets no damage geometry")
+	var light_damage: Node3D = Models3D.damage_geometry(Vector2i(2, 2), 4.0, 0.25, 1)
+	var heavy_damage: Node3D = Models3D.damage_geometry(Vector2i(2, 2), 4.0, 1.0, 1)
+	a.check(light_damage.get_child_count() == 1 and heavy_damage.get_child_count() == 1, "damage is one mesh")
+	a.check((heavy_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size() > (light_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size(), "a wrecked roof has more broken geometry than a scorched one")
+	var gear_faces: Dictionary = {}
+	for civ_id: String in Civilizations.ids():
+		var soldier: Dictionary = Models3D.build_person("soldier", 3)
+		Models3D.add_civ_gear(soldier, civ_id)
+		var gear: MeshInstance3D = (soldier["body"] as Node3D).get_node_or_null("CivGear") as MeshInstance3D
+		a.check(gear != null, "%s soldiers wear gear" % civ_id)
+		if gear != null:
+			gear_faces[gear.mesh.get_faces().size()] = true
+		Models3D.add_civ_gear(soldier, civ_id)
+		a.equal((soldier["body"] as Node3D).get_children().filter(func(n: Node) -> bool: return n.name == "CivGear").size(), 1, "gear is not stacked twice")
+	a.equal(gear_faces.size(), Civilizations.ids().size(), "every civilization's soldiers look different")
+	var war: Dictionary = UtilityAi.pressures(2, 20, 6.0, false, true)
+	var peace: Dictionary = UtilityAi.pressures(20, 2, 6.0, false, false)
+	var hunger: Dictionary = UtilityAi.pressures(10, 10, 0.5, false, false)
+	var swords: Dictionary = {"id": "swords", "category": "military", "tier": 1, "cost": {"gold": 50}}
+	var ploughs: Dictionary = {"id": "plough", "category": "agriculture", "tier": 1, "cost": {"gold": 50}}
+	var trade: Dictionary = {"id": "trade", "category": "economy", "tier": 1, "cost": {"gold": 50}}
+	a.check(UtilityAi.tech_score(swords, war, -1) > UtilityAi.tech_score(trade, war, -1), "outmatched, a rival picks military research")
+	a.check(UtilityAi.tech_score(trade, peace, -1) > UtilityAi.tech_score(swords, peace, -1), "at peace, a rival picks economy")
+	a.check(UtilityAi.tech_score(ploughs, hunger, -1) > UtilityAi.tech_score(swords, hunger, -1), "hungry, a rival picks farming")
+	a.equal(UtilityAi.best([swords, ploughs, trade], func(t: Dictionary) -> float: return UtilityAi.tech_score(t, hunger, -1)), "plough", "best() returns the top-scoring id")
+	a.equal(UtilityAi.best([], func(_t: Dictionary) -> float: return 0.0), "", "no options, no pick")
+	a.equal(FootIk.foot_offset(1.0, 1.0), 0.0, "level ground leaves the feet alone")
+	a.check(FootIk.foot_offset(3.0, 1.0) == FootIk.MAX_OFFSET and FootIk.foot_offset(-3.0, 1.0) == -FootIk.MAX_OFFSET, "a step is limited so the leg cannot fold")
+	var hip := Vector3(0, 1.0, 0)
+	var knee: Vector3 = FootIk.knee_position(hip, Vector3(0, 0.3, 0.0), 0.5, 0.5, Vector3(0, 0, 1))
+	a.check(absf(hip.distance_to(knee) - 0.5) < 0.001 and absf(knee.distance_to(Vector3(0, 0.3, 0)) - 0.5) < 0.001, "the knee sits one leg-length from hip and ankle")
+	a.check(knee.z > 0.0, "the knee bends the way the animation bent it")
+	var stretched: Vector3 = FootIk.knee_position(hip, Vector3(0, -5.0, 0.0), 0.5, 0.5, Vector3(0, 0, 1))
+	a.check(absf(hip.distance_to(stretched) - 0.5) < 0.001 and stretched.y > -0.1, "an out-of-reach target straightens the leg without overstretching")
+	var ik_rig: Dictionary = Models3D.build_person("farmer", 4)
+	if ik_rig.has("skeleton"):
+		a.check(ik_rig.get("foot_ik") is FootIk, "a skinned person gets foot IK")
+	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
+	a.check(plain.get("root") != null, "a building without a civilization still builds")
+	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
+	a.check(dressed != null and dressed.get_child_count() >= 2, "buildings that keep their own model get the civilization's signature added")
+
+
+func _test_slope(a: TestAssertions, session: GameSession) -> void:
+	a.section("Steep ground at a mountain's foot")
+	var world: WorldManager = session.world_manager
+	var target := Vector2i(-1, -1)
+	for cell: Vector2i in [Vector2i(30, 30), Vector2i(40, 40)]:
+		pass
+	var spot: Vector2i = session.config.get_vector2i("world.spawn_origin", Vector2i(59, 65)) + Vector2i(12, 0)
+	var saved: int = world.get_terrain_value(spot + Vector2i(2, 0))
+	world.terrain[session.grid.index(spot + Vector2i(2, 0))] = GameEnums.Terrain.MOUNTAIN
+	a.check(not bool(session.building_manager.slope_check("house", spot, 0)["ok"]), "a house cannot stand right at a mountain's foot")
+	a.check(bool(session.building_manager.slope_check("tower", spot, 0)["ok"]), "a tower may")
+	world.terrain[session.grid.index(spot + Vector2i(2, 0))] = saved
+	a.check(bool(session.building_manager.slope_check("house", spot, 0)["ok"]), "and the same spot is fine without the mountain")
+
+
+func _test_session(a: TestAssertions, session: GameSession) -> void:
+	a.section("The player's civilization")
+	session.set_player_civ("skarhold")
+	a.equal(session.view3d.player_civ, "skarhold", "the view uses the chosen civilization")
+	a.equal(session.view3d.kit_civ(), "skarhold", "a chosen civilization is built from the architecture kit")
+	session.set_player_civ("aldmere")
+	a.equal(session.view3d.kit_civ(), "", "Aldmere keeps the settlement's hand-modelled look")
+	session.set_player_civ("skarhold")
+	a.check(session.research_system.bonus("soldier_armor") >= 0.08 - 0.0001, "Skarhold soldiers take less damage")
+	session.set_player_civ("valmont")
+	a.check(session.research_system.bonus("build_speed") >= 0.1 - 0.0001, "Valmont builds faster")
+	session.set_player_civ("sahrabad")
+	a.check(session.research_system.bonus("trade_sell") >= 0.15 - 0.0001, "Sahrabad trades better")
+	session.set_player_civ("aldmere")
+	a.check(session.research_system.bonus("yield", "wheat") >= 0.1 - 0.0001, "Aldmere farms yield more")
+	session.set_player_civ("sahrabad")
+	var saved: Dictionary = session.serialize()
+	a.equal(String(saved.get("civilization", "")), "sahrabad", "the civilization is saved")
+	session.set_player_civ("valmont")
+	saved.erase("civilization")
+	session.set_player_civ(String(saved.get("civilization", Civilizations.DEFAULT_ID)))
+	a.equal(session.player_civ, Civilizations.DEFAULT_ID, "an old save without one loads with the default")
+	session.set_player_civ("nonsense")
+	a.equal(session.player_civ, Civilizations.DEFAULT_ID, "an unknown civilization falls back")
+
+
+func _test_rivals(a: TestAssertions, session: GameSession) -> void:
+	a.section("Rivals follow the same civilization and research rules")
+	session.set_player_civ("aldmere")
+	var council: RivalCouncil = session.rival_council
+	council.assign_civilizations("aldmere", 4242)
+	var civs: Dictionary = {}
+	for lord: RivalLord in council.lords:
+		a.check(lord.civ != "" and lord.civ != "aldmere", "%s has its own civilization (%s)" % [lord.name if false else str(lord.index), lord.civ])
+		civs[lord.civ] = true
+	a.equal(civs.size(), council.lords.size(), "each lord has a different civilization")
+	var lord: RivalLord = council.lords[0]
+	a.equal(lord.stage(), 0, "a new lord is at stage 0")
+	lord.days = 80
+	a.equal(lord.stage(), 4, "80 days: the last stage")
+	lord.days = 20
+	for n: int in range(6):
+		lord.base.structures.append({"id": -1 - n})
+	lord.base.stock = {"wood": 600.0, "stone": 600.0, "food": 900.0}
+	lord._research_day()
+	a.check(lord.research.current_id != "", "a lord starts researching when it can pay (%s / %s / structures %d days %d)" % [lord.research.current_id, str(lord.research.can_start("crop_rotation")), lord.base.structures.size(), lord.days])
+	var tech: String = lord.research.current_id
+	var needed: int = int(lord.research.get_tech(tech).get("days", 1))
+	a.equal(lord.research.days_left(), needed, "research takes the technology's in-game days")
+	for i: int in range(needed - 1):
+		lord.research.on_day_passed(0, "", 0)
+	a.equal(lord.research.days_left(), 1, "one day left after %d days" % (needed - 1))
+	lord.research.on_day_passed(0, "", 0)
+	a.check(lord.research.is_done(tech), "research completes after its days")
+	lord.base.structures.clear()
+	var state: Dictionary = lord.serialize()
+	var copy := RivalLord.new()
+	copy.setup(session.military_system, session.ending_system)
+	copy.restore(state)
+	a.equal(copy.civ, lord.civ, "a lord's civilization survives save and load")
+	a.check(copy.research.is_done(tech), "a lord's research survives save and load")
+	a.check(not council.style_of(-12345).has("civ"), "an unknown enemy has no style")
+	a.equal(council.civ_of_unit(-12345), "", "an unknown soldier wears no civilization's colours")
+	lord.field_ids.append(987654)
+	a.equal(council.civ_of_unit(987654), lord.civ, "a lord's soldier wears its civilization")
+	lord.field_ids.clear()
+	session.set_player_civ(Civilizations.DEFAULT_ID, false)

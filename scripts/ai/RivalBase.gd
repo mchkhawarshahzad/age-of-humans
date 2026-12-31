@@ -86,6 +86,8 @@ var site_check: Callable = Callable()
 var block_callback: Callable = Callable()
 ## Planned wall pieces, each {kind, x, y, cells, id, left, total, blocked, skip}.
 var wall_plan: Array[Dictionary] = []
+## The lord's civilization plan (data/civilizations): economy bias, wall and tower ratios.
+var civ_plan: Dictionary = {}
 var stock: Dictionary = {"wood": 60.0, "stone": 20.0, "food": 40.0}
 var workers: int = 4
 ## Each: {"id": enemy id, "type": String, "x": float, "y": float, "left": int, "total": int}
@@ -219,6 +221,30 @@ func next_build(day: int, towers: int, barracks: int) -> String:
 
 
 ## Every building the lord would like right now, most urgent first.
+## Technology costs are paid from the lord's stockpile; gold (which lords do not mine) is paid in food.
+func can_pay_tech(cost: Dictionary) -> bool:
+	for resource: Variant in cost.keys():
+		var kind: String = "food" if String(resource) == "gold" else String(resource)
+		if float(stock.get(kind, 0.0)) < float(cost[resource]) + 80.0:
+			return false
+	return true
+
+
+func pay_tech(cost: Dictionary) -> void:
+	for resource: Variant in cost.keys():
+		var kind: String = "food" if String(resource) == "gold" else String(resource)
+		stock[kind] = maxf(0.0, float(stock.get(kind, 0.0)) - float(cost[resource]))
+
+
+## What each civilization's economy leans on, as extra buildings it wants early (`economy` in the data).
+const ECONOMY_BIAS: Dictionary = {
+	"farming": [["farm", 3], ["woodcutter", 2]],
+	"timber": [["woodcutter", 3], ["barracks", 2]],
+	"trade": [["farm", 2], ["woodcutter", 2], ["quarry", 2]],
+	"masonry": [["quarry", 2], ["tower", 2], ["farm", 2]],
+}
+
+
 func wanted_builds(day: int, towers: int, barracks: int) -> Array[String]:
 	var wants: Array[String] = []
 	if structures.size() >= max_structures():
@@ -240,6 +266,9 @@ func wanted_builds(day: int, towers: int, barracks: int) -> Array[String]:
 	for step: Array in order:
 		if count_of(String(step[0]), true) < int(step[1]):
 			wants.append(String(step[0]))
+	for bias: Array in ECONOMY_BIAS.get(String(civ_plan.get("economy", "")), []):
+		if day >= 6 and count_of(String(bias[0]), true) < int(bias[1]):
+			wants.append(String(bias[0]))
 	if count_of("barracks", true) < barracks and day >= 12:
 		wants.append("barracks")
 	if day >= SIEGE_FROM_DAY and count_of("barracks") >= 2 and count_of("siege", true) < 1:
@@ -680,7 +709,7 @@ func _build_walls(day: int, anchor: Vector2) -> void:
 		plan_walls(anchor, military_system.get_keep_position())
 		if wall_plan.is_empty():
 			return
-	var limit: int = 2 * (1 + workers / 4)
+	var limit: int = int(round(float(2 * (1 + workers / 4)) * float(civ_plan.get("wall_ratio", 1.0))))
 	var started: int = 0
 	for piece: Dictionary in wall_plan:
 		if started >= limit:

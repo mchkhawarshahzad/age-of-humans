@@ -61,6 +61,25 @@ func get_buildable_definitions() -> Array[BuildingDefinition]:
 	return result
 
 
+## Buildings that belong on or beside rock, or are meant to stand on a slope.
+const SLOPE_EXEMPT: Array[String] = ["quarry", "iron_mine", "gold_mine", "wall", "gate", "tower", "guard_post", "moat", "road", "bridge", "platform", "dock", "shipyard", "fishing_hut", "wayside_shrine"]
+
+
+## The ground at the foot of a mountain is too steep to raise a building on: any footprint cell within
+## one cell of a mountain fails. (The 3D relief rises over exactly those cells, so this is the same slope.)
+## Used when the player places something; saved games and the AI do not go through it.
+func slope_check(definition_id: String, origin: Vector2i, rotation: int) -> Dictionary:
+	var definition: BuildingDefinition = get_definition(definition_id)
+	if definition == null or SLOPE_EXEMPT.has(definition_id) or world_manager == null:
+		return {"ok": true}
+	var footprint: Vector2i = definition.get_rotated_footprint(rotation)
+	for y: int in range(-1, footprint.y + 1):
+		for x: int in range(-1, footprint.x + 1):
+			if world_manager.get_terrain_value(Vector2i(origin.x + x, origin.y + y)) == GameEnums.Terrain.MOUNTAIN:
+				return {"ok": false, "reason": "The ground is too steep here.", "reason_code": "steep"}
+	return {"ok": true}
+
+
 func validate_placement(
 	definition_id: String, origin: Vector2i, rotation: int, allow_unbuildable: bool = false
 ) -> Dictionary:

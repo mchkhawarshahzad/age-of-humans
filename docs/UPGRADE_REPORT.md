@@ -161,6 +161,20 @@ Test suite after each step: 4129 checks, 0 failures at the last full run. Render
 | F6 one-key report | Added, tested | In the F3 overlay, F6 runs the drawing probe, then the game-code probe, then writes one file `perf_report.txt` (system line, map/villager/building counts, both tables) |
 | Miners flip between mining and idle | Seen in the user's log, not fixed | Several stone miners at the same two work spots alternate "Mining 1-2 s, idle 2-3 s" on days 72-98. Reading `WorkAreaSystem._mine_by_hand` and `nearest_deposit` I found no cause (both check the stock limit the same way); it may be a harmless reassign gap or a real loop. Not reproduced here |
 
+### Fifteenth batch: civilizations, selection tools, terrain, rain
+
+| Requirement | Status | Files | Verification |
+|---|---|---|---|
+| Civilization architecture (4 civs x 5 stages) | Implemented and tested for the data, kit and wiring; **looks only checked in software-GL renders**, not on a real GPU. Shells exist for house, storage/granary/warehouse, market/trading post/merchant house/tavern, barracks/archery/stable/armory, workshops, chapel, tech centre, keep, tower/guard post, wall. Farms, orchards, pastures and pens keep their crops and animals and gain the civilization's fence, farmhouse or shed; gates keep their swinging leaves and get the civilization's gatehouse; docks, shipyards and huts are workshop shells; the small garden pieces get corner posts and a pennant (`dress`). Aldmere keeps the existing hand-modelled look for the player. | `scripts/world3d/ArchitectureKit.gd`, `Models3D.gd`, `World3DView.gd`, `kingdom/Civilizations.gd`, `data/civilizations/civilizations.json` | `tests/unit/test_civilizations.gd` (distinct meshes per civ, stage growth), `tools/shot_models.gd` renders, one in-game render of a Valmont settlement |
+| Rival civilizations and identity | Implemented and tested: each lord gets a civilization other than the player's, its fort and structures use that kit at a stage from its days; economy bias, tower/wall ratios and attack pace come from the civilization data; saved with the lord. Rival soldiers are dyed in their civilization's tunic colour (looked up through the lord that fields them); no per-civ unit models. | `ai/RivalLord.gd`, `RivalBase.gd`, `RivalCouncil.gd` | `test_civilizations.gd`, full suite |
+| Research in in-game days | Was already day-based, paused and saved; now shows days left, old saves are clamped on load, and **rival lords research by the same rules** (same data, days, age gate; paid from their stockpile). | `kingdom/ResearchSystem.gd`, `ui/TechPanel.gd`, `ai/RivalLord.gd` | `test_controls.gd`, `test_civilizations.gd` |
+| Double-click selection | Implemented and tested at logic level (same unit type / same building type in the visible viewport, summary "12 Archers"); building group gets a soft marker. Not exercised with a real mouse. | `input/SelectionController.gd`, `World3DView.gd`, `ui/SelectionActions.gd` | `test_controls.gd` |
+| Remove units / demolish (single and bulk) | Implemented and tested: buttons with a confirmation dialog showing the count, the keep cannot be demolished, no stale ids, not counted as battle losses; units die through the normal death path, buildings slump and sink with dust. | `ui/HUD.gd`, `core/GameSession.gd`, `military/MilitarySystem.gd` | `test_controls.gd` |
+| Space toggles the bottom panel | Implemented and tested (state, selection kept); slide tween not watched on screen. | `ui/HUD.gd`, `input/InputRouter.gd`, `KeyBindings.gd` | `test_controls.gd` |
+| Q/E four-direction camera | Implemented and tested; free rotation was removed (middle-drag now makes quarter turns). | `camera/CameraController.gd`, `input/InputRouter.gd` | `test_camera.gd` |
+| Higher terrain | Partly: mountains are 8 m (was 4.5), hills roll between 0.4 and 1.4 m by fractal noise, mountain ridges use ridged noise; same seed gives identical land. Hill cells stay buildable; mountains stay unwalkable and unbuildable (terrain class); the ground within one cell of a mountain is too steep to build on when the player places something (saves and the AI skip this rule). Relief gets a thermal-erosion pass (crests wear down, scree gathers at their feet); seeded raindrops then carve gullies down the rock and hill flanks; terrain textures were already generated in code, and each map now also gets its own rock colour and snow line from its seed. Not seen on a real GPU. | `world3d/TerrainRenderer.gd` | `test_relief.gd` |
+| Rain audio | Implemented and tested at logic level; **not listened to**. Rain is rarer and shorter (weather odds and lingering), 10 dB quieter, light and heavy rain are two different sounds, streams are paused while dry, faded over about three seconds, and silenced while the main menu is shown. | `world/WeatherSystem.gd`, `audio/SfxPlayer.gd`, `SfxBank.gd` | `test_controls.gd`, `test_audio.gd` |
+
 ### Not started
 
 A real hand-painted set by an artist.
@@ -171,14 +185,14 @@ Rival AI with skill levels, personalities, planner, formations (line, wedge, box
 
 ## Not done
 
-- Terrain: authored PBR texture sets with normal maps and erosion. The ground is still one detail texture plus shader noise (now with a procedural micro bump and cliff rock).
-- Water: no refraction or planar reflection, no depth fog.
-- Vegetation: no new species or LOD scheme beyond what exists.
-- Post-processing: no depth of field, no colour-grading presets, no motion blur.
-- New building models, construction stage meshes, roof damage geometry.
-- AI: only the counter-weighting against horsemen and siege; no new strategies.
-- UI polish beyond the new menu rows and icons.
-- Performance: script-side trimming only (see the fourth batch); nothing profiled on a real GPU.
+Checked against the code in the sixteenth batch: several items that older versions of this list called "not done" already exist (construction-stage meshes `Models3D.site_materials`/`scaffold`, vegetation distance culling via `visibility_range_end`, depth of field and volumetric haze, planar water reflection, refracted water bed, tonemapping). What is genuinely not there:
+
+- Photographic PBR scans: none. The ground now ships its own authored sets instead (grass, rock, dirt: albedo+AO, normal+height, roughness; 512 px, seamless) generated by `tools/generate_pbr_ground.py` from my own noise, so they are original. The shader reads the roughness maps too. Rendered once in software GL (loads, no errors, ground still reads as grass/dirt/rock); **not compared against the old generated maps on real hardware**, and these are procedural, not hand-painted or scanned.
+- Motion blur is a custom full-screen pass (`MotionBlur.gd`, Ultra/Cinematic): pan/turn blur from the camera's own movement. Unit-tested on the blur vector only; **never seen running**.
+- AI: naval fleets (`NavalAi`), a sector defence/heat map (`DefenceMap`, `AttackPlanner`) already exist; rival research is now chosen by a utility scorer (`UtilityAi`: outmatched, hungry, raided or at peace, plus the civilization's plan as a bonus); building and attack decisions still use the earlier rule-based planners, and there are no behaviour trees. Rivals also get civilization plans, research and counter-weighting against horsemen and siege.
+- Foot IK on slopes is in (`FootIk.gd`, High quality and above; a custom skeleton modifier with an analytic two-bone solver). Godot's own `TwoBoneIK3D` did nothing when I tried it, so I wrote the solver. Seen only in software GL on a stand-in ground (feet planted 0.25 above the body's ground mid-walk, leg bends, foot keeps its pose); **not seen on real terrain in a running game**. No hand IK (tools still follow the clips).
+- Per-civilization soldier *bodies*: soldiers share one body but now differ by uniform colour, sash and headgear (plumed helm, horned cap with fur collar, turban with gem, crested helm with cheek plates). Rendered once in software GL.
+- Performance work was only script-side; nothing profiled on a real GPU.
 
 ## Not verified anywhere
 
@@ -191,6 +205,13 @@ Everything visual was rendered with software OpenGL (Mesa) on a CPU. Not seen on
 
 ## Not done, or not verified
 
-- Not done: terrain PBR textures and erosion, water upgrades, vegetation species and LOD work, weather/atmosphere effects beyond what already existed, new building models and construction stages, unit animation and IK, new AI systems (naval, siege, utility/behaviour trees, influence maps), formations, roads/walls/bridges/docks upgrades, camera/post-processing additions, audio, UI polish, performance work (LOD, culling) and a full asset-licence audit.
+- Not done: see the "Not done" list above. Roof damage now has geometry (charred hole, snapped rafters, slumped corner, fallen beams) and colour grading has six presets; the hole slab did not show in my one software render of a thatched house, the rafters, corner and beams did.
 - Needs a real GPU or a long play session and could not be verified here: frame rate and look of any of the above (especially Huge/Gigantic maps and Cinematic), the new menu rows in a running window, how Highland/Marshlands/other new maps play, long games at large sizes with a grown colony, combat between lords and the player.
 - Day length: one game day is 24 real seconds at normal speed (the config value), so the sun now cycles that fast. Not changed because it was not requested.
+
+## Final checks (seventeenth pass)
+
+- Continue/Load: a unit test saves a named slot, changes the stockpile, loads the slot through `GameManager.load_game()` (the core of Continue) and checks stockpile and civilization come back; the menu's `latest_save_slot()` finds the save. The loading-screen overlay itself is skipped when headless and was not seen.
+- Input: real `InputEventKey` (Space, E) and `InputEventMouseButton` (double-click) events are fed to `InputRouter` / `SelectionController`; Space toggles the panel, E is one exact quarter turn, a double-click on a house selects all houses in view.
+- Villager ping-pong: a 205-day headless soak (`tools/soak.gd`, 2 years requested, cut at 280 s) printed no `ping_pong` warning from the behaviour recorder. That is absence of evidence in one colony, not proof; the soak colony also ended small (8 people) with several workplaces blocked on missing storage, which I did not investigate.
+- Mountain relief: one software-GL render of a `mountain_pass` colony at a lowered camera shows the ground rising into a rock ridge. Frame rate and look on a real GPU remain unchecked.

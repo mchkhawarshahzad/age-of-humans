@@ -14,11 +14,14 @@ const STATES: Dictionary = {
 	"drought": {"name": "Drought", "move": 1.0, "farm": 0.5, "mood": -2.0, "tint": Color(1.0, 0.94, 0.8)},
 }
 const SEASON_ODDS: Dictionary = {
-	"spring": {"clear": 5, "rain": 4, "storm": 1},
-	"summer": {"clear": 13, "rain": 3, "storm": 2, "drought": 2},
-	"autumn": {"clear": 9, "rain": 8, "storm": 3},
-	"winter": {"clear": 8, "snow": 10, "storm": 2},
+	"spring": {"clear": 10, "rain": 3, "storm": 1},
+	"summer": {"clear": 16, "rain": 2, "storm": 1, "drought": 2},
+	"autumn": {"clear": 11, "rain": 4, "storm": 2},
+	"winter": {"clear": 9, "snow": 8, "storm": 1},
 }
+
+## Chance that the weather is still the same the next day.
+const LINGER_CHANCE: Dictionary = {"clear": 0.6, "rain": 0.25, "storm": 0.15, "snow": 0.45, "drought": 0.5}
 
 var state_id: String = "clear"
 var seed_value: int = 0
@@ -64,8 +67,13 @@ func on_day_passed(day: int, season_id: String, _year: int) -> void:
 	var odds: Dictionary = SEASON_ODDS.get(season_id, SEASON_ODDS["spring"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 7919 + day * 104729
-	# Weather tends to linger; it only changes some days, or when the season forbids it.
-	if odds.has(state_id) and rng.randf() > 0.4:
+	# Fine weather lingers; rain, storms and snow pass quickly, so most days are dry. A storm eases into
+	# ordinary rain before it clears.
+	var linger: float = LINGER_CHANCE.get(state_id, 0.5)
+	if odds.has(state_id) and rng.randf() < linger:
+		return
+	if state_id == "storm" and odds.has("rain") and rng.randf() < 0.5:
+		set_state("rain")
 		return
 	var total: int = 0
 	for weight: Variant in odds.values():

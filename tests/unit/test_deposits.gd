@@ -283,6 +283,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	for page: String in [MainMenu.PAGE_SKIRMISH, MainMenu.PAGE_LOAD, MainMenu.PAGE_SETTINGS, MainMenu.PAGE_MAIN]:
 		session.main_menu.show_page(page)
 		a.equal(session.main_menu.page, page, "menu page " + page + " builds")
+	# New Skirmish must scroll when the window is small (the form is taller than 720 px).
+	session.main_menu.show_page(MainMenu.PAGE_SKIRMISH)
+	var menu_scroll: ScrollContainer = session.main_menu._scroll
+	menu_scroll.size = Vector2(1280, 420)
+	var form_height: float = menu_scroll.get_child(0).get_combined_minimum_size().y
+	a.check(form_height > 420.0, "the skirmish form is taller than a small window (%d px)" % int(form_height))
+	a.equal(menu_scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_AUTO, "so its container scrolls vertically")
+	a.equal(menu_scroll.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "and never sideways")
 	session.main_menu.close()
 	a.check(not SimulationManager.paused, "closing the menu resumes the game")
 

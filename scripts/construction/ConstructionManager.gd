@@ -50,6 +50,9 @@ func place_building(
 	)
 	if not bool(validation.get("ok", false)):
 		return _invalid(String(validation.get("reason", "Invalid placement.")))
+	var slope: Dictionary = building_manager.slope_check(definition_id, origin, rotation)
+	if not bool(slope["ok"]):
+		return _invalid(String(slope["reason"]))
 	if not resource_manager.can_afford(definition.costs):
 		return _invalid(resource_manager.shortfall_text(definition.costs, "Not enough resources for " + definition.display_name))
 

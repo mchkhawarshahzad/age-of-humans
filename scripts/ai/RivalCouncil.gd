@@ -40,12 +40,39 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 		var lord := RivalLord.new()
 		lord.setup(military, ending)
 		lord.index = i
+		lord.civ = Civilizations.rival_civ(Civilizations.DEFAULT_ID, i)
 		lord.fallen_callback = _on_lord_fallen
+		lord.player_soldiers_probe = func() -> int: return military.get_soldier_ids().size()
 		lord.peace_probe = func(lord_index: int) -> bool: return diplomacy != null and diplomacy.blocks_attacks(lord_index)
 		lord.loss_callback = func(lord_index: int, amount: float) -> void:
 			if diplomacy != null:
 				diplomacy.note_losses(lord_index, amount)
 		lords.append(lord)
+
+
+## Gives every lord a civilization that is not the player's and differs from the other lords'.
+func assign_civilizations(player_civ: String, seed_value: int) -> void:
+	for lord: RivalLord in lords:
+		lord.civ = Civilizations.rival_civ(player_civ, lord.index, seed_value)
+
+
+## Whose fort or building is this enemy id? {"civ", "stage"}, empty when it belongs to nobody here.
+func style_of(enemy_id: int) -> Dictionary:
+	for lord: RivalLord in lords:
+		if lord.fort_id == enemy_id or lord.base.has_structure(enemy_id):
+			return {"civ": lord.civ, "stage": lord.stage()}
+	return {}
+
+
+## The civilization of the lord that fields this soldier ("" when it belongs to none: wolves, bandits).
+func civ_of_unit(enemy_id: int) -> String:
+	for lord: RivalLord in lords:
+		if lord.field_ids.has(enemy_id) or lord.army_ids.has(enemy_id) or lord.scout_ids.has(enemy_id):
+			return lord.civ
+		for member: Dictionary in lord.base.garrison:
+			if int(member.get("unit", -1)) == enemy_id:
+				return lord.civ
+	return ""
 
 
 func set_site_check(check: Callable) -> void:

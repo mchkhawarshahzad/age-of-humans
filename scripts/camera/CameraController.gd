@@ -136,13 +136,11 @@ func rotate_camera(direction: int) -> void:
 		set_orientation(current + d)
 
 
-## Free rotation (middle-mouse drag): any angle, the quarter orientation follows the nearest.
+## Kept for callers that turn by an angle: the view only ever stops at 0, 90, 180 or 270 degrees.
 func turn_camera(radians: float) -> void:
-	rotation = fposmod(rotation + radians, TAU)
-	orientation = CameraCoordinates.normalize_orientation(roundi(rotation / (PI * 0.5)))
-	if view3d != null:
-		view3d.set_view(position, zoom.x, rotation)
-	EventBus.camera_orientation_changed.emit(orientation, rotation)
+	# No free rotation: any request turns to the neighbouring quarter in that direction.
+	if absf(radians) > 0.0001:
+		rotate_camera(1 if radians > 0.0 else -1)
 
 
 func apply_zoom(direction: int, screen_position: Vector2) -> void:

@@ -37,6 +37,8 @@ var _night: float = 0.0
 var _tint_colour: Color = Color(1, 1, 1)
 var player_color: int = 0
 var _season_id: String = "spring"
+## Player-chosen grading preset (see ColorGrade).
+var color_grade: int = 0
 var _weather_id: String = "clear"
 var _deposit_marks: Node3D = null
 var _range_ring: MeshInstance3D = null
@@ -84,6 +86,32 @@ var _trees: Dictionary = {}
 var _stones: Dictionary = {}
 var _buildings: Array[BuildingInstance] = []
 var _selected_building_id: int = -1
+## The player's civilization (its architecture) and a `() -> int` giving the age index that sets its stage.
+var player_civ: String = Civilizations.DEFAULT_ID
+var stage_probe: Callable = Callable()
+## `(enemy_id) -> {"civ": String, "stage": int}` for a rival lord's fort or building ("" when unknown).
+var rival_style_probe: Callable = Callable()
+## `(enemy_id) -> String`: the civilization whose uniform a rival soldier wears.
+var rival_unit_civ_probe: Callable = Callable()
+
+
+func _rival_style(enemy_id: int) -> Dictionary:
+	if rival_style_probe.is_valid():
+		var style: Variant = rival_style_probe.call(enemy_id)
+		if typeof(style) == TYPE_DICTIONARY and not (style as Dictionary).is_empty():
+			return style as Dictionary
+	return {"civ": "", "stage": 0}
+
+
+## The civilization whose architecture kit builds the player's models. Aldmere is the settlement's own
+## hand-modelled look (authored houses, towers and keep), so it keeps those; the other civilizations,
+## and every rival, use the architecture kit.
+func kit_civ() -> String:
+	return "" if player_civ == Civilizations.DEFAULT_ID else player_civ
+
+
+func civ_stage() -> int:
+	return Civilizations.stage_for_age(int(stage_probe.call()) if stage_probe.is_valid() else 0)
 var _rally_flag: Node3D = null
 var _rally_flag_color: int = -1
 var _deposit_label: Label3D = null
@@ -99,6 +127,7 @@ var _resource_cooldown: float = 0.0
 var _renderer: TerrainRenderer = null
 var _reflections_wanted: bool = false
 var _height_wanted: bool = false
+var _motion_blur: MotionBlur = null
 var _mirror_view: SubViewport = null
 var _mirror_camera: Camera3D = null
 var _mirror_clock: float = 0.0
@@ -255,6 +284,15 @@ func set_resources(trees: Dictionary, stones: Dictionary) -> void:
 func set_buildings(instances: Array[BuildingInstance]) -> void:
 	_buildings = instances
 	_dirty_buildings = true
+
+
+## Every selected building (the group a double-click picked); the first is the one the card shows.
+var _selected_building_ids: Array[int] = []
+var _group_marks: Dictionary = {}
+
+
+func set_selected_buildings(ids: Array[int]) -> void:
+	_selected_building_ids = ids.duplicate()
 
 
 func set_selected_building(building_id: int) -> void:
@@ -716,7 +754,7 @@ func _rebuild_terrain() -> void:
 				sum.r / n * shade * patch_tint.r, sum.g / n * shade * patch_tint.g, sum.b / n * shade * patch_tint.b, 1.0
 			)
 	_renderer.build(grid.size, cs, corner_colors)
-	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, GameEnums.Terrain.WATER)
+	_renderer.update_relief(_terrain, GameEnums.Terrain.HILLS, GameEnums.Terrain.MOUNTAIN, GameEnums.Terrain.WATER, _terrain_seed)
 	_renderer.set_snow(_snow)
 	_renderer.set_wet(_wet)
 	_rebuild_masks()
@@ -1204,7 +1242,8 @@ func _rebuild_buildings() -> void:
 		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
 		if definition == null:
 			continue
-		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0]
+		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), (building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0) * 10 + civ_stage()]
+		signature += ":" + player_civ
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty():
 			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
@@ -1243,10 +1282,25 @@ func _rebuild_buildings() -> void:
 				var span: float = float(gone["half_size"])
 				_effects.burst_area("debris", at + Vector3(0, 0.4, 0), span, 6, 1.0 + span * 0.2)
 				_effects.burst_area("dust", at, span, 6, 1.6)
-			(gone["root"] as Node3D).queue_free()
+			_collapse_and_free(gone["root"] as Node3D, effects_on)
 			if night_lights != null:
 				night_lights.unregister(int(id))
 			_building_nodes.erase(id)
+
+
+## A pulled-down building does not just vanish: it slumps, sinks and tilts for a moment, then goes.
+func _collapse_and_free(root: Node3D, animate: bool) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	if not animate or not root.is_inside_tree():
+		root.queue_free()
+		return
+	var tween: Tween = root.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(root, "scale:y", 0.08, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(root, "rotation:z", root.rotation.z + 0.12, 0.7)
+	tween.tween_property(root, "position:y", root.position.y - 0.4, 0.7)
+	tween.chain().tween_callback(root.queue_free)
 
 
 ## Which side of the building water is on, as a unit step (x, z), or ZERO when there is none.
@@ -1297,7 +1351,7 @@ func _wall_level_of(instance: BuildingInstance) -> int:
 
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
 	var cells: Vector2i = instance.get_footprint(definition)
-	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id)
+	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id, kit_civ(), civ_stage())
 	var model: Node3D = built["root"] as Node3D
 	Models3D.orient(model, instance.definition_id, instance.rotation)
 	var holder := Node3D.new()
@@ -1388,6 +1442,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if _motion_blur != null:
+		_motion_blur.track(camera, delta)
 	if celebration_left > 0.0:
 		var before: int = int(celebration_left * 2.0)
 		celebration_left -= delta
@@ -1992,6 +2048,18 @@ func _update_damage_effects(delta: float) -> void:
 		if not is_equal_approx(worn, float(entry.get("worn", 0.0))):
 			entry["worn"] = worn
 			Models3D.set_damage(entry["model"] as Node3D, worn)
+		# Real roof damage once a building is badly hurt: a charred hole, snapped rafters, a fallen corner.
+		var severity: float = snappedf(clampf((0.5 - ratio) / 0.5, 0.0, 1.0), 0.25)
+		if not is_equal_approx(severity, float(entry.get("roof_damage", 0.0))):
+			entry["roof_damage"] = severity
+			var old_damage: Node = holder.get_node_or_null("RoofDamage")
+			if old_damage != null:
+				old_damage.queue_free()
+			if severity > 0.0:
+				if not entry.has("top"):
+					entry["top"] = _model_top(entry["model"] as Node3D)
+				var cells_here: Vector2i = building_manager.get_definition(instance.definition_id).footprint
+				holder.add_child(Models3D.damage_geometry(cells_here, float(entry["top"]), severity, int(id)))
 		if ratio >= 0.6 or ratio <= 0.0:
 			continue
 		if not entry.has("top"):
@@ -2693,6 +2761,10 @@ func _apply_depth_effects(enabled: bool) -> void:
 		_renderer.set_reflections(_reflections_wanted, _mirror_view.get_texture() if _mirror_view != null else null)
 		_renderer.set_height_detail(enabled)
 	_height_wanted = enabled
+	if _motion_blur == null:
+		_motion_blur = MotionBlur.new()
+		add_child(_motion_blur)
+	_motion_blur.enabled = enabled
 	var env: Environment = world_environment.environment
 	env.volumetric_fog_enabled = enabled
 	if enabled:
@@ -2907,6 +2979,10 @@ func _update_sun() -> void:
 			"rain": saturation = 0.88
 			"snow": saturation = 0.92
 		saturation *= {"autumn": 1.06, "winter": 0.94}.get(_season_id, 1.0)
+		var grade: Dictionary = ColorGrade.preset(color_grade)
+		saturation *= float(grade["sat"])
+		env.adjustment_contrast = 1.08 * float(grade["contrast"])
+		env.tonemap_exposure = 1.05 * float(grade["exposure"])
 		env.adjustment_saturation = lerpf(env.adjustment_saturation, saturation, clampf(get_process_delta_time() * 0.8, 0.0, 1.0))
 	if night_lights != null:
 		night_lights.update(get_process_delta_time(), _night, Vector3(_view_center.x * S, 0.0, _view_center.y * S), _time, Callable(workplace_system, "is_working") if workplace_system != null else Callable())
@@ -3044,6 +3120,7 @@ func _animate_buildings() -> void:
 			_animate_bakery(int(id), entry, interior)
 	_update_rally_flag()
 	_update_deposit_label()
+	_update_group_marks()
 	# Highlight the selected building.
 	var selected: Dictionary = _building_nodes.get(_selected_building_id, {})
 	if selected.is_empty():
@@ -3061,6 +3138,38 @@ func _animate_buildings() -> void:
 	_highlight.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 	var pulse: float = 0.2 + 0.12 * sin(_time * 4.0)
 	(_highlight.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.9, 0.5, pulse)
+
+
+## A soft marker under every building of a multi-selection (the first one has the stronger highlight).
+func _update_group_marks() -> void:
+	var wanted: Array[int] = []
+	if _selected_building_ids.size() > 1:
+		for id: int in _selected_building_ids:
+			if id != _selected_building_id and _building_nodes.has(id):
+				wanted.append(id)
+	for id: Variant in _group_marks.keys():
+		if not wanted.has(int(id)) or not _building_nodes.has(int(id)):
+			(_group_marks[id] as Node3D).queue_free()
+			_group_marks.erase(id)
+	for id: int in wanted:
+		var mark: MeshInstance3D = _group_marks.get(id, null) as MeshInstance3D
+		if mark == null:
+			mark = MeshInstance3D.new()
+			mark.mesh = _highlight.mesh
+			mark.material_override = _highlight.material_override
+			add_child(mark)
+			_group_marks[id] = mark
+		var entry: Dictionary = _building_nodes[id]
+		var holder: Node3D = entry["root"] as Node3D
+		var instance: BuildingInstance = building_manager.get_instance(id) if building_manager != null else null
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition if instance != null else null
+		if definition == null:
+			mark.visible = false
+			continue
+		var cells: Vector2i = instance.get_footprint(definition)
+		mark.visible = true
+		mark.position = holder.position + Vector3(0, 0.06, 0)
+		mark.scale = Vector3(float(cells.x) * Models3D.CELL + 0.4, 0.1, float(cells.y) * Models3D.CELL + 0.4)
 
 
 ## Top of a model in building-local metres (the tallest vertex of its meshes).
@@ -3657,8 +3766,16 @@ func _sync_enemies(delta: float) -> void:
 		seen[id] = true
 		var rig: Dictionary = _enemy_people.get(id, {})
 		if raider.kind == "fort":
+			var fort_style: Dictionary = _rival_style(int(id))
+			var fort_key: String = "%s:%d" % [String(fort_style["civ"]), int(fort_style["stage"])]
+			if not rig.is_empty() and String(rig.get("civ_key", fort_key)) != fort_key:
+				# The lord has advanced a stage: the stronghold is rebuilt in the next one.
+				(rig["root"] as Node3D).queue_free()
+				rig = {}
+				_enemy_people.erase(id)
 			if rig.is_empty():
-				rig = Models3D.build_fort()
+				rig = Models3D.build_fort(String(fort_style["civ"]), int(fort_style["stage"]))
+				rig["civ_key"] = fort_key
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
 			if rig.get("placed_at", Vector2(INF, INF)) != raider.global_position or int(rig.get("placed_epoch", -1)) != _terrain_epoch:
@@ -3686,8 +3803,14 @@ func _sync_enemies(delta: float) -> void:
 			_update_bar(rig, raider.health < raider.max_health or _hover_key == "e:%d" % int(id), raider.health / maxf(1.0, raider.max_health))
 			continue
 		if raider.kind.begins_with("r_"):
+			var structure_style: Dictionary = _rival_style(int(id))
+			var structure_key: String = "%s:%d" % [String(structure_style["civ"]), int(structure_style["stage"])]
+			if not rig.is_empty() and String(rig.get("civ_key", structure_key)) != structure_key:
+				(rig["root"] as Node3D).queue_free()
+				rig = {}
+				_enemy_people.erase(id)
 			if rig.is_empty():
-				rig = Models3D.build_rival_structure(raider.structure_type())
+				rig = Models3D.build_rival_structure(raider.structure_type(), String(structure_style["civ"]), int(structure_style["stage"]))
 				_enemy_people[id] = rig
 				_people_root.add_child(rig["root"] as Node3D)
 				if _people_synced:
@@ -3728,6 +3851,12 @@ func _sync_enemies(delta: float) -> void:
 				# The role shows in size and colour: big steel-grey heavies, golden riders, pale shield men.
 				Models3D.tint_team(rig["root"] as Node3D, role_look.get("tint", Color(1.0, 0.62, 0.55)) as Color)
 				(rig["root"] as Node3D).scale *= float(role_look.get("scale", 1.0))
+				var unit_civ: String = String(rival_unit_civ_probe.call(int(id))) if rival_unit_civ_probe.is_valid() else ""
+				if unit_civ != "":
+					# Each civilization's soldiers wear its own colours.
+					var look: Dictionary = Civilizations.info(unit_civ).get("army_look", {}) as Dictionary
+					Models3D.dye_cloth(rig["root"] as Node3D, Color(String(look.get("tunic", "#a02a24"))), 0.8)
+					Models3D.add_civ_gear(rig, unit_civ)
 			if raider.role == UnitRoles.LIGHT_CAVALRY or raider.role == UnitRoles.HEAVY_CAVALRY:
 				Models3D.mount_horse(rig, Color("#7a5236") if raider.role == UnitRoles.LIGHT_CAVALRY else Color("#3a2e2a"))
 			rig["profession"] = fighter
@@ -4068,7 +4197,15 @@ func _pose_skinned(rig: Dictionary, root: Node3D, velocity: Vector2, moving: boo
 	var posed_now: bool = not moving and (String(rig.get("life_base", "")) != "" or String(rig.get("life_arm", "")) != "")
 	if (life_tool != "" or posed_now) and carried.is_empty():
 		_show_tool(rig, life_tool)  # off-duty: no axe in hand
+	var foot_ik: FootIk = rig.get("foot_ik") as FootIk
+	if foot_ik != null:
+		# Feet plant on the sloping ground at High quality and above (never while sitting or lying).
+		foot_ik.ground = Callable(self, "ground_y")
+		foot_ik.body_ground = root.position.y
+		foot_ik.active = quality >= GraphicsQuality.HIGH and quality != GraphicsQuality.CUSTOM
 	if rig.has("pilot") and _apply_life_pose(rig, root, moving):
+		if foot_ik != null:
+			foot_ik.active = false
 		_place_grip(rig)
 		return
 	var wanted: String = "idle"
@@ -4545,12 +4682,12 @@ func _clear_ghost_model() -> void:
 
 func _update_ghost_model(definition_id: String, cells: Vector2i, at: Vector3, valid: bool) -> void:
 	var level: int = building_manager.level_of(definition_id) if building_manager != null else 1
-	var key: String = "%s:%d:%d:%d:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation, level]
+	var key: String = "%s:%d:%d:%d:%d:%s:%d" % [definition_id, cells.x, cells.y, placement_manager.rotation, level, player_civ, civ_stage()]
 	var recolour: bool = false
 	if key != _ghost_key or _ghost_model == null:
 		recolour = true
 		_clear_ghost_model()
-		var built: Dictionary = Models3D.build_building(definition_id, Models3D.unrotated_cells(definition_id, cells, placement_manager.rotation), level, placement_manager.rotation, false)
+		var built: Dictionary = Models3D.build_building(definition_id, Models3D.unrotated_cells(definition_id, cells, placement_manager.rotation), level, placement_manager.rotation, false, -1, kit_civ(), civ_stage())
 		var model: Node3D = built.get("root", null) as Node3D
 		if model == null:
 			return

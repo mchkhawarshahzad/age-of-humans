@@ -7,6 +7,7 @@ var save_path := ""
 var out := "/tmp/shots"
 var look := Vector2(-1, -1)
 var zoom_steps := 0
+var tilt_amount := 0.0
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
@@ -26,6 +27,7 @@ func _process(_d) -> bool:
 			if a.begins_with("out="): out = a.substr(4)
 			if a.begins_with("look="): look = Vector2(float(a.substr(5).split(",")[0]), float(a.substr(5).split(",")[1]))
 			if a.begins_with("zoom="): zoom_steps = int(a.substr(5))
+			if a.begins_with("tilt="): tilt_amount = float(a.substr(5))
 			if a.begins_with("time="): time_of_day = float(a.substr(5))
 			if a == "settings=1": open_settings = true
 			if a == "area=1": area = true
@@ -58,6 +60,8 @@ func _process(_d) -> bool:
 			session.calendar_manager.clock.restore(session.calendar_manager.clock.total_days, time_of_day)
 		var c: Vector2 = look * 32.0 if look.x >= 0.0 else session.military_system.get_keep_position()
 		session.camera_controller.center_on(c)
+		if tilt_amount != 0.0:
+			session.camera_controller.tilt_camera(tilt_amount)
 		for _i in range(absi(zoom_steps)):
 			session.camera_controller.apply_zoom(1 if zoom_steps > 0 else -1, Vector2(640, 360))
 	if _loaded and n == 203 and mirror:

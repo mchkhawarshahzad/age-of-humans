@@ -16,6 +16,8 @@ var hud: HUD = null
 var tool: int = GameEnums.Tool.SELECT
 var selected_villagers: Array[int] = []
 var selected_building_id: int = -1
+## Every selected building (the one in `selected_building_id`, which the card shows, is first).
+var selected_building_ids: Array[int] = []
 var _drag_start: Vector2 = Vector2.ZERO
 var _drag_current: Vector2 = Vector2.ZERO
 var _dragging: bool = false
@@ -152,6 +154,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			_drag_start = event.position
 			_drag_current = event.position
 			_dragging = true
+			_double_click_pending = event.double_click
 			if tool == GameEnums.Tool.BUILD and placement_manager.supports_line():
 				placement_manager.begin_line(camera_controller.screen_to_world(event.position))
 				_dragging = false
@@ -193,8 +196,11 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 				_select_villagers_in_rect(
 					_rect_from_points(_drag_start, event.position), event.shift_pressed
 				)
+			elif _double_click_pending and double_click_at(event.position, event.shift_pressed):
+				pass
 			else:
 				_handle_single_click(event.position, event.shift_pressed)
+			_double_click_pending = false
 			get_viewport().set_input_as_handled()
 		return
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -232,6 +238,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 				_last_right_click_at = event.position
 		get_viewport().set_input_as_handled()
 
+
+var _double_click_pending: bool = false
 
 const DOUBLE_CLICK_MS: int = 450
 var _last_right_click_ms: int = 0
@@ -427,6 +435,132 @@ func buildings_in_rect(rect: Rect2) -> Array[int]:
 	return found
 
 
+## Which part of the screen counts as "in view" for the double-click selection.
+func _view_rect() -> Rect2:
+	return get_viewport().get_visible_rect()
+
+
+func _in_view(world_position: Vector2) -> bool:
+	return _view_rect().has_point(camera_controller.world_to_screen(world_position))
+
+
+## Double-click: selects every one of your own units of the same type (or buildings of the same type)
+## that is in the visible part of the map. Returns false when the click was not on one of your own.
+## `additive` (shift) keeps what was already selected.
+func double_click_at(screen_position: Vector2, additive: bool = false) -> bool:
+	var world_position: Vector2 = camera_controller.pick_world(screen_position)
+	var villager_id: int = population_manager.get_villager_at_world(world_position, 16.0 / maxf(0.5, camera_controller.zoom.x))
+	if villager_id >= 0:
+		return select_same_unit_type(villager_id, additive)
+	var instance: BuildingInstance = building_manager.get_at_cell(grid.clamp_cell(grid.world_to_cell(world_position)))
+	if instance != null:
+		return select_same_building_type(instance.id, additive)
+	return false
+
+
+## The "type" two units must share to be picked together: a soldier's kind (archer, horseman...), or
+## a civilian's trade and age group (woodcutters, farmers, children...).
+func unit_type_key(villager_id: int) -> String:
+	var data: VillagerData = population_manager.get_villager_data(villager_id)
+	if data == null:
+		return ""
+	if military_system != null and military_system.is_soldier(villager_id):
+		return "soldier:" + military_system.unit_type_of(villager_id)
+	return "civil:%d:%s" % [data.life_stage, data.profession_id]
+
+
+func select_same_unit_type(villager_id: int, additive: bool = false) -> bool:
+	var key: String = unit_type_key(villager_id)
+	if key == "":
+		return false
+	var found: Array[int] = []
+	for node: Villager in population_manager.get_all_nodes():
+		if node.data == null or not _in_view(node.global_position):
+			continue
+		if unit_type_key(node.data.id) == key:
+			found.append(node.data.id)
+	if not found.has(villager_id):
+		found.append(villager_id)
+	if additive:
+		for id: int in selected_villagers:
+			if not found.has(id):
+				found.append(id)
+	else:
+		selected_building_id = -1
+	selected_villagers = found
+	_publish_selection()
+	return true
+
+
+func select_same_building_type(building_id: int, additive: bool = false) -> bool:
+	var clicked: BuildingInstance = building_manager.get_instance(building_id)
+	if clicked == null:
+		return false
+	var found: Array[int] = [clicked.id]
+	for instance: BuildingInstance in building_manager.get_all():
+		if instance.id == clicked.id or instance.definition_id != clicked.definition_id:
+			continue
+		var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+		if definition == null:
+			continue
+		var centre: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(instance.get_footprint(definition)) * grid.cell_size * 0.5
+		if _in_view(centre):
+			found.append(instance.id)
+	if not additive:
+		selected_villagers = _empty_ids()
+	selected_building_id = clicked.id
+	selected_building_ids = found
+	EventBus.deposit_selected.emit(Vector2i(-1, -1))
+	_publish_selection()
+	return true
+
+
+## What is selected, by type: [{"label": "Archers", "count": 12}, ...] (units first, then buildings).
+func selection_summary() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var counts: Dictionary = {}
+	var order: Array[String] = []
+	for id: int in selected_villagers:
+		var key: String = unit_type_key(id)
+		if key == "":
+			continue
+		if not counts.has(key):
+			counts[key] = {"label": _unit_label(id), "count": 0}
+			order.append(key)
+		counts[key]["count"] = int(counts[key]["count"]) + 1
+	for key: String in order:
+		rows.append(counts[key])
+	var building_counts: Dictionary = {}
+	var building_order: Array[String] = []
+	for id: int in selected_building_ids:
+		var instance: BuildingInstance = building_manager.get_instance(id)
+		if instance == null:
+			continue
+		if not building_counts.has(instance.definition_id):
+			var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
+			building_counts[instance.definition_id] = {"label": definition.display_name if definition != null else instance.definition_id, "count": 0}
+			building_order.append(instance.definition_id)
+		building_counts[instance.definition_id]["count"] = int(building_counts[instance.definition_id]["count"]) + 1
+	for key: String in building_order:
+		rows.append(building_counts[key])
+	return rows
+
+
+func _unit_label(villager_id: int) -> String:
+	if military_system != null and military_system.is_soldier(villager_id):
+		return MilitarySystem.unit_type_label(military_system.unit_type_of(villager_id))
+	var info: Dictionary = population_manager.get_villager_info(villager_id)
+	return String(info.get("profession", "Villager"))
+
+
+## "12 Archers" / "3 Houses, 2 Farms": the line the selection panel shows.
+static func summary_text(rows: Array[Dictionary]) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for row: Dictionary in rows:
+		parts.append("%d %s" % [int(row["count"]), String(row["label"])])
+	return ", ".join(parts)
+
+
 func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:
 	var found: Array[int] = []
 	for node: Villager in population_manager.get_all_nodes():
@@ -445,10 +579,17 @@ func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:
 
 
 func _publish_selection() -> void:
+	# Keep the list of buildings in step with the one the card shows.
+	if selected_building_id < 0:
+		selected_building_ids = []
+	elif selected_building_ids.is_empty() or selected_building_ids[0] != selected_building_id:
+		selected_building_ids = [selected_building_id]
 	population_manager.set_selection(selected_villagers)
 	if world_view != null:
 		world_view.set_selected_building(selected_building_id)
+		world_view.set_selected_buildings(selected_building_ids)
 	EventBus.selection_changed.emit(selected_villagers.duplicate(), selected_building_id)
+	EventBus.selection_set_changed.emit(selected_villagers.duplicate(), selected_building_ids.duplicate())
 
 
 static func _empty_ids() -> Array[int]:

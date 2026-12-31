@@ -10,8 +10,9 @@ const SUBDIVISIONS: int = 2
 const WATER_LEVEL: float = -0.14
 ## Relief: rocky hills are gentle swells, mountains real massifs. The grid stays
 ## flat for gameplay; this is only how high the ground is drawn.
-const HILL_HEIGHT: float = 0.5
-const MOUNTAIN_HEIGHT: float = 4.5
+## Metres a hill swells and a mountain stands above the plain (hills roll between 40% and 130% of this).
+const HILL_HEIGHT: float = 1.1
+const MOUNTAIN_HEIGHT: float = 8.0
 const MASK_SCALE: int = 4
 ## Height of the biggest mound on open ground (3D units).
 const BUMP_HEIGHT: float = 0.16
@@ -63,6 +64,9 @@ uniform sampler2D grass_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_a : filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_r : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_r : filter_linear_mipmap, repeat_enable;
+uniform sampler2D dirt_r : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_a : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dirt_a : filter_linear_mipmap, repeat_enable;
 uniform float material_bump = 1.0;
@@ -70,6 +74,9 @@ uniform float material_colour = 0.75;
 // Height detail: steep parallax mapping with each layer's height map (alpha of its normal map), so
 // rock and dirt show relief when seen at an angle. 0 = off.
 uniform float height_detail = 0.0;
+// Each map has its own rock: grey granite, red sandstone, brown shale or pale limestone.
+uniform vec3 rock_tint = vec3(1.0);
+uniform float snow_line = 0.6;
 vec2 parallax_pos(sampler2D tex, vec2 p, float tile, vec2 dir, float depth_units) {
 	const int N = 6;
 	float layer_step = 1.0 / float(N);
@@ -157,12 +164,12 @@ void fragment() {
 	col = mix(col, vec3(0.88, 0.92, 0.97) * (0.94 + 0.08 * vnoise(p * 17.0)), clamp(snow_cover, 0.0, 0.8));
 	// Bare rock on the high ground, thin snow on the very top in winter.
 	float rock_mix = smoothstep(0.3, 0.7, high);
-	vec3 rock = vec3(0.47, 0.45, 0.42) * (0.8 + 0.35 * vnoise(p * 3.0) + 0.2 * vnoise(p * 11.0));
+	vec3 rock = vec3(0.47, 0.45, 0.42) * rock_tint * (0.8 + 0.35 * vnoise(p * 3.0) + 0.2 * vnoise(p * 11.0));
 	col = mix(col, rock, rock_mix * 0.7);
-	col = mix(col, vec3(0.9, 0.93, 0.97), snow * smoothstep(0.6, 0.85, high) * 0.8);
+	col = mix(col, vec3(0.9, 0.93, 0.97), snow * smoothstep(snow_line, snow_line + 0.25, high) * 0.8);
 	// Cliffs: steep slopes show layered bare rock whatever their height.
 	float cliff = smoothstep(0.1, 0.28, steep);
-	vec3 strata = vec3(0.5, 0.47, 0.43) * (0.78 + 0.3 * vnoise(vec2(p.x * 0.9 + p.y * 0.7, world_pos.y * 7.0)) + 0.2 * vnoise(p * 5.0));
+	vec3 strata = vec3(0.5, 0.47, 0.43) * rock_tint * (0.78 + 0.3 * vnoise(vec2(p.x * 0.9 + p.y * 0.7, world_pos.y * 7.0)) + 0.2 * vnoise(p * 5.0));
 	col = mix(col, strata, cliff * 0.8 * (1.0 - sand_mix));
 	// Erosion: ridged noise stretched down the slope cuts gullies into steep ground; the gully floors
 	// are darker, washed-out soil. Only slopes show it, so flat fields stay clean.
@@ -228,6 +235,9 @@ void fragment() {
 		vec2 nd = (d1 + d2 * 0.7) * 0.5 * (1.0 - 0.4 * sand_mix);
 		vec2 nm = ng * w_grass + nr * w_rock + nd * w_dirt;
 		layer_rough = length(nm);
+		// Authored roughness maps nudge it further: rock and dry soil are rougher than damp grass.
+		float rm = texture(grass_r, pg / 2.6).r * w_grass + texture(rock_r, pr / 3.4).r * w_rock + texture(dirt_r, pd / 2.2).r * w_dirt;
+		layer_rough = mix(layer_rough, (rm - 0.35) * 1.4 + 0.35, 0.5);
 		vec3 nw = normalize(wnormal + vec3(nm.x, 0.0, nm.y) * bump_k);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	}
@@ -392,6 +402,7 @@ func _materials() -> void:
 		for layer: String in TerrainMaterials.LAYERS.keys():
 			_ground_material.set_shader_parameter(layer + "_n", TerrainMaterials.normal_map(layer))
 			_ground_material.set_shader_parameter(layer + "_a", TerrainMaterials.albedo_map(layer))
+			_ground_material.set_shader_parameter(layer + "_r", TerrainMaterials.roughness_map(layer))
 		_ground_material.set_shader_parameter("height_detail", 1.0 if _height_detail else 0.0)
 		_water_material = ShaderMaterial.new()
 		_water_material.shader = _water_shader
@@ -413,7 +424,7 @@ func _materials() -> void:
 
 ## Builds the height map from the terrain: hills and mountains rise, everything
 ## else stays at zero. Blurred and smoothly upscaled so slopes are gentle.
-func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int, water_value: int = -1) -> void:
+func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: int, water_value: int = -1, seed_value: int = 0) -> void:
 	var w: int = _grid_size.x
 	var h: int = _grid_size.y
 	if w <= 0 or terrain.size() < w * h:
@@ -424,6 +435,38 @@ func update_relief(terrain: PackedByteArray, hills_value: int, mountain_value: i
 	for i: int in range(w * h):
 		var kind: int = int(terrain[i])
 		heights[i] = 1.0 if kind == mountain_value else (hill_level if kind == hills_value else 0.0)
+	# Fractal noise gives the land its character: hills roll (low swells and tall knolls), mountains
+	# form ridges with sharp crests and notched saddles. The same seed always gives the same land.
+	var rolling := FastNoiseLite.new()
+	rolling.seed = seed_value * 31 + 7
+	rolling.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	rolling.frequency = 0.07
+	rolling.fractal_type = FastNoiseLite.FRACTAL_FBM
+	rolling.fractal_octaves = 4
+	var ridges := FastNoiseLite.new()
+	ridges.seed = seed_value * 17 + 3
+	ridges.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ridges.frequency = 0.09
+	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridges.fractal_octaves = 3
+	for y: int in range(h):
+		for x: int in range(w):
+			var j: int = y * w + x
+			var kind_here: int = int(terrain[j])
+			if kind_here == hills_value:
+				var swell: float = rolling.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+				heights[j] *= 0.4 + 0.9 * swell
+			elif kind_here == mountain_value:
+				var crest: float = ridges.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+				var rise: float = rolling.get_noise_2d(float(x) + 91.0, float(y) - 37.0) * 0.5 + 0.5
+				heights[j] = clampf(0.62 + 0.38 * crest * (0.6 + 0.4 * rise), 0.5, 1.0)
+	if _ground_material != null:
+		var look: Dictionary = rock_look(seed_value)
+		var tint: Color = look["tint"]
+		_ground_material.set_shader_parameter("rock_tint", Vector3(tint.r, tint.g, tint.b))
+		_ground_material.set_shader_parameter("snow_line", float(look["snow_line"]))
+	heights = _erode(heights, w, h, 6, 0.12)
+	heights = _rain_erode(heights, w, h, seed_value, terrain, mountain_value, hills_value)
 	for _pass: int in range(3):
 		heights = _blur(heights, w, h)
 	# Blurring thins narrow ridges; lift them back so ranges still read as peaks.
@@ -474,6 +517,84 @@ func _add_ground_bumps(terrain: PackedByteArray, w: int, h: int, water_value: in
 				continue
 			var bump: float = ground_bump((float(x) + 0.5) * texel, (float(z) + 0.5) * texel)
 			_relief[i] += bump * near_land * BUMP_HEIGHT / MOUNTAIN_HEIGHT
+
+
+## Thermal erosion: wherever a cell stands more than `talus` above a neighbour, part of the excess slides
+## down to it. Crests wear down and gather as scree at their feet, so ridges get believable flanks.
+## Deterministic (fixed scan order, no randomness).
+## The look of a map's rock and the height of its snow line, from its seed: {"tint": Color, "snow_line": float}.
+static func rock_look(seed_value: int) -> Dictionary:
+	var palette: Array[Color] = [Color(1.0, 1.0, 1.0), Color(1.28, 0.9, 0.74), Color(0.92, 0.84, 0.76), Color(1.12, 1.1, 1.02)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 131 + 5
+	return {"tint": palette[rng.randi() % palette.size()], "snow_line": rng.randf_range(0.5, 0.72)}
+
+
+static func _erode(source: PackedFloat32Array, w: int, h: int, iterations: int, talus: float) -> PackedFloat32Array:
+	var heights: PackedFloat32Array = source.duplicate()
+	for _i: int in range(iterations):
+		for y: int in range(h):
+			for x: int in range(w):
+				var here: int = y * w + x
+				for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+					var nx: int = x + step.x
+					var ny: int = y + step.y
+					if nx < 0 or ny < 0 or nx >= w or ny >= h:
+						continue
+					var other: int = ny * w + nx
+					var drop: float = heights[here] - heights[other]
+					if drop > talus:
+						var moved: float = (drop - talus) * 0.25
+						heights[here] -= moved
+						heights[other] += moved
+	return heights
+
+
+## Hydraulic erosion: seeded raindrops land on hills and mountains, run downhill and carve the cells they
+## cross, dropping the sediment where the slope flattens. Gullies and valleys form down the flanks.
+## Only rock and hills are touched, so open ground and shores stay level. Deterministic per seed.
+static func _rain_erode(source: PackedFloat32Array, w: int, h: int, seed_value: int, terrain: PackedByteArray, mountain_value: int, hills_value: int) -> PackedFloat32Array:
+	var heights: PackedFloat32Array = source.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 977 + 13
+	var drops: int = clampi(w * h / 6, 200, 4000)
+	for _d: int in range(drops):
+		var x: int = rng.randi_range(0, w - 1)
+		var y: int = rng.randi_range(0, h - 1)
+		var kind: int = int(terrain[y * w + x])
+		if kind != mountain_value and kind != hills_value:
+			continue
+		var sediment: float = 0.0
+		for _step: int in range(24):
+			var here: int = y * w + x
+			var best: int = here
+			var bx: int = x
+			var by: int = y
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: int = x + step.x
+				var ny: int = y + step.y
+				if nx < 0 or ny < 0 or nx >= w or ny >= h:
+					continue
+				var other: int = ny * w + nx
+				if heights[other] < heights[best]:
+					best = other
+					bx = nx
+					by = ny
+			if best == here:
+				heights[here] += sediment
+				break
+			var drop: float = heights[here] - heights[best]
+			var kind_here: int = int(terrain[here])
+			if kind_here == mountain_value or kind_here == hills_value:
+				var carve: float = minf(drop * 0.3, 0.02)
+				heights[here] -= carve
+				sediment += carve
+			else:
+				heights[here] += sediment
+				sediment = 0.0
+			x = bx
+			y = by
+	return heights
 
 
 ## The mound height 0..1 at a world position (before scaling by BUMP_HEIGHT).

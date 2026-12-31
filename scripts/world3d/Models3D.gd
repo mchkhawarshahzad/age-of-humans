@@ -435,6 +435,44 @@ static func set_wall_style(node: Node, style: int, level: int = 1) -> void:
 		set_wall_style(child, style, level)
 
 
+## Roof damage you can see against the sky: a charred hole with snapped rafters, and past `severity` 0.5 a
+## slumped corner with fallen beams. `severity` is 0..1 (steps of 0.25); `top` is the roof height.
+## Returns an empty node for 0.
+static func damage_geometry(cells: Vector2i, top: float, severity: float, seed_value: int) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "RoofDamage"
+	if severity <= 0.0:
+		return holder
+	var w: float = float(cells.x) * 2.0
+	var d: float = float(cells.y) * 2.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 31 + 7
+	var st: SurfaceTool = LowPoly.begin()
+	var char := Color("#1b1613")
+	var beam := Color("#4a3320")
+	var hole_w: float = minf(w, d) * (0.22 + 0.3 * severity)
+	var at := Vector3(rng.randf_range(-0.05, 0.05) * w, top + 0.03, rng.randf_range(-0.05, 0.05) * d)
+	# The hole: a dark charred slab just above the roof surface.
+	LowPoly.box(st, at, Vector3(hole_w, 0.12, hole_w * 0.8), char)
+	# Snapped rafters poking up around it.
+	var count: int = 3 + int(severity * 6.0)
+	for i: int in range(count):
+		var a: float = float(i) / float(count) * TAU + rng.randf() * 0.4
+		var from: Vector3 = at + Vector3(cos(a) * hole_w * 0.55, 0.0, sin(a) * hole_w * 0.45)
+		var tilt := Transform3D(Basis(Vector3(0, 1, 0), a) * Basis(Vector3(0, 0, 1), rng.randf_range(-0.7, 0.7)), from + Vector3(0, 0.35, 0))
+		LowPoly.box(st, Vector3.ZERO, Vector3(0.14, rng.randf_range(0.6, 1.2), 0.14), beam, tilt)
+	if severity >= 0.5:
+		# A slumped corner and beams that fell to the ground.
+		var corner := Vector3(w * 0.38 * (1.0 if rng.randf() < 0.5 else -1.0), top * 0.55, d * 0.38 * (1.0 if rng.randf() < 0.5 else -1.0))
+		var slump := Transform3D(Basis(Vector3(1, 0, 0), 0.5) * Basis(Vector3(0, 0, 1), 0.35), corner)
+		LowPoly.box(st, Vector3.ZERO, Vector3(w * 0.3, 0.25, d * 0.3), char.lightened(0.06), slump)
+		for i: int in range(2 + int(severity * 4.0)):
+			var fallen := Transform3D(Basis(Vector3(0, 1, 0), rng.randf() * PI) * Basis(Vector3(0, 0, 1), 1.45), Vector3(rng.randf_range(-0.5, 0.5) * w, 0.16, (0.5 + rng.randf() * 0.25) * d * (1.0 if i % 2 == 0 else -1.0)))
+			LowPoly.box(st, Vector3.ZERO, Vector3(0.18, rng.randf_range(1.0, 1.8), 0.18), beam.darkened(0.2), fallen)
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	return holder
+
+
 ## Battle damage look: 0 sound .. 1 wrecked (scorch and grime in the building shader).
 static func set_damage(node: Node, amount: float) -> void:
 	if node is MeshInstance3D:
@@ -1260,6 +1298,46 @@ const SKIN: Array[String] = ["#e8c3a0", "#d9a982", "#c08a62", "#8f5f40", "#f0d0b
 const HAIR: Array[String] = ["#2b2118", "#4a3220", "#7a5a30", "#b08a40", "#8a8a8a", "#1a1a1a"]
 
 
+## Headgear and a sash that mark a soldier as one civilization's: Aldmere a plumed open helm, Skarhold a
+## horned iron cap with a fur collar, Sahrabad a wound turban with a gem, Valmont a tall crested helm with a
+## blue-white sash. Added to the rig's body so it follows the walk and shows on authored or built figures alike.
+static func add_civ_gear(rig: Dictionary, civ: String) -> void:
+	var body: Node3D = rig.get("body") as Node3D
+	if body == null or civ == "":
+		return
+	var old: Node = body.get_node_or_null("CivGear")
+	if old != null:
+		old.free()
+	var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
+	var accent := Color(String(look.get("tunic", "#a02a24")))
+	var st: SurfaceTool = LowPoly.begin()
+	var steel := Color("#9aa0a8")
+	match civ:
+		"aldmere":
+			LowPoly.sphere(st, Vector3(0, 1.66, 0), 0.22, steel, Vector3(1, 0.8, 1), 3, 7)
+			LowPoly.box(st, Vector3(0, 1.72, 0.0), Vector3(0.05, 0.3, 0.3), Color("#b8322a"))
+		"skarhold":
+			LowPoly.sphere(st, Vector3(0, 1.67, 0), 0.215, steel.darkened(0.25), Vector3(1, 0.75, 1), 3, 7)
+			for side: float in [-1.0, 1.0]:
+				var horn := Transform3D(Basis(Vector3(0, 0, 1), -side * 0.7), Vector3(side * 0.2, 1.78, 0))
+				LowPoly.cone(st, Vector3.ZERO, 0.045, 0.3, 4, Color("#e8e2d2"), horn)
+			LowPoly.cylinder(st, Vector3(0, 1.36, 0), 0.3, 0.1, 8, Color("#6b5a48"))
+		"sahrabad":
+			LowPoly.sphere(st, Vector3(0, 1.7, 0), 0.24, Color("#e8e2d2"), Vector3(1, 0.85, 1), 3, 8)
+			LowPoly.sphere(st, Vector3(0.0, 1.72, 0.2), 0.045, Color("#1f9aa0"), Vector3.ONE, 3, 5)
+		_:
+			LowPoly.sphere(st, Vector3(0, 1.66, 0), 0.22, steel.lightened(0.1), Vector3(1, 0.85, 1), 3, 7)
+			LowPoly.box(st, Vector3(0, 1.88, -0.02), Vector3(0.04, 0.22, 0.34), accent)
+			for cheek: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(cheek * 0.2, 1.52, 0.02), Vector3(0.05, 0.16, 0.2), steel.lightened(0.1))
+	# A sash across the chest in the civilization's colour.
+	var sash := Transform3D(Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 1.05, 0.0))
+	LowPoly.box(st, Vector3.ZERO, Vector3(0.1, 0.78, 0.34), accent.lightened(0.1), sash)
+	var gear := mesh_instance(LowPoly.finish(st))
+	gear.name = "CivGear"
+	body.add_child(gear)
+
+
 ## Builds one person with pivots for animation. Returned dictionary keys:
 ## root, body, leg_l, leg_r, arm_l, arm_r, ring, sack.
 static func build_person(profession: String, seed_value: int) -> Dictionary:
@@ -1582,6 +1660,9 @@ static func _apply_skinned_person(rig: Dictionary, profession: String, seed_valu
 	var skeleton: Skeleton3D = built["skeleton"] as Skeleton3D
 	if skeleton != null and skeleton.find_bone("Palm.R") >= 0:
 		_attach_hand_tools(rig, skeleton, "Palm.R", Vector3.UP, Vector3(0, -0.05, 0))
+	var skinned_ik: FootIk = FootIk.attach(skeleton)
+	if skinned_ik != null:
+		rig["foot_ik"] = skinned_ik
 	return true
 
 
@@ -1684,6 +1765,9 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	rig["clip"] = ""
 	if not PILOT_ARMED.has(profession):
 		_attach_hand_tools(rig, skeleton, "hand.R", Vector3.DOWN, Vector3(0, 0.06, 0))
+	var pilot_ik: FootIk = FootIk.attach(skeleton)
+	if pilot_ik != null:
+		rig["foot_ik"] = pilot_ik
 	return true
 
 
@@ -1879,9 +1963,23 @@ static func _health_bar(root: Node3D, height: float) -> Dictionary:
 
 ## A wolf for the 3D view, or an empty dictionary when the model is missing.
 ## The rival lord's fortress: a walled keep with two towers and a red banner.
-static func build_fort() -> Dictionary:
+static func build_fort(civ: String = "", stage: int = 0) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "RivalFort"
+	if civ != "":
+		# A rival's stronghold is a keep in its own civilization's style, grown with its stage.
+		var keep: Node3D = ArchitectureKit.build("keep", Vector2i(3, 3), civ, stage)
+		root.add_child(keep)
+		var banner: SurfaceTool = LowPoly.begin()
+		LowPoly.box(banner, Vector3(0, 7.2, 0), Vector3(0.12, 3.0, 0.12), Color("#3a2a20"))
+		flag(Vector3(0.06, 8.3, 0), 1.4, 0.9, Color("#a02a24"))
+		root.add_child(mesh_instance(LowPoly.finish(banner)))
+		flush_flags(root)
+		var civ_rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "fort": true, "civ_key": "%s:%d" % [civ, stage]}
+		root.add_child(civ_rig["ring"] as Node3D)
+		root.add_child(civ_rig["sack"] as Node3D)
+		civ_rig.merge(_health_bar(root, 9.0), true)
+		return civ_rig
 	var st: SurfaceTool = LowPoly.begin()
 	var stone := Color("#7a7066")
 	var dark := Color("#5a524a")
@@ -1983,7 +2081,7 @@ static func _build_camp() -> Dictionary:
 	return rig
 
 
-static func build_rival_structure(type: String) -> Dictionary:
+static func build_rival_structure(type: String, civ: String = "", stage: int = 0) -> Dictionary:
 	if type == "camp":
 		return _build_camp()
 	var cells: Vector2i = Vector2i(2, 2)
@@ -1998,7 +2096,7 @@ static func build_rival_structure(type: String) -> Dictionary:
 	if type == "siege":
 		definition = "smithy"
 		cells = Vector2i(3, 3)
-	var built: Dictionary = build_building(definition, cells)
+	var built: Dictionary = build_building(definition, cells, 1, 0, false, -1, civ, stage)
 	var root := Node3D.new()
 	root.name = "RivalStructure_" + type
 	var inner: Node3D = built.get("root") as Node3D
@@ -2013,7 +2111,7 @@ static func build_rival_structure(type: String) -> Dictionary:
 		flag(Vector3(0.95, top + 0.6, 0), 1.0, 0.7, Color("#a02a24"))
 		root.add_child(mesh_instance(LowPoly.finish(st)))
 		flush_flags(root)
-	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails")}
+	var rig: Dictionary = {"root": root, "ring": Node3D.new(), "sack": Node3D.new(), "structure": true, "sails": built.get("sails"), "civ_key": "%s:%d" % [civ, stage]}
 	root.add_child(rig["ring"] as Node3D)
 	root.add_child(rig["sack"] as Node3D)
 	rig.merge(_health_bar(root, 5.0), true)
@@ -2187,16 +2285,46 @@ static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
 
 ## `variant` (any non-negative number, normally the building's id) picks one of several looks for the
 ## buildings that have them (houses); -1 is the standard look.
-static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false, variant: int = -1) -> Dictionary:
+static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false, variant: int = -1, civ: String = "", stage: int = 0) -> Dictionary:
 	_flag_queue.clear()
 	_variant = variant
-	var result: Dictionary = _build_building_core(definition_id, cells, level, rotation, open)
+	var result: Dictionary = {}
+	var shell: Node3D = null
+	if civ != "" and ArchitectureKit.has_shell(definition_id):
+		shell = ArchitectureKit.build(definition_id, cells, civ, stage)
+	if shell != null:
+		# A civilization-specific building: its own walls, roof and ornament, not a recoloured copy.
+		result = {"sails": null, "smoke": null, "root": shell}
+		if ["bakery", "smithy"].has(definition_id):
+			var shell_smoke := _smoke(float(cells.x) * CELL, float(cells.y) * CELL, definition_id)
+			shell.add_child(shell_smoke)
+			result["smoke"] = shell_smoke
+	else:
+		result = _build_building_core(definition_id, cells, level, rotation, open)
+		var plain_root: Node3D = result.get("root") as Node3D
+		if civ != "" and plain_root != null and ArchitectureKit.has_annex(definition_id):
+			var extra: Node3D = ArchitectureKit.annex(definition_id, cells, civ, stage)
+			if definition_id == "gate":
+				# The civilization's gatehouse replaces the plain posts; the swinging leaves stay.
+				for child: Node in plain_root.get_children():
+					if child is MeshInstance3D:
+						child.queue_free()
+						break
+			plain_root.add_child(extra)
+		if civ != "" and plain_root != null and _dressable(definition_id) and not ArchitectureKit.has_annex(definition_id):
+			ArchitectureKit.dress(plain_root, definition_id, cells, civ, stage)
 	_variant = -1
 	var built_root: Node3D = result.get("root") as Node3D
 	if built_root != null:
 		flush_flags(built_root)
 	_flag_queue.clear()
 	return result
+
+
+## Buildings that keep their own working model but still show whose they are (roads, walls of the
+## fence kind and 1x1 garden pieces stay plain).
+static func _dressable(definition_id: String) -> bool:
+	return not ["road", "bridge", "moat", "platform", "flower_bed", "wayside_shrine", "wooden_cross", "heraldic_banners", "burning_stake", "pillory", "stocks", "whipping_post"].has(definition_id)
 
 
 static var _variant: int = -1
