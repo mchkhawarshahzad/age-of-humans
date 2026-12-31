@@ -42,6 +42,7 @@ func setup(military: MilitarySystem, ending: EndingSystem) -> void:
 		lord.index = i
 		lord.civ = Civilizations.rival_civ(Civilizations.DEFAULT_ID, i)
 		lord.fallen_callback = _on_lord_fallen
+		lord.player_soldiers_probe = func() -> int: return military.get_soldier_ids().size()
 		lord.peace_probe = func(lord_index: int) -> bool: return diplomacy != null and diplomacy.blocks_attacks(lord_index)
 		lord.loss_callback = func(lord_index: int, amount: float) -> void:
 			if diplomacy != null:

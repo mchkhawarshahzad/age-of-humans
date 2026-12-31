@@ -32,6 +32,8 @@ var fort_id: int = -1
 var fort_position: Vector2 = Vector2.ZERO
 var strength: float = 0.0
 var days: int = 0
+## `() -> int`: how many soldiers the player fields (set by the council); empty = assume parity.
+var player_soldiers_probe: Callable = Callable()
 var next_attack_day: int = 0
 ## Naval war: set by the council; called with (lord index, skill level, personality, points) and
 ## returns the points spent (0 when no fleet could sail).
@@ -263,10 +265,21 @@ func _research_day() -> void:
 	# Research waits until the lord has a working base, so it never starves construction.
 	if days < 12 or base.structures.size() < 6:
 		return
-	for id: String in candidates:
-		if research.can_start(id)["ok"]:
-			research.start(id)
-			return
+	# Utility choice: score every technology that could start now by the lord's current pressures
+	# (outmatched, hungry, raided, or at peace) with the civilization's plan as a bonus.
+	var open_techs: Array = []
+	for tech: Dictionary in research.technologies:
+		if research.can_start(String(tech["id"]))["ok"]:
+			open_techs.append(tech)
+	if open_techs.is_empty():
+		return
+	var mine: int = army_ids.size() + field_ids.size()
+	var theirs: int = int(player_soldiers_probe.call()) if player_soldiers_probe.is_valid() else mine
+	var pressure: Dictionary = UtilityAi.pressures(mine, theirs, 6.0, false, days_until_attack() <= 2)
+	var pick: String = UtilityAi.best(open_techs, func(tech: Dictionary) -> float:
+		return UtilityAi.tech_score(tech, pressure, order.find(String(tech["id"]))))
+	if pick != "":
+		research.start(pick)
 
 
 func _toughen(ids: Array[int]) -> void:

@@ -98,6 +98,17 @@ func _test_architecture(a: TestAssertions) -> void:
 		Models3D.add_civ_gear(soldier, civ_id)
 		a.equal((soldier["body"] as Node3D).get_children().filter(func(n: Node) -> bool: return n.name == "CivGear").size(), 1, "gear is not stacked twice")
 	a.equal(gear_faces.size(), Civilizations.ids().size(), "every civilization's soldiers look different")
+	var war: Dictionary = UtilityAi.pressures(2, 20, 6.0, false, true)
+	var peace: Dictionary = UtilityAi.pressures(20, 2, 6.0, false, false)
+	var hunger: Dictionary = UtilityAi.pressures(10, 10, 0.5, false, false)
+	var swords: Dictionary = {"id": "swords", "category": "military", "tier": 1, "cost": {"gold": 50}}
+	var ploughs: Dictionary = {"id": "plough", "category": "agriculture", "tier": 1, "cost": {"gold": 50}}
+	var trade: Dictionary = {"id": "trade", "category": "economy", "tier": 1, "cost": {"gold": 50}}
+	a.check(UtilityAi.tech_score(swords, war, -1) > UtilityAi.tech_score(trade, war, -1), "outmatched, a rival picks military research")
+	a.check(UtilityAi.tech_score(trade, peace, -1) > UtilityAi.tech_score(swords, peace, -1), "at peace, a rival picks economy")
+	a.check(UtilityAi.tech_score(ploughs, hunger, -1) > UtilityAi.tech_score(swords, hunger, -1), "hungry, a rival picks farming")
+	a.equal(UtilityAi.best([swords, ploughs, trade], func(t: Dictionary) -> float: return UtilityAi.tech_score(t, hunger, -1)), "plough", "best() returns the top-scoring id")
+	a.equal(UtilityAi.best([], func(_t: Dictionary) -> float: return 0.0), "", "no options, no pick")
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
 	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
