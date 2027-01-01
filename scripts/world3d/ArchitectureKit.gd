@@ -229,12 +229,97 @@ static func build(definition_id: String, cells: Vector2i, civ: String, stage: in
 			_wall(st, p, w, d)
 		"gate":
 			_gate(st, p, w, d)
+	_type_mark(st, p, definition_id, w, d)
 	var root := Node3D.new()
 	root.name = "Civ_%s_%d_%s" % [civ, stage, definition_id]
 	root.add_child(Models3D.mesh_instance(LowPoly.finish(st)))
 	root.set_meta("civilization", civ)
 	root.set_meta("stage", stage)
 	return root
+
+
+## Buildings of one form share a body; this adds the one feature that tells each type apart from a distance (a silo
+## drum, a crane, a head-frame, a log pile, a target rack...), in neutral materials with the culture's accent.
+static func _type_mark(st: SurfaceTool, p: Pal, id: String, w: float, d: float) -> void:
+	var wood := Color("#7a5a3a")
+	var dark := Color("#4a3a2a")
+	var grey := Color("#8a8a86")
+	var side: float = w * 0.5 + 0.35
+	match id:
+		"granary":
+			LowPoly.cylinder(st, Vector3(side, 0.0, -d * 0.2), 0.7, 2.6, 8, p.wall.darkened(0.08))
+			LowPoly.cone(st, Vector3(side, 2.6, -d * 0.2), 0.85, 0.7, 8, p.roof)
+		"warehouse":
+			LowPoly.box(st, Vector3(side, 0.6, 0), Vector3(1.0, 1.2, d * 0.7), p.wall.darkened(0.1))
+			LowPoly.box(st, Vector3(side, 1.3, 0), Vector3(1.1, 0.16, d * 0.76), p.roof)
+		"trading_post":
+			LowPoly.cylinder(st, Vector3(side, 0.0, d * 0.3), 0.07, 4.0, 5, wood)
+			LowPoly.box(st, Vector3(side + 0.45, 3.6, d * 0.3), Vector3(0.9, 0.55, 0.04), p.accent)
+		"merchant_house":
+			LowPoly.box(st, Vector3(0, 2.4, d * 0.5 + 0.3), Vector3(w * 0.6, 0.12, 0.7), wood)
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(sx * w * 0.28, 0.0, d * 0.5 + 0.55), 0.06, 2.4, 5, dark)
+		"tavern":
+			LowPoly.cylinder(st, Vector3(-w * 0.3, 0.0, d * 0.5 + 0.3), 0.05, 2.4, 5, dark)
+			LowPoly.box(st, Vector3(-w * 0.3 + 0.35, 2.2, d * 0.5 + 0.3), Vector3(0.7, 0.4, 0.05), p.accent)
+			LowPoly.box(st, Vector3(w * 0.3, 3.6, -d * 0.2), Vector3(0.5, 1.4, 0.5), p.stone)
+		"archery_range":
+			for i: int in range(3):
+				LowPoly.cylinder(st, Vector3(side + 0.4, 0.0, (float(i) - 1.0) * d * 0.25), 0.05, 1.2, 5, wood)
+				LowPoly.box(st, Vector3(side + 0.4, 1.0, (float(i) - 1.0) * d * 0.25), Vector3(0.06, 0.7, 0.7), p.accent)
+		"stable":
+			for sz: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side + 0.8, 0.5, sz * d * 0.45), Vector3(1.8, 0.08, 0.08), wood)
+			LowPoly.box(st, Vector3(side + 1.7, 0.5, 0), Vector3(0.08, 0.08, d * 0.9), wood)
+			LowPoly.box(st, Vector3(side + 0.8, 0.25, 0), Vector3(1.2, 0.5, 0.4), Color("#c9ad68"))
+		"armory":
+			for i: int in range(3):
+				LowPoly.box(st, Vector3(side, 0.9, (float(i) - 1.0) * d * 0.28), Vector3(0.08, 0.6, 0.5), p.accent)
+		"siege_workshop":
+			LowPoly.box(st, Vector3(side, 1.6, 0), Vector3(0.2, 3.2, 0.2), wood)
+			LowPoly.box(st, Vector3(side - 0.9, 3.2, 0), Vector3(2.2, 0.16, 0.16), wood)
+			LowPoly.box(st, Vector3(side - 1.9, 2.7, 0), Vector3(0.3, 0.3, 0.3), grey)
+		"smithy":
+			LowPoly.box(st, Vector3(side, 0.45, d * 0.2), Vector3(0.7, 0.3, 0.4), dark)
+			LowPoly.box(st, Vector3(side, 0.7, d * 0.2), Vector3(0.3, 0.2, 0.2), grey)
+			LowPoly.box(st, Vector3(side, 0.25, -d * 0.15), Vector3(0.9, 0.5, 0.6), grey.darkened(0.2))
+			LowPoly.box(st, Vector3(side, 0.3, -d * 0.15 + 0.32), Vector3(0.4, 0.2, 0.05), Color("#e2761f"))
+			LowPoly.box(st, Vector3(side, 1.2, 0.0), Vector3(0.15, 0.15, 0.15), dark)
+		"bakery":
+			LowPoly.sphere(st, Vector3(side, 0.55, d * 0.2), 0.6, Color("#b5573c"), Vector3(1, 0.8, 1), 4, 8)
+			LowPoly.box(st, Vector3(side - 0.3, 0.2, -d * 0.2), Vector3(0.4, 0.4, 0.4), Color("#d8c9a0"))
+		"woodcutter":
+			for i: int in range(6):
+				LowPoly.box(st, Vector3(side, 0.15 + 0.3 * float(i / 3), (float(i % 3) - 1.0) * 0.32), Vector3(0.9, 0.28, 0.28), wood)
+		"quarry":
+			for i: int in range(4):
+				LowPoly.box(st, Vector3(side + 0.2 * float(i % 2), 0.35 + 0.5 * float(i / 2), (float(i % 2) - 0.5) * 0.9), Vector3(0.8, 0.7, 0.8), grey.lightened(0.1 * float(i)))
+		"iron_mine", "gold_mine":
+			var ore: Color = grey.darkened(0.3) if id == "iron_mine" else Color("#d6a21e")
+			# A timber head-frame with a winding wheel, and a heap of ore beside the entrance.
+			for sx: float in [0.0, 1.0]:
+				LowPoly.box(st, Vector3(side + sx * 0.9, 1.5, 0), Vector3(0.18, 3.0, 0.18), dark)
+			LowPoly.box(st, Vector3(side + 0.45, 3.0, 0), Vector3(1.2, 0.16, 0.16), dark)
+			LowPoly.sphere(st, Vector3(side + 0.45, 2.3, 0), 0.4, dark, Vector3(1, 1, 0.3), 3, 8)
+			LowPoly.cone(st, Vector3(side + 1.5, 0.0, d * 0.3), 0.7, 0.7, 5, ore)
+			if id == "gold_mine":
+				LowPoly.box(st, Vector3(side + 1.0, 0.9, d * 0.3), Vector3(0.3, 0.3, 0.3), ore.lightened(0.2))
+		"fishing_hut":
+			LowPoly.cylinder(st, Vector3(side, 0.0, d * 0.3), 0.06, 3.2, 5, wood)
+			LowPoly.box(st, Vector3(side + 0.5, 2.4, d * 0.3), Vector3(1.0, 1.2, 0.04), Color("#e8e2d2"))
+		"hunting_lodge":
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * 0.3, 2.3, d * 0.5 + 0.1), Vector3(0.08, 0.6, 0.08), Color("#d8cfb4"))
+				LowPoly.box(st, Vector3(sx * 0.5, 2.6, d * 0.5 + 0.1), Vector3(0.36, 0.07, 0.07), Color("#d8cfb4"))
+		"shipyard":
+			for i: int in range(4):
+				LowPoly.box(st, Vector3(side + 0.5, 0.9, (float(i) - 1.5) * 0.5), Vector3(0.08, 1.4, 0.08), wood)
+			LowPoly.box(st, Vector3(side + 0.5, 0.2, 0), Vector3(1.4, 0.16, d * 0.7), wood)
+		"dock":
+			LowPoly.box(st, Vector3(side + 1.0, 0.3, 0), Vector3(2.4, 0.16, 1.0), wood)
+			for sx: float in [0.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cylinder(st, Vector3(side + 0.2 + sx * 1.6, -0.2, sz * 0.4), 0.07, 0.7, 5, dark)
 
 
 ## Adds the civilization's signature to a building that keeps its own model: a trimmed doorway banner
@@ -511,9 +596,9 @@ static func _store(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(bw, 1.8, bd), p.wall.darkened(0.1))
 			for i: int in range(5):
 				LowPoly.box(st, Vector3(-bw * 0.4 + float(i) * bw * 0.2, 0.9, bd * 0.5 + 0.03), Vector3(0.1, 1.8, 0.06), p.beam)
-			LowPoly.gable(st, Vector3(0, 1.8, 0), Vector3(bw + 0.4, 0.9, bd + 0.5), p.roof)
-			LowPoly.gable(st, Vector3(0, 2.4, 0), Vector3(bw * 0.7, 0.7, bd * 0.85), p.roof.darkened(0.06))
-			LowPoly.cone(st, Vector3(0, 3.0, 0), 0.12, 0.5, 4, p.accent)
+			LowPoly.gable(st, Vector3(0, 1.8, 0), Vector3(bw + 0.4, 1.4, bd + 0.5), p.roof)
+			LowPoly.box(st, Vector3(0, 3.2, 0), Vector3(bw + 0.4, 0.1, 0.12), p.beam)
+			LowPoly.cone(st, Vector3(0, 3.25, 0), 0.12, 0.5, 4, p.accent)
 			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.6, 1.1)
 		"turkish":
 			# Thick-walled domed warehouse with a vault of small domes.
@@ -651,9 +736,10 @@ static func _hall(st: SurfaceTool, p: Pal, w: float, d: float, definition_id: St
 			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 1.1, bd + 0.5), p.roof)
 		"mongol":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
-			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 0.7, bd + 0.6), p.roof)
-			LowPoly.gable(st, Vector3(0, h + 0.5, 0), Vector3(bw * 0.7, 0.5, bd + 0.2), p.roof.darkened(0.06))
-			LowPoly.cone(st, Vector3(bw * 0.5 + 0.1, h + 0.2, 0), 0.1, 0.55, 4, p.accent)
+			# A steep felt tent roof with a dark ridge board, so the far shell reads as felt rather than a flat slab.
+			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 1.5, bd + 0.6), p.roof)
+			LowPoly.box(st, Vector3(0, h + 1.5, 0), Vector3(bw + 0.5, 0.1, 0.12), p.beam)
+			LowPoly.cone(st, Vector3(bw * 0.5 + 0.1, h + 1.0, 0), 0.1, 0.55, 4, p.accent)
 		"turkish":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
 			LowPoly.box(st, Vector3(0, h + 0.1, 0), Vector3(bw + 0.14, 0.2, bd + 0.14), p.wall.lightened(0.08))

@@ -53,7 +53,14 @@ static func info(id: String) -> Dictionary:
 
 
 static func display_name(id: String) -> String:
-	return String(info(id).get("name", id))
+	return localized(id, "name")
+
+
+## A civilization's text (name, epithet, description, bonus_text) in the player's language. The English text is the
+## catalog key (see Tx), so a missing translation falls back to the English JSON value.
+static func localized(id: String, key: String) -> String:
+	var text: String = String(info(id).get(key, id if key == "name" else ""))
+	return Tx.t(text) if not text.is_empty() else text
 
 
 static func color(id: String, key: String) -> Color:

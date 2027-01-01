@@ -1690,6 +1690,22 @@
     "t:Eating: the people eat this. Click to stop.": "Comiendo: la gente come esto. Pulsa para detener.",
     "t:Stopped: nobody eats this. Click to allow.": "Detenido: nadie come esto. Pulsa para permitirlo.",
     "t:Lower": "Bajar",
-    "t:Raise": "Subir"
+    "t:Raise": "Subir",
+    "t:Chinese": "Chinos",
+    "t:Mongol": "Mongoles",
+    "t:Turkish": "Turcos",
+    "t:Indian": "Indios",
+    "t:Vermilion halls, upswept roofs": "Salones bermellón, tejados curvados hacia arriba",
+    "t:Felt gers of the steppe": "Gers de fieltro de la estepa",
+    "t:Domes and slender minarets": "Cúpulas y esbeltos minaretes",
+    "t:Sandstone, domes and chhatris": "Arenisca, cúpulas y chhatris",
+    "t:Rice-and-silk farmers of the great river plains. White walls on stone terraces, vermilion columns, bracketed eaves and sweeping grey-tiled roofs that turn to jade glaze and gold.": "Agricultores de arroz y seda de las grandes llanuras fluviales. Muros blancos sobre terrazas de piedra, columnas bermellón, aleros con ménsulas y amplios tejados de teja gris que pasan a vidriado jade y oro.",
+    "t:Horse-lords of the open grass. Round felt gers on timber lattice, painted doors, rope bands, wagon camps and a great golden-crowned khan's tent.": "Señores del caballo de la pradera abierta. Gers redondos de fieltro sobre celosía de madera, puertas pintadas, bandas de cuerda, campamentos de carretas y la gran tienda del kan coronada de oro.",
+    "t:Sultans and caravan merchants. White-washed stone, lead and terracotta domes, arched porticoes, turquoise tile and pencil-thin minarets.": "Sultanes y mercaderes de caravanas. Piedra encalada, cúpulas de plomo y terracota, pórticos con arcos, azulejos turquesa y minaretes finos como lápices.",
+    "t:Mason-kings of the sandstone plains. Red and cream sandstone with carved jali screens, multifoil arches, stepped plinths, onion domes and pillared chhatri pavilions.": "Reyes canteros de las llanuras de arenisca. Arenisca roja y crema con celosías jali talladas, arcos polilobulados, zócalos escalonados, cúpulas bulbosas y pabellones chhatri con columnas.",
+    "t:Farms and orchards yield 10% more.": "Las granjas y los huertos rinden un 10 % más.",
+    "t:Soldiers take 8% less damage.": "Los soldados reciben un 8 % menos de daño.",
+    "t:Trade pays 15% more.": "El comercio paga un 15 % más.",
+    "t:Buildings are raised 10% faster.": "Los edificios se levantan un 10 % más rápido."
   }
 }

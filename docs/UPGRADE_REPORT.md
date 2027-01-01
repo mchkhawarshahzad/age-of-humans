@@ -421,3 +421,55 @@ logs, stone parapets, sandstone deck with domed corner pillars). `docs/previews/
 lineups only (software GL); not judged at the gameplay camera, and the bridge/moat differences are modest at that distance.
 Tests assert all five infrastructure kinds, including the well, differ between the four cultures. Still generic: the far-LOD
 code shells of older building forms.
+
+## Visual pass 16 (far-distance shells)
+
+Checked the far zoom of the Mongol and Turkish settlements: beyond 55 m buildings switch to the code-built shell, and the
+Mongol halls and stores read as flat pale slabs with a very low roof. Their shell roofs are now steeper with a dark ridge board
+(`ArchitectureKit._hall` and `_store`, Mongol branch). This is a small silhouette change, seen only in a single-building
+shell render (software GL), not re-judged at far zoom in a settlement. The shells still share the culture-agnostic building
+forms (dwelling, store, hall, market, barracks) with only per-culture roofs and trim, so distant buildings of different types
+within one culture look alike; the authored models take over inside 55 m. Not attempted: a shell per building type.
+
+## Visual pass 17 (a far-distance shell per building type)
+
+Buildings of the same form (store, market, barracks, hall) used one shared far-distance shell, so a distant granary,
+warehouse and storehouse (or bakery, smithy, quarry, mines...) looked alike. `ArchitectureKit._type_mark` now adds one
+type-specific feature to each shell: silo drum, warehouse wing, trading-post flag mast, merchant balcony, tavern sign,
+archery targets, stable paddock, armory shields, siege crane, bakery oven, smithy anvil and forge, log pile, quarry
+blocks, mine head-frame with an ore or gold heap, fishing mast and sail, antlers, shipyard ribs, dock pier. A test asserts
+the shells of the building types within each form differ. Lineups: `docs/previews/visual_far_shells_a.png`, `_b.png`
+(software GL, shells built directly). Not judged at the real far zoom in a settlement; the markers are small and several
+(target rack, shields, log pile) are only a few pixels across from far away. Still open: per-culture male/female bodies.
+
+## Localization of civilization texts
+
+The civilization names, epithets, descriptions and bonus lines lived only in `data/civilizations/civilizations.json` in
+English, so the skirmish civilization picker stayed English in Spanish. `Civilizations.localized(id, key)` and `display_name`
+now pass them through `Tx.t` (the English text is the catalog key, falling back to English); the Spanish catalog has all 20
+texts and a test checks that each one is translated. Only the main-menu picker and description use them today; I did not find
+other screens that show these texts. The Spanish was written by me and has not been reviewed by a native speaker.
+
+## Real-camera check of damage and construction
+
+Damage: a Turkish settlement with every building at 20 % health, gameplay camera (software GL), shows charred patches and
+scattered debris on the walls and roofs, so the destruction stage reads in the real view. The dark prong shapes over some
+roofs in these shots are the ambient crows frozen by the paused screenshot, not damage geometry.
+
+Construction: the first attempt (`site=`, which flips an existing building's state) did not rebuild the model, so it proved
+nothing. `tools/screenshot_save.gd place=<building>,<progress>` now places a real new site near the keep through the building
+manager. Gameplay-camera shots (software GL): a Chinese bakery at 50 % shows a scaffold cage around a half-raised whitewashed
+wall with vermilion posts and no roof yet; a Turkish barracks at 25 % shows the scaffold over a low foundation slab. Both read
+as construction in the real view. Other buildings and stages (75 %+) were not re-shot at the gameplay camera. The tool also
+gained `frame=` to wait longer before the shot.
+
+## Visual pass 18 (women in the civilian trades)
+
+Every civilian trade model (farmer, woodcutter, miner, builder) was male, and the only female model was used just for
+trades that have no model of their own. `tools/blender/build_characters.py` now also builds `farmer_f`, `woodcutter_f`,
+`miner_f` and `builder_f` (the existing female body with each trade's clothes, gear and headwear, same rig and clips), and
+`Models3D._apply_pilot_person` gives every third civilian of a trade the women's model (`rig["female"]`). Fighters are
+unchanged. The culture clothing from pass 8/13 is still the same cut on both bodies, and the culture outfits were sized for
+the male body, so a woman's robe fits less exactly. Lineup: `docs/previews/visual_people_women.png` (seen mostly from behind,
+long hair visible on the women); a side-on mid-stride walk render (`tools/shot_people.gd yaw=90 clip=walk`) shows the women's models walking with the same clip, long hair, and the culture robe sitting acceptably on the narrower body; the chop clip (arms raised overhead, same as the men, in a still at one moment; tools are attached by the game, not shown in the lineup) was also rendered; attack, mine and build on them were not. Models are generated by our own
+Blender scripts (no third-party assets), so the licence register is unchanged.

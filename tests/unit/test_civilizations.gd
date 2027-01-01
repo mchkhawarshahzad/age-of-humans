@@ -95,6 +95,34 @@ func _test_architecture(a: TestAssertions) -> void:
 			var infra: Dictionary = Models3D.build_building(infra_id, Vector2i(2, 2), 1, 0, false, -1, civ_id, 4)
 			infra_shapes[_face_count(infra["root"] as Node3D)] = true
 		a.equal(infra_shapes.size(), Civilizations.ids().size(), "%s is built differently in every civilization" % infra_id)
+	for form_ids: Array in [["storage", "granary", "warehouse"], ["market", "trading_post", "merchant_house", "tavern"], ["barracks", "archery_range", "stable", "armory"], ["woodcutter", "quarry", "iron_mine", "gold_mine", "fishing_hut", "hunting_lodge", "shipyard", "dock", "bakery", "smithy", "siege_workshop"]]:
+		var type_shapes: Dictionary = {}
+		for type_id: Variant in form_ids:
+			var shell: Node3D = ArchitectureKit.build(String(type_id), Vector2i(2, 2), "turkish", 2)
+			type_shapes[_face_count(shell)] = true
+			shell.free()
+		a.check(type_shapes.size() >= form_ids.size() - 1, "far-distance shells of %s differ between building types" % [form_ids])
+	var english_texts: Dictionary = {}
+	for civ_id: String in Civilizations.ids():
+		for key: String in ["name", "epithet", "description", "bonus_text"]:
+			a.check(not Civilizations.localized(civ_id, key).is_empty(), "%s has a %s" % [civ_id, key])
+			english_texts[Civilizations.localized(civ_id, key)] = true
+	a.equal(english_texts.size(), Civilizations.ids().size() * 4, "every civilization text is its own")
+	var catalog: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://localization/strings.es.json")) as Dictionary)["strings"] as Dictionary
+	for civ_id: String in Civilizations.ids():
+		for key: String in ["name", "epithet", "description", "bonus_text"]:
+			var english: String = String(Civilizations.info(civ_id).get(key, ""))
+			a.check(catalog.has("t:" + english) and String(catalog["t:" + english]) != english, "%s %s is translated to Spanish" % [civ_id, key])
+	for trade: String in ["farmer", "woodcutter", "builder", "stone_miner"]:
+		var woman: Dictionary = Models3D.build_person(trade, 3)
+		var man: Dictionary = Models3D.build_person(trade, 1)
+		a.check(bool(woman.get("female", false)), "every third %s is a woman" % trade)
+		a.check(not bool(man.get("female", true)), "other %ss are men" % trade)
+		(woman["root"] as Node3D).free()
+		(man["root"] as Node3D).free()
+	var soldier_woman: Dictionary = Models3D.build_person("soldier", 3)
+	a.check(not bool(soldier_woman.get("female", true)), "soldiers stay as they are")
+	(soldier_woman["root"] as Node3D).free()
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

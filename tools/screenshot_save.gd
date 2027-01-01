@@ -14,6 +14,8 @@ var site_progress := -1.0
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
+var place_id := ""
+var place_progress := 0.5
 var garrison_count := 0
 var mirror := false
 var shot_frame := 260
@@ -45,6 +47,10 @@ func _process(_d) -> bool:
 				damage = true
 				shot_frame = 420
 			if a.begins_with("locale="): locale = a.substr(7)
+			if a.begins_with("place="):
+				place_id = a.substr(6).split(",")[0]
+				place_progress = float(a.substr(6).split(",")[1])
+			if a.begins_with("frame="): shot_frame = int(a.substr(6))
 		DirAccess.make_dir_recursive_absolute(out)
 		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
 	if n == 3:
@@ -121,6 +127,18 @@ func _process(_d) -> bool:
 				b.state = GameEnums.BuildingState.UNDER_CONSTRUCTION
 				b.progress = site_progress
 				break
+	if _loaded and n == 213 and place_id != "":
+		# A real construction site: place a new building under construction near the keep and look at it.
+		var keep_cell: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())
+		var placed: Object = null
+		for radius in range(4, 30, 2):
+			for dx in range(-radius, radius + 1, 2):
+				for dy in [-radius, radius]:
+					if placed == null:
+						placed = session.building_manager.add_building(place_id, keep_cell + Vector2i(dx, dy), 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, place_progress)
+		print("PLACED ", placed != null)
+		if placed != null:
+			session.camera_controller.center_on(session.grid.cell_to_world(placed.origin) + Vector2(32, 32))
 	if _loaded and n == 230 and open_settings:
 		if locale != "":
 			TranslationServer.set_locale(locale)

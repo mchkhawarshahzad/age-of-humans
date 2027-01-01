@@ -3,6 +3,7 @@ extends SceneTree
 ##   xvfb-run -a godot4 --rendering-method gl_compatibility --path . --script tools/shot_people.gd -- out=/abs/file.png profs=farmer,builder,soldier,archer [clip=walk t=0.3]
 var n := 0
 var out := "/tmp/people.png"
+var yaw_deg := 0.0
 var clip := ""
 var clip_time := 0.3
 var profs: PackedStringArray = ["woodcutter", "farmer", "builder", "soldier", "archer"]
@@ -13,6 +14,7 @@ func _process(_d) -> bool:
 			if a.begins_with("out="): out = a.substr(4)
 			if a.begins_with("profs="): profs = a.substr(6).split(",")
 			if a.begins_with("clip="): clip = a.substr(5)
+			if a.begins_with("yaw="): yaw_deg = float(a.substr(4))
 			if a.begins_with("t="): clip_time = float(a.substr(2))
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
@@ -42,6 +44,7 @@ func _process(_d) -> bool:
 						player.seek(clip_time, true)
 				var node := rig["root"] as Node3D
 				node.position = Vector3((float(col) - float(profs.size() - 1) * 0.5) * 1.4, 0, zrow)
+				node.rotation.y = deg_to_rad(yaw_deg)
 				root.add_child(node)
 		var cam := Camera3D.new(); root.add_child(cam)
 		cam.position = Vector3(0, 2.4, 4.6)

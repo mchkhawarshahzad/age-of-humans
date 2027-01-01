@@ -379,7 +379,7 @@ func _build_skirmish() -> void:
 	_civ_picker = OptionButton.new()
 	_civ_picker.theme = _theme
 	for civ_id: String in Civilizations.ids():
-		_civ_picker.add_item("%s: %s" % [Civilizations.display_name(civ_id), String(Civilizations.info(civ_id).get("epithet", ""))])
+		_civ_picker.add_item("%s: %s" % [Civilizations.display_name(civ_id), Civilizations.localized(civ_id, "epithet")])
 	var wanted: int = Civilizations.ids().find(session.player_civ) if session != null else 0
 	_civ_picker.select(maxi(0, wanted))
 	civ_row.add_child(_civ_picker)
@@ -718,9 +718,8 @@ var _civ_text: Label = null
 
 func _show_civ(index: int) -> void:
 	var civ_id: String = Civilizations.ids()[clampi(index, 0, Civilizations.ids().size() - 1)]
-	var info: Dictionary = Civilizations.info(civ_id)
 	if _civ_text != null:
-		_civ_text.text = "%s\n%s %s" % [String(info.get("description", "")), Tx.t("Bonus:"), String(info.get("bonus_text", ""))]
+		_civ_text.text = "%s\n%s %s" % [Civilizations.localized(civ_id, "description"), Tx.t("Bonus:"), Civilizations.localized(civ_id, "bonus_text")]
 
 
 func _start_skirmish_now() -> void:
