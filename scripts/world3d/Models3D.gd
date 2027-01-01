@@ -1344,6 +1344,71 @@ static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	body.add_child(gear)
 
 
+const OUTFIT_COLOURS: Dictionary = {
+	"chinese": ["#5d7a8a", "#8e4a3a", "#4f6b52", "#9a7a3a", "#6a5a7a"],
+	"mongol": ["#2f5f8a", "#8a5a2a", "#5a3a6a", "#2f6a5a", "#7a3a2a"],
+	"turkish": ["#8a3a3a", "#3a5a7a", "#6a5a2a", "#4a6a4a", "#7a4a6a"],
+	"indian": ["#ece4cc", "#c9702a", "#a8403a", "#3a6a5a", "#e2b04a"],
+}
+const OUTFIT_TRIM: Dictionary = {"chinese": "#d6a21e", "mongol": "#c8571f", "turkish": "#1f7f9a", "indian": "#e2a21f"}
+
+
+## Culture clothing for anyone (not just soldiers): Chinese a cross-collared robe with a broad sash, Mongol a blue
+## wrapped deel with an orange-trimmed front and a fur hat, Turkish a kaftan over baggy trousers with a fez, Indian a
+## dhoti and kurta with a shoulder cloth and turban. Soldiers keep their helm from `add_civ_gear` on top.
+static func add_civ_outfit(rig: Dictionary, civ: String, seed_value: int, soldier: bool = false) -> void:
+	var body: Node3D = rig.get("body") as Node3D
+	if body == null or not OUTFIT_COLOURS.has(civ):
+		return
+	var old: Node = body.get_node_or_null("CivOutfit")
+	if old != null:
+		old.free()
+	var pool: Array = OUTFIT_COLOURS[civ] as Array
+	var cloth := Color(String(pool[abs(seed_value) % pool.size()]))
+	if soldier:
+		var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
+		cloth = Color(String(look.get("tunic", "#a02a24")))
+	var trim := Color(String(OUTFIT_TRIM[civ]))
+	var st: SurfaceTool = LowPoly.begin()
+	match civ:
+		"chinese":
+			LowPoly.cylinder(st, Vector3(0, 0.3, 0), 0.34, 0.52, 10, cloth, Transform3D.IDENTITY, 0.27)
+			LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(0.5, 0.05, 0.36), trim)   # hem band
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * 0.07, 1.1, 0.16), Vector3(0.06, 0.5, 0.03), trim, Transform3D(Basis(Vector3(0, 0, 1), -side * 0.5), Vector3.ZERO))
+			LowPoly.box(st, Vector3(0, 0.8, 0), Vector3(0.6, 0.13, 0.36), Color("#8e2a22"))   # broad sash
+			if not soldier:
+				LowPoly.cylinder(st, Vector3(0, 1.72, 0), 0.19, 0.1, 8, Color("#1f1a17"))
+				LowPoly.sphere(st, Vector3(0, 1.84, 0), 0.08, Color("#1f1a17"), Vector3.ONE, 3, 5)
+		"mongol":
+			LowPoly.cylinder(st, Vector3(0, 0.22, 0), 0.33, 0.6, 10, cloth, Transform3D.IDENTITY, 0.27)
+			LowPoly.box(st, Vector3(0, 1.05, 0.155), Vector3(0.14, 0.7, 0.03), trim, Transform3D(Basis(Vector3(0, 0, 1), 0.3), Vector3.ZERO))
+			LowPoly.box(st, Vector3(0, 0.78, 0), Vector3(0.58, 0.1, 0.34), Color("#c8a040"))
+			LowPoly.box(st, Vector3(0, 1.33, 0), Vector3(0.36, 0.08, 0.32), Color("#5a4632"))   # fur collar
+			if not soldier:
+				LowPoly.cylinder(st, Vector3(0, 1.66, 0), 0.23, 0.1, 8, Color("#4a3a2a"))
+				LowPoly.cone(st, Vector3(0, 1.74, 0), 0.19, 0.26, 8, cloth.darkened(0.15))
+		"turkish":
+			LowPoly.cylinder(st, Vector3(0, 0.3, 0), 0.31, 0.5, 10, cloth, Transform3D.IDENTITY, 0.27)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(side * 0.13, 0.12, 0), 0.15, 0.55, 8, cloth.darkened(0.25), Transform3D.IDENTITY, 0.12)   # baggy trousers
+			LowPoly.box(st, Vector3(0, 1.1, 0.01), Vector3(0.54, 0.5, 0.32), cloth.lightened(0.12))   # vest over the tunic
+			LowPoly.box(st, Vector3(0, 0.8, 0), Vector3(0.6, 0.13, 0.34), trim)
+			if not soldier:
+				LowPoly.cylinder(st, Vector3(0, 1.71, 0), 0.17, 0.18, 8, Color("#a02a24"), Transform3D.IDENTITY, 0.13)
+				LowPoly.sphere(st, Vector3(0.1, 1.9, 0.0), 0.03, Color("#1f1a17"), Vector3.ONE, 3, 5)
+		_:
+			LowPoly.cylinder(st, Vector3(0, 0.22, 0), 0.3, 0.5, 10, Color("#ece4cc"), Transform3D.IDENTITY, 0.26)   # dhoti
+			LowPoly.box(st, Vector3(0, 1.08, 0), Vector3(0.56, 0.6, 0.33), cloth)
+			LowPoly.box(st, Vector3(0, 1.1, 0.17), Vector3(0.12, 0.7, 0.03), trim, Transform3D(Basis(Vector3(0, 0, 1), -0.55), Vector3.ZERO))   # shoulder cloth
+			LowPoly.box(st, Vector3(0, 0.76, 0), Vector3(0.58, 0.09, 0.34), trim)
+			if not soldier:
+				LowPoly.sphere(st, Vector3(0, 1.7, 0), 0.23, Color("#ece4cc") if seed_value % 2 == 0 else Color("#e2a21f"), Vector3(1, 0.85, 1), 3, 8)
+	var outfit := mesh_instance(LowPoly.finish(st))
+	outfit.name = "CivOutfit"
+	body.add_child(outfit)
+
+
 ## Builds one person with pivots for animation. Returned dictionary keys:
 ## root, body, leg_l, leg_r, arm_l, arm_r, ring, sack.
 static func build_person(profession: String, seed_value: int) -> Dictionary:
