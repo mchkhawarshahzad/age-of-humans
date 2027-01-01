@@ -376,5 +376,5 @@ coping, ridge and vermilion posts; Mongol palisade of thick sharpened logs lashe
 dressed-stone wall with a turquoise string course, crenellated parapet and slit; Indian red sandstone wall with a cream
 coping, string course, pointed kangura merlons and arrow slits. Segments still tile edge to edge. Preview:
 `docs/previews/visual_walls.png` (single-segment lineup and the Chinese settlement at the gameplay camera, software GL).
-Gates keep the earlier code-built gatehouses. Not verified: corner/T-junction joins in a long player-built wall, and
+Gates are redrawn to match: Chinese whitewashed piers with vermilion posts carrying a double-roofed gate tower; Mongol lashed log posts under a horned cross-beam with felt banners; Turkish round crenellated towers with terracotta cones joined by an arch block; Indian red sandstone bastions with chhatri domes and a merlon row (`docs/previews/visual_gates.png`, gameplay camera, software GL). Not verified: corner/T-junction joins in a long player-built wall, and
 frame cost with hundreds of the richer segments on a real GPU.
