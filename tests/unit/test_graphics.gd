@@ -5,6 +5,7 @@ extends RefCounted
 
 
 func run(a: TestAssertions, session: GameSession) -> void:
+	_test_rider_seat(a)
 	_test_wall_links(a)
 	a.section("Building interiors")
 	for building_id: String in BuildingInteriors.KINDS.keys():
@@ -590,3 +591,19 @@ func _test_wall_links(a: TestAssertions) -> void:
 		Models3D._wall_piece(st, 2.0, 2.0, level)
 		a.check(LowPoly.finish(st).get_surface_count() > 0, "wall level %d builds a mesh with arms" % level)
 	Models3D.set_wall_links(0)
+
+
+func _test_rider_seat(a: TestAssertions) -> void:
+	a.section("Riders sit on their horses")
+	var rig: Dictionary = Models3D.build_person("knight", 3)
+	Models3D.mount_horse(rig, Color("#8a5a36"))
+	a.check(bool(rig.get("mounted", false)), "a mounted rig is marked as mounted")
+	var skeleton: Skeleton3D = rig.get("skeleton", null) as Skeleton3D
+	if skeleton != null:
+		var seat: Node = skeleton.get_node_or_null("RiderPose")
+		a.check(seat != null and (seat as RiderPose).active, "a skinned rider gets the seated pose")
+		a.check(not rig.has("foot_ik"), "foot planting is switched off for riders")
+		a.check(RiderPose.attach(skeleton) == seat, "the seated pose is attached only once")
+	a.check((rig["root"] as Node3D).get_node_or_null("Horse") != null, "the horse is part of the rig")
+	a.equal((rig.get("horse_legs", []) as Array).size(), 4, "the horse has four legs")
+	(rig["root"] as Node3D).free()

@@ -6,6 +6,7 @@ var out := "/tmp/people.png"
 var yaw_deg := 0.0
 var clip := ""
 var clip_time := 0.3
+var only_row := -1
 var cam_x := 2.5
 var cam_z := 4.0
 var profs: PackedStringArray = ["woodcutter", "farmer", "builder", "soldier", "archer"]
@@ -17,6 +18,7 @@ func _process(_d) -> bool:
 			if a.begins_with("profs="): profs = a.substr(6).split(",")
 			if a.begins_with("clip="): clip = a.substr(5)
 			if a.begins_with("cam="): cam_x = float(a.substr(4).split(",")[0]); cam_z = float(a.substr(4).split(",")[1])
+			if a.begins_with("row="): only_row = int(a.substr(4))
 			if a.begins_with("yaw="): yaw_deg = float(a.substr(4))
 			if a.begins_with("t="): clip_time = float(a.substr(2))
 		var env := Environment.new()
@@ -31,7 +33,8 @@ func _process(_d) -> bool:
 		var gm := StandardMaterial3D.new(); gm.albedo_color = Color("#6a8a4a"); ground.material_override = gm; root.add_child(ground)
 		var civs: Array[String] = ["chinese", "mongol", "turkish", "indian"]
 		for row in range(civs.size()):
-			var zrow := (float(row) - 1.5) * -1.5
+			if only_row >= 0 and row != only_row: continue
+			var zrow := 0.0 if only_row >= 0 else (float(row) - 1.5) * -1.5
 			for col in range(profs.size()):
 				var prof: String = profs[col]
 				var rig: Dictionary = Models3D.build_person(prof, row * 7 + col)
@@ -47,6 +50,7 @@ func _process(_d) -> bool:
 						player.seek(clip_time, true)
 				if prof == "knight":
 					Models3D.mount_horse(rig, Color("#8a5a36") if col % 2 == 0 else Color("#4a3a30"))
+					Models3D.animate_horse(rig, 0.0, 0.0)
 				var node := rig["root"] as Node3D
 				node.position = Vector3((float(col) - float(profs.size() - 1) * 0.5) * 1.4, 0, zrow)
 				node.rotation.y = deg_to_rad(yaw_deg)

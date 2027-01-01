@@ -2263,8 +2263,25 @@ static func mount_horse(rig: Dictionary, coat: Color) -> void:
 	var body: Node3D = root.get_node_or_null("Body") as Node3D
 	if body == null:
 		return
-	body.position.y = 0.5
+	# The rider is a little larger than a walker and sits with the hips on the saddle (saddle top ~1.4 m).
+	body.scale = Vector3.ONE * 1.12
 	rig["mounted"] = true
+	var skeleton: Skeleton3D = rig.get("skeleton", null) as Skeleton3D
+	if skeleton != null:
+		# A skinned rider: hips on the saddle, legs astride, hands at the reins (see RiderPose).
+		body.position.y = 0.42
+		var foot_ik: Variant = rig.get("foot_ik", null)
+		if foot_ik != null:
+			(foot_ik as FootIk).active = false
+			rig.erase("foot_ik")
+		var seat: RiderPose = RiderPose.attach(skeleton)
+		if seat != null:
+			seat.active = true
+		var skirt: Node = root.find_child("outfit_parts_hips", true, false)
+		if skirt != null:
+			(skirt as Node3D).visible = false
+	else:
+		body.position.y = 0.58
 	var horse := Node3D.new()
 	horse.name = "Horse"
 	var st: SurfaceTool = LowPoly.begin()
@@ -2325,8 +2342,14 @@ static func animate_horse(rig: Dictionary, time: float, speed: float) -> void:
 	for key: String in ["leg_l", "leg_r"]:
 		var leg: Node3D = rig.get(key, null) as Node3D
 		if leg != null:
-			leg.rotation = Vector3(-0.9, 0.0, 0.0)
-			leg.rotation.z = 0.45 if key == "leg_r" else -0.45
+			# Thighs spread over the barrel and the feet rest in the stirrups at the horse's flanks.
+			leg.rotation = Vector3(-0.3, 0.0, 0.0)
+			leg.rotation.z = 0.5 if key == "leg_r" else -0.5
+	for key: String in ["arm_l", "arm_r"]:
+		var arm: Node3D = rig.get(key, null) as Node3D
+		if arm != null:
+			# Hands forward at the reins, elbows a little out.
+			arm.rotation = Vector3(-0.7, 0.0, 0.18 if key == "arm_r" else -0.18)
 	var horse: Node3D = rig.get("horse", null) as Node3D
 	if horse != null:
 		horse.position.y = absf(sin(time * 11.0)) * 0.05 * clampf(speed / 90.0, 0.0, 1.0)
