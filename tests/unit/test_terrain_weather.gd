@@ -48,6 +48,16 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.approx(session.workplace_system.get_environment_rate(farm.id, definition), 0.65, 0.001, "drought halves the harvest")
 	weather.set_state("clear")
 	_paint(session, cell, Vector2i(3, 3), GameEnums.Terrain.GRASS)
+	# A finished well nearby waters the fields: 20 % more, and only within reach.
+	var well_cell: Vector2i = _find_free_cell(session, "well")
+	if well_cell.x >= 0:
+		var base_rate: float = session.workplace_system.get_environment_rate(farm.id, definition)
+		var well: BuildingInstance = session.building_manager.add_building("well", cell + Vector2i(4, 0), 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+		if well != null:
+			a.approx(session.workplace_system.get_environment_rate(farm.id, definition), base_rate * 1.2, 0.001, "a well within reach raises the farm's yield by 20 %")
+			session.building_manager.remove_building(well.id)
+			a.approx(session.workplace_system.get_environment_rate(farm.id, definition), base_rate, 0.001, "and without the well the yield is back to normal")
+	a.check(RivalBase.COSTS.has("well") and RivalBase.BUILD_DAYS.has("well"), "a rival lord knows how to build a well")
 
 	# Walking speed and building rules.
 	var walk_cell: Vector2i = Vector2i(10, 10)

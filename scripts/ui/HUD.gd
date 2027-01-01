@@ -3552,6 +3552,11 @@ func _update_placement_status() -> void:
 	var validity: String = reason
 	if bool(status.get("valid", false)):
 		validity = localization.translate("hud.placement.valid", "Valid")
+		if int(status.get("line_length", 0)) > 0:
+			var parts: PackedStringArray = []
+			for resource_id: Variant in (status.get("line_cost", {}) as Dictionary).keys():
+				parts.append("%d %s" % [int(status["line_cost"][resource_id]), Tx.t(String(resource_id))])
+			validity += " · " + Tx.t("Length") + " " + str(int(status["line_length"])) + " · " + ", ".join(parts)
 	elif String(status.get("reason_code", "")) != "choose_location":
 		validity = localization.translate("hud.placement.invalid", "Invalid: {reason}").replace(
 			"{reason}", reason

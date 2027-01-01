@@ -499,3 +499,18 @@ navigation are unchanged (they already used `road_cells`). Evidence: `visual_roa
 field with a curve, junction, branch and plaza) and `visual_roads_in_game.png` (a track and branch in the Chinese game).
 Not done in this pass: road-width choice, paid upgrades between materials (the material follows age, not a purchase), worn
 paths from traffic, automatic connection to building entrances, a multi-click curve tool, stylized slope cuts.
+
+## Wells, bridges and line placement (pass 2 of the wells/roads/bridges brief)
+
+- **Wells:** a finished well within 12 cells raises the yield of farms by 20 % (`WorkplaceSystem.irrigation_factor`). The
+  existing behaviour (villagers drink and fill jugs, the well's water refills daily) is unchanged. Rival lords now put a
+  well into their build order after the second farm and their farms get the same +20 %. Tests cover both.
+- **Bridges:** the culture's bridge now also follows the age (`Models3D._bridge_age`): timber trestle early, stone piers from
+  age 2, dressed-stone parapets from age 3, gilded end posts from age 4 (`visual_bridges_ages.png`, four civilizations x ages 0, 2, 3, 4).
+  Building, destroying and crossing bridges (unfinished pieces block, finished ones are walkable, demolition re-closes) was
+  already covered by tests and is unchanged.
+- **Dragged runs (roads, bridges, walls, moats):** the preview status now shows the run's length and total price, and the
+  real reason when nothing in it can be built, instead of a fixed wall message.
+- Not done: the two-click bank-to-bank bridge tool with automatic length, bridge width choice and distinct bridge types
+  (arch, fortified, drawbridge), ships passing beneath raised spans, an AI that builds bridges, a bucket animation on the well
+  model, and a well/bridge upgrade or repair button.

@@ -2392,6 +2392,8 @@ static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
 
 ## Culture of the building being built (read by the code-built models that differ per culture).
 static var _building_civ: String = ""
+## The settlement age (0..4) of the building being built, for models whose masonry follows the age (bridges).
+static var _building_stage: int = 0
 
 
 ## `variant` (any non-negative number, normally the building's id) picks one of several looks for the
@@ -2400,6 +2402,7 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 	_flag_queue.clear()
 	_variant = variant
 	_building_civ = Civilizations.canonical(civ) if civ != "" else ""
+	_building_stage = stage
 	var result: Dictionary = {}
 	var shell: Node3D = null
 	if civ != "" and ArchitectureKit.has_shell(definition_id):
@@ -2627,6 +2630,7 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_road(st, width, depth, _building_civ)
 		"bridge":
 			_bridge(st, width, depth, _building_civ)
+			_bridge_age(st, width, depth, _building_civ, _building_stage)
 		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
 		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
 			_decoration(st, definition_id, width, depth)
@@ -3789,6 +3793,39 @@ static func _road_plain(st: SurfaceTool, w: float, d: float) -> void:
 		var gz: float = (float(i / 3) - 1.0) * d * 0.3
 		var wobble: float = 0.05 * float((i * 7) % 5 - 2)
 		LowPoly.box(st, Vector3(gx + wobble, 0.075, gz - wobble), Vector3(w * 0.26, 0.05, d * 0.26), tones[i % 3])
+
+
+## The age's masonry on top of the culture's bridge: stone piers from age 2, a dressed-stone parapet from age 3 and
+## gilded end posts with a lantern from age 4, so the same crossing is a timber trestle early and a fine stone bridge late.
+static func _bridge_age(st: SurfaceTool, w: float, d: float, civ: String, stage: int) -> void:
+	if stage < 2:
+		return
+	var stone: Color = Color("#b9b3a4")
+	var dark: Color = Color("#8f8a7d")
+	match civ:
+		"turkish":
+			stone = Color("#d6cdb6")
+			dark = Color("#b8ae98")
+		"indian":
+			stone = Color("#d9a877")
+			dark = Color("#b98556")
+		"chinese":
+			stone = Color("#c9c4b8")
+			dark = Color("#9e998c")
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.42, -0.18, sz * d * 0.4), Vector3(0.32, 1.1, 0.32), stone)
+			LowPoly.box(st, Vector3(sx * w * 0.42, 0.38, sz * d * 0.4), Vector3(0.38, 0.08, 0.38), dark)
+	if stage >= 3:
+		for sx: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(sx * w * 0.47, 0.6, 0), Vector3(0.12, 0.34, d * 0.96), stone)
+			LowPoly.box(st, Vector3(sx * w * 0.47, 0.8, 0), Vector3(0.17, 0.06, d * 0.98), dark)
+		LowPoly.box(st, Vector3(0, 0.2, 0), Vector3(w * 0.9, 0.08, d * 0.9), dark)
+	if stage >= 4:
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.47, 0.98, sz * d * 0.46), Vector3(0.2, 0.42, 0.2), stone)
+				LowPoly.sphere(st, Vector3(sx * w * 0.47, 1.3, sz * d * 0.46), 0.11, Color("#e2b23a"), Vector3.ONE, 3, 5)
 
 
 static func _bridge_plain(st: SurfaceTool, w: float, d: float) -> void:

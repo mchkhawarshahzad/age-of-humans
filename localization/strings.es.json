@@ -1706,6 +1706,13 @@
     "t:Farms and orchards yield 10% more.": "Las granjas y los huertos rinden un 10 % más.",
     "t:Soldiers take 8% less damage.": "Los soldados reciben un 8 % menos de daño.",
     "t:Trade pays 15% more.": "El comercio paga un 15 % más.",
-    "t:Buildings are raised 10% faster.": "Los edificios se levantan un 10 % más rápido."
+    "t:Buildings are raised 10% faster.": "Los edificios se levantan un 10 % más rápido.",
+    "t:Length": "Longitud",
+    "t:Not enough resources for the whole run; it will be built as far as they last.": "No hay recursos para todo el tramo; se construirá hasta donde alcancen.",
+    "t:wood": "madera",
+    "t:stone": "piedra",
+    "t:gold": "oro",
+    "t:food": "comida",
+    "t:iron": "hierro"
   }
 }

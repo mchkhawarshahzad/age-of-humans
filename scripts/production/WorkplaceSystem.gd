@@ -341,7 +341,30 @@ func get_environment_rate(building_id: int, definition: WorkplaceDefinition) -> 
 		)
 	if farming and weather_system != null:
 		rate *= weather_system.get_farm_factor()
+	if farming:
+		rate *= irrigation_factor(building_id)
 	return rate
+
+
+## Fields near a finished well are watered by hand and yield more.
+const WELL_REACH_CELLS: float = 12.0
+const WELL_FARM_BONUS: float = 0.2
+
+
+## True when a finished well stands within reach of the building.
+func has_water_near(building_id: int) -> bool:
+	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
+	if instance == null:
+		return false
+	for other: BuildingInstance in building_manager.get_all():
+		if other.definition_id == "well" and other.is_complete():
+			if Vector2(other.origin - instance.origin).length() <= WELL_REACH_CELLS:
+				return true
+	return false
+
+
+func irrigation_factor(building_id: int) -> float:
+	return 1.0 + WELL_FARM_BONUS if has_water_near(building_id) else 1.0
 
 
 ## Happy workers work faster: 0.7x at zero morale, 1.0x at 60, 1.2x at 100.

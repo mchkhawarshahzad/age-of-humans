@@ -137,6 +137,11 @@ func _test_architecture(a: TestAssertions) -> void:
 	a.check(road_mesh != null and road_mesh.get_aabb().size.x > 8.0, "a run of road cells becomes one continuous road surface")
 	a.check(RoadRibbon.build({}, ground_fn, "dirt", Color.WHITE, 1, Vector2i.ZERO, Vector2i(8, 8)) == null, "no road cells give no road surface")
 	a.check(RoadRibbon.material_for_stage(0) != RoadRibbon.material_for_stage(4), "roads are dirt early and paved later")
+	var bridge_faces: Dictionary = {}
+	for bridge_stage: int in [0, 2, 3, 4]:
+		var bridge: Dictionary = Models3D.build_building("bridge", Vector2i(1, 1), 1, 0, false, -1, "chinese", bridge_stage)
+		bridge_faces[_face_count(bridge["root"] as Node3D)] = true
+	a.equal(bridge_faces.size(), 4, "a bridge gains stone piers, parapets and gilded posts as the ages advance")
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

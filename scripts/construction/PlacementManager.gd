@@ -174,6 +174,11 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 	return result
 
 
+## Length and total price of the run being dragged out (valid segments only).
+var line_valid_count: int = 0
+var line_cost: Dictionary = {}
+
+
 ## Pieces that are dragged out in a row.
 const LINE_IDS: Array[String] = ["wall", "moat", "road", "bridge"]
 
@@ -211,13 +216,31 @@ func update_line(world_position: Vector2) -> void:
 	footprint = high - low + Vector2i.ONE
 	_has_hover = true
 	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
-	var any_valid: bool = false
+	var valid_count: int = 0
+	var first_bad: Dictionary = {}
 	for line_cell: Vector2i in line_cells:
-		if bool(building_manager.validate_placement(active_definition_id, line_cell, 0).get("ok", false)):
-			any_valid = true
-			break
-	valid = any_valid and definition != null and resource_manager.can_afford(definition.costs)
-	reason = "" if valid else "Cannot build a wall here."
+		var check: Dictionary = building_manager.validate_placement(active_definition_id, line_cell, 0)
+		if bool(check.get("ok", false)):
+			valid_count += 1
+		elif first_bad.is_empty():
+			first_bad = check
+	var total_cost: Dictionary = {}
+	if definition != null:
+		for resource_id: Variant in definition.costs.keys():
+			total_cost[resource_id] = int(definition.costs[resource_id]) * valid_count
+	line_valid_count = valid_count
+	line_cost = total_cost
+	valid = valid_count > 0 and definition != null and resource_manager.can_afford(total_cost)
+	if valid:
+		reason = ""
+		reason_code = ""
+	elif valid_count > 0:
+		reason = "Not enough resources for the whole run; it will be built as far as they last."
+		reason_code = "line_cost"
+		valid = true
+	else:
+		reason = String(first_bad.get("reason", "Cannot build a wall here."))
+		reason_code = String(first_bad.get("reason_code", ""))
 	_update_preview()
 	status_changed.emit()
 
@@ -277,4 +300,6 @@ func get_status() -> Dictionary:
 		"reason_params": reason_params.duplicate(true),
 		"cell": [hover_cell.x, hover_cell.y],
 		"costs": definition.costs.duplicate(true) if definition != null else {},
+		"line_length": line_valid_count if line_active else 0,
+		"line_cost": line_cost.duplicate(true) if line_active else {},
 	}
