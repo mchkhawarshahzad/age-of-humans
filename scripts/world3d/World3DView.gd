@@ -1306,7 +1306,8 @@ func _rebuild_roads() -> void:
 		if instance != null and instance.definition_id == "road" and instance.state == GameEnums.BuildingState.COMPLETE:
 			cells[instance.origin] = true
 	_add_door_spurs(cells)
-	var material: String = RoadRibbon.material_for_stage(civ_stage())
+	# Each paid road level lays the next, finer surface (an older age never gets a better road than a higher level buys).
+	var material: String = RoadRibbon.material_for_stage(civ_stage() + defense_level("road") - 1)
 	var key: String = "%s:%s" % [material, player_civ]
 	var wipe: bool = key != _road_key
 	_road_key = key

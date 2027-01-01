@@ -83,6 +83,16 @@
     "damage_per_level": 0.35,
     "range_per_level": 0.1,
     "upgrades": {
+      "road": [
+        {
+          "stone": 40,
+          "wood": 20
+        },
+        {
+          "stone": 100,
+          "wood": 40
+        }
+      ],
       "wall": [
         {
           "stone": 40,

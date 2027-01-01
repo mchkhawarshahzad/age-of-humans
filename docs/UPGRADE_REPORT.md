@@ -549,3 +549,12 @@ lake bridge past two houses; the curved branch to the upper house's doorstep is 
 smooth surface with a soft edge and the two-piece timber bridge joins the bank. The well placed in the same scene was not
 visible in the frame (its placement was probably refused), so the well bucket is still unchecked in play. Not built: drawbridge,
 AI lords building bridges, paid road upgrade.
+
+## Pass 6: paid road upgrade
+
+Roads have three levels like walls, gates and towers: select a finished road, press Upgrade (level 2: 40 stone + 20 wood, level 3:
+100 stone + 40 wood). It applies to every road at once: +0.1 walking speed per level on roads (1.4 -> 1.6), and the road
+surface steps to the next finer material (dirt -> compacted -> gravel -> flagstone -> cobble, on top of the age's material).
+Saved with the other defence levels; a new game starts at level 1. Tested (cost exists, purchase succeeds, speed rises, reset).
+Not seen in the running game (the button uses the existing Upgrade control). Still not built: the drawbridge type (needs an
+animated leaf bound to the gate open/close logic) and AI lords building bridges (their bases have no map to route over).
