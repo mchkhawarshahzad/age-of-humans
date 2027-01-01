@@ -89,11 +89,12 @@ func _test_architecture(a: TestAssertions) -> void:
 	var heavy_damage: Node3D = Models3D.damage_geometry(Vector2i(2, 2), 4.0, 1.0, 1)
 	a.check(light_damage.get_child_count() == 1 and heavy_damage.get_child_count() == 1, "damage is one mesh")
 	a.check((heavy_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size() > (light_damage.get_child(0) as MeshInstance3D).mesh.get_faces().size(), "a wrecked roof has more broken geometry than a scorched one")
-	var well_shapes: Dictionary = {}
-	for civ_id: String in Civilizations.ids():
-		var well: Dictionary = Models3D.build_building("well", Vector2i(1, 1), 1, 0, false, -1, civ_id, 4)
-		well_shapes[_face_count(well["root"] as Node3D)] = true
-	a.equal(well_shapes.size(), Civilizations.ids().size(), "wells are built differently in every civilization")
+	for infra_id: String in ["well", "platform", "moat", "road", "bridge"]:
+		var infra_shapes: Dictionary = {}
+		for civ_id: String in Civilizations.ids():
+			var infra: Dictionary = Models3D.build_building(infra_id, Vector2i(2, 2), 1, 0, false, -1, civ_id, 4)
+			infra_shapes[_face_count(infra["root"] as Node3D)] = true
+		a.equal(infra_shapes.size(), Civilizations.ids().size(), "%s is built differently in every civilization" % infra_id)
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

@@ -410,3 +410,14 @@ vermilion posts under a black-tiled pavilion roof; Mongol open stone shaft with 
 Turkish octagonal stone well house with slim columns, turquoise band and grey dome; Indian stepped red-sandstone rim with a
 cream chhatri dome (`docs/previews/visual_wells.png`, lineup only: the lineup tool adds its own marker props, so I did not judge
 them at the gameplay camera). Still generic: platform, moat, road, bridge and the far-LOD code shells of older building forms.
+
+## Visual pass 15 (culture platforms, moats, roads, bridges)
+
+Platform, moat, road and bridge were single generic models. Each is now built per culture in code: platform (Chinese
+whitewashed base with a tiled watch roof, Mongol log deck with sharpened screen, Turkish crenellated stone tower base,
+Indian sandstone terrace with pointed merlons and domes), moat (stone, earth-and-stake, turquoise-banded and sandstone
+lips), road (grey flagstones, rutted earth, dressed cobbles, red sandstone slabs) and bridge (red-railed arched deck, lashed
+logs, stone parapets, sandstone deck with domed corner pillars). `docs/previews/visual_infrastructure.png` shows them in
+lineups only (software GL); not judged at the gameplay camera, and the bridge/moat differences are modest at that distance.
+Tests assert all five infrastructure kinds, including the well, differ between the four cultures. Still generic: the far-LOD
+code shells of older building forms.
