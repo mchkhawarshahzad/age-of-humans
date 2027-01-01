@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "mine_turkish_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "mine_turkish_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5029,
+   "max": [
+    2.306286096572876,
+    2.6062633991241455,
+    2.8000001907348633
+   ],
+   "min": [
+    -2.022006034851074,
+    -1.0919610261917114,
+    -2.170194149017334
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5029,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5029,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5029,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7296,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 60348,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 60348,
+   "byteOffset": 60348,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 40232,
+   "byteOffset": 120696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 40232,
+   "byteOffset": 160928,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 14592,
+   "byteOffset": 201160,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 215752,
+   "uri": "mine_turkish_1.bin"
+  }
+ ]
+}

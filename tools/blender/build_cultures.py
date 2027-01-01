@@ -928,4 +928,5 @@ def main():
                 export_glb([obj], os.path.join(OUT, "%s_%s_%d.glb" % (kind, civ, tier)))
 
 
-main()
+if __name__ == "__main__":
+    main()

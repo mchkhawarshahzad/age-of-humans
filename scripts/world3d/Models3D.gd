@@ -2358,13 +2358,24 @@ static func _set_visibility_range(node: Node, from_range: float, to_range: float
 		_set_visibility_range(child, from_range, to_range)
 
 
+## Building id -> the culture model (res://assets/models/arch/<kind>_<civ>_<tier>.gltf) that stands in for it. Only
+## buildings whose footprint the model was made for are listed.
+const CIV_MODEL_KIND: Dictionary = {
+	"house": "house", "tower": "tower", "guard_post": "tower", "barracks": "barracks", "archery_range": "barracks",
+	"stable": "barracks", "market": "market", "storage": "storage", "granary": "storage", "woodcutter": "woodcutter",
+	"keep": "keep", "chapel": "temple", "smithy": "forge", "armory": "forge", "bakery": "workshop",
+	"fishing_hut": "workshop", "hunting_lodge": "workshop", "quarry": "mine", "iron_mine": "mine", "gold_mine": "mine",
+	"tech_center": "academy",
+}
+
+
 ## Hand-modelled (Blender) civilization building, or null: res://assets/models/arch/<id>_<civ>_<tier>.gltf, where
 ## the tier is 0 for stages 0-1, 1 for stages 2-3 and 2 for stage 4. Only fixed footprints can use one.
 static func authored_civ_model(definition_id: String, civ: String, stage: int) -> Node3D:
-	if not ["house", "tower", "barracks", "market", "storage", "woodcutter", "keep"].has(definition_id):
+	if not CIV_MODEL_KIND.has(definition_id):
 		return null
 	var tier: int = 0 if stage < 2 else (1 if stage < 4 else 2)
-	var model: Node3D = authored("arch/%s_%s_%d" % [definition_id, civ, tier])
+	var model: Node3D = authored("arch/%s_%s_%d" % [CIV_MODEL_KIND[definition_id], civ, tier])
 	if model != null:
 		_keep_own_colours(model)
 	return model

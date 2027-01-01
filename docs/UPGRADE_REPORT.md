@@ -310,3 +310,14 @@ Honest limits: farms, mills, smithy, bakery, tavern, chapel, quarry/mines, walls
 models plus the culture palette and trim, so they are not yet culture-specific in form. The code-built far-LOD shells for
 tower/barracks/market/keep still follow the earlier generic shapes with the new palettes. Civilization names and descriptions are not localised.
 Units still wear the generic body models with a culture helmet; culture-specific clothing and animations are not done.
+
+## Visual pass 7 (remaining culture buildings)
+
+Authored culture models (`tools/blender/build_cultures_civic.py`, three tiers each, four cultures) added for: temple (chapel),
+forge (smithy, armory), workshop (bakery, fishing hut, hunting lodge), mine (quarry, iron mine, gold mine) and academy (tech
+centre). Existing models are reused for more ids (`Models3D.CIV_MODEL_KIND`): guard post → tower; archery range and stable →
+barracks; granary → storage. Preview: `docs/previews/visual_cultures_civic.png` (lineups plus a Turkish settlement at the
+gameplay camera; software GL).
+
+Still generic (working models with culture palette/trim or the older shells): farms and orchards (culture farmhouse and
+fence annex only), mill, tavern, merchant house, trading post, warehouse, siege workshop, shipyard, dock, walls and gates.
