@@ -22,3 +22,10 @@ does not make a model professional. Procedural generation stays for terrain, roa
 ## Not yet possible
 No professionally authored **characters** (villager, soldier, archer, knight) or **civilization architecture**
 (Chinese, Mongol, Turkish, Indian) could be downloaded. Nothing was generated as a stand-in.
+
+## Received from the project owner (Kenney, CC0, not yet imported)
+Castle Kit 2.0, Fantasy Town Kit 2.0, Retro Fantasy Kit 2.0, Animated Characters Protagonists 1.2, Isometric Miniature
+Farm (2D sprites only). Each pack's `License.txt` states CC0 1.0. Sample renders: `docs/previews/kenney_sample_*.png`.
+Findings: clean, professionally made, rigged characters (10 clips) but a toy/cartoon style; the characters are
+modern (skater, criminal, cyborg) with chibi proportions and untextured until a skin is applied; no Chinese, Mongol,
+Turkish or Indian architecture; useful whole pieces are siege engines, towers, gates, stalls, mills, fountains, carts.
