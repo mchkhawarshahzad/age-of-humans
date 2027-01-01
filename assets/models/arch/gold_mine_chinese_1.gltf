@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "gold_mine_chinese_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "gold_mine_chinese_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 10173,
+   "max": [
+    3.004237413406372,
+    2.6048476696014404,
+    2.799572467803955
+   ],
+   "min": [
+    -2.8298230171203613,
+    -1.093970775604248,
+    -2.459362268447876
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 10173,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 10173,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 10173,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 14568,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 122076,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 122076,
+   "byteOffset": 122076,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 81384,
+   "byteOffset": 244152,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 81384,
+   "byteOffset": 325536,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 29136,
+   "byteOffset": 406920,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 436056,
+   "uri": "gold_mine_chinese_1.bin"
+  }
+ ]
+}

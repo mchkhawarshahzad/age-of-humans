@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "dock_mongol_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "dock_mongol_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 13123,
+   "max": [
+    3.1887919902801514,
+    3.0359714031219482,
+    2.9087517261505127
+   ],
+   "min": [
+    -1.6362500190734863,
+    -0.01687658578157425,
+    -3.5929911136627197
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 13123,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 13123,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 13123,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 19236,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 157476,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 157476,
+   "byteOffset": 157476,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 104984,
+   "byteOffset": 314952,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 104984,
+   "byteOffset": 419936,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38472,
+   "byteOffset": 524920,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 563392,
+   "uri": "dock_mongol_1.bin"
+  }
+ ]
+}

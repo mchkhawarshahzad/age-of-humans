@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "fishing_hut_indian_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "fishing_hut_indian_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 6985,
+   "max": [
+    2.5879762172698975,
+    3.1943435668945312,
+    3.5
+   ],
+   "min": [
+    -2.3884689807891846,
+    -0.015516700223088264,
+    -1.743333339691162
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 6985,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 6985,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6985,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 10440,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 83820,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 83820,
+   "byteOffset": 83820,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 55880,
+   "byteOffset": 167640,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 55880,
+   "byteOffset": 223520,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 20880,
+   "byteOffset": 279400,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 300280,
+   "uri": "fishing_hut_indian_0.bin"
+  }
+ ]
+}

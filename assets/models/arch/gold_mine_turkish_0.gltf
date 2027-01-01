@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "gold_mine_turkish_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "gold_mine_turkish_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 9571,
+   "max": [
+    2.4585907459259033,
+    2.551699638366699,
+    2.797579526901245
+   ],
+   "min": [
+    -2.8298230171203613,
+    -1.093970775604248,
+    -2.2747678756713867
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 9571,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 9571,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 9571,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 13848,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 114852,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 114852,
+   "byteOffset": 114852,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 76568,
+   "byteOffset": 229704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 76568,
+   "byteOffset": 306272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 27696,
+   "byteOffset": 382840,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 410536,
+   "uri": "gold_mine_turkish_0.bin"
+  }
+ ]
+}

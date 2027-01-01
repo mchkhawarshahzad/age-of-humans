@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "dock_indian_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "dock_indian_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 10949,
+   "max": [
+    3.187392473220825,
+    3.032257556915283,
+    2.9098331928253174
+   ],
+   "min": [
+    -1.657139539718628,
+    -0.01687658578157425,
+    -3.399016857147217
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 10949,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 10949,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 10949,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 16476,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 131388,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 131388,
+   "byteOffset": 131388,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 87592,
+   "byteOffset": 262776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 87592,
+   "byteOffset": 350368,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 32952,
+   "byteOffset": 437960,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 470912,
+   "uri": "dock_indian_1.bin"
+  }
+ ]
+}

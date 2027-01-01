@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "fishing_hut_chinese_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "fishing_hut_chinese_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8298,
+   "max": [
+    2.584641933441162,
+    3.43900203704834,
+    3.501117467880249
+   ],
+   "min": [
+    -2.3823606967926025,
+    -0.015516700223088264,
+    -1.9570858478546143
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 8298,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 8298,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 8298,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 12312,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 99576,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 99576,
+   "byteOffset": 99576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66384,
+   "byteOffset": 199152,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66384,
+   "byteOffset": 265536,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 24624,
+   "byteOffset": 331920,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 356544,
+   "uri": "fishing_hut_chinese_0.bin"
+  }
+ ]
+}

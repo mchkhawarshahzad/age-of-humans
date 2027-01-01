@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "merchant_house_chinese_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "merchant_house_chinese_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 10780,
+   "max": [
+    3.32606840133667,
+    5.5727219581604,
+    2.6554718017578125
+   ],
+   "min": [
+    -3.278526782989502,
+    -0.01000000536441803,
+    -2.1951608657836914
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 10780,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 10780,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 10780,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 15852,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 129360,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 129360,
+   "byteOffset": 129360,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 86240,
+   "byteOffset": 258720,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 86240,
+   "byteOffset": 344960,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 31704,
+   "byteOffset": 431200,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 462904,
+   "uri": "merchant_house_chinese_2.bin"
+  }
+ ]
+}

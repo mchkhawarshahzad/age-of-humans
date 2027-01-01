@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "bakery_chinese_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "bakery_chinese_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8148,
+   "max": [
+    2.693363666534424,
+    3.4177868366241455,
+    2.2593154907226562
+   ],
+   "min": [
+    -1.9118930101394653,
+    -0.5045375823974609,
+    -1.8081687688827515
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 8148,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 8148,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 8148,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 13404,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 97776,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 97776,
+   "byteOffset": 97776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 65184,
+   "byteOffset": 195552,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 65184,
+   "byteOffset": 260736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 26808,
+   "byteOffset": 325920,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 352728,
+   "uri": "bakery_chinese_2.bin"
+  }
+ ]
+}

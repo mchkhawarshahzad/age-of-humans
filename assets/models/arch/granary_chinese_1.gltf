@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "granary_chinese_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "granary_chinese_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5243,
+   "max": [
+    1.8597137928009033,
+    4.322375774383545,
+    1.8458373546600342
+   ],
+   "min": [
+    -1.859419584274292,
+    -0.0021366439759731293,
+    -1.7093837261199951
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5243,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5243,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5243,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7764,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 62916,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 62916,
+   "byteOffset": 62916,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 41944,
+   "byteOffset": 125832,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 41944,
+   "byteOffset": 167776,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 15528,
+   "byteOffset": 209720,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 225248,
+   "uri": "granary_chinese_1.bin"
+  }
+ ]
+}

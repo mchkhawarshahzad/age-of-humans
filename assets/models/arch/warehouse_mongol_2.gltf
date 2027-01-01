@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "warehouse_mongol_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "warehouse_mongol_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 13907,
+   "max": [
+    3.7078022956848145,
+    3.4535319805145264,
+    2.756563186645508
+   ],
+   "min": [
+    -3.4287796020507812,
+    -0.01000000536441803,
+    -2.183786630630493
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 13907,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 13907,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 13907,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 21192,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 166884,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 166884,
+   "byteOffset": 166884,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 111256,
+   "byteOffset": 333768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 111256,
+   "byteOffset": 445024,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 42384,
+   "byteOffset": 556280,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 598664,
+   "uri": "warehouse_mongol_2.bin"
+  }
+ ]
+}

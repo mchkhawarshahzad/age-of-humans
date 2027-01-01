@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "archery_range_turkish_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "archery_range_turkish_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 13285,
+   "max": [
+    3.7016825675964355,
+    2.654039144515991,
+    2.436328887939453
+   ],
+   "min": [
+    -3.3271896839141846,
+    -0.002793800551444292,
+    -2.301844835281372
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 13285,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 13285,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 13285,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 19344,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 159420,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 159420,
+   "byteOffset": 159420,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 106280,
+   "byteOffset": 318840,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 106280,
+   "byteOffset": 425120,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38688,
+   "byteOffset": 531400,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 570088,
+   "uri": "archery_range_turkish_1.bin"
+  }
+ ]
+}

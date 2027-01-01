@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "merchant_house_mongol_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "merchant_house_mongol_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 17267,
+   "max": [
+    4.617640972137451,
+    3.7864458560943604,
+    3.3173341751098633
+   ],
+   "min": [
+    -3.2804059982299805,
+    -0.01000000536441803,
+    -2.191850423812866
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 17267,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 17267,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 17267,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 24852,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 207204,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 207204,
+   "byteOffset": 207204,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 138136,
+   "byteOffset": 414408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 138136,
+   "byteOffset": 552544,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 49704,
+   "byteOffset": 690680,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 740384,
+   "uri": "merchant_house_mongol_1.bin"
+  }
+ ]
+}

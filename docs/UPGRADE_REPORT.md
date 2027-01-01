@@ -333,3 +333,22 @@ fence annex only), mill, tavern, merchant house, trading post, warehouse, siege 
   The robes are static overlays, so leg swing is hidden under skirts; arm/leg animation itself is unchanged.
 - Not done: new animations (gather/build/fight/death clips already exist from the earlier rig and were not changed), male/female
   body variants per culture, equipment upgrades by age beyond the existing gear, character LOD, terrain and vegetation work.
+
+## Visual pass 9 (one model per building type)
+
+Correction to passes 7: several building types shared one culture model (bakery, fishing hut and hunting lodge were all
+the same "workshop"; granary and storehouse the same model; the archery range and stable reused the barracks, the guard
+post the tower, quarry and both mines one "mine"). That is removed. `tools/blender/build_cultures_full.py` now builds a
+separate model, in each of the four cultures and three age tiers, for: granary (stilted bin / felt silo / stone silo / clay
+kothi), warehouse, bakery (domed oven, chimney, bread racks), smithy (open forge, hearth, anvil), armory (shield wall,
+racks), fishing hut (stilts, jetty, nets, boat), hunting lodge (log walls, antlers, hide frames, smoking rack), quarry
+(stepped pit, crane, cut blocks), iron mine (adit, rails, smelter and chimney), gold mine (adit, headframe, sluice, pans),
+tavern, trading post, merchant house, archery range (targets), stable (horse heads at half-doors, trough, hay), siege
+workshop (engine frame and trebuchet), guard post (timber lookout, beacon), shipyard (hull on the slipway, scaffolding,
+crane) and dock (pier, crane, moored boat). `Models3D.CIV_MODEL_KIND` maps each building id to its own model and a test
+asserts that no two building types share one. Previews: `docs/previews/visual_building_types_a.png`, `_b.png`,
+`visual_mongol_settlement.png` (gameplay camera, software GL).
+
+Still generic: farms, orchards, pastures, sheep pens, mill (its animated sails live on the generic model), walls, gates,
+platforms and the decoration objects. The Mongol gabled roofs are plain felt with rope ribs and read flatter than the
+other cultures' roofs. Not measured: frame cost of the heavier models on a real GPU.

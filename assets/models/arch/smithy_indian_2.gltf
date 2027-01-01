@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "smithy_indian_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "smithy_indian_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5196,
+   "max": [
+    2.607924699783325,
+    3.537515163421631,
+    2.206977605819702
+   ],
+   "min": [
+    -1.7799999713897705,
+    -0.0012100203894078732,
+    -1.5832208395004272
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5196,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5196,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5196,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7356,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 62352,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 62352,
+   "byteOffset": 62352,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 41568,
+   "byteOffset": 124704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 41568,
+   "byteOffset": 166272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 14712,
+   "byteOffset": 207840,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 222552,
+   "uri": "smithy_indian_2.bin"
+  }
+ ]
+}

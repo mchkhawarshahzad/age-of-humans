@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "trading_post_turkish_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "trading_post_turkish_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5575,
+   "max": [
+    2.5451972484588623,
+    3.066256046295166,
+    2.4049980640411377
+   ],
+   "min": [
+    -2.2794017791748047,
+    -0.0021366244181990623,
+    -1.4554165601730347
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5575,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5575,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5575,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 9132,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 66900,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66900,
+   "byteOffset": 66900,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 44600,
+   "byteOffset": 133800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 44600,
+   "byteOffset": 178400,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 18264,
+   "byteOffset": 223000,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 241264,
+   "uri": "trading_post_turkish_2.bin"
+  }
+ ]
+}

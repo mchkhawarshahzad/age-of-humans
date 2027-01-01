@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "quarry_indian_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "quarry_indian_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5991,
+   "max": [
+    2.7030189037323,
+    3.0376603603363037,
+    2.6067397594451904
+   ],
+   "min": [
+    -2.407719373703003,
+    -0.030000001192092896,
+    -2.2095019817352295
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5991,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5991,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5991,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 8628,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 71892,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 71892,
+   "byteOffset": 71892,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 47928,
+   "byteOffset": 143784,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 47928,
+   "byteOffset": 191712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 17256,
+   "byteOffset": 239640,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 256896,
+   "uri": "quarry_indian_2.bin"
+  }
+ ]
+}
