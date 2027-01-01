@@ -1340,6 +1340,9 @@ static func _dress_parts(rig: Dictionary, key: String, pieces: Dictionary) -> vo
 static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	if rig.get("body") == null or civ == "":
 		return
+	if rig.get("authored_outfit", false):
+		_authored_outfit(rig, civ, true, "gear_parts")
+		return
 	var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
 	var accent := Color(String(look.get("tunic", "#a02a24")))
 	var head: SurfaceTool = LowPoly.begin()
@@ -1371,6 +1374,23 @@ static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	_dress_parts(rig, "gear_parts", {"head": head, "chest": chest})
 
 
+## Fully dressed authored people keep their own clothes: a civilization only adds a sash across the chest, a
+## belt and (for civilians) a headband in its colours, each built with a different number of sides.
+static func _authored_outfit(rig: Dictionary, civ: String, soldier: bool, key: String = "outfit_parts") -> void:
+	var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
+	var trim := Color(String(OUTFIT_TRIM.get(civ, "#d6a21e")))
+	var accent := Color(String(look.get("tunic", "#a02a24")))
+	var sides: int = {"chinese": 8, "mongol": 10, "turkish": 12, "indian": 14}.get(civ, 8)
+	var head: SurfaceTool = LowPoly.begin()
+	var chest: SurfaceTool = LowPoly.begin()
+	var sash := Transform3D(Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 1.12, 0.0))
+	LowPoly.box(chest, Vector3.ZERO, Vector3(0.07, 0.62, 0.3), accent.lightened(0.1), sash)
+	LowPoly.cylinder(chest, Vector3(0, 0.98, 0), 0.215, 0.07, sides, trim)
+	if not soldier:
+		LowPoly.cylinder(head, Vector3(0, 1.69, 0), 0.105, 0.035, sides, trim)
+	_dress_parts(rig, key, {"Head": head, "spine_02": chest})
+
+
 const OUTFIT_COLOURS: Dictionary = {
 	"chinese": ["#5d7a8a", "#8e4a3a", "#4f6b52", "#9a7a3a", "#6a5a7a"],
 	"mongol": ["#2f5f8a", "#8a5a2a", "#5a3a6a", "#2f6a5a", "#7a3a2a"],
@@ -1385,7 +1405,10 @@ const OUTFIT_TRIM: Dictionary = {"chinese": "#d6a21e", "mongol": "#c8571f", "tur
 ## dhoti and kurta with a shoulder cloth and turban. Soldiers keep their helm from `add_civ_gear` on top. The pieces
 ## follow the head, chest and hips of the animated figure (see `_dress_parts`).
 static func add_civ_outfit(rig: Dictionary, civ: String, seed_value: int, soldier: bool = false) -> void:
-	if rig.get("body") == null or not OUTFIT_COLOURS.has(civ) or rig.get("authored_outfit", false):
+	if rig.get("body") == null or not OUTFIT_COLOURS.has(civ):
+		return
+	if rig.get("authored_outfit", false):
+		_authored_outfit(rig, civ, soldier)
 		return
 	var pool: Array = OUTFIT_COLOURS[civ] as Array
 	var cloth := Color(String(pool[abs(seed_value) % pool.size()]))
@@ -1817,8 +1840,8 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 ## Authored character file (assets/models/<id>.glb, built by tools/blender) per profession.
 ## Anything not listed uses the generic villager (male, or female for every third seed).
 const PILOT_FILES: Dictionary = {
-	"woodcutter": "villager_woodcutter", "builder": "villager_builder", "farmer": "villager_farmer",
-	"stone_miner": "villager_miner", "iron_miner": "villager_miner", "gold_miner": "villager_miner",
+	"woodcutter": "villager_peasant", "builder": "villager_peasant", "farmer": "villager_peasant",
+	"stone_miner": "villager_peasant", "iron_miner": "villager_peasant", "gold_miner": "villager_peasant",
 	"soldier": "soldier", "archer": "archer", "raider": "brigand", "knight": "knight",
 }
 ## Characters whose weapons are part of the model: no hand tools are attached.
@@ -1862,8 +1885,8 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	body.add_child(model)
 	rig["skinned"] = true
 	rig["pilot"] = true
-	# Fully dressed authored fighters keep their own clothes: no civilization outfit is laid over them.
-	rig["authored_outfit"] = profession == "raider"
+	# Fully dressed authored people keep their own clothes: no civilization outfit is laid over them.
+	rig["authored_outfit"] = profession == "raider" or String(PILOT_FILES.get(profession, "")) in ["villager_peasant", "archer"]
 	rig["female"] = female
 	rig["anim"] = player
 	rig["skeleton"] = skeleton
