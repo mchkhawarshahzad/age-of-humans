@@ -352,3 +352,18 @@ asserts that no two building types share one. Previews: `docs/previews/visual_bu
 Still generic: farms, orchards, pastures, sheep pens, mill (its animated sails live on the generic model), walls, gates,
 platforms and the decoration objects. The Mongol gabled roofs are plain felt with rope ribs and read flatter than the
 other cultures' roofs. Not measured: frame cost of the heavier models on a real GPU.
+
+## Visual pass 10 (mill and holdings)
+
+- **Mill**: four culture towers (Chinese pavilion mill with curved roof, Mongol timber round tower under a felt cone,
+  Turkish whitewashed stone windmill, Indian red sandstone tower with a chhatri), three tiers each. Before this the
+  culture mill was a plain hall with no sails at all. The turning sails are added by the game on a hub at the tower front
+  (`Models3D.MILL_HUB_HEIGHT` / `MILL_HUB_FRONT`); the animation, the work-state check and the watermill swap still use them.
+- **Orchard, pasture, sheep pen** no longer share the same "fence plus shed" annex: the orchard has a picking shed, fruit
+  crates, a ladder and bee skeps; the pasture an open herd shelter (felt dome for the Mongols), trough, hay rack and
+  bales; the sheep pen a shepherd's hut, wool bales, shearing post, hurdles and feed trough; the farm keeps its farmhouse
+  and gets haystacks, a well and a scarecrow. These are code-built and simple compared with the Blender models.
+- Preview: `docs/previews/visual_mills_and_holdings.png` (software GL, stage 3 lineup). The sail hub position was checked
+  in a still render only, not with the sails turning in game.
+- Still generic: walls and gates (culture forms from the earlier code shells), platforms, decorations, the far-LOD code
+  shells of the older building types, and all character animation/LOD work.

@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "mill_chinese_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "mill_chinese_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4823,
+   "max": [
+    2.396376609802246,
+    4.49783992767334,
+    1.8138277530670166
+   ],
+   "min": [
+    -2.0789573192596436,
+    -0.0021366290748119354,
+    -1.8105354309082031
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4823,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4823,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4823,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7596,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 57876,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 57876,
+   "byteOffset": 57876,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38584,
+   "byteOffset": 115752,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38584,
+   "byteOffset": 154336,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 15192,
+   "byteOffset": 192920,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 208112,
+   "uri": "mill_chinese_0.bin"
+  }
+ ]
+}

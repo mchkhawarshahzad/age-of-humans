@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "mill_turkish_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "mill_turkish_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4852,
+   "max": [
+    2.3996100425720215,
+    4.5447492599487305,
+    1.7379517555236816
+   ],
+   "min": [
+    -2.080089569091797,
+    -0.005491413176059723,
+    -1.4459103345870972
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4852,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4852,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4852,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7764,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 58224,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 58224,
+   "byteOffset": 58224,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38816,
+   "byteOffset": 116448,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38816,
+   "byteOffset": 155264,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 15528,
+   "byteOffset": 194080,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 209608,
+   "uri": "mill_turkish_1.bin"
+  }
+ ]
+}
