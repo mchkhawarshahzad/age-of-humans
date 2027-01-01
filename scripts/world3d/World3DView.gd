@@ -1260,6 +1260,8 @@ func _rebuild_buildings() -> void:
 			continue
 		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), (building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0) * 10 + civ_stage()]
 		signature += ":" + player_civ
+		if instance.definition_id == "wall":
+			signature += ":w%d" % _wall_link_mask(instance)
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty():
 			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
@@ -1507,7 +1509,19 @@ func _wall_level_of(instance: BuildingInstance) -> int:
 	return maxi(defense_level(instance.definition_id) + tech_tier, level)
 
 
+## Bit mask of the wall, gate and tower cells around a wall cell (see Models3D.set_wall_links).
+func _wall_link_mask(instance: BuildingInstance) -> int:
+	var mask: int = 0
+	for i: int in range(8):
+		var step := Vector2i(int(Models3D.WALL_DIRS[i].x), int(Models3D.WALL_DIRS[i].y))
+		var other: BuildingInstance = building_manager.get_at_cell(instance.origin + step) if building_manager != null else null
+		if other != null and other != instance and other.definition_id in ["wall", "gate", "tower"]:
+			mask |= 1 << i
+	return mask
+
+
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
+	Models3D.set_wall_links(_wall_link_mask(instance) if instance.definition_id == "wall" else 0)
 	var cells: Vector2i = instance.get_footprint(definition)
 	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id, kit_civ(), civ_stage())
 	var model: Node3D = built["root"] as Node3D

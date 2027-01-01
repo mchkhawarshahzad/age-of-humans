@@ -2386,7 +2386,7 @@ static func unrotated_cells(definition_id: String, cells: Vector2i, rotation: in
 
 
 static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
-	if model != null and definition_id != "gate":
+	if model != null and definition_id != "gate" and definition_id != "wall":
 		model.rotation.y = -float(rotation % 4) * PI * 0.5
 
 
@@ -4107,36 +4107,87 @@ static func swing_gate_leaves(holder: Node3D, amount: float) -> void:
 			pivot.rotation.y = float(pivot.get_meta("side", 1.0)) * clampf(amount, 0.0, 1.0) * PI * 0.5 * 0.94
 
 
+## Which neighbouring cells carry a wall, gate or tower, as bits: 0 N, 1 E, 2 S, 3 W, 4 NE, 5 SE, 6 SW, 7 NW
+## (north is -z). Set by the view before it builds a wall cell, so the cell draws arms towards them and the run is
+## one continuous wall: corners, T and cross junctions and diagonals included.
+static var _wall_links: int = 0
+const WALL_DIRS: Array[Vector2] = [
+	Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0),
+	Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1),
+]
+
+
+static func set_wall_links(mask: int) -> void:
+	_wall_links = mask
+
+
+## The arms of this wall cell as unit directions: one per linked neighbour; an unlinked cell keeps an east-west stub.
+static func _wall_arms() -> Array[Vector2]:
+	var arms: Array[Vector2] = []
+	var orthogonal: int = _wall_links & 15
+	for i: int in range(8):
+		if (_wall_links >> i) & 1 == 0:
+			continue
+		# A diagonal neighbour that is already reached through two orthogonal arms needs no diagonal arm.
+		if i >= 4:
+			var a: int = [0, 1, 1, 2, 2, 3, 3, 0][(i - 4) * 2]
+			var b: int = [0, 1, 1, 2, 2, 3, 3, 0][(i - 4) * 2 + 1]
+			if (orthogonal >> a) & 1 == 1 and (orthogonal >> b) & 1 == 1:
+				continue
+		arms.append(WALL_DIRS[i].normalized())
+	if arms.is_empty():
+		arms = [Vector2(1, 0), Vector2(-1, 0)]
+	return arms
+
+
 static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> void:
-	if level <= 1:
-		# Level 1: a timber palisade of sharpened logs.
-		var wood: Color = Color("#7a5a3a")
-		var logs: int = 4
-		for ix: int in range(logs):
-			for iz: int in range(2):
-				var x: float = (float(ix) + 0.5) / float(logs) - 0.5
-				var z: float = (float(iz) - 0.5) * 0.5
-				var tall: float = 2.5 + 0.25 * float((ix * 3 + iz * 2) % 3)
-				var origin := Vector3(x * w * 0.9, 0.0, z * d * 0.5)
-				LowPoly.cylinder(st, origin, 0.2, tall, 6, wood.darkened(0.06 * float((ix + iz) % 2)))
-				LowPoly.cone(st, origin + Vector3(0, tall, 0), 0.2, 0.5, 6, wood.lightened(0.1))
-		LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(w * 0.92, 0.16, d * 0.5), Color("#5a3d22"))
-		return
+	var arms: Array[Vector2] = _wall_arms()
+	var half: float = w * 0.5
 	var stone: Color = _stone_for(level)
 	var trim: Color = _trim_for(level)
+	if level <= 1:
+		# Level 1: a timber palisade. Logs stand shoulder to shoulder along every arm, with a rail tying them.
+		var wood: Color = Color("#7a5a3a")
+		LowPoly.cylinder(st, Vector3.ZERO, 0.32, 3.05, 8, wood.darkened(0.1))
+		LowPoly.cone(st, Vector3(0, 3.05, 0), 0.32, 0.6, 8, wood.lightened(0.1))
+		for arm: Vector2 in arms:
+			var length: float = half * (1.0 if absf(arm.x) < 0.01 or absf(arm.y) < 0.01 else 1.4142)
+			var steps: int = int(ceil(length / 0.26))
+			for k: int in range(1, steps + 1):
+				var t: float = float(k) / float(steps) * length
+				var at := Vector3(arm.x * t, 0.0, arm.y * t)
+				var tall: float = 2.55 + 0.3 * float((k * 3 + int(arm.x * 5.0)) % 3)
+				LowPoly.cylinder(st, at, 0.2, tall, 6, wood.darkened(0.05 * float(k % 2)))
+				LowPoly.cone(st, at + Vector3(0, tall, 0), 0.2, 0.5, 6, wood.lightened(0.1))
+			var yaw: float = atan2(arm.x, arm.y)
+			var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+			LowPoly.box(st, Vector3(0, 1.0, length * 0.5), Vector3(0.14, 0.16, length), Color("#5a3d22"), xf)
+			LowPoly.box(st, Vector3(0, 1.9, length * 0.5), Vector3(0.14, 0.14, length), Color("#5a3d22"), xf)
+		return
 	var height: float = 3.2 if level == 2 else 4.2
 	var thick: float = 0.9 if level == 2 else 1.0
-	LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(w * 0.96, 0.6, d * thick), stone.darkened(0.12))
-	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(w * 0.9, height, d * thick * 0.88), stone)
-	LowPoly.box(st, Vector3(0, height + 0.15, 0), Vector3(w * 0.98, 0.25, d * thick), trim if level == 2 else stone.lightened(0.15))
-	for sx: float in [-1.0, 0.0, 1.0] if level >= 3 else [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(sx * w * 0.34, height + 0.55, 0), Vector3(0.5, 0.55, d * thick * 0.95), stone)
+	var run: float = d * thick
+	# Hub: a pier where the arms meet, so corners and junctions close up.
+	LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(run * 1.02, 0.6, run * 1.02), stone.darkened(0.12))
+	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(run * 0.92, height, run * 0.92), stone)
+	LowPoly.box(st, Vector3(0, height + 0.15, 0), Vector3(run * 1.04, 0.25, run * 1.04), trim if level == 2 else stone.lightened(0.15))
+	for arm: Vector2 in arms:
+		var length: float = half * (1.0 if absf(arm.x) < 0.01 or absf(arm.y) < 0.01 else 1.4142)
+		var yaw: float = atan2(arm.x, arm.y)
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+		var mid: float = length * 0.5
+		LowPoly.box(st, Vector3(0, 0.3, mid), Vector3(run * 1.0, 0.6, length), stone.darkened(0.12), xf)
+		LowPoly.box(st, Vector3(0, height * 0.5, mid), Vector3(run * 0.88, height, length), stone, xf)
+		LowPoly.box(st, Vector3(0, height + 0.15, mid), Vector3(run * 1.0, 0.25, length), trim if level == 2 else stone.lightened(0.15), xf)
+		# Crenels along the top.
+		var merlons: int = 2 if length < 1.2 else 3
+		for m: int in range(merlons):
+			var z: float = (float(m) + 0.5) / float(merlons) * length
+			LowPoly.box(st, Vector3(0, height + 0.55, z), Vector3(run * 0.9, 0.55, length / float(merlons) * 0.5), stone, xf)
+		if level >= 3:
+			LowPoly.box(st, Vector3(0, height * 0.55, mid), Vector3(run * 1.06, 0.14, length), stone.darkened(0.15), xf)
 	if level >= 3:
-		# Fortified wall: buttresses with gilded caps and a stone course.
-		for sx: float in [-1.0, 1.0]:
-			LowPoly.box(st, Vector3(sx * w * 0.46, height * 0.55, 0), Vector3(0.5, height * 1.1, d * 1.04), stone.lightened(0.05))
-			LowPoly.box(st, Vector3(sx * w * 0.46, height * 1.12, 0), Vector3(0.62, 0.2, d * 1.1), Color("#d4b25a"))
-		LowPoly.box(st, Vector3(0, height * 0.55, 0), Vector3(w * 0.92, 0.14, d * (thick + 0.06)), stone.darkened(0.15))
+		LowPoly.box(st, Vector3(0, height * 1.12, 0), Vector3(run * 1.2, 0.2, run * 1.2), Color("#d4b25a"))
 
 
 static func _smoke(w: float, d: float, id: String) -> Node3D:

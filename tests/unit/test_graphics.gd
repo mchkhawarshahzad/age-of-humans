@@ -5,6 +5,7 @@ extends RefCounted
 
 
 func run(a: TestAssertions, session: GameSession) -> void:
+	_test_wall_links(a)
 	a.section("Building interiors")
 	for building_id: String in BuildingInteriors.KINDS.keys():
 		var definition: BuildingDefinition = session.building_manager.get_definition(building_id)
@@ -566,3 +567,26 @@ func _decor_instances(view: World3DView) -> int:
 		if instance != null and not instance.is_queued_for_deletion():
 			total += instance.multimesh.instance_count
 	return total + 0 * before
+
+
+func _test_wall_links(a: TestAssertions) -> void:
+	a.section("Walls join into continuous runs")
+	Models3D.set_wall_links(0)
+	a.equal(Models3D._wall_arms().size(), 2, "a lone wall cell keeps an east-west stub")
+	Models3D.set_wall_links(1 | 2)
+	a.equal(Models3D._wall_arms().size(), 2, "a corner has two arms")
+	Models3D.set_wall_links(1 | 2 | 4 | 8)
+	a.equal(Models3D._wall_arms().size(), 4, "a cross junction has four arms")
+	Models3D.set_wall_links(1 | 2 | 8)
+	a.equal(Models3D._wall_arms().size(), 3, "a T junction has three arms")
+	Models3D.set_wall_links(16)
+	var diagonal: Array[Vector2] = Models3D._wall_arms()
+	a.check(diagonal.size() == 1 and absf(diagonal[0].x) > 0.7 and absf(diagonal[0].y) > 0.7, "a diagonal neighbour gets a diagonal arm")
+	Models3D.set_wall_links(1 | 2 | 16)
+	a.equal(Models3D._wall_arms().size(), 2, "a diagonal already covered by two arms adds nothing")
+	for level: int in [1, 2, 3]:
+		var st: SurfaceTool = LowPoly.begin()
+		Models3D.set_wall_links(1 | 4 | 16)
+		Models3D._wall_piece(st, 2.0, 2.0, level)
+		a.check(LowPoly.finish(st).get_surface_count() > 0, "wall level %d builds a mesh with arms" % level)
+	Models3D.set_wall_links(0)
