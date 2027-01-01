@@ -531,3 +531,13 @@ paths from traffic, automatic connection to building entrances, a multi-click cu
 - Not done / not verified: a gameplay screenshot of a bridge over a river and of the bucket (the test camera missed the well; no script errors),
   separate bridge types (arch, fortified, drawbridge), AI lords building bridges (their bases are abstract), a paid
   road upgrade, automatic links from roads to building entrances.
+
+## Pass 4: bridge forms, door spurs, bridge seen in play
+
+- Bridge pieces now take a form by age: timber trestle (0-1), stone piers (2), stone arch courses under the deck (3), fortified
+  crenellated parapet with gate-blocks and gilded posts (4), in each civilization's style.
+- Roads now reach the doorsteps of finished buildings within four cells of them (a drawn spur; buildings and navigation are unchanged).
+- A two-piece bridge built in a running game across a lake (`visual_bridge_in_game.png`, age 0 timber): the deck turns to follow
+  the run and the rails stay beside the way.
+- Still not done: a drawbridge type, AI lords building bridges, a paid road upgrade, and a gameplay view of the door spurs
+  and of the bucket on a well.

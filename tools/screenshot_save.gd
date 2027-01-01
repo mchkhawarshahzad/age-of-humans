@@ -15,6 +15,7 @@ var time_of_day := -1.0
 var open_settings := false
 var damage := false
 var roadtest := false
+var bridgetest := false
 var place_id := ""
 var place_progress := 0.5
 var garrison_count := 0
@@ -48,6 +49,8 @@ func _process(_d) -> bool:
 				damage = true
 				shot_frame = 420
 			if a.begins_with("locale="): locale = a.substr(7)
+			if a == "bridgetest=1":
+				bridgetest = true
 			if a == "roadtest=1":
 				roadtest = true
 			if a.begins_with("place="):
@@ -130,6 +133,40 @@ func _process(_d) -> bool:
 				b.state = GameEnums.BuildingState.UNDER_CONSTRUCTION
 				b.progress = site_progress
 				break
+	if _loaded and n == 213 and bridgetest:
+		var kc2: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())
+		var found := false
+		for radius in range(4, 60):
+			for y in range(kc2.y - radius, kc2.y + radius + 1):
+				for x in range(kc2.x - radius, kc2.x + radius + 1):
+					if found or maxi(absi(x - kc2.x), absi(y - kc2.y)) != radius:
+						continue
+					var land := Vector2i(x, y)
+					for dir in [Vector2i(1, 0), Vector2i(0, 1)]:
+						var ok: bool = session.world_manager.is_walkable_terrain(land) and not session.grid.is_occupied(land)
+						var side := Vector2i(dir.y, dir.x)
+						var span := 0
+						for i in range(1, 16):
+							var wet := true
+							for w in range(2):
+								var c: Vector2i = land + dir * i + side * w
+								if not session.grid.is_inside(c) or session.world_manager.get_terrain_id(c) != "water":
+									wet = false
+							if wet:
+								span += 1
+							else:
+								break
+						if ok and span >= 5 and span < 15 and not found:
+							found = true
+							var placed := 0
+							var i2 := 1
+							while i2 + 1 <= span:
+								var piece = session.building_manager.add_building("bridge", land + dir * i2, 1 if dir.x != 0 else 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+								if piece != null: placed += 1
+								i2 += 2
+							print("BRIDGE land=", land, " dir=", dir, " span=", span, " pieces=", placed)
+		if not found:
+			print("BRIDGE none found")
 	if _loaded and n == 213 and roadtest:
 		# A winding road with a junction and a branch, finished, near the keep.
 		var kc: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())

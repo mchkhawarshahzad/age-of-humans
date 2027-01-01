@@ -1305,11 +1305,50 @@ func _rebuild_roads() -> void:
 	for instance: BuildingInstance in _buildings:
 		if instance != null and instance.definition_id == "road" and instance.state == GameEnums.BuildingState.COMPLETE:
 			cells[instance.origin] = true
+	_add_door_spurs(cells)
 	var material: String = RoadRibbon.material_for_stage(civ_stage())
 	var key: String = "%s:%s" % [material, player_civ]
 	var wipe: bool = key != _road_key
 	_road_key = key
 	_sync_ribbon(_road_chunks, cells, material, Civilizations.color(player_civ, "stone"), RoadRibbon.HALF_WIDTH, wipe)
+
+
+## A short track from a road to the doorstep of every finished building that stands within four cells of it, so streets
+## reach the houses and workshops beside them (drawn only; the buildings are not changed).
+func _add_door_spurs(cells: Dictionary) -> void:
+	if cells.is_empty() or grid == null:
+		return
+	var spurs: Dictionary = {}
+	for instance: BuildingInstance in _buildings:
+		if instance == null or instance.state != GameEnums.BuildingState.COMPLETE or instance.definition_id in ["road", "bridge", "wall", "gate", "moat", "platform", "farm", "well"]:
+			continue
+		var definition: BuildingDefinition = definitions.get(instance.definition_id, null) as BuildingDefinition
+		if definition == null:
+			continue
+		var fp: Vector2i = instance.get_footprint(definition)
+		# The doorstep is the cell in front (south) of the middle of the building.
+		var door := Vector2i(instance.origin.x + fp.x / 2, instance.origin.y + fp.y)
+		var best := Vector2i(-1000, -1000)
+		var best_d: int = 5
+		for cell: Vector2i in cells.keys():
+			var d: int = maxi(absi(cell.x - door.x), absi(cell.y - door.y))
+			if d < best_d:
+				best_d = d
+				best = cell
+		if best.x == -1000 or best_d == 0:
+			continue
+		var at: Vector2i = door
+		var steps: int = 0
+		while at != best and steps < 8:
+			steps += 1
+			if grid.is_inside(at) and not grid.is_occupied(at) and int(_terrain[grid.index(at)]) != GameEnums.Terrain.WATER:
+				spurs[at] = true
+			else:
+				spurs.clear()
+				break
+			at += Vector2i(signi(best.x - at.x), signi(best.y - at.y))
+		cells.merge(spurs)
+		spurs.clear()
 
 
 ## Paths that walking has worn into the ground, drawn as narrow bare-earth tracks (not over roads, buildings or water).
