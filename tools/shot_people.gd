@@ -6,6 +6,8 @@ var out := "/tmp/people.png"
 var yaw_deg := 0.0
 var clip := ""
 var clip_time := 0.3
+var cam_x := 2.5
+var cam_z := 4.0
 var profs: PackedStringArray = ["woodcutter", "farmer", "builder", "soldier", "archer"]
 func _process(_d) -> bool:
 	n += 1
@@ -14,6 +16,7 @@ func _process(_d) -> bool:
 			if a.begins_with("out="): out = a.substr(4)
 			if a.begins_with("profs="): profs = a.substr(6).split(",")
 			if a.begins_with("clip="): clip = a.substr(5)
+			if a.begins_with("cam="): cam_x = float(a.substr(4).split(",")[0]); cam_z = float(a.substr(4).split(",")[1])
 			if a.begins_with("yaw="): yaw_deg = float(a.substr(4))
 			if a.begins_with("t="): clip_time = float(a.substr(2))
 		var env := Environment.new()
@@ -49,8 +52,8 @@ func _process(_d) -> bool:
 				node.rotation.y = deg_to_rad(yaw_deg)
 				root.add_child(node)
 		var cam := Camera3D.new(); root.add_child(cam)
-		cam.position = Vector3(2.5, 2.0, 4.0)
-		cam.look_at(Vector3(0, 1.0, 0))
+		cam.position = Vector3(cam_x, 1.3, cam_z)
+		cam.look_at(Vector3(0, 1.1, 0))
 	if n == 12:
 		root.get_texture().get_image().save_png(out)
 		quit(); return true

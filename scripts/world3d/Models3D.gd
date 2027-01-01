@@ -2270,38 +2270,46 @@ static func mount_horse(rig: Dictionary, coat: Color) -> void:
 	var st: SurfaceTool = LowPoly.begin()
 	var mane: Color = coat.darkened(0.55)
 	var belly: Color = coat.lightened(0.1)
-	# Barrel, deep chest and rounded haunches, so the body has volume from every side instead of being a slab.
-	LowPoly.sphere(st, Vector3(0, 1.0, 0.0), 0.5, coat, Vector3(0.52, 0.5, 1.0), 6, 10)
-	LowPoly.sphere(st, Vector3(0, 0.98, 0.42), 0.36, coat.lightened(0.03), Vector3(0.75, 0.78, 0.9), 5, 8)
-	LowPoly.sphere(st, Vector3(0.0, 1.02, -0.42), 0.36, coat.darkened(0.02), Vector3(0.82, 0.8, 0.95), 5, 8)
-	LowPoly.sphere(st, Vector3(0, 0.82, 0.0), 0.36, belly, Vector3(0.55, 0.4, 1.05), 4, 8)
-	# Neck rising from the shoulders, then a tapered head with a muzzle, ears, forelock and mane.
-	LowPoly.cylinder(st, Vector3(0, 1.08, 0.5), 0.2, 0.62, 8, coat, _tilt(Vector3(0, 1.08, 0.5), -0.62), 0.12)
-	LowPoly.sphere(st, Vector3(0, 1.62, 0.83), 0.17, coat.lightened(0.05), Vector3(0.82, 1.0, 1.15), 4, 8)
-	LowPoly.sphere(st, Vector3(0, 1.56, 1.05), 0.13, coat.lightened(0.08), Vector3(0.8, 0.85, 1.35), 4, 8)
-	LowPoly.sphere(st, Vector3(0, 1.5, 1.2), 0.085, Color("#3a2c28"), Vector3(0.95, 0.8, 1.0), 3, 6)
+	# One long barrel with a deep chest at the front and a rounded croup at the back (horse faces +z).
+	LowPoly.sphere(st, Vector3(0, 1.0, 0.0), 0.5, coat, Vector3(0.5, 0.62, 1.55), 6, 12)
+	LowPoly.sphere(st, Vector3(0, 1.02, 0.5), 0.36, coat.lightened(0.03), Vector3(0.66, 0.95, 0.85), 5, 10)
+	LowPoly.sphere(st, Vector3(0, 1.08, -0.52), 0.35, coat.darkened(0.02), Vector3(0.68, 0.88, 0.9), 5, 10)
+	LowPoly.sphere(st, Vector3(0, 0.86, 0.0), 0.34, belly, Vector3(0.5, 0.4, 1.4), 4, 8)
+	# Neck: a thick, tapering column leaning forward and up from the shoulders (positive tilt = towards +z).
+	var neck_tilt: float = 0.72
+	LowPoly.cylinder(st, Vector3(0, 1.0, 0.5), 0.22, 0.85, 8, coat, _tilt(Vector3(0, 1.0, 0.5), neck_tilt), 0.12)
+	var neck_top := Vector3(0, 1.0 + 0.85 * cos(neck_tilt), 0.5 + 0.85 * sin(neck_tilt))
+	# Head: a long wedge pointing forward and down from the top of the neck, with muzzle, nostril, eye and ears.
+	var head_c: Vector3 = neck_top + Vector3(0, -0.02, 0.2)
+	var head_xf: Transform3D = _tilt(head_c, 0.85)
+	LowPoly.sphere(st, head_c, 0.17, coat.lightened(0.05), Vector3(0.75, 1.0, 2.1), 5, 10, head_xf)
+	LowPoly.sphere(st, head_c + Vector3(0, -0.01, 0.3), 0.11, coat.lightened(0.1), Vector3(0.8, 0.85, 1.0), 4, 8, head_xf)
+	LowPoly.sphere(st, head_c + Vector3(0, -0.02, 0.4), 0.075, Color("#3a2c28"), Vector3(0.95, 0.8, 0.9), 3, 6, head_xf)
 	for side: float in [-1.0, 1.0]:
-		LowPoly.cone(st, Vector3(side * 0.08, 1.76, 0.78), 0.05, 0.15, 4, coat.darkened(0.1))
-		LowPoly.sphere(st, Vector3(side * 0.11, 1.6, 0.98), 0.028, Color("#1a1412"), Vector3.ONE, 2, 4)
-	for k: int in range(5):
-		var t: float = float(k) / 4.0
-		LowPoly.box(st, Vector3(0, 1.64 - t * 0.38 + 0.04, 0.78 - t * 0.3), Vector3(0.07, 0.17, 0.12), mane, _tilt(Vector3(0, 1.64 - t * 0.38, 0.78 - t * 0.3), -0.3))
+		LowPoly.cone(st, head_c + Vector3(side * 0.07, 0.22, -0.16), 0.045, 0.16, 4, coat.darkened(0.1), head_xf)
+		LowPoly.sphere(st, head_c + Vector3(side * 0.11, 0.06, 0.02), 0.03, Color("#14100e"), Vector3.ONE, 2, 4, head_xf)
+	# Mane along the back edge of the neck, forelock between the ears.
+	var axis := Vector2(cos(neck_tilt), sin(neck_tilt))
+	var back_up := Vector2(sin(neck_tilt), -cos(neck_tilt))
+	for k: int in range(6):
+		var t: float = float(k) / 5.0
+		var at: Vector2 = Vector2(1.0, 0.5) + axis * (0.08 + t * 0.78) + back_up * 0.17
+		LowPoly.box(st, Vector3(0, at.x, at.y), Vector3(0.07, 0.18, 0.1), mane, _tilt(Vector3(0, at.x, at.y), neck_tilt * 0.7))
 	# Tail: a plume that falls from the croup.
-	LowPoly.cone(st, Vector3(0, 0.55, -0.8), 0.07, 0.62, 5, mane, _tilt(Vector3(0, 0.55, -0.8), -0.25))
-	LowPoly.sphere(st, Vector3(0, 1.08, -0.8), 0.07, mane, Vector3.ONE, 3, 5)
-	# Tack: blanket, saddle with a cantle, girth strap and bridle.
-	LowPoly.box(st, Vector3(0, 1.22, -0.02), Vector3(0.64, 0.05, 0.6), Color("#6a2a22"))
-	LowPoly.box(st, Vector3(0, 1.3, -0.04), Vector3(0.42, 0.09, 0.42), Color("#4a3020"))
-	LowPoly.box(st, Vector3(0, 1.38, -0.26), Vector3(0.4, 0.14, 0.08), Color("#4a3020"))
-	LowPoly.box(st, Vector3(0, 0.95, -0.02), Vector3(0.6, 0.05, 0.08), Color("#3a2416"))
+	LowPoly.cone(st, Vector3(0, 0.5, -0.92), 0.08, 0.7, 6, mane, _tilt(Vector3(0, 0.5, -0.92), -0.3))
+	# Tack: blanket, saddle with a cantle, girth strap, stirrups and bridle.
+	LowPoly.box(st, Vector3(0, 1.3, -0.02), Vector3(0.58, 0.05, 0.6), Color("#6a2a22"))
+	LowPoly.box(st, Vector3(0, 1.36, -0.04), Vector3(0.4, 0.08, 0.42), Color("#4a3020"))
+	LowPoly.box(st, Vector3(0, 1.44, -0.26), Vector3(0.38, 0.14, 0.08), Color("#4a3020"))
+	LowPoly.box(st, Vector3(0, 0.98, -0.02), Vector3(0.52, 0.05, 0.08), Color("#3a2416"))
 	for side: float in [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(side * 0.3, 1.05, -0.02), Vector3(0.03, 0.34, 0.05), Color("#3a2416"))
-		LowPoly.box(st, Vector3(side * 0.3, 0.86, -0.02), Vector3(0.06, 0.03, 0.14), Color("#9a9a9a"))
-	LowPoly.box(st, Vector3(0, 1.58, 1.01), Vector3(0.22, 0.03, 0.03), Color("#3a2416"))
+		LowPoly.box(st, Vector3(side * 0.27, 1.12, -0.02), Vector3(0.03, 0.36, 0.05), Color("#3a2416"))
+		LowPoly.box(st, Vector3(side * 0.27, 0.93, -0.02), Vector3(0.07, 0.03, 0.14), Color("#9a9a9a"))
+	LowPoly.sphere(st, head_c + Vector3(0, 0.12, 0.1), 0.012, Color("#3a2416"), Vector3(9.0, 1.0, 1.0), 2, 4, head_xf)
 	horse.add_child(mesh_instance(LowPoly.finish(st)))
 	var legs: Array[Node3D] = []
 	for corner: Vector2 in [Vector2(-0.17, 0.5), Vector2(0.17, 0.5), Vector2(-0.17, -0.5), Vector2(0.17, -0.5)]:
-		legs.append(_limb(horse, Vector3(corner.x * 1.05, 0.82, corner.y), 0.84, 0.115, coat.darkened(0.12), Color("#2a2420")))
+		legs.append(_horse_leg(horse, Vector3(corner.x * 1.05, 0.86, corner.y * 1.15), coat.darkened(0.08)))
 	root.add_child(horse)
 	rig["horse"] = horse
 	rig["horse_legs"] = legs
@@ -2337,6 +2345,21 @@ static func build_wolf() -> Dictionary:
 	rig.merge(_health_bar(root, 1.6), true)
 	play_any(model, ["idle"])
 	return rig
+
+
+## A horse's leg from its top pivot: thick forearm/thigh tapering to a slim cannon bone, a fetlock and a dark hoof.
+static func _horse_leg(parent: Node3D, pivot: Vector3, coat: Color) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = pivot
+	var st: SurfaceTool = LowPoly.begin()
+	LowPoly.cylinder(st, Vector3(0, -0.44, 0), 0.062, 0.46, 7, coat, Transform3D.IDENTITY, 0.115)
+	LowPoly.sphere(st, Vector3(0, -0.44, 0), 0.07, coat.darkened(0.05), Vector3.ONE, 3, 6)
+	LowPoly.cylinder(st, Vector3(0, -0.8, 0), 0.05, 0.38, 6, coat.darkened(0.1), Transform3D.IDENTITY, 0.062)
+	LowPoly.sphere(st, Vector3(0, -0.8, 0.01), 0.06, coat.darkened(0.12), Vector3(1.0, 0.8, 1.2), 3, 6)
+	LowPoly.cylinder(st, Vector3(0, -0.86, 0.01), 0.078, 0.07, 7, Color("#2a2420"), Transform3D.IDENTITY, 0.06)
+	holder.add_child(mesh_instance(LowPoly.finish(st)))
+	parent.add_child(holder)
+	return holder
 
 
 static func _limb(
