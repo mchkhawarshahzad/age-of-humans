@@ -511,9 +511,9 @@ static func _store(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(bw, 1.8, bd), p.wall.darkened(0.1))
 			for i: int in range(5):
 				LowPoly.box(st, Vector3(-bw * 0.4 + float(i) * bw * 0.2, 0.9, bd * 0.5 + 0.03), Vector3(0.1, 1.8, 0.06), p.beam)
-			LowPoly.gable(st, Vector3(0, 1.8, 0), Vector3(bw + 0.4, 0.9, bd + 0.5), p.roof)
-			LowPoly.gable(st, Vector3(0, 2.4, 0), Vector3(bw * 0.7, 0.7, bd * 0.85), p.roof.darkened(0.06))
-			LowPoly.cone(st, Vector3(0, 3.0, 0), 0.12, 0.5, 4, p.accent)
+			LowPoly.gable(st, Vector3(0, 1.8, 0), Vector3(bw + 0.4, 1.4, bd + 0.5), p.roof)
+			LowPoly.box(st, Vector3(0, 3.2, 0), Vector3(bw + 0.4, 0.1, 0.12), p.beam)
+			LowPoly.cone(st, Vector3(0, 3.25, 0), 0.12, 0.5, 4, p.accent)
 			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.6, 1.1)
 		"turkish":
 			# Thick-walled domed warehouse with a vault of small domes.
@@ -651,9 +651,10 @@ static func _hall(st: SurfaceTool, p: Pal, w: float, d: float, definition_id: St
 			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 1.1, bd + 0.5), p.roof)
 		"mongol":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
-			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 0.7, bd + 0.6), p.roof)
-			LowPoly.gable(st, Vector3(0, h + 0.5, 0), Vector3(bw * 0.7, 0.5, bd + 0.2), p.roof.darkened(0.06))
-			LowPoly.cone(st, Vector3(bw * 0.5 + 0.1, h + 0.2, 0), 0.1, 0.55, 4, p.accent)
+			# A steep felt tent roof with a dark ridge board, so the far shell reads as felt rather than a flat slab.
+			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 1.5, bd + 0.6), p.roof)
+			LowPoly.box(st, Vector3(0, h + 1.5, 0), Vector3(bw + 0.5, 0.1, 0.12), p.beam)
+			LowPoly.cone(st, Vector3(bw * 0.5 + 0.1, h + 1.0, 0), 0.1, 0.55, 4, p.accent)
 		"turkish":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
 			LowPoly.box(st, Vector3(0, h + 0.1, 0), Vector3(bw + 0.14, 0.2, bd + 0.14), p.wall.lightened(0.08))

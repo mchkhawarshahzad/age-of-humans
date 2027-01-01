@@ -421,3 +421,12 @@ logs, stone parapets, sandstone deck with domed corner pillars). `docs/previews/
 lineups only (software GL); not judged at the gameplay camera, and the bridge/moat differences are modest at that distance.
 Tests assert all five infrastructure kinds, including the well, differ between the four cultures. Still generic: the far-LOD
 code shells of older building forms.
+
+## Visual pass 16 (far-distance shells)
+
+Checked the far zoom of the Mongol and Turkish settlements: beyond 55 m buildings switch to the code-built shell, and the
+Mongol halls and stores read as flat pale slabs with a very low roof. Their shell roofs are now steeper with a dark ridge board
+(`ArchitectureKit._hall` and `_store`, Mongol branch). This is a small silhouette change, seen only in a single-building
+shell render (software GL), not re-judged at far zoom in a settlement. The shells still share the culture-agnostic building
+forms (dwelling, store, hall, market, barracks) with only per-culture roofs and trim, so distant buildings of different types
+within one culture look alike; the authored models take over inside 55 m. Not attempted: a shell per building type.
