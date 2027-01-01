@@ -605,5 +605,5 @@ func _test_rider_seat(a: TestAssertions) -> void:
 		a.check(not rig.has("foot_ik"), "foot planting is switched off for riders")
 		a.check(RiderPose.attach(skeleton) == seat, "the seated pose is attached only once")
 	a.check((rig["root"] as Node3D).get_node_or_null("Horse") != null, "the horse is part of the rig")
-	a.equal((rig.get("horse_legs", []) as Array).size(), 4, "the horse has four legs")
+	a.check(rig.get("horse_player", null) is AnimationPlayer, "the horse is the rigged authored model")
 	(rig["root"] as Node3D).free()

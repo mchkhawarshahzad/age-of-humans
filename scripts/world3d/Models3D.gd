@@ -2225,8 +2225,6 @@ static func build_rival_structure(type: String, civ: String = "", stage: int = 0
 	return rig
 
 
-## Puts a rider on a low-poly horse: the person is lifted onto the saddle, the horse's legs hang from
-## pivots (`rig["horse_legs"]`) so the view can gallop them, and the rider's legs straddle the back.
 ## Dresses a raider boat so the three naval kinds read apart: a galley bristles with oars and red
 ## shields along both sides, a transport carries crates under canvas, a sloop is bare with a small
 ## dark sail. Geometry is added to `holder` (the boat's length runs along z, about 4 units).
@@ -2263,13 +2261,21 @@ static func mount_horse(rig: Dictionary, coat: Color) -> void:
 	var body: Node3D = root.get_node_or_null("Body") as Node3D
 	if body == null:
 		return
-	# The rider is a little larger than a walker and sits with the hips on the saddle (saddle top ~1.4 m).
-	body.scale = Vector3.ONE * 1.12
+	var horse: Node3D = prop_fit(HORSE_MODEL, HORSE_LENGTH)
+	if horse == null:
+		return  # no horse model shipped: the rider stays on foot rather than on a made-up horse
+	horse.name = "Horse"
+	_tint_coat(horse, coat)
+	root.add_child(horse)
+	rig["horse"] = horse
+	rig["horse_player"] = _find_animation_player(horse)
+	rig["horse_clip"] = ""
 	rig["mounted"] = true
+	# The rider sits on the horse's back, a little larger than a walker so the pair reads as one unit.
+	body.scale = Vector3.ONE * 1.12
+	body.position = Vector3(0.0, HORSE_SEAT_HEIGHT, HORSE_SEAT_Z)
 	var skeleton: Skeleton3D = rig.get("skeleton", null) as Skeleton3D
 	if skeleton != null:
-		# A skinned rider: hips on the saddle, legs astride, hands at the reins (see RiderPose).
-		body.position.y = 0.42
 		var foot_ik: Variant = rig.get("foot_ik", null)
 		if foot_ik != null:
 			(foot_ik as FootIk).active = false
@@ -2280,79 +2286,45 @@ static func mount_horse(rig: Dictionary, coat: Color) -> void:
 		var skirt: Node = root.find_child("outfit_parts_hips", true, false)
 		if skirt != null:
 			(skirt as Node3D).visible = false
-	else:
-		body.position.y = 0.58
-	var horse := Node3D.new()
-	horse.name = "Horse"
-	var st: SurfaceTool = LowPoly.begin()
-	var mane: Color = coat.darkened(0.55)
-	var belly: Color = coat.lightened(0.1)
-	# One long barrel with a deep chest at the front and a rounded croup at the back (horse faces +z).
-	LowPoly.sphere(st, Vector3(0, 1.0, 0.0), 0.5, coat, Vector3(0.5, 0.62, 1.55), 6, 12)
-	LowPoly.sphere(st, Vector3(0, 1.02, 0.5), 0.36, coat.lightened(0.03), Vector3(0.66, 0.95, 0.85), 5, 10)
-	LowPoly.sphere(st, Vector3(0, 1.08, -0.52), 0.35, coat.darkened(0.02), Vector3(0.68, 0.88, 0.9), 5, 10)
-	LowPoly.sphere(st, Vector3(0, 0.86, 0.0), 0.34, belly, Vector3(0.5, 0.4, 1.4), 4, 8)
-	# Neck: a thick, tapering column leaning forward and up from the shoulders (positive tilt = towards +z).
-	var neck_tilt: float = 0.72
-	LowPoly.cylinder(st, Vector3(0, 1.0, 0.5), 0.22, 0.85, 8, coat, _tilt(Vector3(0, 1.0, 0.5), neck_tilt), 0.12)
-	var neck_top := Vector3(0, 1.0 + 0.85 * cos(neck_tilt), 0.5 + 0.85 * sin(neck_tilt))
-	# Head: a long wedge pointing forward and down from the top of the neck, with muzzle, nostril, eye and ears.
-	var head_c: Vector3 = neck_top + Vector3(0, -0.02, 0.2)
-	var head_xf: Transform3D = _tilt(head_c, 0.85)
-	LowPoly.sphere(st, head_c, 0.17, coat.lightened(0.05), Vector3(0.75, 1.0, 2.1), 5, 10, head_xf)
-	LowPoly.sphere(st, head_c + Vector3(0, -0.01, 0.3), 0.11, coat.lightened(0.1), Vector3(0.8, 0.85, 1.0), 4, 8, head_xf)
-	LowPoly.sphere(st, head_c + Vector3(0, -0.02, 0.4), 0.075, Color("#3a2c28"), Vector3(0.95, 0.8, 0.9), 3, 6, head_xf)
-	for side: float in [-1.0, 1.0]:
-		LowPoly.cone(st, head_c + Vector3(side * 0.07, 0.22, -0.16), 0.045, 0.16, 4, coat.darkened(0.1), head_xf)
-		LowPoly.sphere(st, head_c + Vector3(side * 0.11, 0.06, 0.02), 0.03, Color("#14100e"), Vector3.ONE, 2, 4, head_xf)
-	# Mane along the back edge of the neck, forelock between the ears.
-	var axis := Vector2(cos(neck_tilt), sin(neck_tilt))
-	var back_up := Vector2(sin(neck_tilt), -cos(neck_tilt))
-	for k: int in range(6):
-		var t: float = float(k) / 5.0
-		var at: Vector2 = Vector2(1.0, 0.5) + axis * (0.08 + t * 0.78) + back_up * 0.17
-		LowPoly.box(st, Vector3(0, at.x, at.y), Vector3(0.07, 0.18, 0.1), mane, _tilt(Vector3(0, at.x, at.y), neck_tilt * 0.7))
-	# Tail: a plume that falls from the croup.
-	LowPoly.cone(st, Vector3(0, 0.5, -0.92), 0.08, 0.7, 6, mane, _tilt(Vector3(0, 0.5, -0.92), -0.3))
-	# Tack: blanket, saddle with a cantle, girth strap, stirrups and bridle.
-	LowPoly.box(st, Vector3(0, 1.3, -0.02), Vector3(0.58, 0.05, 0.6), Color("#6a2a22"))
-	LowPoly.box(st, Vector3(0, 1.36, -0.04), Vector3(0.4, 0.08, 0.42), Color("#4a3020"))
-	LowPoly.box(st, Vector3(0, 1.44, -0.26), Vector3(0.38, 0.14, 0.08), Color("#4a3020"))
-	LowPoly.box(st, Vector3(0, 0.98, -0.02), Vector3(0.52, 0.05, 0.08), Color("#3a2416"))
-	for side: float in [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(side * 0.27, 1.12, -0.02), Vector3(0.03, 0.36, 0.05), Color("#3a2416"))
-		LowPoly.box(st, Vector3(side * 0.27, 0.93, -0.02), Vector3(0.07, 0.03, 0.14), Color("#9a9a9a"))
-	LowPoly.sphere(st, head_c + Vector3(0, 0.12, 0.1), 0.012, Color("#3a2416"), Vector3(9.0, 1.0, 1.0), 2, 4, head_xf)
-	horse.add_child(mesh_instance(LowPoly.finish(st)))
-	var legs: Array[Node3D] = []
-	for corner: Vector2 in [Vector2(-0.17, 0.5), Vector2(0.17, 0.5), Vector2(-0.17, -0.5), Vector2(0.17, -0.5)]:
-		legs.append(_horse_leg(horse, Vector3(corner.x * 1.05, 0.86, corner.y * 1.15), coat.darkened(0.08)))
-	root.add_child(horse)
-	rig["horse"] = horse
-	rig["horse_legs"] = legs
 
 
-## Gallop: opposite legs swing together; `speed` 0 stands still. The rider sits with legs astride.
-static func animate_horse(rig: Dictionary, time: float, speed: float) -> void:
-	var legs: Array = rig.get("horse_legs", []) as Array
-	var swing: float = clampf(speed / 90.0, 0.0, 1.0) * 0.8
-	for i: int in range(legs.size()):
-		var phase: float = 0.0 if i == 0 or i == 3 else PI
-		(legs[i] as Node3D).rotation.x = sin(time * 11.0 + phase) * swing
-	for key: String in ["leg_l", "leg_r"]:
-		var leg: Node3D = rig.get(key, null) as Node3D
-		if leg != null:
-			# Thighs spread over the barrel and the feet rest in the stirrups at the horse's flanks.
-			leg.rotation = Vector3(-0.3, 0.0, 0.0)
-			leg.rotation.z = 0.5 if key == "leg_r" else -0.5
-	for key: String in ["arm_l", "arm_r"]:
-		var arm: Node3D = rig.get(key, null) as Node3D
-		if arm != null:
-			# Hands forward at the reins, elbows a little out.
-			arm.rotation = Vector3(-0.7, 0.0, 0.18 if key == "arm_r" else -0.18)
-	var horse: Node3D = rig.get("horse", null) as Node3D
-	if horse != null:
-		horse.position.y = absf(sin(time * 11.0)) * 0.05 * clampf(speed / 90.0, 0.0, 1.0)
+## The authored horse (Quaternius, CC0: rigged, with idle, walk and gallop clips) that carries every rider.
+const HORSE_MODEL: String = "Horse_White"
+const HORSE_LENGTH: float = 2.5
+const HORSE_SEAT_HEIGHT: float = 0.45
+const HORSE_SEAT_Z: float = -0.3
+
+
+## Tints the horse's coat materials (the body, not hooves, mane, eyes) towards `coat`.
+static func _tint_coat(node: Node, coat: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		for surface: int in range(mesh_node.mesh.get_surface_count()):
+			var material: Material = mesh_node.get_active_material(surface)
+			if material is StandardMaterial3D and String(material.resource_name).begins_with("Main"):
+				var tinted: StandardMaterial3D = (material as StandardMaterial3D).duplicate() as StandardMaterial3D
+				tinted.albedo_color = coat.lerp(Color.WHITE, 0.15 if String(material.resource_name) == "Main_Light" else 0.0)
+				mesh_node.set_surface_override_material(surface, tinted)
+	for child: Node in node.get_children():
+		_tint_coat(child, coat)
+
+
+## Plays the horse's own idle, walk or gallop clip for the pace the unit is moving at.
+static func animate_horse(rig: Dictionary, _time: float, speed: float) -> void:
+	var player: AnimationPlayer = rig.get("horse_player", null) as AnimationPlayer
+	if player == null:
+		return
+	var wanted: String = "Idle"
+	if speed > 55.0:
+		wanted = "Gallop"
+	elif speed > 6.0:
+		wanted = "Walk"
+	if String(rig.get("horse_clip", "")) == wanted:
+		return
+	rig["horse_clip"] = wanted
+	if player.has_animation(wanted):
+		player.get_animation(wanted).loop_mode = Animation.LOOP_LINEAR
+		player.play(wanted, 0.2)
 
 
 static func build_wolf() -> Dictionary:
@@ -2368,21 +2340,6 @@ static func build_wolf() -> Dictionary:
 	rig.merge(_health_bar(root, 1.6), true)
 	play_any(model, ["idle"])
 	return rig
-
-
-## A horse's leg from its top pivot: thick forearm/thigh tapering to a slim cannon bone, a fetlock and a dark hoof.
-static func _horse_leg(parent: Node3D, pivot: Vector3, coat: Color) -> Node3D:
-	var holder := Node3D.new()
-	holder.position = pivot
-	var st: SurfaceTool = LowPoly.begin()
-	LowPoly.cylinder(st, Vector3(0, -0.44, 0), 0.062, 0.46, 7, coat, Transform3D.IDENTITY, 0.115)
-	LowPoly.sphere(st, Vector3(0, -0.44, 0), 0.07, coat.darkened(0.05), Vector3.ONE, 3, 6)
-	LowPoly.cylinder(st, Vector3(0, -0.8, 0), 0.05, 0.38, 6, coat.darkened(0.1), Transform3D.IDENTITY, 0.062)
-	LowPoly.sphere(st, Vector3(0, -0.8, 0.01), 0.06, coat.darkened(0.12), Vector3(1.0, 0.8, 1.2), 3, 6)
-	LowPoly.cylinder(st, Vector3(0, -0.86, 0.01), 0.078, 0.07, 7, Color("#2a2420"), Transform3D.IDENTITY, 0.06)
-	holder.add_child(mesh_instance(LowPoly.finish(st)))
-	parent.add_child(holder)
-	return holder
 
 
 static func _limb(
