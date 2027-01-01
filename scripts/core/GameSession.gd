@@ -810,8 +810,7 @@ func _connect_signals() -> void:
 	hud.world_manager = world_manager
 	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
-		var picked: Vector2i = ship_system.selected
-		var result: Dictionary = ship_system.order_move(picked.x, picked.y, world_position)
+		var result: Dictionary = ship_system.order_move_selected(world_position)
 		if not bool(result["ok"]):
 			EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
 		hud.refresh())

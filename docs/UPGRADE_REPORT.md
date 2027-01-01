@@ -558,3 +558,15 @@ surface steps to the next finer material (dirt -> compacted -> gravel -> flagsto
 Saved with the other defence levels; a new game starts at level 1. Tested (cost exists, purchase succeeds, speed rises, reset).
 Not seen in the running game (the button uses the existing Upgrade control). Still not built: the drawbridge type (needs an
 animated leaf bound to the gate open/close logic) and AI lords building bridges (their bases have no map to route over).
+
+## Pass 7 – Complete visual overhaul brief (partial)
+
+**Completed and tested (suite 5025 checks, 0 failures):**
+- Research is time-based (15 s / 45 s / 120 s by tier, `seconds` in `technologies.json`), follows the simulation clock (pause and speed), is independent of day/night; the Technology Center opens the research panel on selection; the panel shows percent and time left; old saves convert. Rival lords still count days.
+- Smooth 360° camera: held Q/E and middle-drag turn continuously; minimum pitch lowered to 9° so the horizon shows.
+- Visible sky (`SkyDome` shader): gradient, sun disc, moon, stars, drifting clouds, sunrise/sunset glow, weather cloud cover (`docs/previews/visual_sky_times.png`, software GL).
+- Longer day: the sun is up for ~79 % of the clock, villagers' night 0.88–0.12.
+- Ships: shift-click, box-select, double-click same kind, one right-click moves the whole group to separate spots, ring per selected ship.
+
+**Partly verified only:** sky checked in a standalone dome scene, not with real GPU; ship selection is unit-tested, not played.
+**Not started:** new character models, formation audit in play, wall auto-connect, door/entrance data, building-specific training UI audit, first-click reliability under load, stress settlement, LOD/MultiMesh work.

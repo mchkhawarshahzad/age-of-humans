@@ -53,8 +53,16 @@ var world_manager: WorldManager = null
 var research: ResearchSystem = null
 var military: MilitarySystem = null
 var projectiles: ProjectileSystem = null
-## Selected ship: x = dock id, y = index (-1 when none).
-var selected: Vector2i = Vector2i(-1, -1)
+## Every selected ship (x = dock id, y = index); the first one is the primary, `selected`.
+var selection: Array[Vector2i] = []
+## The primary selected ship: x = dock id, y = index (-1 when none). Setting it selects just that ship.
+var selected: Vector2i = Vector2i(-1, -1):
+	get:
+		return selection[0] if not selection.is_empty() else Vector2i(-1, -1)
+	set(value):
+		selection.clear()
+		if value.x >= 0:
+			selection.append(value)
 ## "dock:index" -> last position drawn by the view (so orders start from where a ship is).
 var seen_positions: Dictionary = {}
 var _cooldowns: Dictionary = {}
@@ -397,12 +405,87 @@ func ship_near(world_position: Vector2, radius: float) -> Vector2i:
 	return best
 
 
-func select(dock_id: int, index: int) -> void:
-	selected = Vector2i(dock_id, index) if not ship_at_index(dock_id, index).is_empty() else Vector2i(-1, -1)
+func select(dock_id: int, index: int, additive: bool = false) -> void:
+	var ship := Vector2i(dock_id, index)
+	if ship_at_index(dock_id, index).is_empty():
+		if not additive:
+			selection.clear()
+		return
+	if additive:
+		# Shift-click adds a ship, or takes it out again when it is already picked.
+		if selection.has(ship):
+			selection.erase(ship)
+		else:
+			selection.append(ship)
+	else:
+		selection = [ship]
+
+
+func select_many(ships_to_pick: Array, additive: bool = false) -> void:
+	if not additive:
+		selection.clear()
+	for ship: Variant in ships_to_pick:
+		if not selection.has(ship as Vector2i) and not ship_at_index((ship as Vector2i).x, (ship as Vector2i).y).is_empty():
+			selection.append(ship as Vector2i)
+
+
+func is_selected(dock_id: int, index: int) -> bool:
+	return selection.has(Vector2i(dock_id, index))
 
 
 func has_selection() -> bool:
-	return not ship_at_index(selected.x, selected.y).is_empty()
+	for ship: Vector2i in selection:
+		if not ship_at_index(ship.x, ship.y).is_empty():
+			return true
+	return false
+
+
+## Ships (in port or at sea, not away on a voyage) whose hull lies inside a world rectangle.
+func ships_in_rect(rect: Rect2) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for dock_key: Variant in ships.keys():
+		var list: Array = ships[dock_key]
+		for index: int in range(list.size()):
+			if int((list[index] as Dictionary)["away"]) > 0:
+				continue
+			if rect.has_point(position_of(int(dock_key), index)):
+				found.append(Vector2i(int(dock_key), index))
+	return found
+
+
+## Every ship of the same kind as the given one inside a world rectangle (double-click).
+func same_kind_in_rect(ship: Vector2i, rect: Rect2) -> Array[Vector2i]:
+	var kind: String = String(ship_at_index(ship.x, ship.y).get("kind", ""))
+	var found: Array[Vector2i] = []
+	for candidate: Vector2i in ships_in_rect(rect):
+		if String(ship_at_index(candidate.x, candidate.y).get("kind", "")) == kind:
+			found.append(candidate)
+	return found
+
+
+## Sends every selected ship to open water around `target`, each to its own spot so the fleet does not pile up
+## on one point. Returns {"ok", "reason", "moved"}.
+func order_move_selected(target: Vector2) -> Dictionary:
+	var moved: int = 0
+	var last_reason: String = Tx.t("No ship is selected.")
+	var grid: GridManager = world_manager.grid
+	var count: int = selection.size()
+	for i: int in range(count):
+		var ship: Vector2i = selection[i]
+		var spot: Vector2 = target
+		if count > 1:
+			# A ring of spots (or a single file for a big fleet) around the click, nearest free water wins.
+			var angle: float = TAU * float(i) / float(count)
+			var radius: float = 26.0 + 10.0 * float(count)
+			spot = target + (Vector2.from_angle(angle) * radius if i > 0 else Vector2.ZERO)
+			if not grid.is_inside(grid.world_to_cell(spot)) or not _is_water(grid.world_to_cell(spot)):
+				spot = target
+		var result: Dictionary = order_move(ship.x, ship.y, spot)
+		if bool(result["ok"]):
+			moved += 1
+		else:
+			last_reason = String(result["reason"])
+	return {"ok": moved > 0, "reason": "" if moved > 0 else last_reason, "moved": moved}
 
 
 ## Sends a ship to open water. Returns {"ok", "reason"}.

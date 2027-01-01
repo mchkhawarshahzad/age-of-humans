@@ -209,6 +209,19 @@ var _felled_seen: Dictionary = {}
 var _falling: Array = []
 var _wake_timer: float = 0.0
 var _ship_ring: MeshInstance3D = null
+var _ship_rings: Dictionary = {}
+
+
+## One selection ring per selected ship (made on demand, kept for reuse).
+func _ship_ring_for(key: Variant) -> MeshInstance3D:
+	if not _ship_rings.has(key):
+		var ring := MeshInstance3D.new()
+		ring.mesh = _ship_ring.mesh
+		ring.material_override = _ship_ring.material_override
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ring)
+		_ship_rings[key] = ring
+	return _ship_rings[key] as MeshInstance3D
 var _trail_timer: float = 0.0
 ## False until the first sync of people / buildings: whatever exists at load time is not "created".
 var _people_synced: bool = false
@@ -2749,6 +2762,8 @@ func _sync_ships(delta: float) -> void:
 		_ship_ring.material_override = ring_material
 		_ship_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_ship_ring)
+	for pooled: Variant in _ship_rings.values():
+		(pooled as MeshInstance3D).visible = false
 	_ship_ring.visible = false
 	for dock_key: Variant in ship_system.ships.keys():
 		var dock_id: int = int(dock_key)
@@ -2808,9 +2823,10 @@ func _sync_ships(delta: float) -> void:
 						sfx.play("creak", sfx.distance_db(position) - 8.0)
 			ship_system.seen_positions[key] = position
 			node.visible = not (away and to_goal.length() < 6.0) and position.distance_to(berth) < 800.0
-			if ship_system.selected == Vector2i(dock_id, index):
-				_ship_ring.visible = true
-				_ship_ring.position = Vector3(position.x * S, 0.15, position.y * S)
+			if ship_system.is_selected(dock_id, index):
+				var ring: MeshInstance3D = _ship_ring_for(key)
+				ring.visible = true
+				ring.position = Vector3(position.x * S, 0.15, position.y * S)
 			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
 			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03 * (0.5 + _wind_smooth), float(entry["yaw"]), ship_heel(float(entry["yaw"]), kind))
 	for pirate: Dictionary in ship_system.pirates:
