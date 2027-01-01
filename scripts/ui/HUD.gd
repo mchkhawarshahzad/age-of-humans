@@ -138,6 +138,8 @@ var train_spear_button: Button = null
 var train_archer_button: Button = null
 var train_horse_button: Button = null
 var train_ram_button: Button = null
+## The advanced grades (swordsman, crossbowman, scout), keyed by kind.
+var grade_buttons: Dictionary = {}
 var train_catapult_button: Button = null
 var rally_button: Button = null
 var rally_clear_button: Button = null
@@ -1146,6 +1148,15 @@ func _build_ui() -> void:
 			train_ram_button = engine_button
 		else:
 			train_catapult_button = engine_button
+	for grade_kind: String in MilitarySystem.VARIANTS.keys():
+		var grade_button := Button.new()
+		grade_button.name = "Train%sButton" % grade_kind.capitalize()
+		grade_button.theme = theme
+		grade_button.visible = false
+		grade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grade_button.pressed.connect(func() -> void: EventBus.command_train_unit.emit(_selected_building_id, grade_kind))
+		card_buttons.add_child(grade_button)
+		grade_buttons[grade_kind] = grade_button
 	rally_button = Button.new()
 	rally_button.name = "RallyPointButton"
 	rally_button.theme = theme
@@ -1311,6 +1322,9 @@ func _build_ui() -> void:
 	_style_command(train_horse_button, "train_horse")
 	_style_command(train_ram_button, "train_ram")
 	_style_command(train_catapult_button, "train_catapult")
+	_style_command(grade_buttons["swordsman"], "train_spear")
+	_style_command(grade_buttons["crossbow"], "train_archer")
+	_style_command(grade_buttons["scout"], "train_horse")
 	_style_command(rally_button, "rally")
 	_style_command(upgrade_button, "upgrade")
 	_style_command(gate_button, "gate")
@@ -3325,6 +3339,24 @@ func _update_building_card() -> void:
 			var tip: String = "%s\nCost: %s and 1 free housing slot. Takes %d s." % [blurb, ", ".join(parts), int(TrainingQueue.RAM_SECONDS if engine == "ram" else TrainingQueue.CATAPULT_SECONDS)]
 			_set_command_text(engine_button, String(parts[0]), tip)
 			engine_button.modulate = Color.WHITE if resource_manager.can_afford(costs) else Color(1, 0.7, 0.65)
+	for grade_kind: String in grade_buttons.keys():
+		var grade_button: Button = grade_buttons[grade_kind] as Button
+		var grade_spec: Dictionary = MilitarySystem.VARIANTS[grade_kind] as Dictionary
+		var shown: bool = instance.is_complete() and MilitarySystem.can_train(instance.definition_id, grade_kind)
+		grade_button.visible = shown
+		if not shown:
+			continue
+		var grade_costs: Dictionary = MilitarySystem.costs_of(grade_kind)
+		var grade_parts: PackedStringArray = PackedStringArray()
+		for resource_id: Variant in grade_costs.keys():
+			grade_parts.append("%d %s" % [int(grade_costs[resource_id]), String(resource_id)])
+		var locked: String = military_system.requirement_reason(grade_kind) if military_system != null else ""
+		var label: String = QueueStrip.label_for(grade_kind)
+		var grade_tip: String = "Train a %s: %s and 1 free housing slot.\nDamage x%.1f, speed x%.2f." % [label, ", ".join(grade_parts), float(grade_spec["damage"]), float(grade_spec["speed"])]
+		if locked != "":
+			grade_tip += "\n" + locked
+		_set_command_text(grade_button, String(grade_parts[0]), grade_tip)
+		grade_button.modulate = Color.WHITE if locked == "" and resource_manager.can_afford(grade_costs) else Color(1, 0.7, 0.65)
 	train_horse_button.visible = is_stable
 	if is_stable:
 		_set_command_text(

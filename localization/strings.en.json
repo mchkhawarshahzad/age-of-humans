@@ -1716,6 +1716,8 @@
     "t:iron": "iron",
     "t:That cannot be done right now.": "That cannot be done right now.",
     "t:No ship is selected.": "No ship is selected.",
-    "t:left": "left"
+    "t:left": "left",
+    "t:Needs the %s technology first.": "Needs the %s technology first.",
+    "t:Not enough resources to train this unit.": "Not enough resources to train this unit."
   }
 }

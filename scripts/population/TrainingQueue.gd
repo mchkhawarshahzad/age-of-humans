@@ -35,6 +35,9 @@ var _retry_in: Dictionary = {}
 
 
 func seconds_for(kind: String) -> float:
+	if MilitarySystem.VARIANTS.has(kind):
+		var variant: Dictionary = MilitarySystem.VARIANTS[kind] as Dictionary
+		return seconds_for(String(variant["base"])) * float(variant["seconds"])
 	match kind:
 		"archer":
 			return ARCHER_SECONDS

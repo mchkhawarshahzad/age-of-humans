@@ -2154,6 +2154,10 @@ func _on_train_unit(building_id: int, kind: String) -> void:
 	if not MilitarySystem.can_train(barracks.definition_id, kind):
 		EventBus.notify(Tx.t("Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop."), GameEnums.NotificationKind.WARNING)
 		return
+	var needs: String = military_system.requirement_reason(kind)
+	if needs != "":
+		EventBus.notify(needs, GameEnums.NotificationKind.WARNING)
+		return
 	var pending: int = training_queue.queued_at(building_id)
 	if population_manager.get_population_count() + pending >= building_manager.get_total_housing_capacity():
 		EventBus.notify(Tx.t("No free housing. Build more houses."), GameEnums.NotificationKind.WARNING)
@@ -2166,7 +2170,7 @@ func _on_train_unit(building_id: int, kind: String) -> void:
 	for resource_id: Variant in MilitarySystem.costs_of(kind).keys():
 		scaled[resource_id] = int(MilitarySystem.costs_of(kind)[resource_id]) * (pending + 1)
 	if not resource_manager.can_afford(scaled):
-		EventBus.notify(Tx.t("Training costs %d wood.") % unit_cost if scaled.size() == 1 else Tx.t("Not enough resources for a siege engine."), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Training costs %d wood.") % unit_cost if scaled.size() == 1 else Tx.t("Not enough resources to train this unit."), GameEnums.NotificationKind.WARNING)
 		return
 	if not training_queue.enqueue(kind, building_id):
 		EventBus.notify(Tx.t("The training queue is full."), GameEnums.NotificationKind.WARNING)

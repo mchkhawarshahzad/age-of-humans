@@ -11,6 +11,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_group_selection(a, session)
 	_test_remove(a, session)
 	_test_rain(a, session)
+	_test_unit_grades(a, session)
 	_test_research_days(a, session)
 	session.start_new_game(1)
 
@@ -233,3 +234,22 @@ func _test_research_days(a: TestAssertions, session: GameSession) -> void:
 	research.restore({"completed": [], "current": "crop_rotation", "seconds": 7.5})
 	a.approx(float(research.serialize()["seconds"]), 7.5, 0.001, "research progress is saved in seconds")
 	research.reset()
+
+
+func _test_unit_grades(a: TestAssertions, session: GameSession) -> void:
+	a.section("Advanced troop grades")
+	var ms: MilitarySystem = session.military_system
+	a.check(MilitarySystem.can_train("barracks", "swordsman") and not MilitarySystem.can_train("archery_range", "swordsman"), "swordsmen come from the barracks only")
+	a.check(MilitarySystem.can_train("archery_range", "crossbow") and not MilitarySystem.can_train("barracks", "crossbow"), "crossbowmen come from the archery range only")
+	a.check(MilitarySystem.can_train("stable", "scout") and not MilitarySystem.can_train("barracks", "scout"), "scouts come from the stable only")
+	a.equal(MilitarySystem.base_kind("crossbow"), "archer", "a crossbowman fights as an archer")
+	a.check(MilitarySystem.costs_of("swordsman").has("iron"), "swordsmen need iron as well as wood")
+	a.check(ms.requirement_reason("swordsman") != "", "a swordsman needs a technology first")
+	a.equal(ms.requirement_reason("scout"), "", "scouts need nothing")
+	a.check(TrainingQueue.new().seconds_for("swordsman") > TrainingQueue.new().seconds_for("spearman"), "a swordsman trains slower than a spearman")
+	ms.grade[9999] = "scout"
+	var state: Dictionary = ms.serialize()
+	ms.grade.clear()
+	ms.restore(state)
+	a.equal(String(ms.grade.get(9999, "")), "scout", "grades survive saving")
+	ms.grade.erase(9999)

@@ -1377,11 +1377,23 @@ func _go_to_bed(data: VillagerData, node: Villager) -> void:
 			population_manager.cancel_tasks([data.id])
 
 
+## Days and fraction of a day on the game clock, for timing how long someone has slept.
+func _clock_stamp() -> float:
+	return float(calendar.clock.total_days) + day_progress() if calendar != null else 0.0
+
+
+## When each villager turned in, and the least they sleep once they have (a fraction of a day), so a late arrival
+## is not up again at once when the night is short.
+var _turned_in_at: Dictionary = {}
+const MIN_SLEEP: float = 0.08
+
+
 func _enter_house(data: VillagerData, node: Villager) -> void:
 	if not _home_valid(data.home_id):
 		_abort(data)
 		return
 	_set_state(data, SLEEPING, "arrived home at sleeping hour")
+	_turned_in_at[data.id] = _clock_stamp()
 	data.inside_id = data.home_id
 	data.held = ""
 	node.collision_layer = 0
@@ -1401,7 +1413,8 @@ func _sleeping(data: VillagerData, node: Villager, progress: float) -> void:
 		return
 	# Up at the villager's waking hour; no early rising in the evening (the old "rested and not yet night"
 	# test woke people straight after they turned in).
-	if not _in_sleep_window(data.id, progress) and data.fatigue <= 2.0:
+	var rested_for: float = _clock_stamp() - float(_turned_in_at.get(data.id, -100.0))
+	if not _in_sleep_window(data.id, progress) and data.fatigue <= 2.0 and (rested_for >= MIN_SLEEP or rested_for < 0.0):
 		_wake(data, node, "waking hour reached and rested")
 
 

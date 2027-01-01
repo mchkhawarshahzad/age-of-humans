@@ -257,7 +257,31 @@ func get_barracks_count() -> int:
 ## Which soldier each military building trains: barracks drill spearmen, archery ranges archers.
 const TRAINERS: Dictionary = {"barracks": "spearman", "archery_range": "archer", "stable": "horseman", "siege_workshop": "ram"}
 ## Buildings that train a second unit besides the one in TRAINERS.
-const ALSO_TRAINS: Dictionary = {"siege_workshop": ["catapult"]}
+const ALSO_TRAINS: Dictionary = {"siege_workshop": ["catapult"], "barracks": ["swordsman"], "archery_range": ["crossbow"], "stable": ["scout"]}
+## Trained grades of the basic troops: each fights like its base kind (spearman, archer, horseman) with its own cost,
+## damage and speed, and needs a technology first ("" = none).
+const VARIANTS: Dictionary = {
+	"swordsman": {"base": "spearman", "costs": {"wood": 50, "iron": 8}, "damage": 1.3, "speed": 1.0, "tech": "steel_weapons", "seconds": 1.25},
+	"crossbow": {"base": "archer", "costs": {"wood": 55, "iron": 8}, "damage": 1.4, "speed": 1.0, "tech": "archery", "seconds": 1.3},
+	"scout": {"base": "horseman", "costs": {"wood": 35}, "damage": 0.8, "speed": 1.25, "tech": "", "seconds": 0.8},
+}
+## Soldier id -> variant kind, for the soldiers trained as one.
+var grade: Dictionary = {}
+
+
+static func base_kind(kind: String) -> String:
+	return String((VARIANTS[kind] as Dictionary)["base"]) if VARIANTS.has(kind) else kind
+
+
+## Why `kind` cannot be trained yet ("" when it can): the technology it needs.
+func requirement_reason(kind: String) -> String:
+	if not VARIANTS.has(kind):
+		return ""
+	var tech: String = String((VARIANTS[kind] as Dictionary)["tech"])
+	if tech == "" or research == null or research.is_done(tech):
+		return ""
+	var info: Dictionary = research.get_tech(tech)
+	return Tx.t("Needs the %s technology first.") % String(info.get("name", tech))
 ## Horsemen: dearer, quicker on the road and harder-hitting in melee, trained at the stable.
 const HORSEMAN_COST: Dictionary = {"wood": 40}
 const HORSEMAN_SPEED: float = 1.6
@@ -292,6 +316,8 @@ func unit_type_of(villager_id: int) -> String:
 		return ""
 	if siege.has(villager_id):
 		return String(siege[villager_id])
+	if grade.has(villager_id):
+		return String(grade[villager_id])
 	if cavalry.has(villager_id):
 		return "horseman"
 	if archers.has(villager_id):
@@ -358,6 +384,7 @@ func train(barracks_id: int, villager_id: int) -> Dictionary:
 		return {"ok": false, "reason": Tx.t("Training costs %d wood.") % cost}
 	population_manager.cancel_tasks([villager_id])
 	population_manager.assign_workplace(villager_id, -1, SOLDIER_PROFESSION)
+	grade.erase(villager_id)
 	if recruit_archers:
 		archers[villager_id] = true
 	else:
@@ -415,12 +442,16 @@ static func unit_cost(archer: bool) -> int:
 static func costs_of(kind: String) -> Dictionary:
 	if SIEGE_COSTS.has(kind):
 		return (SIEGE_COSTS[kind] as Dictionary).duplicate()
+	if VARIANTS.has(kind):
+		return ((VARIANTS[kind] as Dictionary)["costs"] as Dictionary).duplicate()
 	return {"wood": cost_of(kind)}
 
 
 static func cost_of(kind: String) -> int:
 	if SIEGE_COSTS.has(kind):
 		return int((SIEGE_COSTS[kind] as Dictionary)["wood"])
+	if VARIANTS.has(kind):
+		return int(((VARIANTS[kind] as Dictionary)["costs"] as Dictionary)["wood"])
 	match kind:
 		"archer":
 			return int(ARCHER_COST["wood"])
@@ -437,6 +468,8 @@ func _apply_mount(villager_id: int) -> void:
 		var factor: float = HORSEMAN_SPEED if cavalry.has(villager_id) else 1.0
 		if siege.has(villager_id):
 			factor = float(SIEGE_SPEED[siege[villager_id]])
+		if grade.has(villager_id):
+			factor *= float((VARIANTS[grade[villager_id]] as Dictionary)["speed"])
 		node.move_speed = node.config_move_speed * factor
 
 
@@ -452,20 +485,25 @@ func train_new(barracks_id: int, archer: bool) -> Dictionary:
 
 ## Trains a brand-new soldier of `kind` ("spearman", "archer" or "horseman") at its own building.
 func train_unit(barracks_id: int, kind: String) -> Dictionary:
+	var trained_kind: String = kind
+	kind = base_kind(kind)
 	var archer: bool = kind == "archer"
 	var barracks: BuildingInstance = building_manager.get_instance(barracks_id)
 	if barracks == null or not TRAINERS.has(barracks.definition_id) or not barracks.is_complete():
 		return {"ok": false, "reason": Tx.t("A finished barracks, archery range or stable is needed to train soldiers.")}
-	if not can_train(barracks.definition_id, kind):
+	if not can_train(barracks.definition_id, trained_kind):
 		return {"ok": false, "reason": Tx.t("Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop.")}
+	var needs: String = requirement_reason(trained_kind)
+	if needs != "":
+		return {"ok": false, "reason": needs}
 	if get_soldier_ids().size() >= get_soldier_capacity():
 		return {"ok": false, "reason": Tx.t("Barracks are full. Build another barracks.")}
 	if population_manager.get_population_count() >= building_manager.get_total_housing_capacity():
 		return {"ok": false, "reason": Tx.t("No free housing. Build more houses.")}
-	var cost: int = cost_of(kind)
-	var all_costs: Dictionary = costs_of(kind)
+	var cost: int = cost_of(trained_kind)
+	var all_costs: Dictionary = costs_of(trained_kind)
 	if not resource_manager.can_afford(all_costs):
-		return {"ok": false, "reason": Tx.t("Training costs %d wood.") % cost if all_costs.size() == 1 else Tx.t("Not enough resources for a siege engine.")}
+		return {"ok": false, "reason": Tx.t("Training costs %d wood.") % cost if all_costs.size() == 1 else Tx.t("Not enough resources to train this unit.")}
 	var paid: Array = []
 	for resource_id: Variant in all_costs.keys():
 		if resource_manager.debit(String(resource_id), int(all_costs[resource_id]), "train_new:%d" % Time.get_ticks_usec()):
@@ -499,6 +537,10 @@ func train_unit(barracks_id: int, kind: String) -> Dictionary:
 		siege[id] = kind
 	else:
 		siege.erase(id)
+	if VARIANTS.has(trained_kind):
+		grade[id] = trained_kind
+	else:
+		grade.erase(id)
 	_apply_mount(id)
 	_refresh_node(id)
 	soldier_trained.emit(id)
@@ -530,6 +572,7 @@ func release(villager_id: int) -> bool:
 	archers.erase(villager_id)
 	cavalry.erase(villager_id)
 	siege.erase(villager_id)
+	grade.erase(villager_id)
 	var released: bool = population_manager.assign_workplace(villager_id, -1, CIVILIAN_PROFESSION)
 	_refresh_node(villager_id)
 	return released
@@ -775,6 +818,7 @@ func clear() -> void:
 	archers.clear()
 	cavalry.clear()
 	siege.clear()
+	grade.clear()
 	soldier_kills.clear()
 	soldier_morale.clear()
 	soldier_routed_until.clear()
@@ -845,7 +889,8 @@ func rank_of(soldier_id: int) -> int:
 
 
 func damage_multiplier_of(soldier_id: int) -> float:
-	return [1.0, 1.25, 1.5][rank_of(soldier_id)] * weapon_bonus()
+	var grade_factor: float = float((VARIANTS[grade[soldier_id]] as Dictionary)["damage"]) if grade.has(soldier_id) else 1.0
+	return [1.0, 1.25, 1.5][rank_of(soldier_id)] * weapon_bonus() * grade_factor
 
 
 ## Finished smithies forge better weapons: +10% damage each, up to two.
@@ -2185,7 +2230,7 @@ func serialize() -> Dictionary:
 	var kills: Dictionary = {}
 	for soldier_id: Variant in soldier_kills.keys():
 		kills[str(soldier_id)] = int(soldier_kills[soldier_id])
-	return {"enemies": saved, "archers": archer_ids, "cavalry": cavalry.keys(), "siege": siege.duplicate(), "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation, "smor": _pack_ids(soldier_morale), "srout": _pack_rout(), "sroutn": soldier_routs}
+	return {"enemies": saved, "archers": archer_ids, "cavalry": cavalry.keys(), "siege": siege.duplicate(), "grade": grade.duplicate(), "rally": rally, "kills": kills, "soldier_orders": soldier_orders.serialize(), "formation": population_manager.formation, "smor": _pack_ids(soldier_morale), "srout": _pack_rout(), "sroutn": soldier_routs}
 
 
 func restore(state: Dictionary) -> bool:
@@ -2223,6 +2268,12 @@ func restore(state: Dictionary) -> bool:
 			if SIEGE_COSTS.has(String((saved_siege as Dictionary)[engine_id])):
 				siege[int(engine_id)] = String((saved_siege as Dictionary)[engine_id])
 				_apply_mount(int(engine_id))
+	grade.clear()
+	var saved_grade: Variant = state.get("grade", {})
+	if typeof(saved_grade) == TYPE_DICTIONARY:
+		for soldier_key: Variant in (saved_grade as Dictionary).keys():
+			if VARIANTS.has(String((saved_grade as Dictionary)[soldier_key])):
+				grade[int(soldier_key)] = String((saved_grade as Dictionary)[soldier_key])
 	cavalry.clear()
 	for rider_id: Variant in state.get("cavalry", []) as Array:
 		cavalry[int(rider_id)] = true

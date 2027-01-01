@@ -60,6 +60,12 @@ static func label_for(kind: String) -> String:
 			return "Catapult"
 		"spearman":
 			return "Spearman"
+		"swordsman":
+			return "Swordsman"
+		"crossbow":
+			return "Crossbowman"
+		"scout":
+			return "Scout"
 		_:
 			return "Villager"
 
