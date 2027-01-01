@@ -575,3 +575,6 @@ animated leaf bound to the gate open/close logic) and AI lords building bridges 
 
 **Partly verified only:** sky checked in a standalone dome scene, not with real GPU; ship selection is unit-tested, not played.
 **Not started:** new character models, formation audit in play, per-building entrance markers for unusual footprints, building-specific training UI audit, first-click reliability under load, stress settlement, LOD/MultiMesh work.
+
+## Pass 8 – Cavalry volume
+- Horses were flat slabs (one 0.5 m wide box body, box neck). They are now built from a barrel, deep chest and rounded haunches, a tapered neck, a head with muzzle, nostril, eyes and ears, a five-part mane, a tail plume, and tack (blanket, saddle with cantle, girth, stirrups, bridle), on thicker legs. Checked on a software-GL contact sheet (`docs/previews/visual_cavalry_horse_volume.png`); rider legs and the rider's own modelling are unchanged. Other character work from the brief is still open.

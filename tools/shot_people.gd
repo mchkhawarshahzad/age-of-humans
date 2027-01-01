@@ -42,12 +42,14 @@ func _process(_d) -> bool:
 					if player.has_animation(clip):
 						player.play(clip)
 						player.seek(clip_time, true)
+				if prof == "knight":
+					Models3D.mount_horse(rig, Color("#8a5a36") if col % 2 == 0 else Color("#4a3a30"))
 				var node := rig["root"] as Node3D
 				node.position = Vector3((float(col) - float(profs.size() - 1) * 0.5) * 1.4, 0, zrow)
 				node.rotation.y = deg_to_rad(yaw_deg)
 				root.add_child(node)
 		var cam := Camera3D.new(); root.add_child(cam)
-		cam.position = Vector3(0, 2.4, 4.6)
+		cam.position = Vector3(2.5, 2.0, 4.0)
 		cam.look_at(Vector3(0, 1.0, 0))
 	if n == 12:
 		root.get_texture().get_image().save_png(out)

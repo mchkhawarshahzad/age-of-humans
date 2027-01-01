@@ -2269,17 +2269,39 @@ static func mount_horse(rig: Dictionary, coat: Color) -> void:
 	horse.name = "Horse"
 	var st: SurfaceTool = LowPoly.begin()
 	var mane: Color = coat.darkened(0.55)
-	LowPoly.box(st, Vector3(0, 0.98, 0), Vector3(0.5, 0.46, 1.3), coat)
-	LowPoly.box(st, Vector3(0, 1.0, 0.55), Vector3(0.46, 0.5, 0.3), coat.lightened(0.04))
-	LowPoly.box(st, Vector3(0, 1.38, 0.74), Vector3(0.2, 0.55, 0.24), coat, _tilt(Vector3(0, 1.38, 0.74), -0.5))
-	LowPoly.box(st, Vector3(0, 1.6, 0.98), Vector3(0.2, 0.22, 0.44), coat.lightened(0.08), _tilt(Vector3(0, 1.6, 0.98), 0.35))
-	LowPoly.box(st, Vector3(0, 1.6, 0.74), Vector3(0.06, 0.4, 0.08), mane, _tilt(Vector3(0, 1.6, 0.74), -0.5))
-	LowPoly.box(st, Vector3(0, 1.0, -0.74), Vector3(0.1, 0.55, 0.1), mane, _tilt(Vector3(0, 1.0, -0.74), 0.35))
-	LowPoly.box(st, Vector3(0, 1.24, -0.05), Vector3(0.52, 0.07, 0.5), Color("#6a2a22"))
+	var belly: Color = coat.lightened(0.1)
+	# Barrel, deep chest and rounded haunches, so the body has volume from every side instead of being a slab.
+	LowPoly.sphere(st, Vector3(0, 1.0, 0.0), 0.5, coat, Vector3(0.52, 0.5, 1.0), 6, 10)
+	LowPoly.sphere(st, Vector3(0, 0.98, 0.42), 0.36, coat.lightened(0.03), Vector3(0.75, 0.78, 0.9), 5, 8)
+	LowPoly.sphere(st, Vector3(0.0, 1.02, -0.42), 0.36, coat.darkened(0.02), Vector3(0.82, 0.8, 0.95), 5, 8)
+	LowPoly.sphere(st, Vector3(0, 0.82, 0.0), 0.36, belly, Vector3(0.55, 0.4, 1.05), 4, 8)
+	# Neck rising from the shoulders, then a tapered head with a muzzle, ears, forelock and mane.
+	LowPoly.cylinder(st, Vector3(0, 1.08, 0.5), 0.2, 0.62, 8, coat, _tilt(Vector3(0, 1.08, 0.5), -0.62), 0.12)
+	LowPoly.sphere(st, Vector3(0, 1.62, 0.83), 0.17, coat.lightened(0.05), Vector3(0.82, 1.0, 1.15), 4, 8)
+	LowPoly.sphere(st, Vector3(0, 1.56, 1.05), 0.13, coat.lightened(0.08), Vector3(0.8, 0.85, 1.35), 4, 8)
+	LowPoly.sphere(st, Vector3(0, 1.5, 1.2), 0.085, Color("#3a2c28"), Vector3(0.95, 0.8, 1.0), 3, 6)
+	for side: float in [-1.0, 1.0]:
+		LowPoly.cone(st, Vector3(side * 0.08, 1.76, 0.78), 0.05, 0.15, 4, coat.darkened(0.1))
+		LowPoly.sphere(st, Vector3(side * 0.11, 1.6, 0.98), 0.028, Color("#1a1412"), Vector3.ONE, 2, 4)
+	for k: int in range(5):
+		var t: float = float(k) / 4.0
+		LowPoly.box(st, Vector3(0, 1.64 - t * 0.38 + 0.04, 0.78 - t * 0.3), Vector3(0.07, 0.17, 0.12), mane, _tilt(Vector3(0, 1.64 - t * 0.38, 0.78 - t * 0.3), -0.3))
+	# Tail: a plume that falls from the croup.
+	LowPoly.cone(st, Vector3(0, 0.55, -0.8), 0.07, 0.62, 5, mane, _tilt(Vector3(0, 0.55, -0.8), -0.25))
+	LowPoly.sphere(st, Vector3(0, 1.08, -0.8), 0.07, mane, Vector3.ONE, 3, 5)
+	# Tack: blanket, saddle with a cantle, girth strap and bridle.
+	LowPoly.box(st, Vector3(0, 1.22, -0.02), Vector3(0.64, 0.05, 0.6), Color("#6a2a22"))
+	LowPoly.box(st, Vector3(0, 1.3, -0.04), Vector3(0.42, 0.09, 0.42), Color("#4a3020"))
+	LowPoly.box(st, Vector3(0, 1.38, -0.26), Vector3(0.4, 0.14, 0.08), Color("#4a3020"))
+	LowPoly.box(st, Vector3(0, 0.95, -0.02), Vector3(0.6, 0.05, 0.08), Color("#3a2416"))
+	for side: float in [-1.0, 1.0]:
+		LowPoly.box(st, Vector3(side * 0.3, 1.05, -0.02), Vector3(0.03, 0.34, 0.05), Color("#3a2416"))
+		LowPoly.box(st, Vector3(side * 0.3, 0.86, -0.02), Vector3(0.06, 0.03, 0.14), Color("#9a9a9a"))
+	LowPoly.box(st, Vector3(0, 1.58, 1.01), Vector3(0.22, 0.03, 0.03), Color("#3a2416"))
 	horse.add_child(mesh_instance(LowPoly.finish(st)))
 	var legs: Array[Node3D] = []
 	for corner: Vector2 in [Vector2(-0.17, 0.5), Vector2(0.17, 0.5), Vector2(-0.17, -0.5), Vector2(0.17, -0.5)]:
-		legs.append(_limb(horse, Vector3(corner.x, 0.78, corner.y), 0.8, 0.1, coat.darkened(0.15), Color("#2a2420")))
+		legs.append(_limb(horse, Vector3(corner.x * 1.05, 0.82, corner.y), 0.84, 0.115, coat.darkened(0.12), Color("#2a2420")))
 	root.add_child(horse)
 	rig["horse"] = horse
 	rig["horse_legs"] = legs
