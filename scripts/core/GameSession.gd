@@ -2044,6 +2044,12 @@ func _refund_text(amounts: Dictionary) -> String:
 	return "" if parts.is_empty() else " Refunded: %s." % ", ".join(parts)
 
 
+## A refused command always says why: the system's own reason, or a plain default, never a silent nothing.
+func _reason_or_default(result: Dictionary) -> String:
+	var reason: String = String(result.get("reason", ""))
+	return reason if reason != "" else Tx.t("That cannot be done right now.")
+
+
 func _on_upgrade_defense(definition_id: String) -> void:
 	var result: Dictionary = defense_system.upgrade(definition_id)
 	if bool(result.get("ok", false)):
@@ -2053,7 +2059,7 @@ func _on_upgrade_defense(definition_id: String) -> void:
 			GameEnums.NotificationKind.SUCCESS
 		)
 	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(_reason_or_default(result), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 
@@ -2063,7 +2069,7 @@ func _on_convert_gate(wall_id: int, include_neighbour: bool) -> void:
 		selection_controller.deselect_building()
 		EventBus.notify("Wall converted into a four-tile gate.", GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(_reason_or_default(result), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 
@@ -2094,7 +2100,7 @@ func _on_repair(building_id: int) -> void:
 	if bool(result.get("ok", false)):
 		EventBus.notify("Repairs finished.", GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(_reason_or_default(result), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 

@@ -1713,6 +1713,9 @@
     "t:stone": "stone",
     "t:gold": "gold",
     "t:food": "food",
-    "t:iron": "iron"
+    "t:iron": "iron",
+    "t:That cannot be done right now.": "That cannot be done right now.",
+    "t:No ship is selected.": "No ship is selected.",
+    "t:left": "left"
   }
 }
