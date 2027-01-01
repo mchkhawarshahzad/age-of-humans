@@ -56,8 +56,27 @@ func run(a: TestAssertions, session: GameSession) -> void:
 		if well != null:
 			a.approx(session.workplace_system.get_environment_rate(farm.id, definition), base_rate * 1.2, 0.001, "a well within reach raises the farm's yield by 20 %")
 			session.building_manager.remove_building(well.id)
+			var far_well: BuildingInstance = session.building_manager.add_building("well", cell + Vector2i(8, 0), 0, GameEnums.BuildingState.COMPLETE, false, 1.0)
+			if far_well != null:
+				a.approx(session.workplace_system.get_environment_rate(farm.id, definition), base_rate, 0.001, "a well farther than two cells away does not water the farm")
+				session.building_manager.remove_building(far_well.id)
 			a.approx(session.workplace_system.get_environment_rate(farm.id, definition), base_rate, 0.001, "and without the well the yield is back to normal")
 	a.check(RivalBase.COSTS.has("well") and RivalBase.BUILD_DAYS.has("well"), "a rival lord knows how to build a well")
+
+	# Many feet wear a path: faster ground, and it is kept in the save.
+	var path_cell: Vector2i = cell + Vector2i(-3, 0)
+	var path_pos: Vector2 = session.grid.cell_to_world(path_cell)
+	var ground_speed: float = world.get_move_factor_at(path_pos)
+	for _i: int in range(int(WorldManager.WORN_AT)):
+		world.tread(path_pos)
+	a.check(world.is_worn(path_cell), "ground that is walked over and over becomes a worn path")
+	a.approx(world.get_move_factor_at(path_pos), ground_speed * WorldManager.WORN_FACTOR, 0.001, "and walking on a worn path is a little faster")
+	var kept: Array = world._serialize_worn()
+	world.footfall.clear()
+	for row: Variant in kept:
+		world.footfall[Vector2i(int(row[0]), int(row[1]))] = float(row[2])
+	a.check(world.is_worn(path_cell), "worn paths survive a save")
+	world.footfall.clear()
 
 	# Walking speed and building rules.
 	var walk_cell: Vector2i = Vector2i(10, 10)

@@ -347,18 +347,21 @@ func get_environment_rate(building_id: int, definition: WorkplaceDefinition) -> 
 
 
 ## Fields near a finished well are watered by hand and yield more.
-const WELL_REACH_CELLS: float = 12.0
+## Cells between the edge of the well and the edge of the field (they must be next door).
+const WELL_REACH_CELLS: int = 2
 const WELL_FARM_BONUS: float = 0.2
 
 
-## True when a finished well stands within reach of the building.
+## True when a finished well stands within two cells of the building.
 func has_water_near(building_id: int) -> bool:
 	var instance: BuildingInstance = building_manager.get_instance(building_id) if building_manager != null else null
 	if instance == null:
 		return false
+	var mine: Rect2i = Rect2i(instance.origin, instance.get_footprint(building_manager.get_definition(instance.definition_id)))
 	for other: BuildingInstance in building_manager.get_all():
 		if other.definition_id == "well" and other.is_complete():
-			if Vector2(other.origin - instance.origin).length() <= WELL_REACH_CELLS:
+			var theirs := Rect2i(other.origin, other.get_footprint(building_manager.get_definition("well")))
+			if mine.grow(WELL_REACH_CELLS).intersects(theirs):
 				return true
 	return false
 

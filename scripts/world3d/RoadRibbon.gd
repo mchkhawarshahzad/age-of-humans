@@ -32,7 +32,7 @@ static func material_for_stage(stage: int) -> String:
 ## The mesh of one region of the road network: the squares whose centre lies in the cell rectangle [region_min, region_min +
 ## region_size). `cells` is the whole set of road cells (Vector2i keys), so roads stay continuous across regions. `ground`
 ## maps 3D (x, z) to the terrain height; `tint` lets the civilization colour the stone. Returns null when the region is empty.
-static func build(cells: Dictionary, ground: Callable, material: String, tint: Color, seed_value: int, region_min: Vector2i, region_size: Vector2i) -> ArrayMesh:
+static func build(cells: Dictionary, ground: Callable, material: String, tint: Color, seed_value: int, region_min: Vector2i, region_size: Vector2i, half_width: float = HALF_WIDTH) -> ArrayMesh:
 	if cells.is_empty():
 		return null
 	var look: Dictionary = LOOKS.get(material, LOOKS["dirt"]) as Dictionary
@@ -46,6 +46,7 @@ static func build(cells: Dictionary, ground: Callable, material: String, tint: C
 		speck = speck.lerp(tint, 0.18)
 	var vary: float = float(look["vary"])
 	var segments: Dictionary = _segments(cells)
+	_half = half_width * CELL
 	var per_cell: int = int(round(CELL / STEP))
 	# The field is sampled a few squares beyond the region so that smoothing is right at its border.
 	var pad: int = 3
@@ -146,6 +147,7 @@ static func build(cells: Dictionary, ground: Callable, material: String, tint: C
 	return mesh
 
 
+static var _half: float = HALF_WIDTH * CELL
 static var _material: StandardMaterial3D = null
 
 
@@ -187,7 +189,7 @@ static func _centre(cell: Vector2i) -> Vector2:
 static func _distance(p: Vector2, segments: Dictionary) -> float:
 	var cell := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
 	var best: float = 1.0e9
-	var half: float = HALF_WIDTH * CELL
+	var half: float = _half
 	for dy: int in range(-2, 3):
 		for dx: int in range(-2, 3):
 			var near := Vector2i(cell.x + dx, cell.y + dy)

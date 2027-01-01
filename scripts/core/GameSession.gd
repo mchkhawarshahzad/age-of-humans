@@ -1062,6 +1062,7 @@ func _fog_sources() -> Array:
 
 func _movement_factor(world_position: Vector2) -> float:
 	var pack_horses: float = 1.0 + 0.1 * float(mini(building_manager.complete_count("stable"), 2))
+	world_manager.tread(world_position)
 	return world_manager.get_move_factor_at(world_position) * weather_system.get_move_factor() * pack_horses
 
 

@@ -1292,6 +1292,10 @@ func _rebuild_buildings() -> void:
 const ROAD_CHUNK: int = 8
 var _road_chunks: Dictionary = {}
 var _road_key: String = ""
+var _worn_chunks: Dictionary = {}
+var _worn_key: String = ""
+var _worn_seen: int = -1
+var _worn_timer: float = 0.0
 
 
 ## All finished road cells become one continuous, terrain-following surface (see RoadRibbon), built in 8x8-cell chunks so a
@@ -1305,7 +1309,24 @@ func _rebuild_roads() -> void:
 	var key: String = "%s:%s" % [material, player_civ]
 	var wipe: bool = key != _road_key
 	_road_key = key
-	# Which chunks changed: those holding a cell whose neighbourhood (one cell wide) differs from last time.
+	_sync_ribbon(_road_chunks, cells, material, Civilizations.color(player_civ, "stone"), RoadRibbon.HALF_WIDTH, wipe)
+
+
+## Paths that walking has worn into the ground, drawn as narrow bare-earth tracks (not over roads, buildings or water).
+func _rebuild_worn() -> void:
+	if world_manager == null or grid == null:
+		return
+	_worn_seen = world_manager.worn_version
+	var cells: Dictionary = {}
+	for cell: Variant in world_manager.worn_cells().keys():
+		var at: Vector2i = cell as Vector2i
+		if not grid.is_inside(at) or grid.is_occupied(at) or int(_terrain[grid.index(at)]) == GameEnums.Terrain.WATER:
+			continue
+		cells[at] = true
+	_sync_ribbon(_worn_chunks, cells, "dirt", Color("#8a7350"), 0.2, false)
+
+
+func _sync_ribbon(store: Dictionary, cells: Dictionary, material: String, tint: Color, half_width: float, wipe: bool) -> void:
 	var signatures: Dictionary = {}
 	for cell: Vector2i in cells.keys():
 		var chunk := Vector2i(floori(float(cell.x) / ROAD_CHUNK), floori(float(cell.y) / ROAD_CHUNK))
@@ -1317,32 +1338,56 @@ func _rebuild_roads() -> void:
 				if local.x < -2 or local.y < -2 or local.x > ROAD_CHUNK + 1 or local.y > ROAD_CHUNK + 1:
 					continue
 				signatures[near] = int(signatures.get(near, 0)) + cell.x * 7919 + cell.y * 104729 + cell.x * cell.y + 1
-	for chunk: Variant in _road_chunks.keys():
-		var old: Dictionary = _road_chunks[chunk] as Dictionary
+	for chunk: Variant in store.keys():
 		if wipe or not signatures.has(chunk):
-			(old["node"] as Node).queue_free()
-			_road_chunks.erase(chunk)
-	var tint: Color = Civilizations.color(player_civ, "stone")
-	var built: int = 0
+			((store[chunk] as Dictionary)["node"] as Node).queue_free()
+			store.erase(chunk)
 	for chunk: Variant in signatures.keys():
 		var signature: int = int(signatures[chunk])
-		if _road_chunks.has(chunk) and int((_road_chunks[chunk] as Dictionary)["signature"]) == signature:
+		if store.has(chunk) and int((store[chunk] as Dictionary)["signature"]) == signature:
 			continue
-		if _road_chunks.has(chunk):
-			((_road_chunks[chunk] as Dictionary)["node"] as Node).queue_free()
-			_road_chunks.erase(chunk)
+		if store.has(chunk):
+			((store[chunk] as Dictionary)["node"] as Node).queue_free()
+			store.erase(chunk)
 		var origin := Vector2i((chunk as Vector2i).x * ROAD_CHUNK, (chunk as Vector2i).y * ROAD_CHUNK)
-		var mesh: ArrayMesh = RoadRibbon.build(cells, Callable(self, "ground_y"), material, tint, 17, origin, Vector2i(ROAD_CHUNK, ROAD_CHUNK))
+		var mesh: ArrayMesh = RoadRibbon.build(cells, Callable(self, "ground_y"), material, tint, 17, origin, Vector2i(ROAD_CHUNK, ROAD_CHUNK), half_width)
 		if mesh == null:
-			_road_chunks[chunk] = {"signature": signature, "node": Node3D.new()}
+			store[chunk] = {"signature": signature, "node": Node3D.new()}
 			continue
 		var node := MeshInstance3D.new()
-		node.name = "Road_%d_%d" % [(chunk as Vector2i).x, (chunk as Vector2i).y]
+		node.name = "Ribbon_%d_%d" % [(chunk as Vector2i).x, (chunk as Vector2i).y]
 		node.mesh = mesh
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_building_root.add_child(node)
-		_road_chunks[chunk] = {"signature": signature, "node": node}
-		built += 1
+		store[chunk] = {"signature": signature, "node": node}
+
+
+## A small wooden bucket on a rope above the well's shaft; the view raises and lowers it.
+func _well_bucket() -> Node3D:
+	var root := Node3D.new()
+	root.name = "WellBucket"
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("#6b4a2b")
+	wood.roughness = 0.9
+	var rope_material := StandardMaterial3D.new()
+	rope_material.albedo_color = Color("#b79f6a")
+	var body := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.17
+	cylinder.bottom_radius = 0.13
+	cylinder.height = 0.26
+	cylinder.radial_segments = 8
+	body.mesh = cylinder
+	body.material_override = wood
+	root.add_child(body)
+	var rope := MeshInstance3D.new()
+	var line := BoxMesh.new()
+	line.size = Vector3(0.025, 1.6, 0.025)
+	rope.mesh = line
+	rope.material_override = rope_material
+	rope.position = Vector3(0, 0.93, 0)
+	root.add_child(rope)
+	return root
 
 
 ## A pulled-down building does not just vanish: it slumps, sinks and tilts for a moment, then goes.
@@ -1452,6 +1497,10 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 		interior = Models3D.bakery_interior()
 		interior.visible = false
 		holder.add_child(interior)
+	var bucket: Node3D = null
+	if instance.definition_id == "well" and instance.state == GameEnums.BuildingState.COMPLETE:
+		bucket = _well_bucket()
+		holder.add_child(bucket)
 	var site_height: float = 0.0
 	if instance.state != GameEnums.BuildingState.COMPLETE:
 		# The walls rise from the ground: everything above the shown height is cut away.
@@ -1465,6 +1514,7 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	_building_root.add_child(holder)
 	return {
 		"crops": crops,
+		"bucket": bucket,
 		"site_height": site_height,
 		"site_shown": clampf(instance.progress, 0.02, 1.0),
 		"farm_t": randf() * FARM_PERIOD,
@@ -1517,6 +1567,11 @@ func _process(delta: float) -> void:
 	if _fog_plane != null and fog != null:
 		_fog_plane.visible = fog.enabled
 	_update_sun()
+	_worn_timer -= delta
+	if _worn_timer <= 0.0:
+		_worn_timer = 3.0
+		if world_manager != null and world_manager.worn_version != _worn_seen:
+			_rebuild_worn()
 	_update_birds(delta)
 	if not is_equal_approx(_wet, _wet_target):
 		# Ground soaks quicker than it dries.
@@ -3158,6 +3213,13 @@ func _animate_buildings() -> void:
 				Models3D.animate_smoke(smoke, _time, dusty, float(climate["strength"]), climate["lean"] as Vector2)
 		if not (entry["crops"] as Dictionary).is_empty():
 			_animate_farm(int(id), entry)
+		var bucket_node: Node3D = entry.get("bucket", null) as Node3D
+		if bucket_node != null and is_instance_valid(bucket_node):
+			# The bucket is lowered into the shaft and hauled up again on its rope.
+			var cycle: float = fposmod(_time * 0.35 + float(int(id) % 7) * 0.4, 1.0)
+			var depth: float = sin(cycle * PI)
+			bucket_node.position.y = 1.15 - depth * 0.95
+			bucket_node.rotation.z = sin(_time * 2.3 + float(int(id))) * 0.05 * (1.0 - depth)
 		if entry.has("rise"):
 			var rise: float = minf(1.0, float(entry["rise"]) + get_process_delta_time() / 3.0)
 			entry["rise"] = rise

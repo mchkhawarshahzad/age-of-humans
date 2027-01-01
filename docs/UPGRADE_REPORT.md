@@ -514,3 +514,20 @@ paths from traffic, automatic connection to building entrances, a multi-click cu
 - Not done: the two-click bank-to-bank bridge tool with automatic length, bridge width choice and distinct bridge types
   (arch, fortified, drawbridge), ships passing beneath raised spans, an AI that builds bridges, a bucket animation on the well
   model, and a well/bridge upgrade or repair button.
+
+## Pass 3: two-cell wells and bridges, one-cell roads/walls/moats, worn paths
+
+- Sizes: roads, walls and moats stay one cell wide; the well is 2x2 and the bridge is now 2x2 as well (two cells wide, laid
+  in two-cell pieces). A farm is watered only by a finished well within 2 cells of it (was 12).
+- **Bridge tool:** drag from the bank; the span carries on by itself across the water (up to 8 more pieces) until it reaches
+  the opposite bank, every piece rests on the one before it in the preview, and the deck turns to follow an east-west run. The
+  status shows length, total cost, and the real reason when invalid. Tests cover the run.
+- **Ships** sail on terrain water only, so they already pass under bridges. Unfinished pieces block walkers; demolition re-closes them.
+- **Worn paths:** every frame a walker stands in a cell adds to a footfall count (`WorldManager.tread`); at 500 the cell
+  is a worn path: +12 % walking speed and drawn as a narrow bare-earth track (`World3DView._rebuild_worn`, refreshed every 3 s).
+  Footfall is saved and restored. Tested.
+- **Wells** show a bucket that is lowered into the shaft and hauled up on its rope.
+- Repair already works for every building; a bridge/well "upgrade" is the automatic age look (timber -> stone piers -> parapets -> gilded posts).
+- Not done / not verified: a gameplay screenshot of a bridge over a river and of the bucket (the test camera missed the well; no script errors),
+  separate bridge types (arch, fortified, drawbridge), AI lords building bridges (their bases are abstract), a paid
+  road upgrade, automatic links from roads to building entrances.
