@@ -402,3 +402,11 @@ the body. Lineups rendered mid-stride (walk) and mid-swing (attack) with `tools/
 pieces moving with the figure (`docs/previews/visual_people_animated.png`). Limits: the skirt piece is hung on the hips, so
 it does not swing with each leg; the pieces are sized for the standard male model and the female villager model wears the
 same cut; checked in stills only, not in continuous motion, and not in the running game camera.
+
+## Visual pass 14 (culture wells)
+
+The well was one generic model for every culture. It is now built per culture in code: Chinese whitewashed ring with four
+vermilion posts under a black-tiled pavilion roof; Mongol open stone shaft with a sweep pole, leather bucket and felt trough;
+Turkish octagonal stone well house with slim columns, turquoise band and grey dome; Indian stepped red-sandstone rim with a
+cream chhatri dome (`docs/previews/visual_wells.png`, lineup only: the lineup tool adds its own marker props, so I did not judge
+them at the gameplay camera). Still generic: platform, moat, road, bridge and the far-LOD code shells of older building forms.

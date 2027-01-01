@@ -2382,11 +2382,16 @@ static func orient(model: Node3D, definition_id: String, rotation: int) -> void:
 		model.rotation.y = -float(rotation % 4) * PI * 0.5
 
 
+## Culture of the building being built (read by the code-built models that differ per culture).
+static var _building_civ: String = ""
+
+
 ## `variant` (any non-negative number, normally the building's id) picks one of several looks for the
 ## buildings that have them (houses); -1 is the standard look.
 static func build_building(definition_id: String, cells: Vector2i, level: int = 1, rotation: int = 0, open: bool = false, variant: int = -1, civ: String = "", stage: int = 0) -> Dictionary:
 	_flag_queue.clear()
 	_variant = variant
+	_building_civ = Civilizations.canonical(civ) if civ != "" else ""
 	var result: Dictionary = {}
 	var shell: Node3D = null
 	if civ != "" and ArchitectureKit.has_shell(definition_id):
@@ -2622,7 +2627,7 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"hunting_lodge":
 			_hunting_lodge(st, width, depth)
 		"well":
-			_well(st, width, depth)
+			_well(st, width, depth, _building_civ)
 		"wall":
 			_wall_piece(st, width, depth, level)
 		"tower":
@@ -2713,18 +2718,65 @@ static func _signature(st: SurfaceTool, definition_id: String, w: float, d: floa
 			return false
 
 
-static func _well(st: SurfaceTool, w: float, d: float) -> void:
+static func _well(st: SurfaceTool, w: float, d: float, civ: String = "") -> void:
 	var stone := Color("#9b968c")
 	var wood := Color("#6a4a2a")
 	var rim: float = minf(w, d) * 0.3
-	LowPoly.cylinder(st, Vector3.ZERO, rim * 1.1, 0.7, 10, stone)
-	LowPoly.cylinder(st, Vector3(0, 0.62, 0), rim * 0.78, 0.1, 10, Color("#2f6f96"))
-	for side: float in [-1.0, 1.0]:
-		LowPoly.box(st, Vector3(side * rim * 1.05, 1.3, 0), Vector3(0.14, 1.3, 0.14), wood)
-	LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(rim * 2.4, 0.14, 0.16), wood)
-	LowPoly.cone(st, Vector3(0, 1.98, 0), rim * 1.5, 0.45, 4, Color("#7a4a2e"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
-	LowPoly.cylinder(st, Vector3(0, 1.45, 0), 0.06, 0.5, 5, Color("#b8a27a"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
-	LowPoly.cylinder(st, Vector3(0.02, 0.95, 0), 0.17, 0.22, 7, wood, Transform3D.IDENTITY, 0.13)
+	var water := Color("#2f6f96")
+	match civ:
+		"chinese":
+			# Whitewashed ring on a stone step, four vermilion posts under a small black-tiled pavilion roof.
+			LowPoly.cylinder(st, Vector3.ZERO, rim * 1.35, 0.12, 8, Color("#b8b2a6"))
+			LowPoly.cylinder(st, Vector3(0, 0.1, 0), rim * 1.05, 0.55, 8, Color("#e8e2d2"))
+			LowPoly.cylinder(st, Vector3(0, 0.56, 0), rim * 0.75, 0.08, 8, water)
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cylinder(st, Vector3(sx * rim * 0.95, 0.6, sz * rim * 0.95), 0.07, 1.5, 6, Color("#b8322a"))
+			LowPoly.box(st, Vector3(0, 2.1, 0), Vector3(rim * 2.3, 0.1, rim * 2.3), Color("#8e2a22"))
+			LowPoly.cone(st, Vector3(0, 2.15, 0), rim * 1.95, 0.55, 4, Color("#3a3f44"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+			LowPoly.sphere(st, Vector3(0, 2.75, 0), 0.07, Color("#d6a21e"), Vector3.ONE, 3, 5)
+			LowPoly.cylinder(st, Vector3(0, 1.5, 0), 0.05, 0.5, 5, Color("#4a3522"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+		"mongol":
+			# Open stone-lined shaft with a tall sweep pole and a leather bucket; no roof, felt trough beside it.
+			LowPoly.cylinder(st, Vector3.ZERO, rim * 1.05, 0.5, 9, Color("#8a8478"))
+			LowPoly.cylinder(st, Vector3(0, 0.44, 0), rim * 0.75, 0.08, 9, water)
+			LowPoly.cylinder(st, Vector3(rim * 1.3, 0.0, 0), 0.09, 2.8, 5, wood)
+			LowPoly.box(st, Vector3(0, 2.6, 0), Vector3(rim * 3.0, 0.1, 0.1), wood, Transform3D(Basis(Vector3.BACK, 0.18), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3(-rim * 1.4, 1.4, 0), 0.02, 1.1, 4, Color("#5a4632"))
+			LowPoly.cylinder(st, Vector3(-rim * 1.4, 0.85, 0), 0.16, 0.26, 7, Color("#6a4a2e"), Transform3D.IDENTITY, 0.12)
+			LowPoly.box(st, Vector3(-rim * 1.6, 0.18, rim * 1.3), Vector3(1.1, 0.3, 0.35), Color("#7a5a36"))
+		"turkish":
+			# Octagonal dressed-stone well house (sebil-like): slim columns, turquoise band and a lead-grey dome.
+			LowPoly.cylinder(st, Vector3.ZERO, rim * 1.3, 0.55, 8, Color("#cfc6b0"))
+			LowPoly.cylinder(st, Vector3(0, 0.5, 0), rim * 0.85, 0.08, 8, water)
+			for k: int in range(8):
+				var ang: float = float(k) * TAU / 8.0
+				LowPoly.cylinder(st, Vector3(cos(ang) * rim * 1.15, 0.55, sin(ang) * rim * 1.15), 0.06, 1.35, 6, Color("#e8e2d2"))
+			LowPoly.cylinder(st, Vector3(0, 1.9, 0), rim * 1.4, 0.16, 8, Color("#1f8f9a"))
+			LowPoly.sphere(st, Vector3(0, 2.05, 0), rim * 1.3, Color("#8a9298"), Vector3(1, 0.7, 1), 4, 8)
+			LowPoly.cone(st, Vector3(0, 2.7, 0), 0.05, 0.3, 4, Color("#d6a21e"))
+		"indian":
+			# Stepped red-sandstone rim with a cream coping and a small chhatri dome on four pillars.
+			LowPoly.cylinder(st, Vector3.ZERO, rim * 1.5, 0.14, 8, Color("#b5573c"))
+			LowPoly.cylinder(st, Vector3(0, 0.12, 0), rim * 1.25, 0.14, 8, Color("#a54a33"))
+			LowPoly.cylinder(st, Vector3(0, 0.24, 0), rim * 1.0, 0.4, 8, Color("#b5573c"))
+			LowPoly.cylinder(st, Vector3(0, 0.62, 0), rim * 1.08, 0.07, 8, Color("#e8dcc0"))
+			LowPoly.cylinder(st, Vector3(0, 0.6, 0), rim * 0.7, 0.04, 8, water)
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cylinder(st, Vector3(sx * rim * 0.85, 0.66, sz * rim * 0.85), 0.07, 1.3, 6, Color("#a54a33"))
+			LowPoly.box(st, Vector3(0, 1.98, 0), Vector3(rim * 2.1, 0.1, rim * 2.1), Color("#e8dcc0"))
+			LowPoly.sphere(st, Vector3(0, 2.05, 0), rim * 1.0, Color("#e8dcc0"), Vector3(1, 0.8, 1), 4, 8)
+			LowPoly.cone(st, Vector3(0, 2.7, 0), 0.05, 0.3, 4, Color("#d6a21e"))
+		_:
+			LowPoly.cylinder(st, Vector3.ZERO, rim * 1.1, 0.7, 10, stone)
+			LowPoly.cylinder(st, Vector3(0, 0.62, 0), rim * 0.78, 0.1, 10, water)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * rim * 1.05, 1.3, 0), Vector3(0.14, 1.3, 0.14), wood)
+			LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(rim * 2.4, 0.14, 0.16), wood)
+			LowPoly.cone(st, Vector3(0, 1.98, 0), rim * 1.5, 0.45, 4, Color("#7a4a2e"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3(0, 1.45, 0), 0.06, 0.5, 5, Color("#b8a27a"), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+			LowPoly.cylinder(st, Vector3(0.02, 0.95, 0), 0.17, 0.22, 7, wood, Transform3D.IDENTITY, 0.13)
 
 
 static func _hunting_lodge(st: SurfaceTool, w: float, d: float) -> void:
