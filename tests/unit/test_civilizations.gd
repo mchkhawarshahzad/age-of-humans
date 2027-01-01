@@ -123,6 +123,12 @@ func _test_architecture(a: TestAssertions) -> void:
 	var soldier_woman: Dictionary = Models3D.build_person("soldier", 3)
 	a.check(not bool(soldier_woman.get("female", true)), "soldiers stay as they are")
 	(soldier_woman["root"] as Node3D).free()
+	var icon_keys: Dictionary = {}
+	for civ_id: String in Civilizations.ids():
+		for icon_stage: int in range(Civilizations.STAGES):
+			icon_keys[BuildingIconStudio.key_of("house", civ_id, icon_stage, 1)] = true
+	a.equal(icon_keys.size(), Civilizations.ids().size() * Civilizations.STAGES, "a building icon is kept per civilization and age")
+	a.check(BuildingIconStudio.key_of("tower", "chinese", 2, 1) != BuildingIconStudio.key_of("tower", "chinese", 2, 2), "an upgraded building gets its own icon")
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

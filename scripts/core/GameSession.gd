@@ -520,6 +520,7 @@ func _build_systems() -> void:
 	add_child(perf_overlay)
 	hud.minimap.fog = fog
 	hud.minimap.territory = territory
+	hud.icon_civ_source = func() -> String: return player_civ
 	hud.set_workplace_system(workplace_system)
 	hud.set_military_system(military_system)
 	hud.set_growth_system(growth_system)
@@ -905,6 +906,8 @@ func set_player_civ(id: String, chosen: bool = true) -> void:
 		rival_council.assign_civilizations(player_civ, world_manager.seed_value)
 	if view3d != null:
 		view3d.player_civ = player_civ
+	if hud != null:
+		hud.refresh_building_icons()
 
 
 func start_new_game(seed_value: int) -> bool:

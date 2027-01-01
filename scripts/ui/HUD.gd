@@ -1526,6 +1526,64 @@ func _make_button(text: String, theme: Theme, toggle: bool) -> Button:
 	return button
 
 
+## Civilization, age and upgrade level decide the look of a building icon, so one data-driven path draws them all: the icon is a
+## render of the real 3D model of the player's civilization at its current age (see BuildingIconStudio). Until that render
+## exists (and where nothing can be rendered) the old art for the building is shown, so a tile is never empty.
+var icon_civ_source: Callable = Callable()
+var icon_studio: BuildingIconStudio = null
+var _icon_tiles: Dictionary = {}
+
+
+func _icon_civ() -> String:
+	return String(icon_civ_source.call()) if icon_civ_source.is_valid() else ""
+
+
+func _icon_stage() -> int:
+	return Civilizations.stage_for_age(age_source.current()) if age_source != null else 0
+
+
+func _icon_for(definition_id: String, level: int) -> Texture2D:
+	var civ: String = _icon_civ()
+	var definition: BuildingDefinition = building_manager.get_definition(definition_id) if building_manager != null else null
+	if not civ.is_empty() and definition != null:
+		if icon_studio == null:
+			icon_studio = BuildingIconStudio.new()
+			icon_studio.name = "BuildingIconStudio"
+			add_child(icon_studio)
+			icon_studio.icon_ready.connect(_on_icon_ready)
+		var cells: Vector2i = definition.footprint
+		if definition.id == "road" or definition.id == "bridge" or definition.id == "moat":
+			cells = Vector2i(2, 2)
+		var rendered: Texture2D = icon_studio.request(definition_id, cells, civ, _icon_stage(), level)
+		if rendered != null:
+			return rendered
+	var art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % definition_id)
+	if art == null:
+		art = BuildingIcons.make(definition_id)
+	return art
+
+
+func _on_icon_ready(_key: String) -> void:
+	refresh_building_icons()
+
+
+## Redraws every icon that shows a building (tiles, the preview card, the selected-building card) for the current civilization and age.
+func refresh_building_icons() -> void:
+	if building_manager == null:
+		return
+	for id: Variant in build_buttons.keys():
+		var button: Button = build_buttons[id] as Button
+		var art: Texture2D = _icon_for(String(id), building_manager.level_of(String(id)))
+		if button != null and art != null:
+			button.icon = art
+	if build_preview != null and build_preview.visible and not _preview_id.is_empty():
+		_bp_icon.texture = _icon_for(_preview_id, building_manager.level_of(_preview_id))
+	if _selected_building_id >= 0 and building_icon != null and building_icon.visible:
+		var instance: BuildingInstance = building_manager.get_instance(_selected_building_id)
+		if instance != null:
+			building_icon.texture = _icon_for(instance.definition_id, building_manager.level_of(instance.definition_id))
+
+
 func _populate_build_menu() -> void:
 	if build_menu == null or building_manager == null:
 		return
@@ -1540,11 +1598,7 @@ func _populate_build_menu() -> void:
 		button.custom_minimum_size = Vector2(48, 48)
 		ThemeFactory.style_tile_button(button)
 		button.tooltip_text = _building_tooltip(definition)
-		var art: Texture2D = AssetTextures.load_optional(
-			"res://assets/buildings/%s.png" % definition.id
-		)
-		if art == null:
-			art = BuildingIcons.make(definition.id)
+		var art: Texture2D = _icon_for(definition.id, building_manager.level_of(definition.id))
 		if art != null:
 			button.icon = art
 			button.expand_icon = true
@@ -1720,10 +1774,7 @@ func _refresh_build_preview() -> void:
 	info_row_main.visible = definition == null
 	if definition == null:
 		return
-	var art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % definition.id)
-	if art == null:
-		art = BuildingIcons.make(definition.id)
-	_bp_icon.texture = art
+	_bp_icon.texture = _icon_for(definition.id, building_manager.level_of(definition.id))
 	_bp_name.text = localization.translate("building." + definition.id, definition.display_name)
 	_bp_button.text = localization.translate("hud.build.button", "Build")
 	var planned_max: int = roundi(building_manager.max_health_of(definition.id)) if building_manager != null else int(definition.max_health)
@@ -2006,6 +2057,7 @@ func set_age_system(system: AgeSystem) -> void:
 	age_source = system
 	system.age_advanced.connect(func(index: Variant) -> void:
 		_mark_new_buildings(int(index))
+		refresh_building_icons()
 		_refresh_build_tabs()
 		set_build_tab(active_build_tab, build_view_open)
 		_refresh_build_affordability()
@@ -3418,10 +3470,7 @@ func _apply_info_mode(instance: BuildingInstance) -> void:
 		var stop_command: Button = command_buttons.get("stop", null) as Button
 		if stop_command != null:
 			stop_command.visible = false
-		var art: Texture2D = AssetTextures.load_optional("res://assets/buildings/%s.png" % instance.definition_id)
-		if art == null:
-			art = BuildingIcons.make(instance.definition_id)
-		building_icon.texture = art
+		building_icon.texture = _icon_for(instance.definition_id, building_manager.level_of(instance.definition_id))
 	else:
 		portrait.visible = true
 		info_title_label.visible = true
