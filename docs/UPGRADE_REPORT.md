@@ -391,3 +391,14 @@ popping is not expected to be visible, but that was not judged in motion.
 Reviewed and left alone: the terrain and vegetation at the gameplay camera (ground painting, mixed conifers and
 broadleaf, shrubs, rocks, ferns, flowers, cattle) already read well in the screenshots taken this pass; no change was
 made there. Remaining known gaps: new character animation clips and male/female bodies per culture.
+
+## Visual pass 13 (clothing follows the animated skeleton)
+
+Correction: every person in the game is a skinned, animated model (clips: idle, walk, run, gather, build, chop, mine,
+attack, shoot, defend, death), but the culture clothing from pass 8 was added as one static mesh on the body, so it would not
+have followed the limbs and head while a figure walked or worked. Clothing and helmets are now separate head, chest and hips
+pieces, each hung on the matching bone with a `BoneAttachment3D` (`Models3D._dress_parts`), so hats nod and robes lean with
+the body. Lineups rendered mid-stride (walk) and mid-swing (attack) with `tools/shot_people.gd clip=walk t=0.3` show the
+pieces moving with the figure (`docs/previews/visual_people_animated.png`). Limits: the skirt piece is hung on the hips, so
+it does not swing with each leg; the pieces are sized for the standard male model and the female villager model wears the
+same cut; checked in stills only, not in continuous motion, and not in the running game camera.

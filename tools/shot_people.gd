@@ -1,8 +1,10 @@
 extends SceneTree
 ## Renders people of every culture side by side (software GL):
-##   xvfb-run -a godot4 --rendering-method gl_compatibility --path . --script tools/shot_people.gd -- out=/abs/file.png profs=farmer,builder,soldier,archer
+##   xvfb-run -a godot4 --rendering-method gl_compatibility --path . --script tools/shot_people.gd -- out=/abs/file.png profs=farmer,builder,soldier,archer [clip=walk t=0.3]
 var n := 0
 var out := "/tmp/people.png"
+var clip := ""
+var clip_time := 0.3
 var profs: PackedStringArray = ["woodcutter", "farmer", "builder", "soldier", "archer"]
 func _process(_d) -> bool:
 	n += 1
@@ -10,6 +12,8 @@ func _process(_d) -> bool:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("out="): out = a.substr(4)
 			if a.begins_with("profs="): profs = a.substr(6).split(",")
+			if a.begins_with("clip="): clip = a.substr(5)
+			if a.begins_with("t="): clip_time = float(a.substr(2))
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color("#9bb7d4")
@@ -31,6 +35,11 @@ func _process(_d) -> bool:
 				Models3D.add_civ_outfit(rig, civs[row], row * 7 + col, fights)
 				if fights:
 					Models3D.add_civ_gear(rig, civs[row])
+				if clip != "" and rig.has("anim"):
+					var player: AnimationPlayer = rig["anim"]
+					if player.has_animation(clip):
+						player.play(clip)
+						player.seek(clip_time, true)
 				var node := rig["root"] as Node3D
 				node.position = Vector3((float(col) - float(profs.size() - 1) * 0.5) * 1.4, 0, zrow)
 				root.add_child(node)
