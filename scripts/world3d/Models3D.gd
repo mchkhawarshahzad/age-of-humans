@@ -34,7 +34,7 @@ static func mesh_instance(mesh: Mesh) -> MeshInstance3D:
 	return instance
 
 
-const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf", "fbx", "blend", "obj"]
+const MODEL_EXTENSIONS: Array[String] = ["tscn", "glb", "gltf", "fbx", "blend", "obj"]
 
 
 # --- authored props (animals, weapons, boats) -------------------------------
