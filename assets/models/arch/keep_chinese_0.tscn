@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/packs/palace.glb" id="1_qfsd4"]
+
+[node name="Keep" type="Node3D" unique_id=852759749]
+
+[node name="palace" type="Node3D" parent="." unique_id=433207239 instance=ExtResource("1_qfsd4")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 0)
