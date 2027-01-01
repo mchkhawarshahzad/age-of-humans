@@ -541,3 +541,11 @@ paths from traffic, automatic connection to building entrances, a multi-click cu
   the run and the rails stay beside the way.
 - Still not done: a drawbridge type, AI lords building bridges, a paid road upgrade, and a gameplay view of the door spurs
   and of the bucket on a well.
+
+## Pass 5: in-game check of road, door spur and bridge together
+
+`visual_road_spur_bridge_in_game.png` (software GL, Arabia save, Chinese civilization): a finished street runs from the
+lake bridge past two houses; the curved branch to the upper house's doorstep is the road-to-entrance spur, the road is one
+smooth surface with a soft edge and the two-piece timber bridge joins the bank. The well placed in the same scene was not
+visible in the frame (its placement was probably refused), so the well bucket is still unchecked in play. Not built: drawbridge,
+AI lords building bridges, paid road upgrade.
