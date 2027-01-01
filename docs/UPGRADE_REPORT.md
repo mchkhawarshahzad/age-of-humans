@@ -321,3 +321,15 @@ gameplay camera; software GL).
 
 Still generic (working models with culture palette/trim or the older shells): farms and orchards (culture farmhouse and
 fence annex only), mill, tavern, merchant house, trading post, warehouse, siege workshop, shipyard, dock, walls and gates.
+
+## Visual pass 8 (culture clothing for people)
+
+- New `Models3D.add_civ_outfit`: every villager and soldier of the player's culture (and every rival's soldiers) now wears that
+  culture's clothes on top of the working body: Chinese cross-collared robe with a broad sash and black cap; Mongol wrapped
+  blue/ochre deel with orange trim, fur collar and fur hat; Turkish kaftan, vest, baggy trousers and fez; Indian dhoti, kurta,
+  shoulder cloth and turban. Soldiers keep their culture helmet. Previously only rival soldiers had any culture gear and the
+  player's own people were generic.
+- Checked with a new lineup tool (`tools/shot_people.gd`, preview `docs/previews/visual_people_cultures.png`, software GL).
+  The robes are static overlays, so leg swing is hidden under skirts; arm/leg animation itself is unchanged.
+- Not done: new animations (gather/build/fight/death clips already exist from the earlier rig and were not changed), male/female
+  body variants per culture, equipment upgrades by age beyond the existing gear, character LOD, terrain and vegetation work.

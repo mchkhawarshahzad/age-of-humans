@@ -10,6 +10,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_catalogue(a)
 	_test_architecture(a)
 	_test_authored_houses(a)
+	_test_outfits(a)
 	_test_slope(a, session)
 	_test_session(a, session)
 	_test_rivals(a, session)
@@ -242,3 +243,20 @@ func _test_authored_houses(a: TestAssertions) -> void:
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "chinese", 3)
 	if plain.get("root") != null:
 		(plain["root"] as Node3D).free()
+
+
+func _test_outfits(a: TestAssertions) -> void:
+	a.section("Culture clothing")
+	var looks: Dictionary = {}
+	for civ: String in Civilizations.ids():
+		var rig: Dictionary = Models3D.build_person("farmer", 3)
+		Models3D.add_civ_outfit(rig, civ, 3, false)
+		var body: Node3D = rig["body"] as Node3D
+		var outfit: MeshInstance3D = body.get_node_or_null("CivOutfit") as MeshInstance3D
+		a.check(outfit != null, "%s villagers are dressed" % civ)
+		if outfit != null:
+			looks[outfit.mesh.get_faces().size()] = true
+		Models3D.add_civ_outfit(rig, civ, 3, true)
+		a.equal(body.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("CivOutfit")).size(), 1, "%s outfit is replaced, not stacked" % civ)
+		(rig["root"] as Node3D).free()
+	a.equal(looks.size(), Civilizations.ids().size(), "every culture dresses differently")

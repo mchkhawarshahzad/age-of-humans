@@ -2131,6 +2131,7 @@ func _update_garrison_figures() -> void:
 		var rig: Dictionary = Models3D.build_person(profession, int(residents[index]))
 		var figure: Node3D = rig["root"] as Node3D
 		Models3D.dye_cloth(figure, Models3D.clothing_color(player_color, int(residents[index])))
+		Models3D.add_civ_outfit(rig, player_civ, int(residents[index]), false)
 		var spot: Dictionary = BuildingInteriors.garrison_spot(index, size)
 		figure.position = spot["position"] as Vector3
 		figure.rotation.y = float(spot["yaw"])
@@ -3560,6 +3561,11 @@ func _sync_people(delta: float) -> void:
 				(rig["root"] as Node3D).queue_free()
 			rig = Models3D.build_person("soldier" if profession.begins_with("siege_") else profession, id)
 			Models3D.dye_cloth(rig["root"] as Node3D, Models3D.clothing_color(player_color, id))
+			if not profession.begins_with("siege_"):
+				var fights: bool = ["soldier", "archer", "spearman", "knight", "horseman"].has(profession) or riding
+				Models3D.add_civ_outfit(rig, player_civ, id, fights)
+				if fights:
+					Models3D.add_civ_gear(rig, player_civ)
 			if profession.begins_with("siege_"):
 				Models3D.attach_siege(rig, profession.trim_prefix("siege_"))
 			if riding:
@@ -3856,6 +3862,7 @@ func _sync_enemies(delta: float) -> void:
 					# Each civilization's soldiers wear its own colours.
 					var look: Dictionary = Civilizations.info(unit_civ).get("army_look", {}) as Dictionary
 					Models3D.dye_cloth(rig["root"] as Node3D, Color(String(look.get("tunic", "#a02a24"))), 0.8)
+					Models3D.add_civ_outfit(rig, unit_civ, int(id), true)
 					Models3D.add_civ_gear(rig, unit_civ)
 			if raider.role == UnitRoles.LIGHT_CAVALRY or raider.role == UnitRoles.HEAVY_CAVALRY:
 				Models3D.mount_horse(rig, Color("#7a5236") if raider.role == UnitRoles.LIGHT_CAVALRY else Color("#3a2e2a"))
