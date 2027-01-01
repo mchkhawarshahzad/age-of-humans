@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "warehouse_mongol_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "warehouse_mongol_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 13652,
+   "max": [
+    3.7033557891845703,
+    3.353501558303833,
+    2.5698771476745605
+   ],
+   "min": [
+    -3.429676055908203,
+    -0.01000000536441803,
+    -2.190692663192749
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 13652,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 13652,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 13652,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 20712,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 163824,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 163824,
+   "byteOffset": 163824,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 109216,
+   "byteOffset": 327648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 109216,
+   "byteOffset": 436864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 41424,
+   "byteOffset": 546080,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 587504,
+   "uri": "warehouse_mongol_1.bin"
+  }
+ ]
+}

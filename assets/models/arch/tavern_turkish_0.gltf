@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "tavern_turkish_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "tavern_turkish_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 6044,
+   "max": [
+    2.378626823425293,
+    4.079089641571045,
+    2.6000285148620605
+   ],
+   "min": [
+    -2.176908016204834,
+    0,
+    -1.4314360618591309
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 6044,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 6044,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6044,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 8604,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 72528,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 72528,
+   "byteOffset": 72528,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 48352,
+   "byteOffset": 145056,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 48352,
+   "byteOffset": 193408,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 17208,
+   "byteOffset": 241760,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 258968,
+   "uri": "tavern_turkish_0.bin"
+  }
+ ]
+}

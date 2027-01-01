@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "gold_mine_indian_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "gold_mine_indian_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 11096,
+   "max": [
+    3.0085253715515137,
+    2.604292392730713,
+    2.9021103382110596
+   ],
+   "min": [
+    -2.8298230171203613,
+    -1.093970775604248,
+    -2.2673091888427734
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 11096,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 11096,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 11096,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 16188,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 133152,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 133152,
+   "byteOffset": 133152,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 88768,
+   "byteOffset": 266304,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 88768,
+   "byteOffset": 355072,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 32376,
+   "byteOffset": 443840,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 476216,
+   "uri": "gold_mine_indian_2.bin"
+  }
+ ]
+}

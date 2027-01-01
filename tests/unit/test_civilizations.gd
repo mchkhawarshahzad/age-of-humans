@@ -223,7 +223,8 @@ func _test_authored_houses(a: TestAssertions) -> void:
 	a.check(LowPoly.tag(Color.WHITE, LowPoly.PLANKS).a < LowPoly.tag(Color.WHITE, LowPoly.TILE).a, "surface ids are ordered in the alpha")
 	for civ: String in ["chinese", "mongol", "indian", "turkish"]:
 		for tier: int in range(3):
-			for kind: String in ["house", "tower", "barracks", "market", "storage", "woodcutter", "keep", "temple", "forge", "workshop", "mine", "academy"]:
+			for id: String in Models3D.CIV_MODEL_KIND.keys():
+				var kind: String = Models3D.CIV_MODEL_KIND[id]
 				a.check(Models3D.authored_exists("arch/%s_%s_%d" % [kind, civ, tier]), "authored %s %s tier %d exists" % [kind, civ, tier])
 		var built: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, civ, 3)
 		var root: Node3D = built.get("root") as Node3D
@@ -240,6 +241,10 @@ func _test_authored_houses(a: TestAssertions) -> void:
 				far += 1
 		a.check(near > 0 and far > 0, "%s house has a near mesh and a far mesh" % civ)
 		root.free()
+	var kinds: Dictionary = {}
+	for id: String in Models3D.CIV_MODEL_KIND.keys():
+		kinds[Models3D.CIV_MODEL_KIND[id]] = id
+	a.equal(kinds.size(), Models3D.CIV_MODEL_KIND.size(), "no two building types share one culture model")
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "chinese", 3)
 	if plain.get("root") != null:
 		(plain["root"] as Node3D).free()

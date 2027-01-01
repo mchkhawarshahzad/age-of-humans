@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "warehouse_chinese_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "warehouse_chinese_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5566,
+   "max": [
+    3.3921782970428467,
+    3.6157937049865723,
+    2.4272854328155518
+   ],
+   "min": [
+    -3.429999828338623,
+    -0.01000000536441803,
+    -2.258678674697876
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5566,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5566,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5566,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 8472,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 66792,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66792,
+   "byteOffset": 66792,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 44528,
+   "byteOffset": 133584,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 44528,
+   "byteOffset": 178112,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 16944,
+   "byteOffset": 222640,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 239584,
+   "uri": "warehouse_chinese_0.bin"
+  }
+ ]
+}

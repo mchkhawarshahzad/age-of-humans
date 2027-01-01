@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "smithy_turkish_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "smithy_turkish_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5072,
+   "max": [
+    1.9598702192306519,
+    3.3186254501342773,
+    1.7593473196029663
+   ],
+   "min": [
+    -1.9599837064743042,
+    -0.0012100203894078732,
+    -1.7590867280960083
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5072,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5072,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5072,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7104,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 60864,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 60864,
+   "byteOffset": 60864,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 40576,
+   "byteOffset": 121728,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 40576,
+   "byteOffset": 162304,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 14208,
+   "byteOffset": 202880,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 217088,
+   "uri": "smithy_turkish_0.bin"
+  }
+ ]
+}

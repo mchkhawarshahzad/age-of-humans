@@ -268,7 +268,7 @@ def academy(civ, tier):
 def main():
     args = sys.argv[1:]
     civs = [a for a in args if a in CRAFT] or list(CRAFT)
-    kinds = [a for a in args if a not in CRAFT] or ["forge", "workshop", "mine", "temple", "academy"]
+    kinds = [a for a in args if a not in CRAFT] or ["temple", "academy"]
     os.makedirs(OUT, exist_ok=True)
     for civ in civs:
         for kind in kinds:

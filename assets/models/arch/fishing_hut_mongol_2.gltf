@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "fishing_hut_mongol_2"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "fishing_hut_mongol_2",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 12362,
+   "max": [
+    2.5910422801971436,
+    2.673652172088623,
+    3.500741958618164
+   ],
+   "min": [
+    -2.3836915493011475,
+    -0.015516700223088264,
+    -1.5594267845153809
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 12362,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 12362,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 12362,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 18228,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 148344,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 148344,
+   "byteOffset": 148344,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 98896,
+   "byteOffset": 296688,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 98896,
+   "byteOffset": 395584,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 36456,
+   "byteOffset": 494480,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 530936,
+   "uri": "fishing_hut_mongol_2.bin"
+  }
+ ]
+}

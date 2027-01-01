@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "guard_post_indian_0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "guard_post_indian_0",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 5560,
+   "max": [
+    1.9325220584869385,
+    4.716091632843018,
+    1.914381980895996
+   ],
+   "min": [
+    -1.9481887817382812,
+    -0.008455286733806133,
+    -1.5529966354370117
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 5560,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 5560,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 5560,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 7884,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 66720,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66720,
+   "byteOffset": 66720,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 44480,
+   "byteOffset": 133440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 44480,
+   "byteOffset": 177920,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 15768,
+   "byteOffset": 222400,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 238168,
+   "uri": "guard_post_indian_0.bin"
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "iron_mine_chinese_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "iron_mine_chinese_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8288,
+   "max": [
+    3.008005142211914,
+    3.16862416267395,
+    2.6399998664855957
+   ],
+   "min": [
+    -2.75905704498291,
+    -1.1885526180267334,
+    -2.356762647628784
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 8288,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 8288,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 8288,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 11820,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 99456,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 99456,
+   "byteOffset": 99456,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66304,
+   "byteOffset": 198912,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 66304,
+   "byteOffset": 265216,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 23640,
+   "byteOffset": 331520,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 355160,
+   "uri": "iron_mine_chinese_1.bin"
+  }
+ ]
+}

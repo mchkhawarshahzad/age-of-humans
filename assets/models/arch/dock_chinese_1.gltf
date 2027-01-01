@@ -1,0 +1,135 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "dock_chinese_1"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "aoh_atlas",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "dock_chinese_1",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 9064,
+   "max": [
+    3.1887872219085693,
+    3.037269353866577,
+    2.907925605773926
+   ],
+   "min": [
+    -1.959511160850525,
+    -0.01687658578157425,
+    -3.7086596488952637
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 9064,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 9064,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 9064,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 13464,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 108768,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 108768,
+   "byteOffset": 108768,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 72512,
+   "byteOffset": 217536,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 72512,
+   "byteOffset": 290048,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 26928,
+   "byteOffset": 362560,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 389488,
+   "uri": "dock_chinese_1.bin"
+  }
+ ]
+}

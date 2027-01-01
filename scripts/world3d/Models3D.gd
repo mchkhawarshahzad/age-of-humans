@@ -2423,14 +2423,16 @@ static func _set_visibility_range(node: Node, from_range: float, to_range: float
 		_set_visibility_range(child, from_range, to_range)
 
 
-## Building id -> the culture model (res://assets/models/arch/<kind>_<civ>_<tier>.gltf) that stands in for it. Only
-## buildings whose footprint the model was made for are listed.
+## Building id -> its culture model (res://assets/models/arch/<kind>_<civ>_<tier>.gltf). Every building in the list has
+## its own model per culture; none shares one with another building type.
 const CIV_MODEL_KIND: Dictionary = {
-	"house": "house", "tower": "tower", "guard_post": "tower", "barracks": "barracks", "archery_range": "barracks",
-	"stable": "barracks", "market": "market", "storage": "storage", "granary": "storage", "woodcutter": "woodcutter",
-	"keep": "keep", "chapel": "temple", "smithy": "forge", "armory": "forge", "bakery": "workshop",
-	"fishing_hut": "workshop", "hunting_lodge": "workshop", "quarry": "mine", "iron_mine": "mine", "gold_mine": "mine",
-	"tech_center": "academy",
+	"house": "house", "tower": "tower", "barracks": "barracks", "market": "market", "storage": "storage",
+	"woodcutter": "woodcutter", "keep": "keep", "chapel": "temple", "tech_center": "academy",
+	"granary": "granary", "warehouse": "warehouse", "bakery": "bakery", "smithy": "smithy", "armory": "armory",
+	"fishing_hut": "fishing_hut", "hunting_lodge": "hunting_lodge", "quarry": "quarry", "iron_mine": "iron_mine",
+	"gold_mine": "gold_mine", "tavern": "tavern", "trading_post": "trading_post", "merchant_house": "merchant_house",
+	"archery_range": "archery_range", "stable": "stable", "siege_workshop": "siege_workshop", "guard_post": "guard_post",
+	"shipyard": "shipyard", "dock": "dock",
 }
 
 
