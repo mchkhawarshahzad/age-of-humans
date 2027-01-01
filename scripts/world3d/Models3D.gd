@@ -2376,6 +2376,12 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 			var shell_smoke := _smoke(float(cells.x) * CELL, float(cells.y) * CELL, definition_id)
 			shell.add_child(shell_smoke)
 			result["smoke"] = shell_smoke
+		if definition_id == "mill":
+			# The culture mill tower carries the same turning sails as the plain mill, on a hub at its front face.
+			var mill_sails: Node3D = _sails()
+			mill_sails.position = Vector3(0.0, MILL_HUB_HEIGHT, MILL_HUB_FRONT)
+			shell.add_child(mill_sails)
+			result["sails"] = mill_sails
 	else:
 		result = _build_building_core(definition_id, cells, level, rotation, open)
 		var plain_root: Node3D = result.get("root") as Node3D
@@ -2425,6 +2431,10 @@ static func _set_visibility_range(node: Node, from_range: float, to_range: float
 
 ## Building id -> its culture model (res://assets/models/arch/<kind>_<civ>_<tier>.gltf). Every building in the list has
 ## its own model per culture; none shares one with another building type.
+## Where the turning sails of a culture mill sit: height of the hub and how far in front of the tower centre.
+const MILL_HUB_HEIGHT: float = 3.0
+const MILL_HUB_FRONT: float = 1.45
+
 const CIV_MODEL_KIND: Dictionary = {
 	"house": "house", "tower": "tower", "barracks": "barracks", "market": "market", "storage": "storage",
 	"woodcutter": "woodcutter", "keep": "keep", "chapel": "temple", "tech_center": "academy",
@@ -2432,7 +2442,7 @@ const CIV_MODEL_KIND: Dictionary = {
 	"fishing_hut": "fishing_hut", "hunting_lodge": "hunting_lodge", "quarry": "quarry", "iron_mine": "iron_mine",
 	"gold_mine": "gold_mine", "tavern": "tavern", "trading_post": "trading_post", "merchant_house": "merchant_house",
 	"archery_range": "archery_range", "stable": "stable", "siege_workshop": "siege_workshop", "guard_post": "guard_post",
-	"shipyard": "shipyard", "dock": "dock",
+	"shipyard": "shipyard", "dock": "dock", "mill": "mill",
 }
 
 

@@ -1112,10 +1112,58 @@ def dock(civ, tier):
     return finish(b, "dock", civ, tier, 1571)
 
 
+def mill(civ, tier):
+    """A grain mill. The four sails are added by the game (they turn), on a hub 3.0 m up at the front (-Y) face."""
+    b = Builder("mill_%s_%d" % (civ, tier), seed=1601 + tier)
+    H = 2.6 + 0.2 * tier
+    if civ == "chinese":       # stone base, whitewashed upper storey between red posts, curved double roof
+        plinth(b, 2.9, 2.9, 0.5, "stone_light", steps=2)
+        b.box((0, 0, 0.5 + H / 2), (2.3, 2.3, H), "whitewash")
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                b.prism((sx * 1.15, sy * 1.15, 0.5), 0.09, 0.08, H, 8, "vermilion")
+        b.box((0, 0, 0.5 + H - 0.05), (2.5, 2.5, 0.12), "vermilion")
+        curved_hip(b, 0, 0, 0.5 + H + 0.06, 2.3, 2.3, 1.0, 0.6, "tile_jade" if tier == 2 else "tile_grey", ridge_len=0.6, upturn=0.18, sag=0.05, steps=5)
+        door_panel(b, 0.7, -1.17, 0.85, 1.3, 0.5, frame="vermilion")
+    elif civ == "mongol":      # round timber tower on a stone ring under a felt cone
+        b.prism((0, 0, 0), 1.45, 1.4, 0.3, 14, "stone_dark")
+        b.prism((0, 0, 0.3), 1.25, 1.0, H, 14, "plank")
+        for k in range(4):
+            b.prism((0, 0, 0.6 + k * 0.6), 1.26 - k * 0.07, 1.26 - k * 0.07, 0.07, 14, "wood_dark")
+        b.prism((0, 0, 0.3 + H), 1.45, 0.05, 1.15, 14, "felt")
+        b.prism((0, 0, 0.3 + H - 0.05), 1.42, 1.42, 0.1, 14, ACCENT["mongol"])
+        door_panel(b, 0.0, -1.27, 0.9, 1.3, 0.3, frame="wood_dark")
+    elif civ == "turkish":     # the classic whitewashed stone windmill tower under a terracotta cone
+        b.prism((0, 0, 0), 1.45, 1.4, 0.3, 16, "stone")
+        b.prism((0, 0, 0.3), 1.3, 1.0, H + 0.2, 16, "whitewash")
+        b.prism((0, 0, 0.3 + H + 0.2), 1.4, 1.4, 0.14, 16, "stone_light")
+        b.prism((0, 0, 0.44 + H + 0.2), 1.42, 0.05, 1.1, 16, "tile_terracotta")
+        door_panel(b, 0.0, -1.27, 0.9, 1.3, 0.3, frame="stone_light", studs=True)
+        b.box((0.0, -1.2, 0.3 + H * 0.7), (0.4, 0.2, 0.5), "turquoise")
+    else:                      # red sandstone tower with a cream band, merlons and a chhatri on top
+        plinth(b, 2.7, 2.7, 0.4, "sandstone_cream", steps=1)
+        b.frustum(0.4, 0.4 + H, (2.3, 2.3), (1.9, 1.9), "sandstone_red")
+        b.box((0, 0, 0.4 + H + 0.08), (2.3, 2.3, 0.16), "sandstone_cream")
+        for k in range(6):
+            b.box((-1.0 + k * 0.4, -1.1, 0.4 + H + 0.36), (0.22, 0.16, 0.3), "sandstone_cream")
+        chhatri(b, 0, 0.2, 0.4 + H + 0.16, 0.9)
+        door_panel(b, 0.0, -1.17, 0.9, 1.3, 0.4, frame="sandstone_cream")
+    # the miller's yard: a stone wheel, sacks of grain and flour, a barrow
+    b.prism((1.9, -1.2, 0.0), 0.5, 0.5, 0.18, 12, "stone_light")
+    b.prism((1.9, -1.2, 0.18), 0.12, 0.12, 0.16, 8, "stone")
+    for k in range(4):
+        sack(b, -1.9, -1.0 + k * 0.32, "white" if k % 2 else "canvas")
+    sack(b, -1.55, -0.9, "white", 0.9, 0.44)
+    b.box((1.7, 0.3, 0.3), (0.7, 0.5, 0.25), "wood")
+    b.prism((1.4, 0.3, 0.2), 0.14, 0.14, 0.05, 8, "wood_dark", rot=(0, 90, 0))
+    dress(b, civ, tier, -2.0, -1.7)
+    return finish(b, "mill", civ, tier, 1611)
+
+
 KINDS = dict(granary=granary, warehouse=warehouse, bakery=bakery, smithy=smithy, armory=armory, fishing_hut=fishing_hut,
              hunting_lodge=hunting_lodge, quarry=quarry, iron_mine=iron_mine, gold_mine=gold_mine, tavern=tavern,
              trading_post=trading_post, merchant_house=merchant_house, archery_range=archery_range, stable=stable,
-             siege_workshop=siege_workshop, guard_post=guard_post, shipyard=shipyard, dock=dock)
+             siege_workshop=siege_workshop, guard_post=guard_post, shipyard=shipyard, dock=dock, mill=mill)
 
 
 def main():

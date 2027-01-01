@@ -41,14 +41,20 @@ static func annex(definition_id: String, cells: Vector2i, civ: String, stage: in
 		_gate(st, p, w, d)
 	else:
 		_fence(st, p, w, d)
-		# A farmhouse (farm) or a shed (the rest) in the back corner, in the civilization's style.
+		# Each kind of holding has its own building in the back corner and its own yard furniture, in the
+		# civilization's style: a farmhouse, a picking shed, an open herd shelter or a shepherd's hut.
 		var corner := Vector3(-w * 0.5 + 1.1, 0.0, -d * 0.5 + 1.1)
-		var scale: float = 0.42 if definition_id == "farm" else 0.3
 		var house := LowPoly.begin()
-		if definition_id == "farm":
-			_dwelling(house, p, w * scale * 2.0, d * scale * 2.0)
-		else:
-			_store(house, p, w * scale * 2.0, d * scale * 2.0)
+		match definition_id:
+			"farm":
+				_dwelling(house, p, w * 0.84, d * 0.84)
+			"orchard":
+				_store(house, p, w * 0.5, d * 0.5)
+			"pasture":
+				_shelter(house, p, w * 0.7, d * 0.5)
+			_:
+				_store(house, p, w * 0.42, d * 0.42)
+		_yard(st, p, definition_id, w, d)
 		var holder := MeshInstance3D.new()
 		holder.mesh = LowPoly.finish(house)
 		holder.position = corner
@@ -65,6 +71,87 @@ static func annex(definition_id: String, cells: Vector2i, civ: String, stage: in
 	gate_node.set_meta("civilization", civ)
 	gate_node.set_meta("stage", stage)
 	return gate_node
+
+
+## An open herd shelter: four posts and a roof in the civilization's material (felt dome for the Mongols).
+static func _shelter(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
+	if p.civ == "mongol":
+		LowPoly.cylinder(st, Vector3.ZERO, minf(w, d) * 0.5, 0.95, 10, p.wall)
+		LowPoly.cone(st, Vector3(0, 0.95, 0), minf(w, d) * 0.56, 0.7, 10, p.roof)
+		LowPoly.box(st, Vector3(0, 0.45, -minf(w, d) * 0.5), Vector3(0.6, 0.9, 0.06), p.accent)
+		return
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.cylinder(st, Vector3(sx * w * 0.45, 0, sz * d * 0.42), 0.07, 1.5, 6, p.beam)
+	var tilt := Transform3D(Basis(Vector3(1, 0, 0), 0.22), Vector3(0, 1.72, 0))
+	LowPoly.box(st, Vector3.ZERO, Vector3(w * 1.12, 0.1, d * 1.15), p.roof, tilt)
+	if p.civ == "turkish":
+		LowPoly.box(st, Vector3(0, 1.58, -d * 0.5), Vector3(w * 1.1, 0.08, 0.1), p.accent)
+	elif p.civ == "indian":
+		for i: int in range(5):
+			LowPoly.box(st, Vector3(-w * 0.45 + float(i) * w * 0.225, 1.84, -d * 0.52), Vector3(0.14, 0.2, 0.1), p.stone)
+	else:
+		LowPoly.box(st, Vector3(0, 1.66, -d * 0.52), Vector3(w * 1.12, 0.08, 0.08), p.accent)
+
+
+## Yard furniture that tells the holdings apart: haystacks, a well and a scarecrow on the farm; crates of fruit, a
+## ladder and bee skeps in the orchard; a trough, hay rack and bales on the pasture; wool bales, a shearing post,
+## hurdles and a feed trough in the sheep pen.
+static func _yard(st: SurfaceTool, p: Pal, id: String, w: float, d: float) -> void:
+	var hay := Color("#d2b45a")
+	var wood: Color = p.beam
+	match id:
+		"farm":
+			for i: int in range(2):
+				var at := Vector3(w * 0.36 - float(i) * 0.7, 0, -d * 0.36 + float(i) * 0.3)
+				LowPoly.cylinder(st, at, 0.42, 0.7, 8, hay)
+				LowPoly.cone(st, at + Vector3(0, 0.7, 0), 0.46, 0.55, 8, hay.darkened(0.12))
+			var well := Vector3(w * 0.34, 0, d * 0.3)
+			LowPoly.cylinder(st, well, 0.34, 0.45, 8, p.stone)
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, well + Vector3(sx * 0.3, 0.4, 0), 0.04, 1.0, 5, wood)
+			LowPoly.box(st, well + Vector3(0, 1.45, 0), Vector3(0.9, 0.08, 0.5), p.roof)
+			var post := Vector3(-w * 0.05, 0, d * 0.05)
+			LowPoly.cylinder(st, post, 0.04, 1.4, 5, wood)
+			LowPoly.box(st, post + Vector3(0, 1.1, 0), Vector3(0.9, 0.06, 0.06), wood)
+			LowPoly.sphere(st, post + Vector3(0, 1.5, 0), 0.14, Color("#d8c9a0"), Vector3.ONE, 3, 6)
+			LowPoly.box(st, post + Vector3(0, 0.85, 0), Vector3(0.36, 0.5, 0.1), p.accent)
+		"orchard":
+			for i: int in range(3):
+				LowPoly.box(st, Vector3(w * 0.32 + float(i % 2) * 0.1, 0.16 + float(i / 2) * 0.32, -d * 0.2 + float(i) * 0.36), Vector3(0.42, 0.3, 0.32), Color("#8a6a42"))
+			for i: int in range(5):
+				LowPoly.sphere(st, Vector3(w * 0.3 + float(i % 3) * 0.12, 0.42 + float(i / 3) * 0.32, -d * 0.2 + float(i) * 0.3), 0.08, Color("#c8322a") if i % 2 == 0 else Color("#8ab04a"), Vector3.ONE, 3, 5)
+			var ladder := Vector3(w * 0.05, 0, d * 0.32)
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, ladder + Vector3(sx * 0.22, 1.0, 0), Vector3(0.05, 2.1, 0.05), wood, Transform3D(Basis(Vector3(1, 0, 0), -0.22), Vector3.ZERO))
+			for i: int in range(6):
+				LowPoly.box(st, ladder + Vector3(0, 0.3 + float(i) * 0.32, -0.07 * float(i) * 0.3), Vector3(0.44, 0.04, 0.04), wood)
+			for i: int in range(2):
+				var skep := Vector3(-w * 0.32 + float(i) * 0.5, 0, d * 0.34)
+				LowPoly.box(st, skep + Vector3(0, 0.2, 0), Vector3(0.36, 0.05, 0.36), wood)
+				LowPoly.cone(st, skep + Vector3(0, 0.22, 0), 0.24, 0.34, 7, Color("#d2b45a"))
+		"pasture":
+			var trough := Vector3(w * 0.26, 0, -d * 0.3)
+			LowPoly.box(st, trough + Vector3(0, 0.3, 0), Vector3(1.6, 0.34, 0.42), wood)
+			LowPoly.box(st, trough + Vector3(0, 0.44, 0), Vector3(1.44, 0.04, 0.3), Color("#4f86a8"))
+			var rack := Vector3(-w * 0.05, 0, -d * 0.4)
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, rack + Vector3(sx * 0.7, 0, 0), 0.05, 0.9, 5, wood)
+			LowPoly.box(st, rack + Vector3(0, 0.75, 0), Vector3(1.5, 0.3, 0.3), hay)
+			for i: int in range(3):
+				LowPoly.box(st, Vector3(w * 0.36, 0.2 + float(i / 2) * 0.4, d * 0.05 + float(i % 2) * 0.55), Vector3(0.6, 0.4, 0.42), hay)
+		_:
+			for i: int in range(4):
+				LowPoly.sphere(st, Vector3(w * 0.3 + float(i % 2) * 0.4, 0.22 + float(i / 2) * 0.34, -d * 0.25 + float(i % 2) * 0.2), 0.24, Color("#f3eee0"), Vector3(1.0, 0.85, 1.0), 3, 7)
+			var shear := Vector3(-w * 0.02, 0, d * 0.22)
+			LowPoly.cylinder(st, shear, 0.06, 1.0, 5, wood)
+			LowPoly.box(st, shear + Vector3(0, 0.55, 0), Vector3(0.7, 0.1, 0.3), wood)
+			for i: int in range(3):
+				var yaw := Transform3D(Basis(Vector3.UP, 0.0 if i % 2 == 0 else PI * 0.5), Vector3(-w * 0.2 + float(i) * 0.9, 0, -d * 0.05))
+				LowPoly.box(st, Vector3(0, 0.38, 0), Vector3(0.9, 0.06, 0.06), wood, yaw)
+				LowPoly.box(st, Vector3(0, 0.6, 0), Vector3(0.9, 0.06, 0.06), wood, yaw)
+			LowPoly.box(st, Vector3(w * 0.3, 0.25, d * 0.32), Vector3(1.3, 0.24, 0.3), wood)
+			LowPoly.box(st, Vector3(w * 0.3, 0.38, d * 0.32), Vector3(1.16, 0.04, 0.2), hay)
 
 
 ## A boundary in the civilization's own idiom: rail fence, sharpened stakes, low arched mud wall, dry-stone wall.
