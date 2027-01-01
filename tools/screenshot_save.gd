@@ -15,6 +15,7 @@ var time_of_day := -1.0
 var open_settings := false
 var damage := false
 var roadtest := false
+var walltest := false
 var bridgetest := false
 var place_id := ""
 var place_progress := 0.5
@@ -51,6 +52,8 @@ func _process(_d) -> bool:
 			if a.begins_with("locale="): locale = a.substr(7)
 			if a == "bridgetest=1":
 				bridgetest = true
+			if a == "walltest=1":
+				walltest = true
 			if a == "roadtest=1":
 				roadtest = true
 			if a.begins_with("place="):
@@ -164,9 +167,38 @@ func _process(_d) -> bool:
 								var piece = session.building_manager.add_building("bridge", land + dir * i2, 1 if dir.x != 0 else 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
 								if piece != null: placed += 1
 								i2 += 2
+							# A street, two houses and a well on the bank, to see the road surface, door spurs and the well bucket.
+							var back: Vector2i = land - dir * 3
+							var side2 := Vector2i(dir.y, dir.x)
+							for k in range(-8, 3):
+								session.building_manager.add_building("road", back + dir * k, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+							session.building_manager.add_building("house", back + dir * -4 - side2 * 5, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+							session.building_manager.add_building("house", back + dir * 0 + side2 * 4, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+							session.building_manager.add_building("well", back + dir * -6 + side2 * 3, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
 							print("BRIDGE land=", land, " dir=", dir, " span=", span, " pieces=", placed)
 		if not found:
 			print("BRIDGE none found")
+	if _loaded and n == 213 and walltest:
+		# Wall shapes: a square with a gate, a diagonal spur, a T and a cross, and a tower at one end.
+		var wk: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position()) + Vector2i(-10, 6)
+		var cells: Array[Vector2i] = []
+		for i in range(0, 11):
+			cells.append(wk + Vector2i(i, 0)); cells.append(wk + Vector2i(i, 8))
+		for j in range(1, 8):
+			cells.append(wk + Vector2i(0, j)); cells.append(wk + Vector2i(10, j))
+		for i in range(1, 5):
+			cells.append(wk + Vector2i(10 + i, 8 + i))
+		for j in range(2, 6):
+			cells.append(wk + Vector2i(5, j))
+		cells.append(wk + Vector2i(4, 4)); cells.append(wk + Vector2i(6, 4))
+		var made_w := 0
+		for c in cells:
+			if c == wk + Vector2i(5, 0):
+				continue
+			if session.building_manager.add_building("wall", c, 0, GameEnums.BuildingState.COMPLETE, true, 1.0) != null: made_w += 1
+		session.building_manager.add_building("gate", wk + Vector2i(5, 0), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+		print("WALLS ", made_w)
+		session.camera_controller.center_on(session.grid.cell_to_world(wk + Vector2i(6, 5)))
 	if _loaded and n == 213 and roadtest:
 		# A winding road with a junction and a branch, finished, near the keep.
 		var kc: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())

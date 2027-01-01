@@ -198,9 +198,8 @@ func refresh() -> void:
 	status_label.add_theme_color_override("font_color", Color("#e0705c"))
 	if research.current_id != "":
 		var tech: Dictionary = research.get_tech(research.current_id)
-		var days: int = maxi(1, int(tech.get("days", 1)))
-		progress_label.text = "%s: %s (%d/%d %s · %s)" % [_t("hud.research.current", "Researching"), tech_name(tech), research.days_done, days, _t("hud.research.days", "days"), Tx.t("%d days left") % research.days_left()]
-		progress_bar.value = float(research.days_done) / float(days)
+		progress_label.text = "%s: %s (%d%% · %s)" % [_t("hud.research.current", "Researching"), tech_name(tech), roundi(research.fraction() * 100.0), _duration_text(research.seconds_left()) + " " + Tx.t("left")]
+		progress_bar.value = research.fraction()
 	else:
 		progress_label.text = _t("hud.research.idle", "No research in progress.")
 		progress_bar.value = 0.0
@@ -296,7 +295,7 @@ func _make_card(tech: Dictionary, has_center: bool) -> Control:
 			amount.add_theme_color_override("font_color", ThemeFactory.INK if enough else Color("#e0705c"))
 			costs.add_child(amount)
 		var days := Label.new()
-		days.text = "  %d %s" % [int(tech.get("days", 1)), _t("hud.research.days", "days")]
+		days.text = "  " + _duration_text(research.seconds_of(String(tech.get("id", ""))))
 		days.add_theme_font_size_override("font_size", 12)
 		days.add_theme_color_override("font_color", Color("#b89c5a"))
 		costs.add_child(days)
@@ -317,7 +316,7 @@ func _make_card(tech: Dictionary, has_center: bool) -> Control:
 			bar.name = "TechProgress"
 			bar.show_percentage = false
 			bar.max_value = 1.0
-			bar.value = float(research.days_done) / float(maxi(1, int(tech.get("days", 1))))
+			bar.value = research.fraction()
 			bar.custom_minimum_size = Vector2(0, 8)
 			var fill := StyleBoxFlat.new()
 			fill.bg_color = ThemeFactory.GOLD
@@ -338,3 +337,24 @@ func _make_card(tech: Dictionary, has_center: bool) -> Control:
 			start_buttons[id] = start
 			box.add_child(start)
 	return card
+
+
+## "45 s", "2 min 5 s": how long a technology takes or has left.
+static func _duration_text(seconds: float) -> String:
+	var total: int = int(ceil(seconds))
+	if total < 60:
+		return "%d s" % total
+	return "%d min %d s" % [total / 60, total % 60] if total % 60 != 0 else "%d min" % (total / 60)
+
+
+var _refresh_timer: float = 0.0
+
+
+## While a technology is being researched the bars and the time left follow the clock.
+func _process(delta: float) -> void:
+	if not visible or research == null or research.current_id == "":
+		return
+	_refresh_timer -= delta
+	if _refresh_timer <= 0.0:
+		_refresh_timer = 0.4
+		refresh()

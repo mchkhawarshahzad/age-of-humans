@@ -5,6 +5,7 @@ extends RefCounted
 
 
 func run(a: TestAssertions, session: GameSession) -> void:
+	_test_wall_links(a)
 	a.section("Building interiors")
 	for building_id: String in BuildingInteriors.KINDS.keys():
 		var definition: BuildingDefinition = session.building_manager.get_definition(building_id)
@@ -273,12 +274,14 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	clock.restore(clock.total_days, 0.5)
 	view._update_sun()
 	a.check(view.night_amount() < 0.05, "noon is fully bright")
-	a.approx(view.day_phase(), 0.5, 0.001, "the sun's phase is the game clock's day progress")
+	a.approx(view.day_phase(), 0.5, 0.001, "noon on the game clock is the sun's highest point")
+	a.check(World3DView.solar_phase(0.3) > 0.3 and World3DView.solar_phase(0.3) < 0.5, "the bright part of the day is stretched over most of the clock")
 	clock.restore(clock.total_days, 0.0)
 	view._update_sun()
 	a.check(view.night_amount() > 0.9, "midnight is dark (%.2f)" % view.night_amount())
 	clock.restore(clock.total_days, 0.9)
-	a.check(session.daily_life.is_night() and view.day_phase() > 0.85, "when villagers' night begins the sun has set")
+	view._update_sun()
+	a.check(session.daily_life.is_night() and view.night_amount() > 0.9, "when villagers' night begins the sun has set")
 	clock.restore(clock.total_days, 0.0)
 	view._rebuild_buildings()
 	a.check(view.night_lights.lamp_count() > 0, "the starting keep carries lamps")
@@ -564,3 +567,26 @@ func _decor_instances(view: World3DView) -> int:
 		if instance != null and not instance.is_queued_for_deletion():
 			total += instance.multimesh.instance_count
 	return total + 0 * before
+
+
+func _test_wall_links(a: TestAssertions) -> void:
+	a.section("Walls join into continuous runs")
+	Models3D.set_wall_links(0)
+	a.equal(Models3D._wall_arms().size(), 2, "a lone wall cell keeps an east-west stub")
+	Models3D.set_wall_links(1 | 2)
+	a.equal(Models3D._wall_arms().size(), 2, "a corner has two arms")
+	Models3D.set_wall_links(1 | 2 | 4 | 8)
+	a.equal(Models3D._wall_arms().size(), 4, "a cross junction has four arms")
+	Models3D.set_wall_links(1 | 2 | 8)
+	a.equal(Models3D._wall_arms().size(), 3, "a T junction has three arms")
+	Models3D.set_wall_links(16)
+	var diagonal: Array[Vector2] = Models3D._wall_arms()
+	a.check(diagonal.size() == 1 and absf(diagonal[0].x) > 0.7 and absf(diagonal[0].y) > 0.7, "a diagonal neighbour gets a diagonal arm")
+	Models3D.set_wall_links(1 | 2 | 16)
+	a.equal(Models3D._wall_arms().size(), 2, "a diagonal already covered by two arms adds nothing")
+	for level: int in [1, 2, 3]:
+		var st: SurfaceTool = LowPoly.begin()
+		Models3D.set_wall_links(1 | 4 | 16)
+		Models3D._wall_piece(st, 2.0, 2.0, level)
+		a.check(LowPoly.finish(st).get_surface_count() > 0, "wall level %d builds a mesh with arms" % level)
+	Models3D.set_wall_links(0)

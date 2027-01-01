@@ -18,7 +18,7 @@ var max_level: int = 3
 var health_per_level: float = 0.6
 var damage_per_level: float = 0.35
 var range_per_level: float = 0.1
-var levels: Dictionary = {"wall": 1, "gate": 1, "tower": 1}
+var levels: Dictionary = {"wall": 1, "gate": 1, "tower": 1, "road": 1}
 var _cooldowns: Dictionary = {}
 var garrison_system: GarrisonSystem = null
 
@@ -47,7 +47,8 @@ func reset() -> void:
 	_cooldowns.clear()
 	_gate_solid.clear()
 	_gate_linger.clear()
-	levels = {"wall": 1, "gate": 1, "tower": 1}
+	levels = {"wall": 1, "gate": 1, "tower": 1, "road": 1}
+	_sync_road_level()
 
 
 func level_of(definition_id: String) -> int:
@@ -101,12 +102,19 @@ func upgrade(definition_id: String) -> Dictionary:
 		return {"ok": false, "reason": resource_manager.shortfall_text(cost, "Not enough resources for the upgrade")}
 	var old_max: float = building_manager.max_health_of(definition_id)
 	levels[definition_id] = level_of(definition_id) + 1
+	_sync_road_level()
 	var new_max: float = building_manager.max_health_of(definition_id)
 	for instance: BuildingInstance in building_manager.get_all():
 		if instance.definition_id == definition_id:
 			building_manager.rescale_health(instance, old_max, new_max)
 	building_manager._refresh_view()
 	return {"ok": true, "reason": ""}
+
+
+## Better-made roads are faster: the world's walking speed on roads follows the road level.
+func _sync_road_level() -> void:
+	if building_manager != null and building_manager.world_manager != null:
+		building_manager.world_manager.road_level = level_of("road")
 
 
 func serialize() -> Dictionary:
@@ -120,6 +128,7 @@ func restore(state: Dictionary) -> void:
 		for key: Variant in (saved as Dictionary).keys():
 			if levels.has(String(key)):
 				levels[String(key)] = clampi(int((saved as Dictionary)[key]), 1, max_level_of(String(key)))
+	_sync_road_level()
 	building_manager.clamp_all_health()
 
 

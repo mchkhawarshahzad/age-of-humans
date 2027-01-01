@@ -43,8 +43,8 @@ const STOCK_TRIP: int = 3  ## food units a villager brings home per visit
 const COMMUNAL_RESERVE: int = 12  ## households never drain the stores below this
 const WELL_CAPACITY: float = 40.0
 const WELL_REFILL_PER_DAY: float = 30.0
-const NIGHT_START: float = 0.76
-const NIGHT_END: float = 0.22
+const NIGHT_START: float = 0.88
+const NIGHT_END: float = 0.12
 const WATER_NEAR_CELLS: float = 10.0  ## a well this much farther than the shore is still preferred
 
 const TO_FIRE: String = "to_fire"
@@ -344,7 +344,19 @@ func door_position(building_id: int) -> Vector2:
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	var footprint: Vector2i = instance.get_footprint(definition)
 	var grid: GridManager = world_manager.grid
-	var spot: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(float(footprint.x) * 0.5, float(footprint.y) + 0.6) * grid.cell_size
+	var centre := Vector2(float(footprint.x), float(footprint.y)) * 0.5
+	var front: Vector2i = instance.front_dir()
+	var offset: Vector2 = centre
+	# The middle of the front side, 0.6 of a cell out from the wall.
+	if front.y == 1:
+		offset = Vector2(centre.x, float(footprint.y) + 0.6)
+	elif front.y == -1:
+		offset = Vector2(centre.x, -0.6)
+	elif front.x == -1:
+		offset = Vector2(-0.6, centre.y)
+	else:
+		offset = Vector2(float(footprint.x) + 0.6, centre.y)
+	var spot: Vector2 = grid.cell_to_world_top_left(instance.origin) + offset * grid.cell_size
 	return world_manager.navigation.get_nearest_walkable_world(spot) if world_manager.navigation != null else spot
 
 
@@ -1365,11 +1377,23 @@ func _go_to_bed(data: VillagerData, node: Villager) -> void:
 			population_manager.cancel_tasks([data.id])
 
 
+## Days and fraction of a day on the game clock, for timing how long someone has slept.
+func _clock_stamp() -> float:
+	return float(calendar.clock.total_days) + day_progress() if calendar != null else 0.0
+
+
+## When each villager turned in, and the least they sleep once they have (a fraction of a day), so a late arrival
+## is not up again at once when the night is short.
+var _turned_in_at: Dictionary = {}
+const MIN_SLEEP: float = 0.08
+
+
 func _enter_house(data: VillagerData, node: Villager) -> void:
 	if not _home_valid(data.home_id):
 		_abort(data)
 		return
 	_set_state(data, SLEEPING, "arrived home at sleeping hour")
+	_turned_in_at[data.id] = _clock_stamp()
 	data.inside_id = data.home_id
 	data.held = ""
 	node.collision_layer = 0
@@ -1389,7 +1413,8 @@ func _sleeping(data: VillagerData, node: Villager, progress: float) -> void:
 		return
 	# Up at the villager's waking hour; no early rising in the evening (the old "rested and not yet night"
 	# test woke people straight after they turned in).
-	if not _in_sleep_window(data.id, progress) and data.fatigue <= 2.0:
+	var rested_for: float = _clock_stamp() - float(_turned_in_at.get(data.id, -100.0))
+	if not _in_sleep_window(data.id, progress) and data.fatigue <= 2.0 and (rested_for >= MIN_SLEEP or rested_for < 0.0):
 		_wake(data, node, "waking hour reached and rested")
 
 

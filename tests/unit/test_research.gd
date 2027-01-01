@@ -23,7 +23,11 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	a.check(not bool(research.can_start("archery")["ok"]), "only one technology at a time")
 	for day: int in range(4):
 		research.on_day_passed(day, "spring", 1)
-	a.check(research.is_done("iron_tools"), "research completes after its days")
+	a.check(not research.is_done("iron_tools"), "days going by do not finish the player's research")
+	research.advance(research.seconds_of("iron_tools") * 0.5)
+	a.approx(research.fraction(), 0.5, 0.01, "half the time is half the research")
+	research.advance(research.seconds_of("iron_tools"))
+	a.check(research.is_done("iron_tools"), "research completes when its time is up")
 	a.approx(research.bonus("yield", "stone"), 0.25, 0.0001, "iron tools raise stone yield")
 	a.equal(research.bonus("yield", "wheat"), 0.0, "iron tools leave wheat alone")
 	var saved: Dictionary = research.serialize()

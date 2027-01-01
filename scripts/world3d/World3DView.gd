@@ -209,6 +209,19 @@ var _felled_seen: Dictionary = {}
 var _falling: Array = []
 var _wake_timer: float = 0.0
 var _ship_ring: MeshInstance3D = null
+var _ship_rings: Dictionary = {}
+
+
+## One selection ring per selected ship (made on demand, kept for reuse).
+func _ship_ring_for(key: Variant) -> MeshInstance3D:
+	if not _ship_rings.has(key):
+		var ring := MeshInstance3D.new()
+		ring.mesh = _ship_ring.mesh
+		ring.material_override = _ship_ring.material_override
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ring)
+		_ship_rings[key] = ring
+	return _ship_rings[key] as MeshInstance3D
 var _trail_timer: float = 0.0
 ## False until the first sync of people / buildings: whatever exists at load time is not "created".
 var _people_synced: bool = false
@@ -378,7 +391,7 @@ func set_tint(tint: Color) -> void:
 ## the shown zoom, yaw and tilt towards it so zooming, turning and tilting glide. The
 ## centre follows exactly because panning is already velocity-based. Smoothing is off
 ## until `smooth_camera` is set (headless tests move the camera instantly).
-const PITCH_MIN: float = 26.0
+const PITCH_MIN: float = 9.0
 const PITCH_MAX: float = 80.0
 var pitch_degrees: float = PITCH_DEGREES
 var smooth_camera: bool = false
@@ -589,8 +602,11 @@ func pick_point(screen_position: Vector2) -> Vector2:
 func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	_sky = SkyDome.new()
+	env.sky = _sky.sky
+	env.background_mode = Environment.BG_SKY
 	env.background_color = Color("#a9c3d6")
+	env.fog_sky_affect = 0.25
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#d6cdb2")
 	env.ambient_light_energy = 0.7
@@ -1244,6 +1260,8 @@ func _rebuild_buildings() -> void:
 			continue
 		var signature: String = "%d:%d:%d:%d:%d" % [instance.state, int(floor(instance.progress * 6.0)), instance.rotation, defense_level(instance.definition_id), (building_manager.age_tier_of(instance.definition_id) if building_manager != null else 0) * 10 + civ_stage()]
 		signature += ":" + player_civ
+		if instance.definition_id == "wall":
+			signature += ":w%d" % _wall_link_mask(instance)
 		var entry: Dictionary = _building_nodes.get(instance.id, {})
 		if not entry.is_empty():
 			entry["gate_target"] = 1.0 if instance.gate_open else 0.0
@@ -1306,7 +1324,8 @@ func _rebuild_roads() -> void:
 		if instance != null and instance.definition_id == "road" and instance.state == GameEnums.BuildingState.COMPLETE:
 			cells[instance.origin] = true
 	_add_door_spurs(cells)
-	var material: String = RoadRibbon.material_for_stage(civ_stage())
+	# Each paid road level lays the next, finer surface (an older age never gets a better road than a higher level buys).
+	var material: String = RoadRibbon.material_for_stage(civ_stage() + defense_level("road") - 1)
 	var key: String = "%s:%s" % [material, player_civ]
 	var wipe: bool = key != _road_key
 	_road_key = key
@@ -1326,8 +1345,8 @@ func _add_door_spurs(cells: Dictionary) -> void:
 		if definition == null:
 			continue
 		var fp: Vector2i = instance.get_footprint(definition)
-		# The doorstep is the cell in front (south) of the middle of the building.
-		var door := Vector2i(instance.origin.x + fp.x / 2, instance.origin.y + fp.y)
+		# The doorstep is the cell in front of the door, on whichever side the building's rotation turned it to.
+		var door: Vector2i = instance.front_cell(fp)
 		var best := Vector2i(-1000, -1000)
 		var best_d: int = 5
 		for cell: Vector2i in cells.keys():
@@ -1490,7 +1509,19 @@ func _wall_level_of(instance: BuildingInstance) -> int:
 	return maxi(defense_level(instance.definition_id) + tech_tier, level)
 
 
+## Bit mask of the wall, gate and tower cells around a wall cell (see Models3D.set_wall_links).
+func _wall_link_mask(instance: BuildingInstance) -> int:
+	var mask: int = 0
+	for i: int in range(8):
+		var step := Vector2i(int(Models3D.WALL_DIRS[i].x), int(Models3D.WALL_DIRS[i].y))
+		var other: BuildingInstance = building_manager.get_at_cell(instance.origin + step) if building_manager != null else null
+		if other != null and other != instance and other.definition_id in ["wall", "gate", "tower"]:
+			mask |= 1 << i
+	return mask
+
+
 func _make_building_entry(instance: BuildingInstance, definition: BuildingDefinition, signature: String) -> Dictionary:
+	Models3D.set_wall_links(_wall_link_mask(instance) if instance.definition_id == "wall" else 0)
 	var cells: Vector2i = instance.get_footprint(definition)
 	var built: Dictionary = Models3D.build_building(instance.definition_id, Models3D.unrotated_cells(instance.definition_id, cells, instance.rotation), defense_level(instance.definition_id), instance.rotation, instance.gate_open, instance.id, kit_civ(), civ_stage())
 	var model: Node3D = built["root"] as Node3D
@@ -2745,6 +2776,8 @@ func _sync_ships(delta: float) -> void:
 		_ship_ring.material_override = ring_material
 		_ship_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_ship_ring)
+	for pooled: Variant in _ship_rings.values():
+		(pooled as MeshInstance3D).visible = false
 	_ship_ring.visible = false
 	for dock_key: Variant in ship_system.ships.keys():
 		var dock_id: int = int(dock_key)
@@ -2804,9 +2837,10 @@ func _sync_ships(delta: float) -> void:
 						sfx.play("creak", sfx.distance_db(position) - 8.0)
 			ship_system.seen_positions[key] = position
 			node.visible = not (away and to_goal.length() < 6.0) and position.distance_to(berth) < 800.0
-			if ship_system.selected == Vector2i(dock_id, index):
-				_ship_ring.visible = true
-				_ship_ring.position = Vector3(position.x * S, 0.15, position.y * S)
+			if ship_system.is_selected(dock_id, index):
+				var ring: MeshInstance3D = _ship_ring_for(key)
+				ring.visible = true
+				ring.position = Vector3(position.x * S, 0.15, position.y * S)
 			node.position = Vector3(position.x * S, -0.1 + sin(_time * 1.6 + float(index)) * 0.04, position.y * S)
 			node.rotation = Vector3(sin(_time * 1.3 + float(index) * 2.0) * 0.03 * (0.5 + _wind_smooth), float(entry["yaw"]), ship_heel(float(entry["yaw"]), kind))
 	for pirate: Dictionary in ship_system.pirates:
@@ -3084,8 +3118,24 @@ func day_phase() -> float:
 	# The sun follows the game calendar, so it is dark when villagers' night begins (and the day pauses
 	# and speeds up with the game). The standalone loop only runs before a game exists.
 	if daily_life != null and daily_life.calendar != null:
-		return daily_life.day_progress()
+		return solar_phase(daily_life.day_progress())
 	return fposmod(_time / DAY_CYCLE + 0.4, 1.0)
+
+
+## The sun is up for 79 % of the day (sunrise 0.105, sunset 0.895 on the game clock) and down for 21 %: the
+## long, bright day and short night the game is meant to have. The clock's progress is stretched onto the
+## sun's own phase (0.25 sunrise, 0.5 noon, 0.75 sunset).
+const SUNRISE_AT: float = 0.105
+const SUNSET_AT: float = 0.895
+
+
+static func solar_phase(progress: float) -> float:
+	var p: float = fposmod(progress, 1.0)
+	if p >= SUNRISE_AT and p <= SUNSET_AT:
+		return 0.25 + (p - SUNRISE_AT) / (SUNSET_AT - SUNRISE_AT) * 0.5
+	var night_length: float = 1.0 - (SUNSET_AT - SUNRISE_AT)
+	var into_night: float = fposmod(p - SUNSET_AT, 1.0)
+	return fposmod(0.75 + into_night / night_length * 0.5, 1.0)
 
 
 ## 0 (full day) .. 1 (deep night).
@@ -3098,6 +3148,10 @@ func mist_amount(phase: float) -> float:
 	var dawn: float = 1.0 - clampf(absf(phase - 0.29) / 0.09, 0.0, 1.0)
 	var weather: float = {"rain": 0.5, "snow": 0.6, "storm": 1.0}.get(_weather_id, 0.0)
 	return clampf(dawn * 0.9 + weather, 0.0, 1.3)
+
+
+var _sky: SkyDome = null
+var _sky_clock: float = 0.0
 
 
 func _update_sun() -> void:
@@ -3116,6 +3170,11 @@ func _update_sun() -> void:
 	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
 	if moon != null:
 		moon.light_energy = _night * NIGHT_MOON
+	if _sky != null:
+		# Overcast weather thickens the clouds; storms are nearly solid.
+		var cover: float = 0.45 + {"rain": 0.3, "snow": 0.3, "storm": 0.45}.get(_weather_id, 0.0)
+		var heading: float = deg_to_rad(-38.0 + cos(phase * TAU) * 55.0)
+		_sky.update(elevation, Vector2(sin(heading), cos(heading)), _night, cover, _time, Color(1, 1, 1))
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		env.background_color = Color("#0c1322").lerp(Color("#a9c3d6").lerp(Color("#e0a878"), (1.0 - smoothstep(0.0, 0.35, elevation)) * daylight * 0.55), daylight)

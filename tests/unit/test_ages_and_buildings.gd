@@ -8,6 +8,7 @@ const NEW_BUILDINGS: Array[String] = ["road", "bridge", "warehouse", "trading_po
 
 func run(a: TestAssertions, session: GameSession) -> void:
 	session.start_new_game(7173)
+	_test_door_faces_rotation(a)
 	_test_definitions(a, session)
 	_test_ages(a, session)
 	_test_effects(a, session)
@@ -135,6 +136,16 @@ func _test_roads_and_bridges(a: TestAssertions, session: GameSession) -> void:
 	var road: BuildingInstance = manager.add_building("road", road_cell, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
 	a.check(road != null and world.get_move_factor_at(centre) > plain + 0.3, "walking on a road is faster (%.2f vs %.2f)" % [world.get_move_factor_at(centre), plain])
 	a.check(not nav.astar.is_point_solid(road_cell), "a road does not block movement")
+	# Paving the roads (paid, settlement-wide) makes them faster still.
+	var defence: DefenseSystem = session.defense_system
+	var road_speed: float = world.get_move_factor_at(centre)
+	a.check(not defence.upgrade_cost("road").is_empty(), "roads can be upgraded for stone and wood")
+	session.resource_manager.credit("stone", 500, "test:road_stone", "test")
+	session.resource_manager.credit("wood", 500, "test:road_wood", "test")
+	a.check(bool(defence.upgrade("road")["ok"]), "the road upgrade is bought")
+	a.check(world.get_move_factor_at(centre) > road_speed + 0.05, "upgraded roads are faster (%.2f vs %.2f)" % [world.get_move_factor_at(centre), road_speed])
+	defence.reset()
+	a.check(is_equal_approx(world.get_move_factor_at(centre), road_speed), "a new game starts with level-one roads")
 	manager.remove_building(road.id)
 	a.check(is_equal_approx(world.get_move_factor_at(centre), plain), "the speed bonus goes with the road")
 	manager.age_lookup = saved_age
@@ -308,3 +319,21 @@ func _test_tutorial(a: TestAssertions, session: GameSession) -> void:
 	a.check(bool(GameSettings.preferences.get_value("tutorial_seen", false)), "and remembers it was seen")
 	GameSettings.preferences.set_value("tutorial_seen", seen_before)
 	a.check(session.hud.help_panel == null or session.hud.help_panel.find_child("ReplayTutorialButton", true, false) != null, "Help offers to replay it")
+
+
+func _test_door_faces_rotation(a: TestAssertions) -> void:
+	a.section("The door turns with the building")
+	var house := BuildingInstance.new()
+	house.origin = Vector2i(10, 10)
+	var fp := Vector2i(2, 2)
+	var expected: Array[Vector2i] = [Vector2i(11, 12), Vector2i(9, 11), Vector2i(11, 9), Vector2i(12, 11)]
+	for rot: int in range(4):
+		house.rotation = rot
+		a.equal(house.front_cell(fp), expected[rot], "rotation %d puts the doorstep on the turned side" % rot)
+		a.equal(house.front_cell(fp, 1), expected[rot] + house.front_dir(), "a gap of one moves the doorstep one cell further out (rotation %d)" % rot)
+	# The model's +z door, turned by the view's yaw, must point the same way as the grid door.
+	for rot: int in range(4):
+		var yaw: float = -float(rot) * PI * 0.5
+		var facing: Vector3 = Basis(Vector3.UP, yaw) * Vector3(0, 0, 1)
+		house.rotation = rot
+		a.check(absf(facing.x - float(house.front_dir().x)) < 0.001 and absf(facing.z - float(house.front_dir().y)) < 0.001, "the drawn door and the doorstep agree at rotation %d" % rot)

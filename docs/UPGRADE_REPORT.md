@@ -541,3 +541,37 @@ paths from traffic, automatic connection to building entrances, a multi-click cu
   the run and the rails stay beside the way.
 - Still not done: a drawbridge type, AI lords building bridges, a paid road upgrade, and a gameplay view of the door spurs
   and of the bucket on a well.
+
+## Pass 5: in-game check of road, door spur and bridge together
+
+`visual_road_spur_bridge_in_game.png` (software GL, Arabia save, Chinese civilization): a finished street runs from the
+lake bridge past two houses; the curved branch to the upper house's doorstep is the road-to-entrance spur, the road is one
+smooth surface with a soft edge and the two-piece timber bridge joins the bank. The well placed in the same scene was not
+visible in the frame (its placement was probably refused), so the well bucket is still unchecked in play. Not built: drawbridge,
+AI lords building bridges, paid road upgrade.
+
+## Pass 6: paid road upgrade
+
+Roads have three levels like walls, gates and towers: select a finished road, press Upgrade (level 2: 40 stone + 20 wood, level 3:
+100 stone + 40 wood). It applies to every road at once: +0.1 walking speed per level on roads (1.4 -> 1.6), and the road
+surface steps to the next finer material (dirt -> compacted -> gravel -> flagstone -> cobble, on top of the age's material).
+Saved with the other defence levels; a new game starts at level 1. Tested (cost exists, purchase succeeds, speed rises, reset).
+Not seen in the running game (the button uses the existing Upgrade control). Still not built: the drawbridge type (needs an
+animated leaf bound to the gate open/close logic) and AI lords building bridges (their bases have no map to route over).
+
+## Pass 7 – Complete visual overhaul brief (partial)
+
+**Completed and tested (suite 5025 checks, 0 failures):**
+- Research is time-based (15 s / 45 s / 120 s by tier, `seconds` in `technologies.json`), follows the simulation clock (pause and speed), is independent of day/night; the Technology Center opens the research panel on selection; the panel shows percent and time left; old saves convert. Rival lords still count days.
+- Smooth 360° camera: held Q/E and middle-drag turn continuously; minimum pitch lowered to 9° so the horizon shows.
+- Visible sky (`SkyDome` shader): gradient, sun disc, moon, stars, drifting clouds, sunrise/sunset glow, weather cloud cover (`docs/previews/visual_sky_times.png`, software GL).
+- Longer day: the sun is up for ~79 % of the clock, villagers' night 0.88–0.12.
+- Walls: each wall cell reads its eight neighbours (walls, gates, towers) and draws arms towards them, so runs, corners, T and cross junctions and diagonals are continuous in every style (`docs/previews/visual_walls_connected_palisade.png`, software GL); neighbours rebuild on add/remove.
+- Doors: `BuildingInstance.front_dir()/front_cell()` give the door side for every rotation (the drawn door and the doorstep agree, tested); villagers' entry point, spawn point, daily-life door, quarry slots and road door spurs now use it (before, doors were always treated as south even when the model was turned).
+- Commands: gate/repair/upgrade refusals always show a reason (default text when a system gives none). Stress tooling: `tools/bench_frames.gd` and `tools/bench_scriptprobe.gd` take `stress=N` (adds N houses, a 370-cell wall ring and villagers). Measured with software GL on the Chinese save: script cost at speed 1 rose from ~23 ms to ~53 ms per frame with +250 houses/+83 villagers (675 buildings); the 3D view's own per-frame update functions total ~2 ms, so the growth is in the simulation/villager side (not yet pinned down or fixed). Real first-click failures were not reproduced.
+- Training grades: Swordsman (barracks, needs Steel Weapons, wood+iron), Crossbowman (archery range, needs Archery, wood+iron), Scout (stable, faster, weaker) - each fights as its base kind with its own cost/damage/speed/queue time, shows in the building card with its cost and the reason when locked, and is saved. They reuse the existing spear/archer/horse command icons and portraits (no new art yet). Pikemen and crossbow-era age gating beyond the tech are not done.
+- Shorter nights exposed a flaky schedule test: villagers who reached bed right before dawn were up again at once; everyone now sleeps at least 0.08 of a day once in bed.
+- Ships: shift-click, box-select, double-click same kind, one right-click moves the whole group to separate spots, ring per selected ship.
+
+**Partly verified only:** sky checked in a standalone dome scene, not with real GPU; ship selection is unit-tested, not played.
+**Not started:** new character models, formation audit in play, per-building entrance markers for unusual footprints, building-specific training UI audit, first-click reliability under load, stress settlement, LOD/MultiMesh work.

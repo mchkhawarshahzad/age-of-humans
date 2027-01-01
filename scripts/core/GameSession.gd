@@ -810,8 +810,7 @@ func _connect_signals() -> void:
 	hud.world_manager = world_manager
 	selection_controller.military_system = military_system
 	EventBus.command_ship_move.connect(func(world_position: Vector2) -> void:
-		var picked: Vector2i = ship_system.selected
-		var result: Dictionary = ship_system.order_move(picked.x, picked.y, world_position)
+		var result: Dictionary = ship_system.order_move_selected(world_position)
 		if not bool(result["ok"]):
 			EventBus.notify(String(result["reason"]), GameEnums.NotificationKind.WARNING)
 		hud.refresh())
@@ -1014,6 +1013,7 @@ func _on_simulation_tick(step: float) -> void:
 	var start_progress: float = calendar_manager.clock.get_day_progress()
 	var seconds_per_day: float = calendar_manager.clock.seconds_per_day
 	calendar_manager.on_simulation_tick(step)
+	research_system.advance(step)
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
 	world_manager.decay_stumps(step, _regrow_rng)
@@ -2044,6 +2044,12 @@ func _refund_text(amounts: Dictionary) -> String:
 	return "" if parts.is_empty() else " Refunded: %s." % ", ".join(parts)
 
 
+## A refused command always says why: the system's own reason, or a plain default, never a silent nothing.
+func _reason_or_default(result: Dictionary) -> String:
+	var reason: String = String(result.get("reason", ""))
+	return reason if reason != "" else Tx.t("That cannot be done right now.")
+
+
 func _on_upgrade_defense(definition_id: String) -> void:
 	var result: Dictionary = defense_system.upgrade(definition_id)
 	if bool(result.get("ok", false)):
@@ -2053,7 +2059,7 @@ func _on_upgrade_defense(definition_id: String) -> void:
 			GameEnums.NotificationKind.SUCCESS
 		)
 	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(_reason_or_default(result), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 
@@ -2063,7 +2069,7 @@ func _on_convert_gate(wall_id: int, include_neighbour: bool) -> void:
 		selection_controller.deselect_building()
 		EventBus.notify("Wall converted into a four-tile gate.", GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(_reason_or_default(result), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 
@@ -2094,7 +2100,7 @@ func _on_repair(building_id: int) -> void:
 	if bool(result.get("ok", false)):
 		EventBus.notify("Repairs finished.", GameEnums.NotificationKind.SUCCESS)
 	else:
-		EventBus.notify(String(result.get("reason", "")), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(_reason_or_default(result), GameEnums.NotificationKind.WARNING)
 	hud.refresh()
 
 
@@ -2148,6 +2154,10 @@ func _on_train_unit(building_id: int, kind: String) -> void:
 	if not MilitarySystem.can_train(barracks.definition_id, kind):
 		EventBus.notify(Tx.t("Archers are trained at the archery range, spearmen at the barracks, horsemen at the stable, siege engines at the workshop."), GameEnums.NotificationKind.WARNING)
 		return
+	var needs: String = military_system.requirement_reason(kind)
+	if needs != "":
+		EventBus.notify(needs, GameEnums.NotificationKind.WARNING)
+		return
 	var pending: int = training_queue.queued_at(building_id)
 	if population_manager.get_population_count() + pending >= building_manager.get_total_housing_capacity():
 		EventBus.notify(Tx.t("No free housing. Build more houses."), GameEnums.NotificationKind.WARNING)
@@ -2160,7 +2170,7 @@ func _on_train_unit(building_id: int, kind: String) -> void:
 	for resource_id: Variant in MilitarySystem.costs_of(kind).keys():
 		scaled[resource_id] = int(MilitarySystem.costs_of(kind)[resource_id]) * (pending + 1)
 	if not resource_manager.can_afford(scaled):
-		EventBus.notify(Tx.t("Training costs %d wood.") % unit_cost if scaled.size() == 1 else Tx.t("Not enough resources for a siege engine."), GameEnums.NotificationKind.WARNING)
+		EventBus.notify(Tx.t("Training costs %d wood.") % unit_cost if scaled.size() == 1 else Tx.t("Not enough resources to train this unit."), GameEnums.NotificationKind.WARNING)
 		return
 	if not training_queue.enqueue(kind, building_id):
 		EventBus.notify(Tx.t("The training queue is full."), GameEnums.NotificationKind.WARNING)

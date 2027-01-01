@@ -74,6 +74,7 @@ func generate(new_seed: int) -> bool:
 	road_cells.clear()
 	bridge_cells.clear()
 	footfall.clear()
+	road_level = 1
 	worn_version += 1
 	var built: Dictionary = MapBuilder.build(config, grid.size, map_type, map_options, seed_value, validate_new_maps, 0 if validate_new_maps else map_attempt)
 	terrain = built["terrain"]
@@ -133,6 +134,9 @@ var road_cells: Dictionary = {}
 ## Water cells with a finished bridge: they count as walkable ground.
 var bridge_cells: Dictionary = {}
 const ROAD_FACTOR: float = 1.4
+## Road level 1..3 (bought with stone): each level above the first adds this much speed on roads.
+const ROAD_LEVEL_SPEED: float = 0.1
+var road_level: int = 1
 ## How much walking (frames of a walker standing in the cell) wears a bare path into the ground, and the speed it then gives.
 var footfall: Dictionary = {}
 const WORN_AT: float = 500.0
@@ -169,7 +173,7 @@ func worn_cells() -> Dictionary:
 func get_move_factor_at(world_position: Vector2) -> float:
 	var cell: Vector2i = grid.world_to_cell(world_position)
 	if road_cells.has(cell):
-		return ROAD_FACTOR
+		return ROAD_FACTOR + ROAD_LEVEL_SPEED * float(road_level - 1)
 	var definition: TerrainDefinition = _definition_at(cell)
 	var base: float = definition.move_factor if definition != null else 1.0
 	return base * WORN_FACTOR if is_worn(cell) and base >= 0.95 else base

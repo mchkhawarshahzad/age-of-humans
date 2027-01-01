@@ -332,7 +332,7 @@ func click_world(world_position: Vector2, additive: bool) -> void:
 	if villager_id < 0 and ship_system != null:
 		var ship: Vector2i = ship_system.ship_near(world_position, 30.0 / maxf(0.5, camera_controller.zoom.x))
 		if ship.x >= 0:
-			ship_system.select(ship.x, ship.y)
+			ship_system.select(ship.x, ship.y, additive)
 			selected_villagers = _empty_ids()
 			selected_building_id = ship.x
 			EventBus.deposit_selected.emit(Vector2i(-1, -1))
@@ -452,6 +452,20 @@ func double_click_at(screen_position: Vector2, additive: bool = false) -> bool:
 	var villager_id: int = population_manager.get_villager_at_world(world_position, 16.0 / maxf(0.5, camera_controller.zoom.x))
 	if villager_id >= 0:
 		return select_same_unit_type(villager_id, additive)
+	if ship_system != null:
+		var ship: Vector2i = ship_system.ship_near(world_position, 30.0 / maxf(0.5, camera_controller.zoom.x))
+		if ship.x >= 0:
+			# Every ship of the same kind in the visible part of the map.
+			var top_left: Vector2 = camera_controller.pick_world(Vector2.ZERO)
+			var bottom_right: Vector2 = camera_controller.pick_world(get_viewport().get_visible_rect().size)
+			var view_box: Rect2 = Rect2(top_left, Vector2.ZERO).expand(bottom_right).expand(camera_controller.pick_world(Vector2(get_viewport().get_visible_rect().size.x, 0.0))).expand(camera_controller.pick_world(Vector2(0.0, get_viewport().get_visible_rect().size.y)))
+			ship_system.select_many(ship_system.same_kind_in_rect(ship, view_box), additive)
+			if not additive:
+				selected_villagers = _empty_ids()
+			selected_building_id = ship.x
+			EventBus.deposit_selected.emit(Vector2i(-1, -1))
+			_publish_selection()
+			return true
 	var instance: BuildingInstance = building_manager.get_at_cell(grid.clamp_cell(grid.world_to_cell(world_position)))
 	if instance != null:
 		return select_same_building_type(instance.id, additive)
@@ -562,6 +576,28 @@ static func summary_text(rows: Array[Dictionary]) -> String:
 
 
 func _select_villagers_in_rect(rect: Rect2, additive: bool) -> void:
+	# A box that holds ships and no people picks the ships.
+	if ship_system != null:
+		var boat_found: Array[Vector2i] = []
+		for dock_key: Variant in ship_system.ships.keys():
+			for index: int in range((ship_system.ships[dock_key] as Array).size()):
+				if int(((ship_system.ships[dock_key] as Array)[index] as Dictionary)["away"]) > 0:
+					continue
+				if rect.has_point(camera_controller.world_to_screen(ship_system.position_of(int(dock_key), index))):
+					boat_found.append(Vector2i(int(dock_key), index))
+		var anyone: bool = false
+		for node: Villager in population_manager.get_all_nodes():
+			if node.data != null and rect.has_point(camera_controller.world_to_screen(node.global_position)):
+				anyone = true
+				break
+		if not boat_found.is_empty() and not anyone:
+			ship_system.select_many(boat_found, additive)
+			if not additive:
+				selected_villagers = _empty_ids()
+			selected_building_id = boat_found[0].x
+			EventBus.deposit_selected.emit(Vector2i(-1, -1))
+			_publish_selection()
+			return
 	var found: Array[int] = []
 	for node: Villager in population_manager.get_all_nodes():
 		if node.data == null:

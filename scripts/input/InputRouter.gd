@@ -22,11 +22,8 @@ func setup(camera: CameraController, placement: PlacementManager) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 		var motion: InputEventMouseMotion = event as InputEventMouseMotion
-		# The view turns in quarter turns only (like Q and E): dragging sideways far enough is one turn.
-		_turn_drag += motion.relative.x
-		if absf(_turn_drag) >= TURN_DRAG_PIXELS:
-			camera_controller.rotate_camera(-1 if _turn_drag > 0.0 else 1)
-			_turn_drag = 0.0
+		# Dragging with the middle button turns the view smoothly, degree by degree.
+		camera_controller.turn_free(-motion.relative.x * 0.0065)
 		camera_controller.tilt_camera(-motion.relative.y * 0.2)
 		get_viewport().set_input_as_handled()
 		return
@@ -79,10 +76,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if code < 0:
 		return
 	match code:
-		KEY_E:
-			EventBus.command_rotate_camera.emit(1)
-		KEY_Q:
-			EventBus.command_rotate_camera.emit(-1)
+		KEY_E, KEY_Q:
+			pass  # held keys turn the view smoothly (see CameraController._process)
 		KEY_C:
 			EventBus.command_cycle_formation.emit()
 		KEY_R:

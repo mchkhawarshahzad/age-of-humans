@@ -2,7 +2,7 @@ class_name ResearchSystem
 extends RefCounted
 
 ## A small technology tree. One technology is researched at a time; it takes a
-## number of days and its cost is paid when research starts. Effects are plain
+## number of real simulation seconds (pause and game speed apply, day and night do not) and its cost is paid when research starts. Effects are plain
 ## multipliers read by the systems they affect.
 
 const DATA_PATH: String = "res://data/technologies/technologies.json"
@@ -12,6 +12,10 @@ var technologies: Array[Dictionary] = []
 var completed: Dictionary = {}
 var current_id: String = ""
 var days_done: int = 0
+## Seconds of the simulation clock spent on the technology being researched.
+var progress_seconds: float = 0.0
+## The player researches against the simulation clock; a rival lord (which has no clock of its own) counts days.
+var time_based: bool = true
 ## Optional `() -> bool`: true while a finished Technology Center stands. Unset means no building is needed.
 var center_check: Callable = Callable()
 var categories: Array[String] = []
@@ -40,6 +44,7 @@ func reset() -> void:
 	completed.clear()
 	current_id = ""
 	days_done = 0
+	progress_seconds = 0.0
 
 
 func get_tech(id: String) -> Dictionary:
@@ -93,6 +98,7 @@ func start(id: String) -> Dictionary:
 			charge.call(tech.get("cost", {}))
 		current_id = id
 		days_done = 0
+		progress_seconds = 0.0
 		return {"ok": true, "reason": ""}
 	var transaction := ResourceTransaction.create("research:%s:%d" % [id, Time.get_ticks_usec()], "Research " + id)
 	var cost: Dictionary = tech.get("cost", {})
@@ -102,6 +108,7 @@ func start(id: String) -> Dictionary:
 		return {"ok": false, "reason": Tx.t("Not enough resources.")}
 	current_id = id
 	days_done = 0
+	progress_seconds = 0.0
 	return {"ok": true, "reason": ""}
 
 
@@ -112,16 +119,54 @@ func days_left() -> int:
 	return maxi(0, int(get_tech(current_id).get("days", 1)) - days_done)
 
 
-func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+## Length of a technology in seconds of the simulation clock.
+func seconds_of(id: String) -> float:
+	var tech: Dictionary = get_tech(id)
+	if tech.has("seconds"):
+		return maxf(1.0, float(tech["seconds"]))
+	return maxf(1.0, float(int(tech.get("days", 4))) * 8.0)
+
+
+func seconds_left() -> float:
 	if current_id == "":
+		return 0.0
+	return maxf(0.0, seconds_of(current_id) - progress_seconds)
+
+
+## 0..1 of the technology being researched.
+func fraction() -> float:
+	if current_id == "":
+		return 0.0
+	if not time_based:
+		return clampf(float(days_done) / float(maxi(1, int(get_tech(current_id).get("days", 1)))), 0.0, 1.0)
+	return clampf(progress_seconds / seconds_of(current_id), 0.0, 1.0)
+
+
+## Advances research by `step` seconds of the simulation clock (already scaled by pause and game speed).
+func advance(step: float) -> void:
+	if current_id == "" or not time_based or step <= 0.0:
+		return
+	progress_seconds += step
+	if progress_seconds >= seconds_of(current_id):
+		_finish()
+
+
+func _finish() -> void:
+	var finished: String = current_id
+	completed[finished] = true
+	current_id = ""
+	days_done = 0
+	progress_seconds = 0.0
+	EventBus.research_completed.emit(finished)
+
+
+## Rival lords count days; the player's research ignores them.
+func on_day_passed(_day: int, _season_id: String, _year: int) -> void:
+	if current_id == "" or time_based:
 		return
 	days_done += 1
 	if days_done >= int(get_tech(current_id).get("days", 1)):
-		var finished: String = current_id
-		completed[finished] = true
-		current_id = ""
-		days_done = 0
-		EventBus.research_completed.emit(finished)
+		_finish()
 
 
 ## Optional Callable returning the work-speed bonus from fear (set by the session).
@@ -186,7 +231,7 @@ func tier_progress(category: String) -> Vector2i:
 
 
 func serialize() -> Dictionary:
-	return {"completed": completed.keys(), "current": current_id, "days": days_done}
+	return {"completed": completed.keys(), "current": current_id, "days": days_done, "seconds": progress_seconds}
 
 
 func restore(state: Dictionary) -> void:
@@ -201,3 +246,8 @@ func restore(state: Dictionary) -> void:
 		current_id = current
 		# Older saves may hold a float or an out-of-range value: keep it inside the technology's own length.
 		days_done = clampi(int(float(state.get("days", 0))), 0, maxi(1, int(get_tech(current).get("days", 1))))
+		if state.has("seconds"):
+			progress_seconds = clampf(float(state["seconds"]), 0.0, seconds_of(current))
+		else:
+			# A save from the day-counting version: keep the share of the technology that was done.
+			progress_seconds = seconds_of(current) * float(days_done) / float(maxi(1, int(get_tech(current).get("days", 1))))

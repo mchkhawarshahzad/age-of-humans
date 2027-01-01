@@ -1713,6 +1713,11 @@
     "t:stone": "piedra",
     "t:gold": "oro",
     "t:food": "comida",
-    "t:iron": "hierro"
+    "t:iron": "hierro",
+    "t:That cannot be done right now.": "Eso no se puede hacer ahora mismo.",
+    "t:No ship is selected.": "No hay ningún barco seleccionado.",
+    "t:left": "restantes",
+    "t:Needs the %s technology first.": "Necesita primero la tecnología %s.",
+    "t:Not enough resources to train this unit.": "No hay recursos suficientes para entrenar esta unidad."
   }
 }

@@ -11,6 +11,7 @@ func run(a: TestAssertions, session: GameSession) -> void:
 	_test_group_selection(a, session)
 	_test_remove(a, session)
 	_test_rain(a, session)
+	_test_unit_grades(a, session)
 	_test_research_days(a, session)
 	session.start_new_game(1)
 
@@ -75,7 +76,13 @@ func _test_space_and_camera(a: TestAssertions, session: GameSession) -> void:
 	key_e.pressed = true
 	session.camera_controller.set_orientation(0)
 	session.input_router._unhandled_input(key_e)
-	a.equal(session.camera_controller.orientation, 1, "a real E key event turns the camera exactly one quarter")
+	a.equal(session.camera_controller.orientation, 0, "a single E key press no longer snaps a quarter: held keys turn smoothly")
+	session.camera_controller.turn_free(0.2)
+	a.approx(session.camera_controller.rotation, 0.2, 0.0001, "the camera turns by any angle, degree by degree")
+	session.camera_controller.turn_free(PI)
+	a.check(session.camera_controller.orientation == 2 and absf(session.camera_controller.rotation - (PI + 0.2)) < 0.0001, "free turns keep the nearest quarter as orientation")
+	session.camera_controller.turn_free(-(PI + 0.2) - 0.1)
+	a.check(session.camera_controller.rotation > TAU - 0.2, "turning past zero wraps round the full circle")
 	session.camera_controller.set_orientation(0)
 	var camera: CameraController = session.camera_controller
 	camera.set_orientation(0)
@@ -210,12 +217,39 @@ func _test_rain(a: TestAssertions, session: GameSession) -> void:
 
 
 func _test_research_days(a: TestAssertions, session: GameSession) -> void:
-	a.section("Research runs in days")
+	a.section("Research runs on the simulation clock, not on days")
 	var research: ResearchSystem = session.research_system
-	a.equal(research.days_left(), 0, "nothing researching: no days left")
+	a.equal(research.seconds_left(), 0.0, "nothing researching: no time left")
 	var state: Dictionary = {"completed": [], "current": "crop_rotation", "days": 2.0}
 	research.restore(state)
-	a.equal(research.days_done, 2, "an old save's day count loads as whole days")
-	a.equal(research.days_left(), 2, "crop rotation (4 days) has 2 days left")
+	a.approx(research.fraction(), 0.5, 0.01, "an old save's two of four days load as half done")
 	research.on_day_passed(1, "spring", 1)
-	a.equal(research.days_left(), 1, "a day passes: one day left")
+	a.approx(research.fraction(), 0.5, 0.01, "a passing day does not advance the player's research")
+	var left: float = research.seconds_left()
+	research.advance(5.0)
+	a.approx(research.seconds_left(), left - 5.0, 0.001, "five simulated seconds take five seconds off")
+	a.check(research.seconds_of("crop_rotation") >= 15.0 and research.seconds_of("crop_rotation") <= 300.0, "a technology lasts between 15 seconds and 5 minutes")
+	research.advance(1000.0)
+	a.check(research.is_done("crop_rotation") and research.current_id == "", "research completes when its time is up")
+	research.restore({"completed": [], "current": "crop_rotation", "seconds": 7.5})
+	a.approx(float(research.serialize()["seconds"]), 7.5, 0.001, "research progress is saved in seconds")
+	research.reset()
+
+
+func _test_unit_grades(a: TestAssertions, session: GameSession) -> void:
+	a.section("Advanced troop grades")
+	var ms: MilitarySystem = session.military_system
+	a.check(MilitarySystem.can_train("barracks", "swordsman") and not MilitarySystem.can_train("archery_range", "swordsman"), "swordsmen come from the barracks only")
+	a.check(MilitarySystem.can_train("archery_range", "crossbow") and not MilitarySystem.can_train("barracks", "crossbow"), "crossbowmen come from the archery range only")
+	a.check(MilitarySystem.can_train("stable", "scout") and not MilitarySystem.can_train("barracks", "scout"), "scouts come from the stable only")
+	a.equal(MilitarySystem.base_kind("crossbow"), "archer", "a crossbowman fights as an archer")
+	a.check(MilitarySystem.costs_of("swordsman").has("iron"), "swordsmen need iron as well as wood")
+	a.check(ms.requirement_reason("swordsman") != "", "a swordsman needs a technology first")
+	a.equal(ms.requirement_reason("scout"), "", "scouts need nothing")
+	a.check(TrainingQueue.new().seconds_for("swordsman") > TrainingQueue.new().seconds_for("spearman"), "a swordsman trains slower than a spearman")
+	ms.grade[9999] = "scout"
+	var state: Dictionary = ms.serialize()
+	ms.grade.clear()
+	ms.restore(state)
+	a.equal(String(ms.grade.get(9999, "")), "scout", "grades survive saving")
+	ms.grade.erase(9999)
