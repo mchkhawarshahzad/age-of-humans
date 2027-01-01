@@ -128,3 +128,101 @@ def shutters_and_window(b, cx, cy, z, face, w=0.5, h=0.62, frame="wood_dark", sh
         if shutters:
             for s in (-1, 1):
                 b.box((cx + fx * 0.1, cy + s * (w / 2 + 0.17), z), (0.05, 0.22, h + 0.1), shutter)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Culture shapes: lofted roofs and domes
+# ---------------------------------------------------------------------------------------------------------------
+def loft(b, rings, colour, cap_bottom=True, cap_top=False):
+    """Surface through rings = [(points3d list), ...] (all the same length), bottom ring first."""
+    n = len(rings[0])
+    for k in range(len(rings) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            quad = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
+            b.solid(quad, [(0, 1, 2, 3)], colour)
+    if cap_bottom:
+        b.solid(rings[0], [tuple(reversed(range(n)))], "wood_dark")
+    if cap_top:
+        b.solid(rings[-1], [tuple(range(n))], colour)
+
+
+def circle_ring(cx, cy, z, r, n=14, sy=1.0, start=0.0):
+    return [(cx + math.cos(start + 2 * math.pi * i / n) * r, cy + math.sin(start + 2 * math.pi * i / n) * r * sy, z) for i in range(n)]
+
+
+def dome(b, cx, cy, z0, r, colour, profile="onion", height=None, n=14, finial="gold", finial_h=0.5):
+    """Dome from a radius profile: 'onion' bulges then tapers to a point, 'hemi' is a rounded cap, 'cone' a felt tent roof."""
+    h = height or r * (1.5 if profile == "onion" else 0.95)
+    if profile == "onion":
+        prof = [(0.0, 0.78), (0.1, 0.97), (0.25, 1.0), (0.42, 0.86), (0.6, 0.55), (0.78, 0.26), (0.92, 0.1), (1.0, 0.03)]
+    elif profile == "hemi":
+        prof = [(0.0, 1.0), (0.2, 0.98), (0.4, 0.92), (0.6, 0.8), (0.8, 0.55), (0.93, 0.3), (1.0, 0.06)]
+    else:  # tent roof: slightly convex cone
+        prof = [(0.0, 1.0), (0.25, 0.8), (0.5, 0.6), (0.75, 0.37), (0.92, 0.2), (1.0, 0.17)]
+    rings = [circle_ring(cx, cy, z0 + t * h, r * f, n) for t, f in prof]
+    loft(b, rings, colour, cap_bottom=True, cap_top=(profile != "cone"))
+    if finial:
+        b.prism((cx, cy, z0 + h - 0.02), 0.045, 0.0, finial_h, 6, finial)
+        b.ellipsoid((cx, cy, z0 + h + finial_h * 0.35), (0.07, 0.07, 0.07), finial, rings=3, segs=6, smooth=True)
+    return z0 + h
+
+
+def curved_hip(b, cx, cy, z0, w, d, rise, over, colour, ridge_len=None, upturn=0.28, sag=0.1, steps=6, ridge_colour=None):
+    """Chinese hip roof: concave profile, edge middles sag, eave corners sweep upward. w, d: wall rectangle."""
+    hx0, hy0 = w / 2 + over, d / 2 + over
+    rl = (ridge_len if ridge_len is not None else w * 0.45) / 2
+    rings = []
+    for k in range(steps + 1):
+        t = k / steps
+        hx = hx0 * (1 - t) + rl * t
+        hy = hy0 * (1 - t) + 0.04 * t
+        z = z0 + rise * (t ** 1.55)
+        corner_up = upturn * max(0.0, 1.0 - t * 2.4)
+        mid_dn = sag * max(0.0, 1.0 - t * 2.0)
+        pts = [(cx - hx, cy - hy, z + corner_up), (cx, cy - hy, z - mid_dn), (cx + hx, cy - hy, z + corner_up), (cx + hx, cy, z - mid_dn * 0.4),
+               (cx + hx, cy + hy, z + corner_up), (cx, cy + hy, z - mid_dn), (cx - hx, cy + hy, z + corner_up), (cx - hx, cy, z - mid_dn * 0.4)]
+        rings.append(pts)
+    # thickness: a fascia ring below the eave
+    eave = rings[0]
+    fascia = [(x, y, z - 0.12) for (x, y, z) in eave]
+    loft(b, [fascia, eave], ridge_colour or "vermilion", cap_bottom=False)
+    loft(b, rings, colour, cap_bottom=True, cap_top=True)
+    # ridge beam with upturned ends
+    if rl > 0.1:
+        b.beam((cx - rl, cy, z0 + rise + 0.03), (cx + rl, cy, z0 + rise + 0.03), 0.16, 0.12, ridge_colour or "vermilion")
+        for sx in (-1, 1):
+            b.prism((cx + sx * rl, cy, z0 + rise + 0.02), 0.07, 0.03, 0.34, 5, "imperial", rot=(0, sx * 25, 0))
+    # hip ridges: small beams from each eave corner to the ridge ends
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.beam((cx + sx * (hx0 - 0.1), cy + sy * (hy0 - 0.1), z0 + upturn * 0.9), (cx + sx * rl, cy, z0 + rise), 0.09, 0.07, ridge_colour or "vermilion")
+    return z0 + rise
+
+
+def column_bracket(b, x, y, z, w=0.42, colour="vermilion"):
+    """Dougong-style bracket block set on a column top: three stacked, widening layers."""
+    for i, (ww, hh) in enumerate(((0.2, 0.08), (0.34, 0.09), (w, 0.09))):
+        b.box((x, y, z + 0.04 + i * 0.09 + hh / 2), (ww, ww, hh), colour if i % 2 == 0 else "wood_dark")
+
+
+def chhatri(b, x, y, z, size=0.8, colour="sandstone_cream", dome_colour="sandstone_cream"):
+    """Pillared pavilion: four columns, a slab, an onion dome and finial."""
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.prism((x + sx * size * 0.42, y + sy * size * 0.42, z), 0.045, 0.045, size * 0.9, 8, colour)
+    b.box((x, y, z + size * 0.9 + 0.04), (size, size, 0.08), colour)
+    dome(b, x, y, z + size * 0.94, size * 0.42, dome_colour, profile="onion", height=size * 0.7, n=12, finial="gold", finial_h=0.25)
+
+
+def minaret(b, x, y, z, h, r=0.2, cap="tile_terracotta", wall="whitewash", balconies=1):
+    b.prism((x, y, z), r * 1.5, r * 1.3, 0.45, 10, "stone_light")
+    b.prism((x, y, z + 0.45), r * 1.1, r * 0.9, h, 12, wall)
+    for k in range(balconies):
+        zb = z + 0.45 + h * (0.62 + 0.2 * k)
+        b.prism((x, y, zb), r * 1.9, r * 1.9, 0.1, 12, "stone_light")
+        b.prism((x, y, zb + 0.1), r * 1.75, r * 1.75, 0.26, 12, wall, start=0.1)
+        b.prism((x, y, zb + 0.34), r * 1.9, r * 1.9, 0.06, 12, "stone_light")
+    zt = z + 0.45 + h
+    b.prism((x, y, zt), r * 1.1, r * 0.0, r * 7, 12, cap)
+    b.prism((x, y, zt + r * 6.8), 0.03, 0.0, 0.3, 5, "gold")

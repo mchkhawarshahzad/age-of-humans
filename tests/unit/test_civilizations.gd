@@ -27,8 +27,8 @@ func _test_catalogue(a: TestAssertions) -> void:
 	a.equal(Civilizations.stage_for_day(41), 2, "a rival's stage is one per 20 days")
 	var seen: Dictionary = {}
 	for i: int in range(3):
-		var rival: String = Civilizations.rival_civ("aldmere", i)
-		a.check(rival != "aldmere", "rival %d is not the player's civilization" % i)
+		var rival: String = Civilizations.rival_civ("chinese", i)
+		a.check(rival != "chinese", "rival %d is not the player's civilization" % i)
 		seen[rival] = true
 	a.equal(seen.size(), 3, "three rivals get three different civilizations")
 	a.equal(Civilizations.info("nonsense").get("id", ""), Civilizations.DEFAULT_ID, "an unknown id falls back to the default")
@@ -60,7 +60,7 @@ func _test_architecture(a: TestAssertions) -> void:
 		a.equal((signatures[id] as Dictionary).size(), Civilizations.ids().size(), "%s has a different shape in every civilization" % id)
 	var sizes: Dictionary = {}
 	for stage: int in range(Civilizations.STAGES):
-		var node: Node3D = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "valmont", stage).get("root") as Node3D
+		var node: Node3D = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "indian", stage).get("root") as Node3D
 		var house_mesh: MeshInstance3D = node.get_child(0) as MeshInstance3D
 		sizes[house_mesh.mesh.get_faces().size()] = true
 	a.check(sizes.size() >= 3, "a house grows through the stages (%d distinct meshes)" % sizes.size())
@@ -123,7 +123,7 @@ func _test_architecture(a: TestAssertions) -> void:
 		a.check(ik_rig.get("foot_ik") is FootIk, "a skinned person gets foot IK")
 	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2))
 	a.check(plain.get("root") != null, "a building without a civilization still builds")
-	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "sahrabad", 3).get("root") as Node3D
+	var dressed: Node3D = Models3D.build_building("farm", Vector2i(3, 3), 1, 0, false, -1, "turkish", 3).get("root") as Node3D
 	a.check(dressed != null and dressed.get_child_count() >= 2, "buildings that keep their own model get the civilization's signature added")
 
 
@@ -144,23 +144,27 @@ func _test_slope(a: TestAssertions, session: GameSession) -> void:
 
 func _test_session(a: TestAssertions, session: GameSession) -> void:
 	a.section("The player's civilization")
-	session.set_player_civ("skarhold")
-	a.equal(session.view3d.player_civ, "skarhold", "the view uses the chosen civilization")
-	a.equal(session.view3d.kit_civ(), "skarhold", "a chosen civilization is built from the architecture kit")
+	session.set_player_civ("mongol")
+	a.equal(session.view3d.player_civ, "mongol", "the view uses the chosen civilization")
+	a.equal(session.view3d.kit_civ(), "mongol", "a chosen civilization is built from the architecture kit")
+	session.set_player_civ("chinese")
+	a.equal(session.view3d.kit_civ(), "chinese", "the default civilization is built from the architecture kit too")
+	a.equal(Civilizations.canonical("valmont"), "indian", "an old civilization id maps to its successor")
 	session.set_player_civ("aldmere")
-	a.equal(session.view3d.kit_civ(), "", "Aldmere keeps the settlement's hand-modelled look")
-	session.set_player_civ("skarhold")
-	a.check(session.research_system.bonus("soldier_armor") >= 0.08 - 0.0001, "Skarhold soldiers take less damage")
-	session.set_player_civ("valmont")
-	a.check(session.research_system.bonus("build_speed") >= 0.1 - 0.0001, "Valmont builds faster")
-	session.set_player_civ("sahrabad")
-	a.check(session.research_system.bonus("trade_sell") >= 0.15 - 0.0001, "Sahrabad trades better")
-	session.set_player_civ("aldmere")
-	a.check(session.research_system.bonus("yield", "wheat") >= 0.1 - 0.0001, "Aldmere farms yield more")
-	session.set_player_civ("sahrabad")
+	a.equal(session.player_civ, "chinese", "an old save's civilization loads as its successor")
+	session.set_player_civ("chinese")
+	session.set_player_civ("mongol")
+	a.check(session.research_system.bonus("soldier_armor") >= 0.08 - 0.0001, "Mongol soldiers take less damage")
+	session.set_player_civ("indian")
+	a.check(session.research_system.bonus("build_speed") >= 0.1 - 0.0001, "Indian builders are faster")
+	session.set_player_civ("turkish")
+	a.check(session.research_system.bonus("trade_sell") >= 0.15 - 0.0001, "Turkish trade pays more")
+	session.set_player_civ("chinese")
+	a.check(session.research_system.bonus("yield", "wheat") >= 0.1 - 0.0001, "Chinese farms yield more")
+	session.set_player_civ("turkish")
 	var saved: Dictionary = session.serialize()
-	a.equal(String(saved.get("civilization", "")), "sahrabad", "the civilization is saved")
-	session.set_player_civ("valmont")
+	a.equal(String(saved.get("civilization", "")), "turkish", "the civilization is saved")
+	session.set_player_civ("indian")
 	saved.erase("civilization")
 	session.set_player_civ(String(saved.get("civilization", Civilizations.DEFAULT_ID)))
 	a.equal(session.player_civ, Civilizations.DEFAULT_ID, "an old save without one loads with the default")
@@ -170,12 +174,12 @@ func _test_session(a: TestAssertions, session: GameSession) -> void:
 
 func _test_rivals(a: TestAssertions, session: GameSession) -> void:
 	a.section("Rivals follow the same civilization and research rules")
-	session.set_player_civ("aldmere")
+	session.set_player_civ("chinese")
 	var council: RivalCouncil = session.rival_council
-	council.assign_civilizations("aldmere", 4242)
+	council.assign_civilizations("chinese", 4242)
 	var civs: Dictionary = {}
 	for lord: RivalLord in council.lords:
-		a.check(lord.civ != "" and lord.civ != "aldmere", "%s has its own civilization (%s)" % [lord.name if false else str(lord.index), lord.civ])
+		a.check(lord.civ != "" and lord.civ != "chinese", "%s has its own civilization (%s)" % [lord.name if false else str(lord.index), lord.civ])
 		civs[lord.civ] = true
 	a.equal(civs.size(), council.lords.size(), "each lord has a different civilization")
 	var lord: RivalLord = council.lords[0]
@@ -216,9 +220,9 @@ func _test_authored_houses(a: TestAssertions) -> void:
 	var tagged: Color = LowPoly.tag(Color(0.5, 0.5, 0.5), LowPoly.STONE)
 	a.check(tagged.a < 0.99, "a tagged surface colour is told apart from an untagged one")
 	a.check(LowPoly.tag(Color.WHITE, LowPoly.PLANKS).a < LowPoly.tag(Color.WHITE, LowPoly.TILE).a, "surface ids are ordered in the alpha")
-	for civ: String in ["skarhold", "valmont", "sahrabad"]:
+	for civ: String in ["chinese", "mongol", "indian", "turkish"]:
 		for tier: int in range(3):
-			for kind: String in ["house", "tower", "barracks"]:
+			for kind: String in ["house", "tower", "barracks", "market", "storage", "woodcutter", "keep", "temple", "forge", "workshop", "mine", "academy"]:
 				a.check(Models3D.authored_exists("arch/%s_%s_%d" % [kind, civ, tier]), "authored %s %s tier %d exists" % [kind, civ, tier])
 		var built: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, civ, 3)
 		var root: Node3D = built.get("root") as Node3D
@@ -235,6 +239,6 @@ func _test_authored_houses(a: TestAssertions) -> void:
 				far += 1
 		a.check(near > 0 and far > 0, "%s house has a near mesh and a far mesh" % civ)
 		root.free()
-	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "aldmere", 3)
+	var plain: Dictionary = Models3D.build_building("house", Vector2i(2, 2), 1, 0, false, -1, "chinese", 3)
 	if plain.get("root") != null:
 		(plain["root"] as Node3D).free()

@@ -6,8 +6,10 @@ extends RefCounted
 ## same architecture stages, so every civilization grows through its own look as its age advances.
 
 const PATH: String = "res://data/civilizations/civilizations.json"
-const DEFAULT_ID: String = "aldmere"
+const DEFAULT_ID: String = "chinese"
 const STAGES: int = 5
+## Saves from before the civilizations were redrawn after real cultures keep their old civilization's role.
+const LEGACY_IDS: Dictionary = {"aldmere": "chinese", "skarhold": "mongol", "sahrabad": "turkish", "valmont": "indian"}
 
 static var _catalog: Dictionary = {}
 static var _order: Array[String] = []
@@ -31,14 +33,20 @@ static func ids() -> Array[String]:
 	return _order.duplicate()
 
 
+## The id a (possibly pre-redesign) civilization id stands for.
+static func canonical(id: String) -> String:
+	return String(LEGACY_IDS.get(id, id))
+
+
 static func has(id: String) -> bool:
 	_load()
-	return _catalog.has(id)
+	return _catalog.has(canonical(id))
 
 
 ## The whole record for a civilization (the default one for an unknown id, so old saves still work).
 static func info(id: String) -> Dictionary:
 	_load()
+	id = canonical(id)
 	if _catalog.has(id):
 		return _catalog[id] as Dictionary
 	return _catalog.get(DEFAULT_ID, {}) as Dictionary

@@ -2,9 +2,8 @@ class_name ArchitectureKit
 extends RefCounted
 
 ## Civilization architecture, built from primitives. Every civilization has its own shape language
-## (not a recolour): Aldmere frames timber under steep thatch, Skarhold raises long turf-roofed halls
-## with dragon-head gables, Sahrabad builds flat-roofed sandstone with domes and minarets, Valmont
-## buttressed stone under slate hips with turrets and spires. The stage (0..4, from the age or a rival's
+## (not a recolour): the Chinese raise vermilion columns under upswept hip roofs, the Mongols pitch round felt gers, the
+## Turkish build white stone with domes and minarets, the Indians carve sandstone with chhatris and onion domes. The stage (0..4, from the age or a rival's
 ## day count) adds storeys, stone footings, pillars, ornament and finally a landmark.
 
 ## Which buildings get a whole civilization-specific shell; the rest keep their working model and
@@ -84,16 +83,16 @@ static func _fence(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 		var yaw: float = atan2(b.x - a.x, b.z - a.z) - PI * 0.5
 		var along := Transform3D(Basis(Vector3.UP, yaw), (a + b) * 0.5)
 		match p.civ:
-			"aldmere":
+			"chinese":
 				for i: int in range(count + 1):
 					LowPoly.cylinder(st, a.lerp(b, float(i) / float(count)), 0.07, 0.8, 5, p.beam)
 				LowPoly.box(st, Vector3.ZERO + Vector3(0, 0.6, 0), Vector3(length, 0.07, 0.06), p.beam.lightened(0.15), along)
 				LowPoly.box(st, Vector3(0, 0.35, 0), Vector3(length, 0.07, 0.06), p.beam.lightened(0.15), along)
-			"skarhold":
+			"mongol":
 				for i: int in range(count * 2 + 1):
 					var at: Vector3 = a.lerp(b, float(i) / float(count * 2))
 					LowPoly.cylinder(st, at, 0.07, 0.95, 5, p.beam.lightened(0.1), Transform3D.IDENTITY, 0.03)
-			"sahrabad":
+			"turkish":
 				LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(length, 0.6, 0.3), p.wall, along)
 				for i: int in range(count):
 					LowPoly.box(st, Vector3(((float(i) + 0.5) / float(count) - 0.5) * length, 0.68, 0), Vector3(length / float(count) * 0.5, 0.16, 0.3), p.wall.lightened(0.06), along)
@@ -163,13 +162,13 @@ static func dress(root: Node3D, definition_id: String, cells: Vector2i, civ: Str
 		for sz: float in [-1.0, 1.0]:
 			var at := Vector3(sx * w * 0.5, 0.0, sz * d * 0.5)
 			match civ:
-				"sahrabad":
+				"turkish":
 					LowPoly.cylinder(st, at, 0.2, 1.5 + 0.2 * float(p.stage), 8, p.wall.lightened(0.08))
 					LowPoly.sphere(st, at + Vector3(0, 1.6 + 0.2 * float(p.stage), 0), 0.22, p.accent, Vector3(1, 1.2, 1), 3, 6)
-				"skarhold":
+				"mongol":
 					LowPoly.cylinder(st, at, 0.14, 1.9, 6, p.beam, Transform3D.IDENTITY, 0.08)
 					LowPoly.cone(st, at + Vector3(0, 1.9, 0), 0.14, 0.4, 6, p.accent)
-				"valmont":
+				"indian":
 					LowPoly.box(st, at + Vector3(0, 0.7, 0), Vector3(0.42, 1.4, 0.42), p.stone)
 					LowPoly.cone(st, at + Vector3(0, 1.4, 0), 0.3, 0.6, 4, p.roof, Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
 				_:
@@ -206,11 +205,11 @@ class Pal:
 		var polish: float = float(st) / 4.0
 		wall = wall.darkened(0.14 * (1.0 - polish))
 		roof = roof.darkened(0.05 * (1.0 - polish))
-		if civ == "aldmere" and st >= 2:
-			roof = Color("#b4583c")  # thatch gives way to clay tile
-		elif civ == "skarhold" and st >= 3:
-			roof = Color("#5b4636")  # turf gives way to shingle
-		elif civ == "valmont" and st >= 3:
+		if civ == "chinese" and st >= 3:
+			roof = Color("#3f7a62")  # grey tile gives way to jade glaze
+		elif civ == "mongol" and st >= 3:
+			roof = Color("#f2ead6")  # the felt is whiter and better kept
+		elif civ == "indian" and st >= 3:
 			roof = roof.lightened(0.05)
 		# In the game's lighting the grain shader reads darker than a flat preview: lift every material.
 		wall = _lift(wall)
@@ -226,18 +225,18 @@ class Pal:
 		var wall_surface: int = LowPoly.PLASTER
 		var roof_surface: int = LowPoly.SHINGLE
 		match civ:
-			"aldmere":
-				wall_surface = LowPoly.PLASTER
-				roof_surface = LowPoly.THATCH if stage < 2 else LowPoly.TILE
-			"skarhold":
-				wall_surface = LowPoly.PLANKS
-				roof_surface = LowPoly.SOIL if stage < 3 else LowPoly.SHINGLE
-			"sahrabad":
+			"chinese":
 				wall_surface = LowPoly.PLASTER
 				roof_surface = LowPoly.TILE
-			"valmont":
+			"mongol":
+				wall_surface = LowPoly.PLASTER
+				roof_surface = LowPoly.PLASTER
+			"turkish":
+				wall_surface = LowPoly.PLASTER
+				roof_surface = LowPoly.TILE
+			"indian":
 				wall_surface = LowPoly.STONE
-				roof_surface = LowPoly.SHINGLE
+				roof_surface = LowPoly.STONE
 		wall = LowPoly.tag(wall, wall_surface)
 		beam = LowPoly.tag(beam, LowPoly.TIMBER)
 		roof = LowPoly.tag(roof, roof_surface)
@@ -252,18 +251,18 @@ class Pal:
 
 static func _door(st: SurfaceTool, p: Pal, x: float, z: float, width: float, height: float) -> void:
 	match p.civ:
-		"sahrabad":
+		"turkish":
 			# Horseshoe arch: dark opening topped by a half disc.
 			LowPoly.box(st, Vector3(x, height * 0.4, z), Vector3(width, height * 0.8, 0.1), p.door)
 			LowPoly.cylinder(st, Vector3(x, height * 0.8, z), width * 0.5, 0.1, 10, p.door, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.05)))
 			LowPoly.box(st, Vector3(x, height * 0.4, z + 0.03), Vector3(width + 0.24, height * 0.84, 0.05), p.accent)
-		"valmont":
+		"indian":
 			# Pointed arch.
 			LowPoly.box(st, Vector3(x, height * 0.4, z), Vector3(width, height * 0.8, 0.1), p.door)
 			LowPoly.cone(st, Vector3(x, height * 0.8, z), width * 0.5, height * 0.38, 4, p.door, Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI * 0.25), Vector3(0, 0, 0.04)))
 			LowPoly.box(st, Vector3(x - width * 0.6, height * 0.45, z + 0.02), Vector3(0.14, height * 0.9, 0.1), p.stone)
 			LowPoly.box(st, Vector3(x + width * 0.6, height * 0.45, z + 0.02), Vector3(0.14, height * 0.9, 0.1), p.stone)
-		"skarhold":
+		"mongol":
 			LowPoly.box(st, Vector3(x, height * 0.45, z), Vector3(width, height * 0.9, 0.1), p.door)
 			LowPoly.cylinder(st, Vector3(x - width * 0.6, 0, z + 0.06), 0.09, height * 1.1, 6, p.accent.darkened(0.3))
 			LowPoly.cylinder(st, Vector3(x + width * 0.6, 0, z + 0.06), 0.09, height * 1.1, 6, p.accent.darkened(0.3))
@@ -276,11 +275,11 @@ static func _window(st: SurfaceTool, p: Pal, x: float, y: float, z: float, side:
 	var xf: Transform3D = Transform3D(Basis(Vector3.UP, side), Vector3.ZERO)
 	var at: Vector3 = Vector3(x, y, z)
 	match p.civ:
-		"valmont":
+		"indian":
 			LowPoly.box(st, at, Vector3(0.26, 0.7, 0.08), p.glass, xf)
-		"sahrabad":
+		"turkish":
 			LowPoly.box(st, at, Vector3(0.34, 0.46, 0.08), p.glass.darkened(0.2), xf)
-		"skarhold":
+		"mongol":
 			LowPoly.box(st, at, Vector3(0.22, 0.22, 0.08), p.glass.darkened(0.3), xf)
 		_:
 			LowPoly.box(st, at, Vector3(0.4, 0.4, 0.08), p.glass, xf)
@@ -307,68 +306,46 @@ static func _dwelling(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var bd: float = d * 0.82
 	var s: int = p.stage
 	match p.civ:
-		"aldmere":
-			# Wattle hut -> cottage -> jettied half-timber house -> manor with a chimney.
-			var wall_h: float = 1.25 + 0.2 * float(mini(s, 2))
-			_footing(st, p, bw, bd, 0.2 + 0.1 * float(s))
-			LowPoly.box(st, Vector3(0, 0.2 + wall_h * 0.5, 0), Vector3(bw, wall_h, bd), p.wall)
-			# Timber frame: posts and a cross brace on the front and sides.
-			for sx: float in [-1.0, -0.33, 0.33, 1.0]:
-				LowPoly.box(st, Vector3(sx * bw * 0.5, 0.2 + wall_h * 0.5, bd * 0.5 + 0.03), Vector3(0.12, wall_h, 0.08), p.beam)
-			LowPoly.box(st, Vector3(0, 0.2 + wall_h, bd * 0.5 + 0.03), Vector3(bw, 0.12, 0.08), p.beam)
-			if s >= 1:
-				LowPoly.box(st, Vector3(-bw * 0.25, 0.2 + wall_h * 0.5, bd * 0.5 + 0.04), Vector3(0.1, wall_h * 1.15, 0.06), p.beam, Transform3D(Basis(Vector3(0, 0, 1), 0.7), Vector3.ZERO))
-			var top: float = 0.2 + wall_h
+		"chinese":
+			# Stone terrace, white walls between vermilion columns, and a double hip roof whose eaves sweep up.
+			var base_h: float = 0.3 + 0.08 * float(mini(s, 3))
+			var wall_h: float = 1.4 + 0.2 * float(mini(s, 2))
+			LowPoly.box(st, Vector3(0, base_h * 0.5, 0), Vector3(bw + 0.5, base_h, bd + 0.5), p.stone)
+			LowPoly.box(st, Vector3(0, base_h + wall_h * 0.5, 0), Vector3(bw, wall_h, bd), p.wall)
+			for cx: float in [-1.0, -0.34, 0.34, 1.0]:
+				LowPoly.cylinder(st, Vector3(cx * bw * 0.5, base_h, bd * 0.5 + 0.06), 0.09, wall_h, 8, p.beam)
+				LowPoly.cylinder(st, Vector3(cx * bw * 0.5, base_h, -bd * 0.5 - 0.06), 0.09, wall_h, 8, p.beam)
+			LowPoly.box(st, Vector3(0, base_h + wall_h + 0.06, 0), Vector3(bw + 0.2, 0.14, bd + 0.2), p.beam)
+			var eave: float = base_h + wall_h + 0.12
+			# Lower eave: broad, shallow; upper: steeper. Corner tips lifted by small cones.
+			LowPoly.cone(st, Vector3.ZERO, 0.7071, 0.55 + 0.1 * float(s), 4, p.roof, Transform3D(Basis(Vector3.UP, PI * 0.25).scaled(Vector3(bw + 1.0, 1.0, bd + 1.0)), Vector3(0, eave, 0)))
+			LowPoly.cone(st, Vector3.ZERO, 0.7071, 0.7 + 0.1 * float(s), 4, p.roof.lightened(0.04), Transform3D(Basis(Vector3.UP, PI * 0.25).scaled(Vector3(bw * 0.72, 1.0, bd * 0.72)), Vector3(0, eave + 0.42 + 0.1 * float(s), 0)))
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cone(st, Vector3((bw * 0.5 + 0.5) * sx, eave + 0.02, (bd * 0.5 + 0.5) * sz), 0.14, 0.34, 4, p.roof.lightened(0.08), Transform3D(Basis(Vector3(sz, 0, -sx).normalized(), 0.0), Vector3.ZERO))
+			LowPoly.sphere(st, Vector3(0, eave + 1.15 + 0.2 * float(s), 0), 0.1, p.accent, Vector3.ONE, 3, 5)
+			_door(st, p, 0.0, bd * 0.5 + 0.04, 0.55, 1.1)
+			for sx: float in [-0.34, 0.34]:
+				_window(st, p, sx * bw * 0.9, base_h + wall_h * 0.6, bd * 0.5 + 0.03)
+		"mongol":
+			# A ger: lattice wall, a low felt cone roof tied with ropes, a crown ring and a painted door.
+			var r: float = minf(w, d) * 0.46
+			var wh: float = 1.1 + 0.1 * float(mini(s, 3))
+			LowPoly.cylinder(st, Vector3(0, 0, 0), r, 0.12, 14, p.stone)
+			LowPoly.cylinder(st, Vector3(0, 0.1, 0), r * 0.94, wh, 14, p.wall)
+			for k: int in range(3):
+				LowPoly.cylinder(st, Vector3(0, 0.3 + float(k) * 0.35, 0), r * 0.955, 0.05, 14, p.beam)
+			LowPoly.cone(st, Vector3(0, 0.1 + wh, 0), r * 1.1, 0.85 + 0.1 * float(s), 14, p.roof)
+			LowPoly.cylinder(st, Vector3(0, 0.1 + wh + 0.8 + 0.1 * float(s), 0), 0.22, 0.12, 10, p.beam)
+			LowPoly.cone(st, Vector3(0, 0.1 + wh + 0.9 + 0.1 * float(s), 0), 0.2, 0.2, 8, p.accent)
+			_door(st, p, 0.0, r * 0.94 + 0.02, 0.5, 0.95)
+			LowPoly.box(st, Vector3(0, 0.55, r * 0.94 + 0.05), Vector3(0.62, 1.1, 0.06), p.accent)
 			if s >= 2:
-				# Overhanging upper floor.
-				LowPoly.box(st, Vector3(0, top + 0.55, 0), Vector3(bw + 0.4, 1.1, bd + 0.4), p.wall.lightened(0.04))
-				LowPoly.box(st, Vector3(0, top + 0.05, 0), Vector3(bw + 0.46, 0.14, bd + 0.46), p.beam)
-				for sx: float in [-0.35, 0.0, 0.35]:
-					_window(st, p, sx * bw, top + 0.6, (bd + 0.4) * 0.5 + 0.02)
-				top += 1.1
-			var overhang: float = 0.18 + 0.08 * float(mini(s, 2))
-			LowPoly.gable(st, Vector3(0, top, 0), Vector3(bw + overhang * 2.0, 1.5 + 0.3 * float(s), bd + overhang * 2.0), p.roof)
-			if s >= 3:
-				LowPoly.gable(st, Vector3(0, top + 0.4, 0), Vector3(bd * 0.6, 0.9, bd + 0.6), p.roof.darkened(0.05))
-				LowPoly.box(st, Vector3(bw * 0.3, top + 1.0, -bd * 0.2), Vector3(0.4, 1.4, 0.4), p.stone)
-			elif s >= 1:
-				LowPoly.box(st, Vector3(-bw * 0.28, top + 0.9, 0), Vector3(0.35, 0.9, 0.35), p.stone)
-			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.5, 1.1)
-			if s <= 1:
-				_front_windows(st, p, bw, bd * 0.5 + 0.03, 0.2 + wall_h * 0.6, 2)
-		"skarhold":
-			# A long low hall: the ridge runs the long way, the roof curves down in steps and each gable
-			# ends in crossed dragon-head finials. Stone footing and a porch appear with the stages.
-			var long_x: bool = w >= d
-			var lw: float = (w if long_x else d) * 0.92
-			var sw: float = (d if long_x else w) * 0.66
-			var rot := Transform3D(Basis(Vector3.UP, 0.0 if long_x else PI * 0.5), Vector3.ZERO)
-			var h: float = 1.2 + 0.15 * float(mini(s, 3))
-			LowPoly.box(st, Vector3(0, 0.1 + h * 0.5, 0), Vector3(lw, h, sw), p.wall, rot)
-			if s >= 2:
-				LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(lw + 0.14, 0.24, sw + 0.14), p.stone, rot)
-			# Stepped, bowed roof (three layers read as a curve).
-			for layer: int in range(3):
-				var shrink: float = float(layer) * 0.22
-				var lift: float = 0.1 + h + float(layer) * 0.34
-				LowPoly.gable(st, Vector3(0, lift, 0), Vector3(lw + 0.5 - shrink * lw * 0.3, 0.55 - float(layer) * 0.08, sw + 0.6 - float(layer) * 0.36), p.roof.darkened(float(layer) * 0.04), rot)
-			# Dragon-head finials at both gable ends.
-			for end: float in [-1.0, 1.0]:
-				for lean: float in [-0.5, 0.5]:
-					var tip := Vector3(end * (lw * 0.5 + 0.22), 0.1 + h + 1.05, 0)
-					var basis := Basis(Vector3(0, 0, 1), lean * end)
-					LowPoly.box(st, Vector3.ZERO, Vector3(0.1, 0.8, 0.1), p.accent.darkened(0.2), Transform3D(rot.basis * basis, rot * tip))
-					LowPoly.cone(st, rot * (tip + Vector3(end * -0.0, 0.35, 0.0)), 0.1, 0.22, 4, p.accent, Transform3D(rot.basis, Vector3.ZERO))
-			# Door in the long wall with carved posts.
-			var door_pos: Vector3 = rot * Vector3(0, 0, sw * 0.5 + 0.02)
-			if long_x:
-				_door(st, p, door_pos.x, door_pos.z, 0.55, 1.0)
-			else:
-				_door_side(st, p, door_pos, 0.55, 1.0)
-			if s >= 3:
-				LowPoly.cylinder(st, rot * Vector3(lw * 0.36, 0, sw * 0.5 + 0.2), 0.08, h + 0.2, 6, p.beam)
-				LowPoly.cylinder(st, rot * Vector3(-lw * 0.36, 0, sw * 0.5 + 0.2), 0.08, h + 0.2, 6, p.beam)
-		"sahrabad":
+				# A cart beside the tent.
+				LowPoly.box(st, Vector3(r + 0.45, 0.45, 0), Vector3(0.9, 0.12, 0.6), p.beam)
+				LowPoly.cylinder(st, Vector3(r + 0.45, 0.32, 0.38), 0.3, 0.06, 10, p.beam, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+				LowPoly.cylinder(st, Vector3(r + 0.45, 0.32, -0.38), 0.3, 0.06, 10, p.beam, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+		"turkish":
 			# Square sandstone block, flat parapet roof, a dome from the second stage, arched door.
 			var h2: float = 1.5 + 0.25 * float(mini(s, 3))
 			LowPoly.box(st, Vector3(0, h2 * 0.5, 0), Vector3(bw, h2, bd), p.wall)
@@ -394,26 +371,33 @@ static func _dwelling(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			var stripe: Color = p.accent
 			for k: int in range(4):
 				LowPoly.box(st, Vector3(-0.45 + float(k) * 0.3, 1.45, bd * 0.5 + 0.35), Vector3(0.3, 0.07, 0.7), stripe if k % 2 == 0 else Color("#efe6d0"), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3.ZERO))
-		"valmont":
-			# Stone block with corner buttresses and a slate hip roof; pointed windows; turret + spire later.
-			var h3: float = 1.6 + 0.3 * float(mini(s, 3))
-			LowPoly.box(st, Vector3(0, h3 * 0.5, 0), Vector3(bw, h3, bd), p.wall)
-			LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(bw + 0.14, 0.24, bd + 0.14), p.stone)
+		"indian":
+			# Stepped sandstone plinth, jali windows, a flat roof with a central onion dome and corner chhatris.
+			var h3: float = 1.5 + 0.25 * float(mini(s, 3))
+			LowPoly.box(st, Vector3(0, 0.12, 0), Vector3(bw + 0.5, 0.24, bd + 0.5), p.stone.darkened(0.1))
+			LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(bw + 0.25, 0.14, bd + 0.25), p.stone)
+			LowPoly.box(st, Vector3(0, 0.34 + h3 * 0.5, 0), Vector3(bw, h3, bd), p.wall)
+			LowPoly.box(st, Vector3(0, h3 + 0.4, 0), Vector3(bw + 0.24, 0.14, bd + 0.24), p.wall.lightened(0.1))
+			for k: int in range(5):
+				LowPoly.box(st, Vector3((float(k) / 4.0 - 0.5) * bw, h3 + 0.62, bd * 0.5 + 0.1), Vector3(0.2, 0.3, 0.12), p.wall.lightened(0.1))
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
-					LowPoly.box(st, Vector3(sx * bw * 0.5, h3 * 0.5, sz * bd * 0.5), Vector3(0.32, h3 + 0.1, 0.32), p.stone)
-			LowPoly.box(st, Vector3(0, h3 + 0.06, 0), Vector3(bw + 0.2, 0.14, bd + 0.2), p.stone.darkened(0.1))
-			LowPoly.cone(st, Vector3.ZERO, 0.7071, 1.0 + 0.3 * float(s), 4, p.roof, Transform3D(Basis(Vector3.UP, PI * 0.25).scaled(Vector3(bw + 0.5, 1.0, bd + 0.5)), Vector3(0, h3 + 0.12, 0)))
-			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.55, 1.1)
+					if s < 2 or (s < 4 and sz < 0.0):
+						continue
+					var cx: float = sx * bw * 0.4
+					var cz: float = sz * bd * 0.4
+					for q: float in [-1.0, 1.0]:
+						LowPoly.cylinder(st, Vector3(cx + q * 0.16, h3 + 0.47, cz + q * 0.16), 0.035, 0.5, 5, p.stone.lightened(0.1))
+					LowPoly.sphere(st, Vector3(cx, h3 + 1.02, cz), 0.24, p.roof, Vector3(1, 1.0, 1), 4, 8)
+					LowPoly.cone(st, Vector3(cx, h3 + 1.24, cz), 0.04, 0.2, 4, p.accent)
+			if s >= 1:
+				var dr: float = minf(bw, bd) * (0.26 + 0.03 * float(s))
+				LowPoly.cylinder(st, Vector3(0, h3 + 0.47, 0), dr, 0.3, 12, p.wall)
+				LowPoly.sphere(st, Vector3(0, h3 + 0.77, 0), dr, p.roof, Vector3(1, 1.15, 1), 5, 12)
+				LowPoly.cone(st, Vector3(0, h3 + 0.77 + dr * 1.1, 0), 0.05, 0.4, 5, p.accent)
+			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.6, 1.2)
 			for sx: float in [-0.3, 0.3]:
-				_window(st, p, sx * bw, h3 * 0.62, bd * 0.5 + 0.03)
-			if s >= 2:
-				LowPoly.cylinder(st, Vector3(-bw * 0.5, 0, -bd * 0.5), 0.34, h3 + 0.9, 8, p.stone.lightened(0.04))
-				LowPoly.cone(st, Vector3(-bw * 0.5, h3 + 0.9, -bd * 0.5), 0.42, 0.9 + 0.2 * float(s - 2), 8, p.roof)
-			if s >= 4:
-				LowPoly.cylinder(st, Vector3(bw * 0.5, 0, -bd * 0.5), 0.3, h3 + 1.3, 8, p.stone.lightened(0.04))
-				LowPoly.cone(st, Vector3(bw * 0.5, h3 + 1.3, -bd * 0.5), 0.38, 1.3, 8, p.accent)
-
+				_window(st, p, sx * bw, h3 * 0.7, bd * 0.5 + 0.03)
 
 static func _door_side(st: SurfaceTool, p: Pal, at: Vector3, width: float, height: float) -> void:
 	LowPoly.box(st, Vector3(at.x, height * 0.45, at.z), Vector3(0.1, height * 0.9, width), p.door)
@@ -426,7 +410,7 @@ static func _store(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var bd: float = d * 0.84
 	var s: int = p.stage
 	match p.civ:
-		"aldmere":
+		"chinese":
 			# Raised timber granary on staddle stones with a thatched gable.
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
@@ -435,7 +419,7 @@ static func _store(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			LowPoly.gable(st, Vector3(0, 2.1 + 0.1 * float(s), 0), Vector3(bw + 0.5, 1.2, bd + 0.5), p.roof)
 			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.6, 1.1)
 			LowPoly.box(st, Vector3(0, 0.55, bd * 0.5 + 0.5), Vector3(0.7, 0.1, 0.8), p.beam)
-		"skarhold":
+		"mongol":
 			# Stave storehouse on stilts, roof layers like a stave church.
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(bw, 1.8, bd), p.wall.darkened(0.1))
 			for i: int in range(5):
@@ -444,7 +428,7 @@ static func _store(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			LowPoly.gable(st, Vector3(0, 2.4, 0), Vector3(bw * 0.7, 0.7, bd * 0.85), p.roof.darkened(0.06))
 			LowPoly.cone(st, Vector3(0, 3.0, 0), 0.12, 0.5, 4, p.accent)
 			_door(st, p, 0.0, bd * 0.5 + 0.02, 0.6, 1.1)
-		"sahrabad":
+		"turkish":
 			# Thick-walled domed warehouse with a vault of small domes.
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(bw, 1.8, bd), p.wall)
 			var n: int = maxi(1, int(round(bw / 1.6)))
@@ -471,17 +455,17 @@ static func _market(st: SurfaceTool, p: Pal, w: float, d: float, definition_id: 
 	var bd: float = d * 0.5
 	var back: float = -d * 0.22
 	match p.civ:
-		"aldmere":
+		"chinese":
 			LowPoly.box(st, Vector3(0, 0.9, back), Vector3(bw, 1.8, bd), p.wall)
 			LowPoly.gable(st, Vector3(0, 1.8, back), Vector3(bw + 0.4, 1.0 + 0.1 * float(s), bd + 0.5), p.roof)
 			_stalls(st, p, bw, d, 3, Color("#b6372f"))
-		"skarhold":
+		"mongol":
 			LowPoly.box(st, Vector3(0, 0.8, back), Vector3(bw, 1.6, bd), p.wall)
 			LowPoly.gable(st, Vector3(0, 1.6, back), Vector3(bw + 0.5, 0.8, bd + 0.6), p.roof)
 			_stalls(st, p, bw, d, 2, p.accent)
 			LowPoly.cylinder(st, Vector3(bw * 0.5, 0, d * 0.3), 0.08, 2.4, 6, p.beam)
 			LowPoly.box(st, Vector3(bw * 0.5 + 0.3, 2.1, d * 0.3), Vector3(0.6, 0.4, 0.04), p.accent)
-		"sahrabad":
+		"turkish":
 			# Bazaar: arcade columns and a striped canopy over open stalls.
 			LowPoly.box(st, Vector3(0, 0.9, back), Vector3(bw, 1.8, bd), p.wall)
 			LowPoly.box(st, Vector3(0, 1.95, back), Vector3(bw + 0.2, 0.3, bd + 0.2), p.wall.lightened(0.07))
@@ -520,14 +504,14 @@ static func _barracks(st: SurfaceTool, p: Pal, w: float, d: float, definition_id
 	var bw: float = w * 0.9
 	var bd: float = d * 0.78
 	match p.civ:
-		"aldmere":
+		"chinese":
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(bw, 1.8, bd), p.wall)
 			for i: int in range(5):
 				LowPoly.box(st, Vector3(-bw * 0.5 + float(i) * bw * 0.25, 0.9, bd * 0.5 + 0.03), Vector3(0.12, 1.8, 0.08), p.beam)
 			LowPoly.gable(st, Vector3(0, 1.8, 0), Vector3(bw + 0.6, 1.5, bd + 0.6), p.roof)
 			LowPoly.box(st, Vector3(bw * 0.35, 2.5, 0), Vector3(0.4, 1.0, 0.4), p.stone)
 			_rack(st, p, bw, bd)
-		"skarhold":
+		"mongol":
 			LowPoly.box(st, Vector3(0, 0.8, 0), Vector3(bw, 1.6, bd), p.wall)
 			for layer: int in range(3):
 				LowPoly.gable(st, Vector3(0, 1.6 + float(layer) * 0.4, 0), Vector3(bw + 0.6 - float(layer) * 0.5, 0.7, bd + 0.6 - float(layer) * 0.4), p.roof.darkened(float(layer) * 0.05))
@@ -536,7 +520,7 @@ static func _barracks(st: SurfaceTool, p: Pal, w: float, d: float, definition_id
 				LowPoly.cylinder(st, Vector3(-bw * 0.42 + float(i) * bw * 0.17, 0.9, bd * 0.5 + 0.1), 0.26, 0.06, 10, p.accent if i % 2 == 0 else p.beam.lightened(0.2), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.26, 0)))
 			for end: float in [-1.0, 1.0]:
 				LowPoly.cone(st, Vector3(end * (bw * 0.5 + 0.2), 2.2, 0), 0.14, 0.7, 4, p.accent, Transform3D(Basis(Vector3(0, 0, 1), -end * 0.5), Vector3.ZERO))
-		"sahrabad":
+		"turkish":
 			LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(bw, 2.0, bd), p.wall)
 			for i: int in range(7):
 				LowPoly.box(st, Vector3(-bw * 0.5 + 0.2 + float(i) * (bw - 0.4) / 6.0, 2.2, bd * 0.5), Vector3(0.28, 0.4, 0.2), p.wall)
@@ -573,17 +557,17 @@ static func _hall(st: SurfaceTool, p: Pal, w: float, d: float, definition_id: St
 	var bd: float = d * 0.8
 	var h: float = 1.5 + 0.1 * float(s)
 	match p.civ:
-		"aldmere":
+		"chinese":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
 			for sx: float in [-1.0, 0.0, 1.0]:
 				LowPoly.box(st, Vector3(sx * bw * 0.5, h * 0.5, bd * 0.5 + 0.03), Vector3(0.12, h, 0.08), p.beam)
 			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 1.1, bd + 0.5), p.roof)
-		"skarhold":
+		"mongol":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
 			LowPoly.gable(st, Vector3(0, h, 0), Vector3(bw + 0.5, 0.7, bd + 0.6), p.roof)
 			LowPoly.gable(st, Vector3(0, h + 0.5, 0), Vector3(bw * 0.7, 0.5, bd + 0.2), p.roof.darkened(0.06))
 			LowPoly.cone(st, Vector3(bw * 0.5 + 0.1, h + 0.2, 0), 0.1, 0.55, 4, p.accent)
-		"sahrabad":
+		"turkish":
 			LowPoly.box(st, Vector3(0, h * 0.5, 0), Vector3(bw, h, bd), p.wall)
 			LowPoly.box(st, Vector3(0, h + 0.1, 0), Vector3(bw + 0.14, 0.2, bd + 0.14), p.wall.lightened(0.08))
 			LowPoly.sphere(st, Vector3(bw * 0.15, h + 0.2, 0), minf(bw, bd) * 0.28, p.roof, Vector3(1, 0.85, 1), 4, 8)
@@ -604,19 +588,19 @@ static func _chapel(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var bw: float = w * 0.62
 	var bd: float = d * 0.9
 	match p.civ:
-		"aldmere":
+		"chinese":
 			LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(bw, 2.0, bd), p.wall)
 			LowPoly.gable(st, Vector3(0, 2.0, 0), Vector3(bw + 0.5, 1.4, bd + 0.5), p.roof)
 			LowPoly.box(st, Vector3(0, 2.6, bd * 0.5 - 0.1), Vector3(0.9, 1.9, 0.9), p.wall)
 			LowPoly.cone(st, Vector3(0, 3.5, bd * 0.5 - 0.1), 0.65, 1.5 + 0.2 * float(s), 4, p.roof.darkened(0.1), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
-		"skarhold":
+		"mongol":
 			# Stave church: tiered roofs rising to a spike, dragon heads on the ridges.
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(bw, 1.8, bd), p.wall.darkened(0.12))
 			for tier: int in range(3):
 				LowPoly.gable(st, Vector3(0, 1.8 + float(tier) * 0.8, 0), Vector3(bw + 0.5 - float(tier) * 0.35, 0.9, bd + 0.5 - float(tier) * 0.5), p.roof.darkened(float(tier) * 0.05))
 			LowPoly.cylinder(st, Vector3(0, 3.8, 0), 0.08, 1.3, 5, p.accent.darkened(0.2))
 			LowPoly.cone(st, Vector3(0, 5.0, 0), 0.14, 0.5, 4, p.accent)
-		"sahrabad":
+		"turkish":
 			LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(bw, 2.0, bd), p.wall)
 			LowPoly.sphere(st, Vector3(0, 2.1, 0), minf(bw, bd) * 0.52, p.accent, Vector3(1, 1.0, 1), 5, 10)
 			LowPoly.cylinder(st, Vector3(0, 2.1 + minf(bw, bd) * 0.5, 0), 0.04, 0.5, 5, Color("#e0c070"))
@@ -641,18 +625,18 @@ static func _research(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var bw: float = w * 0.82
 	var bd: float = d * 0.82
 	match p.civ:
-		"aldmere":
+		"chinese":
 			LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(bw, 2.2, bd), p.wall)
 			LowPoly.gable(st, Vector3(0, 2.2, 0), Vector3(bw + 0.5, 1.4, bd + 0.5), p.roof)
 			LowPoly.cylinder(st, Vector3(bw * 0.3, 2.9, 0), 0.3, 1.0, 8, p.wall)
 			LowPoly.cone(st, Vector3(bw * 0.3, 3.9, 0), 0.4, 0.7, 8, p.roof.darkened(0.1))
-		"skarhold":
+		"mongol":
 			LowPoly.box(st, Vector3(0, 1.0, 0), Vector3(bw, 2.0, bd), p.wall)
 			LowPoly.gable(st, Vector3(0, 2.0, 0), Vector3(bw + 0.5, 1.0, bd + 0.6), p.roof)
 			# A rune stone beside the door.
 			LowPoly.box(st, Vector3(bw * 0.5 + 0.4, 0.8, bd * 0.5), Vector3(0.4, 1.6, 0.25), p.stone, Transform3D(Basis(Vector3(0, 0, 1), 0.08), Vector3.ZERO))
 			LowPoly.box(st, Vector3(bw * 0.5 + 0.4, 1.0, bd * 0.5 + 0.14), Vector3(0.18, 0.5, 0.03), p.accent)
-		"sahrabad":
+		"turkish":
 			# Observatory: a tall round tower topped by a dome, beside a low wing.
 			LowPoly.box(st, Vector3(-bw * 0.15, 1.0, 0), Vector3(bw * 0.7, 2.0, bd), p.wall)
 			LowPoly.cylinder(st, Vector3(bw * 0.3, 0, 0), 0.8, 3.6 + 0.2 * float(s), 12, p.wall.lightened(0.05))
@@ -676,7 +660,7 @@ static func _keep(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var bw: float = w * 0.74
 	var bd: float = d * 0.74
 	match p.civ:
-		"aldmere":
+		"chinese":
 			# Timber great hall on a stone plinth with a thatched hall roof and a watchtower.
 			LowPoly.box(st, Vector3(0, 0.4, 0), Vector3(bw + 0.3, 0.8, bd + 0.3), p.stone)
 			LowPoly.box(st, Vector3(0, 2.0, 0), Vector3(bw, 2.4, bd), p.wall)
@@ -685,7 +669,7 @@ static func _keep(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			LowPoly.gable(st, Vector3(0, 3.2, 0), Vector3(bw + 0.8, 2.2 + 0.2 * float(s), bd + 0.8), p.roof)
 			LowPoly.box(st, Vector3(-bw * 0.4, 3.4, -bd * 0.3), Vector3(1.3, 3.6, 1.3), p.wall)
 			LowPoly.gable(st, Vector3(-bw * 0.4, 5.2, -bd * 0.3), Vector3(1.9, 1.3, 1.9), p.roof.darkened(0.08))
-		"skarhold":
+		"mongol":
 			# A mighty longhall with a high stepped roof and a dragon-prow gable; log palisade tower.
 			LowPoly.box(st, Vector3(0, 1.6, 0), Vector3(bw, 2.8, bd), p.wall)
 			LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(bw + 0.3, 0.6, bd + 0.3), p.stone)
@@ -697,7 +681,7 @@ static func _keep(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 			for tx: float in [-1.0, 1.0]:
 				LowPoly.cylinder(st, Vector3(tx * (bw * 0.5 + 0.9), 0, bd * 0.5 + 0.6), 0.5, 3.5, 7, p.beam.lightened(0.1))
 				LowPoly.cone(st, Vector3(tx * (bw * 0.5 + 0.9), 3.5, bd * 0.5 + 0.6), 0.6, 1.2, 7, p.roof)
-		"sahrabad":
+		"turkish":
 			# Palace-fortress: a flat-topped stepped block under a great dome, four minarets.
 			LowPoly.box(st, Vector3(0, 1.6, 0), Vector3(bw, 3.2, bd), p.wall)
 			LowPoly.box(st, Vector3(0, 3.4, 0), Vector3(bw + 0.3, 0.3, bd + 0.3), p.wall.lightened(0.08))
@@ -730,7 +714,7 @@ static func _tower(st: SurfaceTool, p: Pal, w: float, d: float, small: bool) -> 
 	var r: float = minf(w, d) * (0.3 if small else 0.36)
 	var h: float = (3.2 if small else 4.4) + 0.3 * float(s)
 	match p.civ:
-		"aldmere":
+		"chinese":
 			# Square timber watchtower on legs, a gabled lookout, rope ladder.
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
@@ -739,7 +723,7 @@ static func _tower(st: SurfaceTool, p: Pal, w: float, d: float, small: bool) -> 
 			LowPoly.box(st, Vector3(0, h * 0.8 + 0.5, 0), Vector3(r * 2.2, 1.0, r * 2.2), p.wall)
 			LowPoly.gable(st, Vector3(0, h * 0.8 + 1.0, 0), Vector3(r * 2.8, 1.2, r * 2.8), p.roof)
 			LowPoly.box(st, Vector3(0, h * 0.4, r * 0.9), Vector3(0.16, h * 0.8, 0.06), p.beam.lightened(0.2))
-		"skarhold":
+		"mongol":
 			# Log tower: tapering pine trunks bound in a ring, pointed palisade top.
 			for i: int in range(9):
 				var a: float = TAU * float(i) / 9.0
@@ -747,7 +731,7 @@ static func _tower(st: SurfaceTool, p: Pal, w: float, d: float, small: bool) -> 
 				LowPoly.cone(st, Vector3(cos(a) * r, h, sin(a) * r), 0.13, 0.5, 5, p.beam.lightened(0.1))
 			LowPoly.cylinder(st, Vector3(0, h * 0.62, 0), r + 0.18, 0.18, 10, p.accent.darkened(0.2))
 			LowPoly.cone(st, Vector3(0, h - 0.4, 0), r + 0.2, 1.0, 9, p.roof)
-		"sahrabad":
+		"turkish":
 			# Slender minaret-tower: round shaft, balcony ring, onion dome.
 			LowPoly.cylinder(st, Vector3.ZERO, r * 1.1, h, 12, p.wall, Transform3D.IDENTITY, r * 0.85)
 			LowPoly.cylinder(st, Vector3(0, h * 0.85, 0), r * 1.2, 0.2, 12, p.wall.lightened(0.1))
@@ -768,19 +752,19 @@ static func _tower(st: SurfaceTool, p: Pal, w: float, d: float, small: bool) -> 
 static func _wall(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var s: int = p.stage
 	match p.civ:
-		"aldmere":
+		"chinese":
 			# Palisade of pointed oak stakes with a rail.
 			for i: int in range(5):
 				var x: float = -w * 0.4 + float(i) * w * 0.2
 				LowPoly.cylinder(st, Vector3(x, 0, 0), 0.14, 1.6 + 0.1 * float(s), 6, p.beam.lightened(0.15))
 				LowPoly.cone(st, Vector3(x, 1.6 + 0.1 * float(s), 0), 0.15, 0.3, 6, p.beam.lightened(0.1))
 			LowPoly.box(st, Vector3(0, 0.9, 0.12), Vector3(w, 0.1, 0.08), p.beam)
-		"skarhold":
+		"mongol":
 			# Sharpened log stakes leaning outward, close-set.
 			for i: int in range(8):
 				var x2: float = -w * 0.45 + float(i) * w * 0.128
 				LowPoly.cylinder(st, Vector3(x2, 0, 0), 0.12, 1.9, 5, p.beam.lightened(0.12 + 0.02 * float(i % 3)), Transform3D(Basis(Vector3(1, 0, 0), 0.12), Vector3.ZERO), 0.06)
-		"sahrabad":
+		"turkish":
 			# Thick mud-brick wall with a stepped crenel top.
 			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(w, 1.8, d * 0.55), p.wall)
 			for i: int in range(4):
@@ -802,17 +786,17 @@ static func _gate(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		var at: Vector3 = rot * Vector3(side * span * 0.42, 0, 0)
 		match p.civ:
-			"aldmere":
+			"chinese":
 				LowPoly.box(st, at + Vector3(0, post_h * 0.5, 0), Vector3(0.5, post_h, depth * 0.6), p.beam, rot)
 				LowPoly.gable(st, at + Vector3(0, post_h, 0), Vector3(0.9, 0.7, depth * 0.8), p.roof, rot)
-			"skarhold":
+			"mongol":
 				LowPoly.cylinder(st, at, 0.28, post_h + 0.4, 7, p.beam.lightened(0.1), Transform3D.IDENTITY, 0.2)
 				LowPoly.cone(st, at + Vector3(0, post_h + 0.4, 0), 0.3, 0.8, 5, p.accent)
-			"sahrabad":
+			"turkish":
 				LowPoly.cylinder(st, at, 0.42, post_h + 0.4, 10, p.wall.lightened(0.05), Transform3D.IDENTITY, 0.34)
 				LowPoly.sphere(st, at + Vector3(0, post_h + 0.6, 0), 0.42, p.accent, Vector3(1, 1.1, 1), 4, 8)
 			_:
 				LowPoly.cylinder(st, at, 0.55, post_h + 0.6, 10, p.stone.lightened(0.04), Transform3D.IDENTITY, 0.5)
 				LowPoly.cone(st, at + Vector3(0, post_h + 0.6, 0), 0.65, 1.2, 10, p.roof)
 	# Lintel over the opening.
-	LowPoly.box(st, Vector3(0, post_h - 0.2, 0), Vector3(span * 0.9 if along_x else depth * 0.5, 0.45, depth * 0.5 if along_x else span * 0.9), p.beam if p.civ != "valmont" else p.stone)
+	LowPoly.box(st, Vector3(0, post_h - 0.2, 0), Vector3(span * 0.9 if along_x else depth * 0.5, 0.45, depth * 0.5 if along_x else span * 0.9), p.beam if p.civ != "indian" else p.stone)
