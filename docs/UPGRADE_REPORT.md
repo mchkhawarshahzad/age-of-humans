@@ -487,3 +487,15 @@ unchanged. Evidence (software GL): `docs/previews/visual_icons_civs.png` (8 buil
 `visual_icons_ages.png` (4 buildings x Chinese and Turkish x ages 0-4, jade and gold roofs appear in later ages); a gameplay
 shot of the Mongol game shows the yurt icon on the tile and the preview card. Not done: a hand-painted PNG per building (the
 brief preferred renders from the models, which is what this is); the corner posts some models carry show in the icon.
+
+## Roads as one continuous surface
+
+Finished roads used to be one flat slab per cell, which read as rectangular strips with seams. `RoadRibbon` now draws all
+finished road cells as one terrain-following surface (built in 8x8-cell chunks, only the touched chunks rebuild): cells join
+sideways and diagonally, the outline is smoothed so diagonals and corners curve, junctions merge, the edge fades into soil and
+turf, and the material follows the civilization's age (dirt, compacted earth, gravel, flagstone, cobblestone) tinted by the
+civilization's stone colour. The old per-cell model stays only for roads still under construction. Movement speed bonus and
+navigation are unchanged (they already used `road_cells`). Evidence: `visual_road_materials.png` (four materials on a test
+field with a curve, junction, branch and plaza) and `visual_roads_in_game.png` (a track and branch in the Chinese game).
+Not done in this pass: road-width choice, paid upgrades between materials (the material follows age, not a purchase), worn
+paths from traffic, automatic connection to building entrances, a multi-click curve tool, stylized slope cuts.

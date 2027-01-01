@@ -129,6 +129,14 @@ func _test_architecture(a: TestAssertions) -> void:
 			icon_keys[BuildingIconStudio.key_of("house", civ_id, icon_stage, 1)] = true
 	a.equal(icon_keys.size(), Civilizations.ids().size() * Civilizations.STAGES, "a building icon is kept per civilization and age")
 	a.check(BuildingIconStudio.key_of("tower", "chinese", 2, 1) != BuildingIconStudio.key_of("tower", "chinese", 2, 2), "an upgraded building gets its own icon")
+	var road_cells: Dictionary = {}
+	for road_x: int in range(0, 6):
+		road_cells[Vector2i(road_x, 2 + (road_x / 3))] = true
+	var ground_fn := func(_x: float, _z: float) -> float: return 0.0
+	var road_mesh: ArrayMesh = RoadRibbon.build(road_cells, ground_fn, "cobble", Color("#a8a49a"), 1, Vector2i(0, 0), Vector2i(8, 8))
+	a.check(road_mesh != null and road_mesh.get_aabb().size.x > 8.0, "a run of road cells becomes one continuous road surface")
+	a.check(RoadRibbon.build({}, ground_fn, "dirt", Color.WHITE, 1, Vector2i.ZERO, Vector2i(8, 8)) == null, "no road cells give no road surface")
+	a.check(RoadRibbon.material_for_stage(0) != RoadRibbon.material_for_stage(4), "roads are dirt early and paved later")
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

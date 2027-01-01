@@ -1286,6 +1286,63 @@ func _rebuild_buildings() -> void:
 			if night_lights != null:
 				night_lights.unregister(int(id))
 			_building_nodes.erase(id)
+	_rebuild_roads()
+
+
+const ROAD_CHUNK: int = 8
+var _road_chunks: Dictionary = {}
+var _road_key: String = ""
+
+
+## All finished road cells become one continuous, terrain-following surface (see RoadRibbon), built in 8x8-cell chunks so a
+## new piece of road only rebuilds the chunks it touches. Its material follows the civilization's age.
+func _rebuild_roads() -> void:
+	var cells: Dictionary = {}
+	for instance: BuildingInstance in _buildings:
+		if instance != null and instance.definition_id == "road" and instance.state == GameEnums.BuildingState.COMPLETE:
+			cells[instance.origin] = true
+	var material: String = RoadRibbon.material_for_stage(civ_stage())
+	var key: String = "%s:%s" % [material, player_civ]
+	var wipe: bool = key != _road_key
+	_road_key = key
+	# Which chunks changed: those holding a cell whose neighbourhood (one cell wide) differs from last time.
+	var signatures: Dictionary = {}
+	for cell: Vector2i in cells.keys():
+		var chunk := Vector2i(floori(float(cell.x) / ROAD_CHUNK), floori(float(cell.y) / ROAD_CHUNK))
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				var near := Vector2i(chunk.x + dx, chunk.y + dy)
+				# A cell near a chunk border also shapes the neighbouring chunk's edge.
+				var local := Vector2i(cell.x - near.x * ROAD_CHUNK, cell.y - near.y * ROAD_CHUNK)
+				if local.x < -2 or local.y < -2 or local.x > ROAD_CHUNK + 1 or local.y > ROAD_CHUNK + 1:
+					continue
+				signatures[near] = int(signatures.get(near, 0)) + cell.x * 7919 + cell.y * 104729 + cell.x * cell.y + 1
+	for chunk: Variant in _road_chunks.keys():
+		var old: Dictionary = _road_chunks[chunk] as Dictionary
+		if wipe or not signatures.has(chunk):
+			(old["node"] as Node).queue_free()
+			_road_chunks.erase(chunk)
+	var tint: Color = Civilizations.color(player_civ, "stone")
+	var built: int = 0
+	for chunk: Variant in signatures.keys():
+		var signature: int = int(signatures[chunk])
+		if _road_chunks.has(chunk) and int((_road_chunks[chunk] as Dictionary)["signature"]) == signature:
+			continue
+		if _road_chunks.has(chunk):
+			((_road_chunks[chunk] as Dictionary)["node"] as Node).queue_free()
+			_road_chunks.erase(chunk)
+		var origin := Vector2i((chunk as Vector2i).x * ROAD_CHUNK, (chunk as Vector2i).y * ROAD_CHUNK)
+		var mesh: ArrayMesh = RoadRibbon.build(cells, Callable(self, "ground_y"), material, tint, 17, origin, Vector2i(ROAD_CHUNK, ROAD_CHUNK))
+		if mesh == null:
+			_road_chunks[chunk] = {"signature": signature, "node": Node3D.new()}
+			continue
+		var node := MeshInstance3D.new()
+		node.name = "Road_%d_%d" % [(chunk as Vector2i).x, (chunk as Vector2i).y]
+		node.mesh = mesh
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_building_root.add_child(node)
+		_road_chunks[chunk] = {"signature": signature, "node": node}
+		built += 1
 
 
 ## A pulled-down building does not just vanish: it slumps, sinks and tilts for a moment, then goes.
@@ -1361,6 +1418,9 @@ func _make_building_entry(instance: BuildingInstance, definition: BuildingDefini
 	if definition.spans_water:
 		holder.position.y = TerrainRenderer.WATER_LEVEL
 	holder.add_child(model)
+	if instance.definition_id == "road" and instance.state == GameEnums.BuildingState.COMPLETE:
+		# Finished roads are drawn together as one continuous surface (see _rebuild_roads), not as a tile each.
+		model.visible = false
 	Models3D.set_wall_style(model, _wall_style_of(instance, definition), _wall_level_of(instance))
 	if definition.category != "defense" and instance.definition_id != "keep":
 		Models3D.tint_team(model, _building_tone(instance))
