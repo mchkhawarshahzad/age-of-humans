@@ -13,6 +13,15 @@ func _save(kind: String, civ: String, pack: String, scl: float, yaw_deg: float) 
 		print("saved ", kind, civ, tier, ResourceSaver.save(scene, "res://assets/models/arch/%s_%s_%d.tscn" % [kind, civ, tier]))
 	root.free()
 
+func _save_plain(id: String, pack: String, scl: float, yaw_deg: float) -> void:
+	var root := Node3D.new(); root.name = id.capitalize()
+	var m: Node3D = (load(PACKS + pack + ".glb") as PackedScene).instantiate()
+	m.scale = Vector3.ONE * scl; m.rotation.y = deg_to_rad(yaw_deg)
+	root.add_child(m); m.owner = root
+	var scene := PackedScene.new(); scene.pack(root)
+	print("saved ", id, ResourceSaver.save(scene, "res://assets/models/%s.tscn" % id))
+	root.free()
+
 func _init() -> void:
 	var yaw_palace := 0.0
 	var yaw_house := 0.0

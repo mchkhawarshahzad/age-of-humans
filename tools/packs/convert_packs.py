@@ -148,6 +148,17 @@ def export(objs, name):
     tris = sum(len(o.data.polygons) for o in objs)
     print("EXPORTED", name, "polys", tris, "materials", len(bpy.data.materials), "bytes", os.path.getsize(path))
 
+def opaque():
+    for m in bpy.data.materials:
+        if not m.node_tree: continue
+        try: m.surface_render_method = "DITHERED"
+        except Exception: pass
+        b = m.node_tree.nodes.get("Principled BSDF")
+        if b:
+            for l in list(m.node_tree.links):
+                if l.to_socket.name == "Alpha": m.node_tree.links.remove(l)
+            b.inputs["Alpha"].default_value = 1.0
+
 def job_palace():
     reset(); TEXDIRS[:] = ["/tmp/in3/Tier2_Drop14_Grand_Imperial_Palace_FBX_MAX_PBR/Grand_Imperial_Palace/Textures"]
     objs = load(IN["palace"]); fix_images(); no_metal(0.8); bake_transforms(objs)
@@ -170,21 +181,12 @@ def job_ancient():
                 bpy.data.objects.remove(o, do_unlink=True)
         keep = merge_by_material(keep); decimate(keep, 14000); fit(keep, 5.6, 0); export(keep, name)
 
-def job_adobe():
-    reset(); TEXDIRS[:] = ["/tmp/in2/adobe-houses/src/Adobe Houses 02"]
-    objs = load(IN["adobe"]); fix_images(); bake_transforms(objs)
-    for o in list(objs):
-        print("ADOBE", o.name, tuple(round(x, 1) for x in o.dimensions), len(o.data.polygons)) if len(o.data.polygons) > 300 else None
-        if o.dimensions.x > 10 and o.dimensions.z < 0.6:
-            bpy.data.objects.remove(o, do_unlink=True); objs.remove(o)
-    objs = merge_by_material(objs); decimate(objs, 30000); fit(objs, 12.0, 0); export(objs, "adobe")
-
 def job_castle():
     names = {"Gate_1": "castle_gate", "Gate_1_Open": "castle_gate_open", "Gate_2": "castle_gate2", "Tower_1": "castle_tower", "Tower_2": "castle_tower2",
              "Wall_Single": "castle_wall", "Wall_Double": "castle_wall_double", "Corner_1": "castle_corner"}
     for src, dst in names.items():
         reset(); TEXDIRS[:] = ["/tmp/in2/free-modular-castle-kit/textures"]
-        objs = load(IN["castle"]); fix_images(); bake_transforms(objs)
+        objs = load(IN["castle"]); fix_images(); opaque(); bake_transforms(objs)
         keep = [o for o in objs if o.name == src]
         for o in objs:
             if o not in keep:
@@ -203,7 +205,51 @@ def job_fort():
     objs = load(IN["fort"]); fix_images(); bake_transforms(objs)
     objs = merge_by_material(objs); decimate(objs, 18000); fit(objs, 6.0, 0); export(objs, "fort")
 
-JOBS = {"palace": job_palace, "ancient": job_ancient, "adobe": job_adobe, "castle": job_castle, "fort": job_fort}
+
+
+# ---- characters and log buildings (added with the second batch of packs) ----
+IN["warrior"] = "/tmp/in4/warrior/source/Warior_Lowpoly_Anim.fbx"
+IN["log"] = "/tmp/in4/asset-medieval-log-building/source/City_Asset.fbx"
+
+def job_warrior():
+    reset(); TEXDIRS[:] = ["/tmp/in4/warrior/textures"]
+    bpy.ops.import_scene.fbx(filepath=IN["warrior"]); fix_images()
+    no_metal(0.8)
+    for m in bpy.data.materials:
+        m.surface_render_method = "DITHERED"
+        try:
+            m.blend_method = "OPAQUE"
+        except Exception:
+            pass
+        b = m.node_tree.nodes.get("Principled BSDF")
+        if b:
+            for l in list(m.node_tree.links):
+                if l.to_socket.name == "Alpha":
+                    m.node_tree.links.remove(l)
+            b.inputs["Alpha"].default_value = 1.0
+    shrink_textures(1024)
+    path = os.path.join(OUT, "warrior.glb")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_animations=True,
+                              export_image_format="JPEG", export_jpeg_quality=90)
+    print("EXPORTED warrior", os.path.getsize(path))
+
+def job_log():
+    names = {"House_1": "log_house1", "House_2": "log_house2", "House_3": "log_house3", "House_4": "log_house4",
+             "House_5": "log_house5", "well": "log_well", "Wall_tip_A": "log_wall_tip"}
+    for src, dst in names.items():
+        reset(); TEXDIRS[:] = ["/tmp/in4/asset-medieval-log-building/textures"]
+        objs = load(IN["log"]); fix_images(); bake_transforms(objs)
+        keep = [o for o in objs if o.name == src]
+        for o in objs:
+            if o not in keep:
+                bpy.data.objects.remove(o, do_unlink=True)
+        mn, mx = bounds(keep)
+        c = mathutils.Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
+        for o in keep:
+            o.data.transform(mathutils.Matrix.Translation(-c))
+        export(keep, dst)
+
+JOBS = {"palace": job_palace, "ancient": job_ancient, "castle": job_castle, "fort": job_fort, "warrior": job_warrior, "log": job_log}
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(JOBS)
     for a in args or list(JOBS):
