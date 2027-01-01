@@ -2612,13 +2612,13 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"guard_post":
 			_guard_post(st, width, depth)
 		"platform":
-			_platform(st, width, depth)
+			_platform(st, width, depth, _building_civ)
 		"moat":
-			_moat(st, width, depth)
+			_moat(st, width, depth, _building_civ)
 		"road":
-			_road(st, width, depth)
+			_road(st, width, depth, _building_civ)
 		"bridge":
-			_bridge(st, width, depth)
+			_bridge(st, width, depth, _building_civ)
 		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
 		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
 			_decoration(st, definition_id, width, depth)
@@ -3474,7 +3474,158 @@ static func _guard_post(st: SurfaceTool, w: float, d: float) -> void:
 	LowPoly.box(st, Vector3(0, 0.5, d * 0.26), Vector3(0.4, 1.0, 0.06), Color("#3a2a20"))
 
 
-static func _platform(st: SurfaceTool, w: float, d: float) -> void:
+static func _platform(st: SurfaceTool, w: float, d: float, civ: String) -> void:
+	match civ:
+		"chinese":
+			# Whitewashed rammed base with a vermilion-posted watch deck under a small tiled roof.
+			LowPoly.box(st, Vector3(0, 1.4, 0), Vector3(w * 0.96, 2.8, d * 0.96), Color("#e8e2d2"))
+			LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w, 0.3, d), Color("#b8b2a6"))
+			LowPoly.box(st, Vector3(0, 2.85, 0), Vector3(w, 0.16, d), Color("#3a3f44"))
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.box(st, Vector3(sx * w * 0.4, 3.5, sz * d * 0.4), Vector3(0.18, 1.3, 0.18), Color("#b8322a"))
+			LowPoly.box(st, Vector3(0, 4.2, 0), Vector3(w * 0.95, 0.12, d * 0.95), Color("#8e2a22"))
+			LowPoly.cone(st, Vector3(0, 4.25, 0), w * 0.78, 0.6, 4, Color("#3a3f44"), Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3.ZERO))
+		"mongol":
+			# Log deck on lashed posts with a sharpened log screen and a felt-hung ladder.
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cylinder(st, Vector3(sx * w * 0.42, 0.0, sz * d * 0.42), 0.14, 3.4, 6, Color("#6b4a2e"))
+			LowPoly.box(st, Vector3(0, 3.4, 0), Vector3(w * 0.98, 0.2, d * 0.98), Color("#7a5a3a"))
+			for i: int in range(7):
+				var x: float = (float(i) - 3.0) * w * 0.15
+				LowPoly.cone(st, Vector3(x, 3.5, d * 0.47), 0.1, 0.9, 5, Color("#8a6a44"))
+				LowPoly.cone(st, Vector3(x, 3.5, -d * 0.47), 0.1, 0.9, 5, Color("#8a6a44"))
+			LowPoly.box(st, Vector3(w * 0.2, 1.7, d * 0.5), Vector3(w * 0.16, 3.4, 0.06), Color("#a38660"))
+			LowPoly.box(st, Vector3(-w * 0.2, 4.2, 0), Vector3(0.05, 1.4, 0.05), Color("#4a3322"))
+			LowPoly.box(st, Vector3(-w * 0.2 + 0.25, 4.6, 0), Vector3(0.5, 0.35, 0.03), Color("#c8571f"))
+		"turkish":
+			# Dressed-stone tower base with a crenellated parapet and a turquoise course.
+			LowPoly.box(st, Vector3(0, 1.7, 0), Vector3(w * 0.96, 3.4, d * 0.96), Color("#cfc6b0"))
+			LowPoly.box(st, Vector3(0, 3.0, 0), Vector3(w, 0.16, d), Color("#1f8f9a"))
+			LowPoly.box(st, Vector3(0, 3.45, 0), Vector3(w, 0.2, d), Color("#b8ae98"))
+			for i: int in range(5):
+				var x: float = (float(i) - 2.0) * w * 0.2
+				LowPoly.box(st, Vector3(x, 3.85, d * 0.46), Vector3(0.4, 0.6, 0.18), Color("#cfc6b0"))
+				LowPoly.box(st, Vector3(x, 3.85, -d * 0.46), Vector3(0.4, 0.6, 0.18), Color("#cfc6b0"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.46, 3.85, 0), Vector3(0.18, 0.6, d * 0.4), Color("#cfc6b0"))
+			LowPoly.box(st, Vector3(0, 1.2, d * 0.49), Vector3(0.16, 0.7, 0.05), Color("#3a2a20"))
+		"indian":
+			# Red-sandstone bastion terrace with a cream coping, pointed merlons and corner chhatris.
+			LowPoly.box(st, Vector3(0, 1.7, 0), Vector3(w * 0.96, 3.4, d * 0.96), Color("#b5573c"))
+			LowPoly.box(st, Vector3(0, 2.2, 0), Vector3(w, 0.14, d), Color("#e8dcc0"))
+			LowPoly.box(st, Vector3(0, 3.45, 0), Vector3(w, 0.2, d), Color("#e8dcc0"))
+			for i: int in range(5):
+				var x: float = (float(i) - 2.0) * w * 0.2
+				LowPoly.cone(st, Vector3(x, 3.55, d * 0.46), 0.2, 0.6, 4, Color("#a54a33"))
+				LowPoly.cone(st, Vector3(x, 3.55, -d * 0.46), 0.2, 0.6, 4, Color("#a54a33"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(sx * w * 0.42, 3.55, 0), 0.07, 1.1, 6, Color("#a54a33"))
+				LowPoly.sphere(st, Vector3(sx * w * 0.42, 4.75, 0), 0.32, Color("#e8dcc0"), Vector3(1, 0.8, 1), 3, 6)
+		_:
+			_platform_plain(st, w, d)
+
+
+static func _moat(st: SurfaceTool, w: float, d: float, civ: String) -> void:
+	var lip: Color = {"chinese": Color("#b8b2a6"), "mongol": Color("#6e5a3e"), "turkish": Color("#cfc6b0"), "indian": Color("#b5573c")}.get(civ, Color("#8c877c"))
+	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), lip)
+	LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w * 0.78, 0.06, d * 0.78), Color("#2f5f86"))
+	match civ:
+		"chinese":
+			LowPoly.box(st, Vector3(0, 0.22, 0), Vector3(w * 0.98, 0.1, 0.07), Color("#e8e2d2"))
+		"mongol":
+			for i: int in range(5):
+				LowPoly.cone(st, Vector3((float(i) - 2.0) * w * 0.2, 0.12, d * 0.46), 0.06, 0.5, 4, Color("#7a5a3a"))
+		"turkish":
+			for sz: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(0, 0.2, sz * d * 0.47), Vector3(w * 0.98, 0.08, 0.06), Color("#1f8f9a"))
+		"indian":
+			for sz: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(0, 0.2, sz * d * 0.47), Vector3(w * 0.98, 0.08, 0.06), Color("#e8dcc0"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.47, 0.2, 0), Vector3(0.06, 0.08, d * 0.98), Color("#e8dcc0"))
+
+
+static func _road(st: SurfaceTool, w: float, d: float, civ: String) -> void:
+	match civ:
+		"chinese":
+			# Large grey flagstones with pale joints and a darker edge course.
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#d8d2c4"))
+			for i: int in range(4):
+				var gx: float = (float(i % 2) - 0.5) * w * 0.48
+				var gz: float = (float(i / 2) - 0.5) * d * 0.48
+				LowPoly.box(st, Vector3(gx, 0.075, gz), Vector3(w * 0.44, 0.05, d * 0.44), Color("#8f9296") if (i + i / 2) % 2 == 0 else Color("#7d8084"))
+		"mongol":
+			# Packed earth with two wheel ruts and scattered pebbles.
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#8a7350"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.24, 0.065, 0), Vector3(w * 0.12, 0.02, d * 0.98), Color("#6e5a3e"))
+			for i: int in range(6):
+				LowPoly.box(st, Vector3((float(i % 3) - 1.0) * w * 0.3, 0.08, (float(i / 3) - 0.5) * d * 0.5 + 0.05 * float(i)), Vector3(0.1, 0.05, 0.1), Color("#a09787"))
+		"turkish":
+			# Tight dressed cobbles in rows with a pale kerb.
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#b8ae98"))
+			for i: int in range(12):
+				var gx: float = (float(i % 4) - 1.5) * w * 0.24
+				var gz: float = (float(i / 4) - 1.0) * d * 0.3
+				LowPoly.box(st, Vector3(gx, 0.075, gz), Vector3(w * 0.2, 0.05, d * 0.25), Color("#cfc6b0") if i % 2 == 0 else Color("#a89e88"))
+		"indian":
+			# Red sandstone slabs with cream joints.
+			LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#e8dcc0"))
+			for i: int in range(4):
+				var gx: float = (float(i % 2) - 0.5) * w * 0.48
+				var gz: float = (float(i / 2) - 0.5) * d * 0.48
+				LowPoly.box(st, Vector3(gx, 0.075, gz), Vector3(w * 0.44, 0.05, d * 0.44), Color("#b5573c") if i % 3 == 0 else Color("#a54a33"))
+			LowPoly.box(st, Vector3(0, 0.1, 0), Vector3(w * 0.12, 0.03, d * 0.12), Color("#e8dcc0"))
+		_:
+			_road_plain(st, w, d)
+
+
+static func _bridge(st: SurfaceTool, w: float, d: float, civ: String) -> void:
+	match civ:
+		"chinese":
+			# Arched deck with vermilion rails and black caps.
+			LowPoly.box(st, Vector3(0, 0.34, 0), Vector3(w * 0.96, 0.09, d * 0.96), Color("#8a6b44"))
+			LowPoly.box(st, Vector3(0, 0.44, 0), Vector3(w * 0.9, 0.09, d * 0.5), Color("#9c7a52"))
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cylinder(st, Vector3(sx * w * 0.42, -0.35, sz * d * 0.42), 0.07, 0.85, 5, Color("#5a3d22"))
+					LowPoly.cylinder(st, Vector3(sx * w * 0.46, 0.4, sz * d * 0.44), 0.05, 0.6, 6, Color("#b8322a"))
+					LowPoly.sphere(st, Vector3(sx * w * 0.46, 1.02, sz * d * 0.44), 0.07, Color("#d6a21e"), Vector3.ONE, 3, 5)
+				LowPoly.box(st, Vector3(sx * w * 0.46, 0.82, 0), Vector3(0.06, 0.06, d * 0.96), Color("#b8322a"))
+		"mongol":
+			# Lashed round logs laid across, with rope-bound rail logs.
+			for i: int in range(6):
+				var z: float = (float(i) - 2.5) * d * 0.17
+				LowPoly.box(st, Vector3(0, 0.34, z), Vector3(w * 0.96, 0.17, d * 0.17), Color("#7a5a3a") if i % 2 == 0 else Color("#6b4a2e"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.44, 0.62, 0), Vector3(0.12, 0.12, d * 0.96), Color("#4a3322"))
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.cylinder(st, Vector3(sx * w * 0.42, -0.35, sz * d * 0.42), 0.09, 0.85, 5, Color("#5a3d22"))
+					LowPoly.cone(st, Vector3(sx * w * 0.44, 0.4, sz * d * 0.44), 0.07, 0.5, 4, Color("#8a6a44"))
+		"turkish":
+			# Stone deck with low dressed parapets and a turquoise cap line.
+			LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(w * 0.96, 0.2, d * 0.96), Color("#cfc6b0"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.46, 0.62, 0), Vector3(0.14, 0.42, d * 0.96), Color("#b8ae98"))
+				LowPoly.box(st, Vector3(sx * w * 0.46, 0.86, 0), Vector3(0.18, 0.06, d * 0.96), Color("#1f8f9a"))
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.box(st, Vector3(sx * w * 0.42, -0.3, sz * d * 0.4), Vector3(0.3, 0.9, 0.3), Color("#a89e88"))
+		"indian":
+			# Red sandstone slab deck, cream parapet and four corner pillars with small domes.
+			LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(w * 0.96, 0.2, d * 0.96), Color("#b5573c"))
+			for sx: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(sx * w * 0.46, 0.6, 0), Vector3(0.12, 0.36, d * 0.96), Color("#e8dcc0"))
+				for sz: float in [-1.0, 1.0]:
+					LowPoly.box(st, Vector3(sx * w * 0.42, -0.3, sz * d * 0.4), Vector3(0.3, 0.9, 0.3), Color("#a54a33"))
+					LowPoly.cylinder(st, Vector3(sx * w * 0.46, 0.6, sz * d * 0.46), 0.07, 0.6, 6, Color("#a54a33"))
+					LowPoly.sphere(st, Vector3(sx * w * 0.46, 1.25, sz * d * 0.46), 0.11, Color("#e8dcc0"), Vector3(1, 0.8, 1), 3, 5)
+		_:
+			_bridge_plain(st, w, d)
+
+
+static func _platform_plain(st: SurfaceTool, w: float, d: float) -> void:
 	# A raised timber deck on posts with a parapet, a ladder and a crenellated front.
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
@@ -3615,13 +3766,13 @@ static func _decoration(st: SurfaceTool, id: String, w: float, d: float) -> void
 				LowPoly.box(st, Vector3((float(k) - 1.5) * 0.24, 0.55, d * 0.49), Vector3(0.05, 1.0, 0.05), iron)
 
 
-static func _moat(st: SurfaceTool, w: float, d: float) -> void:
+static func _moat_plain(st: SurfaceTool, w: float, d: float) -> void:
 	# A stone-lipped ditch filled with dark water.
 	LowPoly.box(st, Vector3(0, 0.06, 0), Vector3(w, 0.12, d), Color("#8c877c"))
 	LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w * 0.78, 0.06, d * 0.78), Color("#2f5f86"))
 
 
-static func _road(st: SurfaceTool, w: float, d: float) -> void:
+static func _road_plain(st: SurfaceTool, w: float, d: float) -> void:
 	# Cobbles: a low bed with a few irregular stones in three greys.
 	LowPoly.box(st, Vector3(0, 0.03, 0), Vector3(w * 0.98, 0.06, d * 0.98), Color("#8a8070"))
 	var tones: Array[Color] = [Color("#a09787"), Color("#8f8678"), Color("#b0a894")]
@@ -3632,7 +3783,7 @@ static func _road(st: SurfaceTool, w: float, d: float) -> void:
 		LowPoly.box(st, Vector3(gx + wobble, 0.075, gz - wobble), Vector3(w * 0.26, 0.05, d * 0.26), tones[i % 3])
 
 
-static func _bridge(st: SurfaceTool, w: float, d: float) -> void:
+static func _bridge_plain(st: SurfaceTool, w: float, d: float) -> void:
 	# Plank deck on piles with low rails; the holder sits at the waterline.
 	LowPoly.box(st, Vector3(0, 0.34, 0), Vector3(w * 0.96, 0.09, d * 0.96), Color("#8a6b44"))
 	for i: int in range(4):
