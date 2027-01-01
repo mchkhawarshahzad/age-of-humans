@@ -567,7 +567,8 @@ animated leaf bound to the gate open/close logic) and AI lords building bridges 
 - Visible sky (`SkyDome` shader): gradient, sun disc, moon, stars, drifting clouds, sunrise/sunset glow, weather cloud cover (`docs/previews/visual_sky_times.png`, software GL).
 - Longer day: the sun is up for ~79 % of the clock, villagers' night 0.88–0.12.
 - Walls: each wall cell reads its eight neighbours (walls, gates, towers) and draws arms towards them, so runs, corners, T and cross junctions and diagonals are continuous in every style (`docs/previews/visual_walls_connected_palisade.png`, software GL); neighbours rebuild on add/remove.
+- Doors: `BuildingInstance.front_dir()/front_cell()` give the door side for every rotation (the drawn door and the doorstep agree, tested); villagers' entry point, spawn point, daily-life door, quarry slots and road door spurs now use it (before, doors were always treated as south even when the model was turned).
 - Ships: shift-click, box-select, double-click same kind, one right-click moves the whole group to separate spots, ring per selected ship.
 
 **Partly verified only:** sky checked in a standalone dome scene, not with real GPU; ship selection is unit-tested, not played.
-**Not started:** new character models, formation audit in play, door/entrance data, building-specific training UI audit, first-click reliability under load, stress settlement, LOD/MultiMesh work.
+**Not started:** new character models, formation audit in play, per-building entrance markers for unusual footprints, building-specific training UI audit, first-click reliability under load, stress settlement, LOD/MultiMesh work.

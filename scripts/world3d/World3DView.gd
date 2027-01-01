@@ -1345,8 +1345,8 @@ func _add_door_spurs(cells: Dictionary) -> void:
 		if definition == null:
 			continue
 		var fp: Vector2i = instance.get_footprint(definition)
-		# The doorstep is the cell in front (south) of the middle of the building.
-		var door := Vector2i(instance.origin.x + fp.x / 2, instance.origin.y + fp.y)
+		# The doorstep is the cell in front of the door, on whichever side the building's rotation turned it to.
+		var door: Vector2i = instance.front_cell(fp)
 		var best := Vector2i(-1000, -1000)
 		var best_d: int = 5
 		for cell: Vector2i in cells.keys():

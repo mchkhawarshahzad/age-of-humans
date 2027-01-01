@@ -198,7 +198,7 @@ func door_position(instance: BuildingInstance, from: Vector2 = Vector2.INF) -> V
 	var footprint: Vector2i = instance.get_footprint(definition)
 	var grid: GridManager = world_manager.grid
 	if OPEN_SIDED.has(instance.definition_id) and from.is_finite():
-		var best := Vector2i(instance.origin.x + footprint.x / 2, instance.origin.y + footprint.y)
+		var best: Vector2i = instance.front_cell(footprint)
 		var best_distance: float = INF
 		for x: int in range(instance.origin.x - 1, instance.origin.x + footprint.x + 1):
 			for y: int in range(instance.origin.y - 1, instance.origin.y + footprint.y + 1):
@@ -211,7 +211,7 @@ func door_position(instance: BuildingInstance, from: Vector2 = Vector2.INF) -> V
 					best_distance = distance
 					best = cell
 		return navigation.get_nearest_walkable_world(grid.cell_to_world(grid.clamp_cell(best)))
-	var door_cell := Vector2i(instance.origin.x + footprint.x / 2, instance.origin.y + footprint.y)
+	var door_cell: Vector2i = instance.front_cell(footprint)
 	return navigation.get_nearest_walkable_world(grid.cell_to_world(grid.clamp_cell(door_cell)))
 
 
@@ -299,9 +299,11 @@ func quarry_slot_cell(instance: BuildingInstance, footprint: Vector2i, index: in
 		for y: int in range(-1, footprint.y + 1):
 			if x >= 0 and x < footprint.x and y >= 0 and y < footprint.y:
 				continue
-			if y == footprint.y:
-				continue  # the door side stays clear
-			ring.append(instance.origin + Vector2i(x, y))
+			var cell_offset := Vector2i(x, y)
+			var front: Vector2i = instance.front_dir()
+			if (front.y == 1 and y == footprint.y) or (front.y == -1 and y == -1) or (front.x == -1 and x == -1) or (front.x == 1 and x == footprint.x):
+				continue  # the whole door side stays clear
+			ring.append(instance.origin + cell_offset)
 	if ring.is_empty():
 		return instance.origin
 	return ring[(index * 3) % ring.size()]

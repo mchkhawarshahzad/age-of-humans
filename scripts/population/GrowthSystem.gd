@@ -96,7 +96,7 @@ func _spawn_at_keep() -> int:
 		return -1
 	var definition: BuildingDefinition = building_manager.get_definition(keep.definition_id)
 	var footprint: Vector2i = keep.get_footprint(definition)
-	var door_cell := Vector2i(keep.origin.x + footprint.x / 2, keep.origin.y + footprint.y + 1)
+	var door_cell: Vector2i = keep.front_cell(footprint, 1)
 	var jitter: Vector2 = Vector2(float(population_manager.get_population_count() % 4) - 1.5, 0.0) * grid.cell_size * 0.6
 	var id: int = population_manager.create_villager(keep.id, grid.cell_to_world(door_cell) + jitter)
 	if id > 0:

@@ -28,6 +28,27 @@ func get_footprint(definition: BuildingDefinition) -> Vector2i:
 	return definition.get_rotated_footprint(rotation)
 
 
+## Which way the front door faces on the grid for each rotation. The model turns by -90 degrees per step, so the door
+## that is on the south side (+y) at rotation 0 looks west, north, then east.
+const FRONT_DIRS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)]
+
+
+func front_dir() -> Vector2i:
+	return FRONT_DIRS[posmod(rotation, 4)]
+
+
+## The cell in front of the door: the middle of the front side, `gap` cells out from the footprint (0 = touching it).
+func front_cell(footprint: Vector2i, gap: int = 0) -> Vector2i:
+	match posmod(rotation, 4):
+		1:
+			return Vector2i(origin.x - 1 - gap, origin.y + footprint.y / 2)
+		2:
+			return Vector2i(origin.x + footprint.x / 2, origin.y - 1 - gap)
+		3:
+			return Vector2i(origin.x + footprint.x + gap, origin.y + footprint.y / 2)
+	return Vector2i(origin.x + footprint.x / 2, origin.y + footprint.y + gap)
+
+
 func serialize() -> Dictionary:
 	var workers: Array = []
 	for worker_id: int in assigned_workers:

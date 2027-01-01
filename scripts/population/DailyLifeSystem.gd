@@ -344,7 +344,19 @@ func door_position(building_id: int) -> Vector2:
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	var footprint: Vector2i = instance.get_footprint(definition)
 	var grid: GridManager = world_manager.grid
-	var spot: Vector2 = grid.cell_to_world_top_left(instance.origin) + Vector2(float(footprint.x) * 0.5, float(footprint.y) + 0.6) * grid.cell_size
+	var centre := Vector2(float(footprint.x), float(footprint.y)) * 0.5
+	var front: Vector2i = instance.front_dir()
+	var offset: Vector2 = centre
+	# The middle of the front side, 0.6 of a cell out from the wall.
+	if front.y == 1:
+		offset = Vector2(centre.x, float(footprint.y) + 0.6)
+	elif front.y == -1:
+		offset = Vector2(centre.x, -0.6)
+	elif front.x == -1:
+		offset = Vector2(-0.6, centre.y)
+	else:
+		offset = Vector2(float(footprint.x) + 0.6, centre.y)
+	var spot: Vector2 = grid.cell_to_world_top_left(instance.origin) + offset * grid.cell_size
 	return world_manager.navigation.get_nearest_walkable_world(spot) if world_manager.navigation != null else spot
 
 

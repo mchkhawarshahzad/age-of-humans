@@ -476,7 +476,7 @@ func train_unit(barracks_id: int, kind: String) -> Dictionary:
 			return {"ok": false, "reason": Tx.t("Not enough resources for a siege engine.")}
 	var definition: BuildingDefinition = building_manager.get_definition(barracks.definition_id)
 	var footprint: Vector2i = barracks.get_footprint(definition)
-	var door_cell := Vector2i(barracks.origin.x + footprint.x / 2, barracks.origin.y + footprint.y + 1)
+	var door_cell: Vector2i = barracks.front_cell(footprint, 1)
 	var spawn: Vector2 = grid.cell_to_world(door_cell)
 	var id: int = population_manager.create_villager(barracks.id, spawn)
 	if id <= 0:
