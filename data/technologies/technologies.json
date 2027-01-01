@@ -30,7 +30,8 @@
           "apples"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "plough",
@@ -50,7 +51,8 @@
           "wheat"
         ],
         "value": 0.2
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "scythes",
@@ -74,7 +76,8 @@
           "apples"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "irrigation",
@@ -98,7 +101,8 @@
           "apples"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "husbandry",
@@ -119,7 +123,8 @@
           "fish"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "sharp_axes",
@@ -139,7 +144,8 @@
           "wood"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "two_man_saw",
@@ -161,7 +167,8 @@
           "wood"
         ],
         "value": 0.2
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "forestry",
@@ -184,7 +191,8 @@
           "wood"
         ],
         "value": 0.3
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "miner_picks",
@@ -206,7 +214,8 @@
           "gold"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "iron_tools",
@@ -228,7 +237,8 @@
           "gold"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "quarry_wedges",
@@ -250,7 +260,8 @@
           "stone"
         ],
         "value": 0.3
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "deep_shafts",
@@ -273,7 +284,8 @@
           "gold"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "archery",
@@ -290,7 +302,8 @@
       "effect": {
         "type": "ranged_damage",
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "padded_armor",
@@ -307,7 +320,8 @@
       "effect": {
         "type": "soldier_armor",
         "value": 0.15
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "drill",
@@ -324,7 +338,8 @@
       "effect": {
         "type": "train_speed",
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "fortification",
@@ -341,7 +356,8 @@
       "effect": {
         "type": "defense_health",
         "value": 0.25
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "steel_weapons",
@@ -360,7 +376,8 @@
       "effect": {
         "type": "melee_damage",
         "value": 0.25
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "longbows",
@@ -379,7 +396,8 @@
       "effect": {
         "type": "ranged_damage",
         "value": 0.25
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "plate_armor",
@@ -399,7 +417,8 @@
       "effect": {
         "type": "soldier_armor",
         "value": 0.2
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "builders_guild",
@@ -416,7 +435,8 @@
       "effect": {
         "type": "build_speed",
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "masonry",
@@ -433,7 +453,8 @@
         "type": "defense_health",
         "value": 0.15,
         "visual": true
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "reinforced_gates",
@@ -452,7 +473,8 @@
       "effect": {
         "type": "defense_health",
         "value": 0.15
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "lime_mortar",
@@ -472,7 +494,8 @@
         "type": "build_speed",
         "value": 0.15,
         "visual": true
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "storehouses",
@@ -489,7 +512,8 @@
       "effect": {
         "type": "storage",
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "trade_agreements",
@@ -505,7 +529,8 @@
       "effect": {
         "type": "trade_sell",
         "value": 0.15
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "vaults",
@@ -524,7 +549,8 @@
       "effect": {
         "type": "storage",
         "value": 0.35
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "merchant_guild",
@@ -547,7 +573,8 @@
           "*"
         ],
         "value": 0.1
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "fishing_nets",
@@ -566,7 +593,8 @@
           "fish"
         ],
         "value": 0.25
-      }
+      },
+      "seconds": 15
     },
     {
       "id": "fishing_fleet",
@@ -588,7 +616,8 @@
           "fish"
         ],
         "value": 0.3
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "harbour_trade",
@@ -607,7 +636,8 @@
       "effect": {
         "type": "trade_sell",
         "value": 0.25
-      }
+      },
+      "seconds": 45
     },
     {
       "id": "deep_sea_nets",
@@ -630,7 +660,8 @@
           "fish"
         ],
         "value": 0.3
-      }
+      },
+      "seconds": 120
     },
     {
       "id": "education",
@@ -648,7 +679,8 @@
         "type": "popularity",
         "value": 3.0
       },
-      "min_age": 1
+      "min_age": 1,
+      "seconds": 15
     },
     {
       "id": "public_administration",
@@ -666,7 +698,8 @@
         "type": "tax",
         "value": 0.15
       },
-      "min_age": 1
+      "min_age": 1,
+      "seconds": 15
     },
     {
       "id": "healthcare",
@@ -686,7 +719,8 @@
         "type": "heal",
         "value": 3.0
       },
-      "min_age": 2
+      "min_age": 2,
+      "seconds": 45
     },
     {
       "id": "population_development",
@@ -706,7 +740,8 @@
         "type": "train_speed",
         "value": 0.3
       },
-      "min_age": 2
+      "min_age": 2,
+      "seconds": 45
     },
     {
       "id": "royal_administration",
@@ -727,7 +762,8 @@
         "type": "tax",
         "value": 0.2
       },
-      "min_age": 3
+      "min_age": 3,
+      "seconds": 120
     }
   ]
 }

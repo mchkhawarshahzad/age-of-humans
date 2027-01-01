@@ -109,6 +109,10 @@ var base := RivalBase.new()
 ## rules as the player's: technologies take in-game days, and civilization stages follow the lord's days.
 var civ: String = ""
 var research := ResearchSystem.new()
+
+
+func _init() -> void:
+	research.time_based = false
 ## Soldiers the fortress's own guards add every day, with or without barracks.
 const LEVY_PER_DAY: float = 0.0
 

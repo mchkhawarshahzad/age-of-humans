@@ -43,8 +43,8 @@ const STOCK_TRIP: int = 3  ## food units a villager brings home per visit
 const COMMUNAL_RESERVE: int = 12  ## households never drain the stores below this
 const WELL_CAPACITY: float = 40.0
 const WELL_REFILL_PER_DAY: float = 30.0
-const NIGHT_START: float = 0.76
-const NIGHT_END: float = 0.22
+const NIGHT_START: float = 0.88
+const NIGHT_END: float = 0.12
 const WATER_NEAR_CELLS: float = 10.0  ## a well this much farther than the shore is still preferred
 
 const TO_FIRE: String = "to_fire"

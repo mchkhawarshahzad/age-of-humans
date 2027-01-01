@@ -1014,6 +1014,7 @@ func _on_simulation_tick(step: float) -> void:
 	var start_progress: float = calendar_manager.clock.get_day_progress()
 	var seconds_per_day: float = calendar_manager.clock.seconds_per_day
 	calendar_manager.on_simulation_tick(step)
+	research_system.advance(step)
 	population_manager.on_simulation_tick(step)
 	woodcutting_system.on_simulation_tick(step)
 	world_manager.decay_stumps(step, _regrow_rng)

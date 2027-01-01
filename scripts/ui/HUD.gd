@@ -941,7 +941,7 @@ func _build_ui() -> void:
 	_bind_localized(
 		hint,
 		"hud.hint.controls",
-		"WASD / edge pan · Q/E quarter turn · middle-drag free turn and tilt · wheel zoom · Space centre · C formation · R rotate building"
+		"WASD / edge pan · hold Q/E or middle-drag to turn smoothly · Page Up/Down tilt · wheel zoom · Space centre · C formation · R rotate building"
 	)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(220, 0)
@@ -3183,6 +3183,9 @@ func set_military_system(system: MilitarySystem) -> void:
 		minimap.military_system = system
 
 
+var _tech_center_opened_for: int = -1
+
+
 func _update_building_card() -> void:
 	if building_card == null or building_manager == null:
 		return
@@ -3191,8 +3194,17 @@ func _update_building_card() -> void:
 	)
 	if instance == null:
 		building_card.visible = false
+		_tech_center_opened_for = -1
 		_apply_info_mode(null)
 		return
+	# Selecting a finished Technology Center opens the research panel by itself (once per selection).
+	if instance.definition_id == "tech_center" and instance.is_complete():
+		if _tech_center_opened_for != instance.id:
+			_tech_center_opened_for = instance.id
+			if research_source != null and (research_panel == null or not research_panel.visible):
+				_toggle_research()
+	else:
+		_tech_center_opened_for = -1
 	var definition: BuildingDefinition = building_manager.get_definition(instance.definition_id)
 	building_card_title.text = localization.translate(
 		"building." + instance.definition_id,

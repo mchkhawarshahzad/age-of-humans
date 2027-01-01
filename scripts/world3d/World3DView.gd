@@ -378,7 +378,7 @@ func set_tint(tint: Color) -> void:
 ## the shown zoom, yaw and tilt towards it so zooming, turning and tilting glide. The
 ## centre follows exactly because panning is already velocity-based. Smoothing is off
 ## until `smooth_camera` is set (headless tests move the camera instantly).
-const PITCH_MIN: float = 26.0
+const PITCH_MIN: float = 9.0
 const PITCH_MAX: float = 80.0
 var pitch_degrees: float = PITCH_DEGREES
 var smooth_camera: bool = false
@@ -589,8 +589,11 @@ func pick_point(screen_position: Vector2) -> Vector2:
 func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	_sky = SkyDome.new()
+	env.sky = _sky.sky
+	env.background_mode = Environment.BG_SKY
 	env.background_color = Color("#a9c3d6")
+	env.fog_sky_affect = 0.25
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#d6cdb2")
 	env.ambient_light_energy = 0.7
@@ -3085,8 +3088,24 @@ func day_phase() -> float:
 	# The sun follows the game calendar, so it is dark when villagers' night begins (and the day pauses
 	# and speeds up with the game). The standalone loop only runs before a game exists.
 	if daily_life != null and daily_life.calendar != null:
-		return daily_life.day_progress()
+		return solar_phase(daily_life.day_progress())
 	return fposmod(_time / DAY_CYCLE + 0.4, 1.0)
+
+
+## The sun is up for 79 % of the day (sunrise 0.105, sunset 0.895 on the game clock) and down for 21 %: the
+## long, bright day and short night the game is meant to have. The clock's progress is stretched onto the
+## sun's own phase (0.25 sunrise, 0.5 noon, 0.75 sunset).
+const SUNRISE_AT: float = 0.105
+const SUNSET_AT: float = 0.895
+
+
+static func solar_phase(progress: float) -> float:
+	var p: float = fposmod(progress, 1.0)
+	if p >= SUNRISE_AT and p <= SUNSET_AT:
+		return 0.25 + (p - SUNRISE_AT) / (SUNSET_AT - SUNRISE_AT) * 0.5
+	var night_length: float = 1.0 - (SUNSET_AT - SUNRISE_AT)
+	var into_night: float = fposmod(p - SUNSET_AT, 1.0)
+	return fposmod(0.75 + into_night / night_length * 0.5, 1.0)
 
 
 ## 0 (full day) .. 1 (deep night).
@@ -3099,6 +3118,10 @@ func mist_amount(phase: float) -> float:
 	var dawn: float = 1.0 - clampf(absf(phase - 0.29) / 0.09, 0.0, 1.0)
 	var weather: float = {"rain": 0.5, "snow": 0.6, "storm": 1.0}.get(_weather_id, 0.0)
 	return clampf(dawn * 0.9 + weather, 0.0, 1.3)
+
+
+var _sky: SkyDome = null
+var _sky_clock: float = 0.0
 
 
 func _update_sun() -> void:
@@ -3117,6 +3140,11 @@ func _update_sun() -> void:
 	sun.light_color = warm.lerp(noon, smoothstep(0.1, 0.8, height)).lerp(_tint_colour, 0.3)
 	if moon != null:
 		moon.light_energy = _night * NIGHT_MOON
+	if _sky != null:
+		# Overcast weather thickens the clouds; storms are nearly solid.
+		var cover: float = 0.45 + {"rain": 0.3, "snow": 0.3, "storm": 0.45}.get(_weather_id, 0.0)
+		var heading: float = deg_to_rad(-38.0 + cos(phase * TAU) * 55.0)
+		_sky.update(elevation, Vector2(sin(heading), cos(heading)), _night, cover, _time, Color(1, 1, 1))
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		env.background_color = Color("#0c1322").lerp(Color("#a9c3d6").lerp(Color("#e0a878"), (1.0 - smoothstep(0.0, 0.35, elevation)) * daylight * 0.55), daylight)

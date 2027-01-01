@@ -65,6 +65,13 @@ func _process(engine_delta: float) -> void:
 	_last_scroll_usec = now
 	if view3d != null:
 		view3d.set_view(position, zoom.x, rotation)
+	var held_turn: float = 0.0
+	if Input.is_key_pressed(KEY_E):
+		held_turn += 1.0
+	if Input.is_key_pressed(KEY_Q):
+		held_turn -= 1.0
+	if held_turn != 0.0 and not Input.is_key_pressed(KEY_CTRL):
+		turn_free(held_turn * KEY_TURN_SPEED * minf(delta, 0.1))
 	var screen_direction := Vector2.ZERO
 	var using_edge_scroll: bool = false
 	if Input.is_key_pressed(KEY_W):
@@ -134,6 +141,21 @@ func rotate_camera(direction: int) -> void:
 		set_orientation(current)
 	else:
 		set_orientation(current + d)
+
+
+## Smooth turning: rotates the view by any angle (radians; positive turns clockwise) and keeps `orientation` at the nearest quarter.
+func turn_free(radians: float) -> void:
+	if absf(radians) < 0.00001:
+		return
+	rotation = fposmod(rotation + radians, TAU)
+	orientation = CameraCoordinates.normalize_orientation(roundi(rotation / (PI * 0.5)))
+	EventBus.camera_orientation_changed.emit(orientation, rotation)
+	if view3d != null:
+		view3d.set_view(position, zoom.x, rotation)
+
+
+## Turn speed of Q and E when held, in radians per second (about 75 degrees).
+const KEY_TURN_SPEED: float = 1.3
 
 
 ## Kept for callers that turn by an angle: the view only ever stops at 0, 90, 180 or 270 degrees.

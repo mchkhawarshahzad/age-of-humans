@@ -11,7 +11,7 @@ const PAGES: Array[Array] = [
 	["Defence", "Raiders come in waves and wolves in winter. Drag a row of Walls, add a Gate, Watch Towers and a Barracks. Select villagers and right-click the barracks to train soldiers; man towers and walls with archers.\n\nMoats slow raiders, platforms and guard posts add archers' fire."],
 	["Trade and research", "A Market lets you trade goods for gold (B). A Technology Center unlocks the research tree (T), including Society, which raises popularity and taxes."],
 	["Ages", "Your settlement starts in the Tribal Age. Open the Technology window (T) to see what the next age needs: villagers, buildings and technologies. Each age unlocks new buildings (warehouse, trading post, armory, stable, merchant house, siege workshop...) and technologies."],
-	["Controls", "WASD or screen edges pan, the wheel zooms, Q/E turn the camera (middle-mouse drag turns it freely), Page Up/Down tilts it.\n\nSpace pauses, C cycles formations, M mutes, H opens Help, T research, Esc the menu. The Objectives panel (top right) guides your first steps."],
+	["Controls", "WASD or screen edges pan, the wheel zooms, hold Q/E to turn the camera smoothly (middle-mouse drag does too), Page Up/Down tilts it.\n\nSpace pauses, C cycles formations, M mutes, H opens Help, T research, Esc the menu. The Objectives panel (top right) guides your first steps."],
 ]
 
 var page: int = 0
