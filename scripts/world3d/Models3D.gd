@@ -3821,7 +3821,16 @@ static func _bridge_age(st: SurfaceTool, w: float, d: float, civ: String, stage:
 			LowPoly.box(st, Vector3(sx * w * 0.47, 0.6, 0), Vector3(0.12, 0.34, d * 0.96), stone)
 			LowPoly.box(st, Vector3(sx * w * 0.47, 0.8, 0), Vector3(0.17, 0.06, d * 0.98), dark)
 		LowPoly.box(st, Vector3(0, 0.2, 0), Vector3(w * 0.9, 0.08, d * 0.9), dark)
+	if stage == 3:
+		# Stone arch: a springing course on each pier and a keystone band under the deck.
+		for sz: float in [-1.0, 1.0]:
+			LowPoly.box(st, Vector3(0, 0.06, sz * d * 0.4), Vector3(w * 0.7, 0.14, 0.3), dark)
+			LowPoly.box(st, Vector3(0, -0.06, sz * d * 0.4), Vector3(w * 0.42, 0.12, 0.3), dark)
 	if stage >= 4:
+		# Fortified: a crenellated parapet and a stone gate-block at each end of the piece.
+		for sx: float in [-1.0, 1.0]:
+			for i: int in range(4):
+				LowPoly.box(st, Vector3(sx * w * 0.47, 0.93, (float(i) - 1.5) * d * 0.26), Vector3(0.14, 0.14, d * 0.13), stone)
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
 				LowPoly.box(st, Vector3(sx * w * 0.47, 0.98, sz * d * 0.46), Vector3(0.2, 0.42, 0.2), stone)
