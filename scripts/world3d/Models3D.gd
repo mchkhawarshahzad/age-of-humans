@@ -1385,7 +1385,7 @@ const OUTFIT_TRIM: Dictionary = {"chinese": "#d6a21e", "mongol": "#c8571f", "tur
 ## dhoti and kurta with a shoulder cloth and turban. Soldiers keep their helm from `add_civ_gear` on top. The pieces
 ## follow the head, chest and hips of the animated figure (see `_dress_parts`).
 static func add_civ_outfit(rig: Dictionary, civ: String, seed_value: int, soldier: bool = false) -> void:
-	if rig.get("body") == null or not OUTFIT_COLOURS.has(civ):
+	if rig.get("body") == null or not OUTFIT_COLOURS.has(civ) or rig.get("authored_outfit", false):
 		return
 	var pool: Array = OUTFIT_COLOURS[civ] as Array
 	var cloth := Color(String(pool[abs(seed_value) % pool.size()]))
@@ -1819,7 +1819,7 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 const PILOT_FILES: Dictionary = {
 	"woodcutter": "villager_woodcutter", "builder": "villager_builder", "farmer": "villager_farmer",
 	"stone_miner": "villager_miner", "iron_miner": "villager_miner", "gold_miner": "villager_miner",
-	"soldier": "soldier", "archer": "archer", "raider": "spearman", "knight": "knight",
+	"soldier": "soldier", "archer": "archer", "raider": "brigand", "knight": "knight",
 }
 ## Characters whose weapons are part of the model: no hand tools are attached.
 const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight"]
@@ -1862,6 +1862,8 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	body.add_child(model)
 	rig["skinned"] = true
 	rig["pilot"] = true
+	# Fully dressed authored fighters keep their own clothes: no civilization outfit is laid over them.
+	rig["authored_outfit"] = profession == "raider"
 	rig["female"] = female
 	rig["anim"] = player
 	rig["skeleton"] = skeleton
