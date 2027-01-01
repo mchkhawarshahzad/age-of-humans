@@ -11,7 +11,7 @@ import shutil
 SRC, DST = "assets/models_pilot", "assets/models"
 IDS = {
     "house_wooden": "house", "watchtower": "tower",
-    "villager_male": "villager", "villager_female": "villager_female", "woodcutter": "villager_woodcutter",
+    "villager_male": "villager", "villager_female": "villager_female", "farmer_f": "villager_farmer_f", "woodcutter_f": "villager_woodcutter_f", "miner_f": "villager_miner_f", "builder_f": "villager_builder_f", "woodcutter": "villager_woodcutter",
     "builder": "villager_builder", "farmer": "villager_farmer", "miner": "villager_miner",
     "soldier": "soldier", "archer": "archer", "spearman": "spearman", "knight": "knight",
     "house_stone": "house_stone", "bakery": "bakery", "smithy": "smithy", "tavern": "tavern", "chapel": "chapel",

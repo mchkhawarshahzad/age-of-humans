@@ -113,6 +113,16 @@ func _test_architecture(a: TestAssertions) -> void:
 		for key: String in ["name", "epithet", "description", "bonus_text"]:
 			var english: String = String(Civilizations.info(civ_id).get(key, ""))
 			a.check(catalog.has("t:" + english) and String(catalog["t:" + english]) != english, "%s %s is translated to Spanish" % [civ_id, key])
+	for trade: String in ["farmer", "woodcutter", "builder", "stone_miner"]:
+		var woman: Dictionary = Models3D.build_person(trade, 3)
+		var man: Dictionary = Models3D.build_person(trade, 1)
+		a.check(bool(woman.get("female", false)), "every third %s is a woman" % trade)
+		a.check(not bool(man.get("female", true)), "other %ss are men" % trade)
+		(woman["root"] as Node3D).free()
+		(man["root"] as Node3D).free()
+	var soldier_woman: Dictionary = Models3D.build_person("soldier", 3)
+	a.check(not bool(soldier_woman.get("female", true)), "soldiers stay as they are")
+	(soldier_woman["root"] as Node3D).free()
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

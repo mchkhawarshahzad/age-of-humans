@@ -1833,10 +1833,17 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	if PILOT_EXCLUDED.has(profession):
 		return false
 	var model: Node3D = null
+	var female: bool = false
 	if PILOT_FILES.has(profession):
-		model = authored(String(PILOT_FILES[profession]))
+		var file_name: String = String(PILOT_FILES[profession])
+		# Every third person in a civilian trade is a woman, in the same trade clothes (the fighters stay as they are).
+		if abs(seed_value) % 3 == 0 and not PILOT_ARMED.has(profession) and authored_exists(file_name + "_f"):
+			file_name += "_f"
+			female = true
+		model = authored(file_name)
 	if model == null:
 		model = authored("villager_female") if abs(seed_value) % 3 == 0 and authored_exists("villager_female") else null
+		female = model != null
 		if model == null:
 			model = authored("villager")
 	if model == null:
@@ -1855,6 +1862,7 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	body.add_child(model)
 	rig["skinned"] = true
 	rig["pilot"] = true
+	rig["female"] = female
 	rig["anim"] = player
 	rig["skeleton"] = skeleton
 	rig["clip"] = ""
