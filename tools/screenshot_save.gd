@@ -181,7 +181,9 @@ func _process(_d) -> bool:
 		for cell in path:
 			var rb = session.building_manager.add_building("road", cell, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
 			if rb != null: made += 1
-		session.building_manager.add_building("well", kc + Vector2i(1, 12), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+		session.building_manager.add_building("well", kc + Vector2i(-2, 13), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+		session.building_manager.add_building("house", kc + Vector2i(-4, 12), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+		session.building_manager.add_building("house", kc + Vector2i(3, 13), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
 		print("ROADS ", made, " of ", path.size(), " kc=", kc)
 	if _loaded and n == 213 and place_id != "":
 		# A real construction site: place a new building under construction near the keep and look at it.
