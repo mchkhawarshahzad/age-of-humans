@@ -456,7 +456,9 @@ Damage: a Turkish settlement with every building at 20 % health, gameplay camera
 scattered debris on the walls and roofs, so the destruction stage reads in the real view. The dark prong shapes over some
 roofs in these shots are the ambient crows frozen by the paused screenshot, not damage geometry.
 
-Construction: not verified. `tools/screenshot_save.gd site=` sets a building's state to under-construction directly, and the
-view did not rebuild the model to its site form (the selected bakery still drew as finished), so that shot shows nothing
-about construction stages; the earlier lineup renders remain the only evidence. The tool gained a `frame=` argument to
-wait longer before the shot.
+Construction: the first attempt (`site=`, which flips an existing building's state) did not rebuild the model, so it proved
+nothing. `tools/screenshot_save.gd place=<building>,<progress>` now places a real new site near the keep through the building
+manager. Gameplay-camera shots (software GL): a Chinese bakery at 50 % shows a scaffold cage around a half-raised whitewashed
+wall with vermilion posts and no roof yet; a Turkish barracks at 25 % shows the scaffold over a low foundation slab. Both read
+as construction in the real view. Other buildings and stages (75 %+) were not re-shot at the gameplay camera. The tool also
+gained `frame=` to wait longer before the shot.
