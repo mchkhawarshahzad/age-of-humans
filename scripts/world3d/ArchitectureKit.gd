@@ -838,29 +838,51 @@ static func _tower(st: SurfaceTool, p: Pal, w: float, d: float, small: bool) -> 
 
 static func _wall(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var s: int = p.stage
+	var t: float = d * 0.5
+	var h: float = 2.0 + 0.1 * float(s)
 	match p.civ:
 		"chinese":
-			# Palisade of pointed oak stakes with a rail.
-			for i: int in range(5):
-				var x: float = -w * 0.4 + float(i) * w * 0.2
-				LowPoly.cylinder(st, Vector3(x, 0, 0), 0.14, 1.6 + 0.1 * float(s), 6, p.beam.lightened(0.15))
-				LowPoly.cone(st, Vector3(x, 1.6 + 0.1 * float(s), 0), 0.15, 0.3, 6, p.beam.lightened(0.1))
-			LowPoly.box(st, Vector3(0, 0.9, 0.12), Vector3(w, 0.1, 0.08), p.beam)
+			# Whitewashed rammed wall on a stone plinth, a grey-tile coping with a ridge and a vermilion post at each joint.
+			LowPoly.box(st, Vector3(0, 0.2, 0), Vector3(w, 0.4, t * 1.25), p.stone)
+			LowPoly.box(st, Vector3(0, 0.4 + (h - 0.4) * 0.5, 0), Vector3(w, h - 0.4, t), p.wall)
+			LowPoly.box(st, Vector3(0, h + 0.07, 0), Vector3(w, 0.14, t * 1.4), p.roof)
+			LowPoly.box(st, Vector3(0, h + 0.2, 0), Vector3(w, 0.14, t * 0.7), p.roof.lightened(0.06))
+			LowPoly.box(st, Vector3(0, h + 0.3, 0), Vector3(w, 0.08, t * 0.3), p.roof.darkened(0.1))
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(side * w * 0.5, 0, 0), 0.12, h + 0.15, 7, p.beam)
+				LowPoly.cone(st, Vector3(side * w * 0.5, h + 0.15, 0), 0.17, 0.2, 7, p.accent)
+			LowPoly.box(st, Vector3(0, h * 0.62, t * 0.5 + 0.01), Vector3(w * 0.7, 0.35, 0.03), p.beam.lightened(0.1))
 		"mongol":
-			# Sharpened log stakes leaning outward, close-set.
-			for i: int in range(8):
-				var x2: float = -w * 0.45 + float(i) * w * 0.128
-				LowPoly.cylinder(st, Vector3(x2, 0, 0), 0.12, 1.9, 5, p.beam.lightened(0.12 + 0.02 * float(i % 3)), Transform3D(Basis(Vector3(1, 0, 0), 0.12), Vector3.ZERO), 0.06)
+			# A palisade of thick sharpened logs lashed to two rails, over a low earth bank, with a felt-coloured tie cloth.
+			LowPoly.box(st, Vector3(0, 0.15, 0), Vector3(w, 0.3, t * 1.5), p.stone.darkened(0.3))
+			for i: int in range(7):
+				var x2: float = -w * 0.44 + float(i) * w * 0.147
+				var lean := Transform3D(Basis(Vector3(1, 0, 0), 0.05 if i % 2 == 0 else -0.05), Vector3.ZERO)
+				LowPoly.cylinder(st, Vector3(x2, 0.15, 0), 0.15, h + 0.2, 6, p.beam.lightened(0.08 + 0.03 * float(i % 3)), lean, 0.13)
+				LowPoly.cone(st, Vector3(x2, h + 0.35, 0), 0.15, 0.34, 6, p.beam.lightened(0.1))
+			for z: float in [0.7, 1.5]:
+				LowPoly.box(st, Vector3(0, z, t * 0.42), Vector3(w * 1.02, 0.1, 0.1), p.beam.darkened(0.2))
+			LowPoly.box(st, Vector3(0, 1.05, t * 0.5), Vector3(0.3, 0.55, 0.03), p.accent)
 		"turkish":
-			# Thick mud-brick wall with a stepped crenel top.
-			LowPoly.box(st, Vector3(0, 0.9, 0), Vector3(w, 1.8, d * 0.55), p.wall)
-			for i: int in range(4):
-				LowPoly.box(st, Vector3(-w * 0.375 + float(i) * w * 0.25, 2.0, 0), Vector3(w * 0.14, 0.4, d * 0.6), p.wall.lightened(0.06))
-		_:
-			LowPoly.box(st, Vector3(0, 1.1, 0), Vector3(w, 2.2, d * 0.5), p.wall)
-			LowPoly.box(st, Vector3(0, 2.3, 0), Vector3(w, 0.2, d * 0.62), p.stone)
+			# Dressed stone wall: a plinth, a turquoise string course, and a crenellated parapet with a walk behind it.
+			LowPoly.box(st, Vector3(0, 0.25, 0), Vector3(w, 0.5, t * 1.2), p.stone.darkened(0.1))
+			LowPoly.box(st, Vector3(0, 0.5 + (h - 0.5) * 0.5, 0), Vector3(w, h - 0.5, t), p.stone)
+			LowPoly.box(st, Vector3(0, h * 0.62, t * 0.5 + 0.015), Vector3(w, 0.14, 0.04), p.accent)
+			LowPoly.box(st, Vector3(0, h + 0.07, 0), Vector3(w, 0.14, t * 1.2), p.stone.lightened(0.08))
 			for i: int in range(3):
-				LowPoly.box(st, Vector3(-w * 0.33 + float(i) * w * 0.33, 2.6, 0), Vector3(w * 0.18, 0.4, d * 0.6), p.stone)
+				LowPoly.box(st, Vector3(-w * 0.33 + float(i) * w * 0.33, h + 0.4, t * 0.3), Vector3(w * 0.17, 0.5, t * 0.4), p.stone.lightened(0.06))
+			LowPoly.box(st, Vector3(0, h * 0.42, t * 0.5 + 0.02), Vector3(0.14, 0.5, 0.05), Color("#1c1a18"))
+		_:
+			# Red sandstone wall with a cream coping, a string course, arrow slits and pointed kangura merlons.
+			LowPoly.box(st, Vector3(0, 0.22, 0), Vector3(w, 0.44, t * 1.25), p.roof.darkened(0.06))
+			LowPoly.box(st, Vector3(0, 0.44 + (h - 0.44) * 0.5, 0), Vector3(w, h - 0.44, t), p.wall)
+			LowPoly.box(st, Vector3(0, h * 0.58, 0), Vector3(w * 1.01, 0.12, t * 1.08), p.roof)
+			LowPoly.box(st, Vector3(0, h + 0.08, 0), Vector3(w, 0.16, t * 1.3), p.roof)
+			for i: int in range(4):
+				var mx: float = -w * 0.375 + float(i) * w * 0.25
+				LowPoly.box(st, Vector3(mx, h + 0.32, 0), Vector3(w * 0.15, 0.32, t * 0.6), p.wall.lightened(0.06))
+				LowPoly.cone(st, Vector3(mx, h + 0.48, 0), w * 0.09, 0.3, 4, p.roof)
+			LowPoly.box(st, Vector3(0, h * 0.36, t * 0.5 + 0.015), Vector3(0.1, 0.42, 0.04), Color("#1c1a18"))
 
 
 static func _gate(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
@@ -870,20 +892,70 @@ static func _gate(st: SurfaceTool, p: Pal, w: float, d: float) -> void:
 	var depth: float = minf(w, d)
 	var rot := Transform3D(Basis(Vector3.UP, 0.0 if along_x else PI * 0.5), Vector3.ZERO)
 	var post_h: float = 3.2 + 0.2 * float(s)
-	for side: float in [-1.0, 1.0]:
-		var at: Vector3 = rot * Vector3(side * span * 0.42, 0, 0)
-		match p.civ:
-			"chinese":
-				LowPoly.box(st, at + Vector3(0, post_h * 0.5, 0), Vector3(0.5, post_h, depth * 0.6), p.beam, rot)
-				LowPoly.gable(st, at + Vector3(0, post_h, 0), Vector3(0.9, 0.7, depth * 0.8), p.roof, rot)
-			"mongol":
-				LowPoly.cylinder(st, at, 0.28, post_h + 0.4, 7, p.beam.lightened(0.1), Transform3D.IDENTITY, 0.2)
-				LowPoly.cone(st, at + Vector3(0, post_h + 0.4, 0), 0.3, 0.8, 5, p.accent)
-			"turkish":
-				LowPoly.cylinder(st, at, 0.42, post_h + 0.4, 10, p.wall.lightened(0.05), Transform3D.IDENTITY, 0.34)
-				LowPoly.sphere(st, at + Vector3(0, post_h + 0.6, 0), 0.42, p.accent, Vector3(1, 1.1, 1), 4, 8)
-			_:
-				LowPoly.cylinder(st, at, 0.55, post_h + 0.6, 10, p.stone.lightened(0.04), Transform3D.IDENTITY, 0.5)
-				LowPoly.cone(st, at + Vector3(0, post_h + 0.6, 0), 0.65, 1.2, 10, p.roof)
-	# Lintel over the opening.
-	LowPoly.box(st, Vector3(0, post_h - 0.2, 0), Vector3(span * 0.9 if along_x else depth * 0.5, 0.45, depth * 0.5 if along_x else span * 0.9), p.beam if p.civ != "indian" else p.stone)
+	var t: float = depth * 0.6
+	var px: float = span * 0.4
+	# Everything below is in the gate's own frame (the opening runs along x) and turned by `rot` as a whole.
+	match p.civ:
+		"chinese":
+			# Two whitewashed stone piers with vermilion posts carry a timber gate tower with a double tile roof.
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * px, 0.3, 0), Vector3(1.1, 0.6, t * 1.5), p.stone, rot)
+				LowPoly.box(st, Vector3(side * px, post_h * 0.5, 0), Vector3(0.8, post_h, t * 1.15), p.wall, rot)
+				LowPoly.cylinder(st, Vector3(side * px, 0.4, -t * 0.62), 0.11, post_h - 0.2, 7, p.beam, rot)
+				LowPoly.cylinder(st, Vector3(side * px, 0.4, t * 0.62), 0.11, post_h - 0.2, 7, p.beam, rot)
+			LowPoly.box(st, Vector3(0, post_h + 0.5, 0), Vector3(span * 0.96, 1.0, t * 1.1), p.wall, rot)
+			LowPoly.box(st, Vector3(0, post_h + 0.05, 0), Vector3(span * 0.98, 0.16, t * 1.3), p.beam, rot)
+			for k: int in range(3):
+				LowPoly.box(st, Vector3(-span * 0.25 + float(k) * span * 0.25, post_h + 0.55, -t * 0.56), Vector3(0.5, 0.45, 0.04), p.glass, rot)
+			LowPoly.box(st, Vector3(0, post_h + 1.1, 0), Vector3(span * 1.08, 0.16, t * 1.9), p.roof, rot)
+			LowPoly.box(st, Vector3(0, post_h + 1.3, 0), Vector3(span * 0.9, 0.18, t * 1.1), p.roof.lightened(0.05), rot)
+			LowPoly.box(st, Vector3(0, post_h + 1.48, 0), Vector3(span * 0.7, 0.12, t * 0.4), p.roof.darkened(0.1), rot)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cone(st, Vector3(side * span * 0.52, post_h + 1.0, 0), 0.14, 0.4, 5, p.accent, rot)
+			LowPoly.sphere(st, Vector3(0, post_h - 0.4, -t * 0.62), 0.2, Color("#c8322a"), Vector3(1, 1.2, 1), 3, 6, rot)
+		"mongol":
+			# Tall lashed log posts carry a great cross-beam crowned with horns; felt banners hang from it.
+			for side: float in [-1.0, 1.0]:
+				for k: int in range(3):
+					var off: float = (float(k) - 1.0) * 0.26
+					LowPoly.cylinder(st, Vector3(side * px + off, 0, 0), 0.24, post_h + 0.6 + 0.15 * float(k % 2), 7, p.beam.lightened(0.08 + 0.03 * float(k)), rot, 0.17)
+					LowPoly.cone(st, Vector3(side * px + off, post_h + 0.6 + 0.15 * float(k % 2), 0), 0.19, 0.45, 6, p.beam.lightened(0.1), rot)
+				LowPoly.box(st, Vector3(side * px, 1.6, 0), Vector3(1.0, 0.12, 0.12), p.beam.darkened(0.25), rot)
+			LowPoly.box(st, Vector3(0, post_h + 0.1, 0), Vector3(span * 0.92, 0.42, 0.42), p.beam.darkened(0.08), rot)
+			LowPoly.box(st, Vector3(0, post_h - 0.3, -0.24), Vector3(span * 0.6, 0.1, 0.05), p.accent, rot)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cone(st, Vector3(side * span * 0.22, post_h + 0.3, 0), 0.16, 0.9, 5, Color("#efe7d2"), Transform3D(Basis(Vector3(0, 0, 1), -side * 0.35), Vector3.ZERO) * rot)
+				LowPoly.box(st, Vector3(side * span * 0.3, post_h - 1.0, -0.22), Vector3(0.45, 1.3, 0.04), p.accent if side < 0.0 else Color("#efe7d2"), rot)
+		"turkish":
+			# Two round towers with a crenellated gallery and terracotta cones, joined by a stone arch block.
+			for side: float in [-1.0, 1.0]:
+				LowPoly.cylinder(st, Vector3(side * px, 0, 0), 0.62, post_h + 0.4, 12, p.stone, rot, 0.52)
+				LowPoly.box(st, Vector3(side * px, 1.8, 0), Vector3(1.3, 0.1, 1.3), p.accent, rot)
+				LowPoly.cylinder(st, Vector3(side * px, post_h + 0.4, 0), 0.72, 0.16, 12, p.stone.lightened(0.08), rot)
+				for k: int in range(6):
+					var a: float = float(k) * TAU / 6.0
+					LowPoly.box(st, Vector3(side * px + cos(a) * 0.62, post_h + 0.75, sin(a) * 0.62), Vector3(0.24, 0.36, 0.24), p.stone.lightened(0.06), rot)
+				LowPoly.cone(st, Vector3(side * px, post_h + 0.5, 0), 0.5, 1.2, 12, p.roof, rot)
+			LowPoly.box(st, Vector3(0, post_h - 0.1, 0), Vector3(span * 0.85, 0.7, t * 1.0), p.stone, rot)
+			LowPoly.box(st, Vector3(0, post_h + 0.4, 0), Vector3(span * 0.85, 0.16, t * 1.15), p.stone.lightened(0.08), rot)
+			LowPoly.box(st, Vector3(0, post_h - 0.05, -t * 0.52), Vector3(span * 0.7, 0.16, 0.04), p.accent, rot)
+			for k: int in range(4):
+				LowPoly.box(st, Vector3(-span * 0.3 + float(k) * span * 0.2, post_h + 0.62, 0), Vector3(span * 0.1, 0.3, t * 0.5), p.stone.lightened(0.05), rot)
+		_:
+			# Red sandstone bastions with chhatris, a cream arch band and a row of pointed merlons.
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * px, 0.25, 0), Vector3(1.5, 0.5, t * 1.5), p.roof.darkened(0.06), rot)
+				LowPoly.box(st, Vector3(side * px, post_h * 0.5, 0), Vector3(1.2, post_h, t * 1.25), p.wall, rot)
+				LowPoly.box(st, Vector3(side * px, post_h * 0.55, 0), Vector3(1.26, 0.12, t * 1.31), p.roof, rot)
+				LowPoly.box(st, Vector3(side * px, post_h + 0.08, 0), Vector3(1.5, 0.16, t * 1.55), p.roof, rot)
+				for k: int in range(2):
+					LowPoly.cylinder(st, Vector3(side * px + (float(k) - 0.5) * 0.7, post_h + 0.16, 0), 0.08, 0.8, 6, p.roof, rot)
+				LowPoly.box(st, Vector3(side * px, post_h + 0.96, 0), Vector3(1.05, 0.1, t * 0.9), p.roof, rot)
+				LowPoly.sphere(st, Vector3(side * px, post_h + 1.12, 0), 0.45, p.roof, Vector3(1, 1.05, 1), 4, 8, rot)
+				LowPoly.cone(st, Vector3(side * px, post_h + 1.45, 0), 0.08, 0.35, 5, p.accent, rot)
+			LowPoly.box(st, Vector3(0, post_h - 0.1, 0), Vector3(span * 0.85, 0.75, t * 1.15), p.wall, rot)
+			LowPoly.box(st, Vector3(0, post_h + 0.4, 0), Vector3(span * 0.88, 0.16, t * 1.3), p.roof, rot)
+			for k: int in range(5):
+				var mx: float = -span * 0.3 + float(k) * span * 0.15
+				LowPoly.box(st, Vector3(mx, post_h + 0.62, 0), Vector3(span * 0.09, 0.3, t * 0.6), p.wall.lightened(0.05), rot)
+				LowPoly.cone(st, Vector3(mx, post_h + 0.77, 0), span * 0.06, 0.26, 4, p.roof, rot)

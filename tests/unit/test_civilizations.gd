@@ -93,12 +93,17 @@ func _test_architecture(a: TestAssertions) -> void:
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)
 		Models3D.add_civ_gear(soldier, civ_id)
-		var gear: MeshInstance3D = (soldier["body"] as Node3D).get_node_or_null("CivGear") as MeshInstance3D
-		a.check(gear != null, "%s soldiers wear gear" % civ_id)
-		if gear != null:
-			gear_faces[gear.mesh.get_faces().size()] = true
+		var gear_parts: Array = soldier.get("gear_parts", []) as Array
+		a.check(not gear_parts.is_empty(), "%s soldiers wear gear" % civ_id)
+		var total_faces: int = 0
+		for part: Variant in gear_parts:
+			total_faces += (part as MeshInstance3D).mesh.get_faces().size()
+		if not gear_parts.is_empty():
+			gear_faces[total_faces] = true
+		var first_part: Object = gear_parts[0] if not gear_parts.is_empty() else null
 		Models3D.add_civ_gear(soldier, civ_id)
-		a.equal((soldier["body"] as Node3D).get_children().filter(func(n: Node) -> bool: return n.name == "CivGear").size(), 1, "gear is not stacked twice")
+		a.check(first_part == null or not is_instance_valid(first_part), "gear is not stacked twice")
+		(soldier["root"] as Node3D).free()
 	a.equal(gear_faces.size(), Civilizations.ids().size(), "every civilization's soldiers look different")
 	var war: Dictionary = UtilityAi.pressures(2, 20, 6.0, false, true)
 	var peace: Dictionary = UtilityAi.pressures(20, 2, 6.0, false, false)
@@ -256,12 +261,20 @@ func _test_outfits(a: TestAssertions) -> void:
 	for civ: String in Civilizations.ids():
 		var rig: Dictionary = Models3D.build_person("farmer", 3)
 		Models3D.add_civ_outfit(rig, civ, 3, false)
-		var body: Node3D = rig["body"] as Node3D
-		var outfit: MeshInstance3D = body.get_node_or_null("CivOutfit") as MeshInstance3D
-		a.check(outfit != null, "%s villagers are dressed" % civ)
-		if outfit != null:
-			looks[outfit.mesh.get_faces().size()] = true
+		var parts: Array = rig.get("outfit_parts", []) as Array
+		a.check(parts.size() >= 2, "%s villagers are dressed in pieces (head, chest, hips)" % civ)
+		var faces: int = 0
+		for part: Variant in parts:
+			var piece := part as MeshInstance3D
+			faces += piece.mesh.get_faces().size()
+			a.equal(piece.visibility_range_end, Models3D.PERSON_DETAIL_RANGE, "%s clothing is not drawn far from the camera" % civ)
+			if rig.has("skeleton"):
+				a.check(piece.get_parent() is BoneAttachment3D, "%s clothing follows a bone of the animated skeleton" % civ)
+		looks[faces] = true
+		var first: Object = parts[0] if not parts.is_empty() else null
 		Models3D.add_civ_outfit(rig, civ, 3, true)
-		a.equal(body.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("CivOutfit")).size(), 1, "%s outfit is replaced, not stacked" % civ)
+		a.check(first == null or not is_instance_valid(first), "%s outfit is replaced, not stacked" % civ)
+		Models3D.add_civ_gear(rig, civ)
+		a.check((rig.get("gear_parts", []) as Array).size() >= 1, "%s soldiers wear a helmet piece" % civ)
 		(rig["root"] as Node3D).free()
 	a.equal(looks.size(), Civilizations.ids().size(), "every culture dresses differently")

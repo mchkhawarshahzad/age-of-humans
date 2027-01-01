@@ -367,3 +367,38 @@ other cultures' roofs. Not measured: frame cost of the heavier models on a real 
   in a still render only, not with the sails turning in game.
 - Still generic: walls and gates (culture forms from the earlier code shells), platforms, decorations, the far-LOD code
   shells of the older building types, and all character animation/LOD work.
+
+## Visual pass 11 (city walls)
+
+The wall segment (135 of the 176 buildings in the test settlements) was a 1 m picket or stump. `ArchitectureKit._wall` now
+draws a culture wall, 2 m or more high and 1 m thick: Chinese whitewashed rammed wall on a stone plinth with a grey-tile
+coping, ridge and vermilion posts; Mongol palisade of thick sharpened logs lashed to rails over an earth bank; Turkish
+dressed-stone wall with a turquoise string course, crenellated parapet and slit; Indian red sandstone wall with a cream
+coping, string course, pointed kangura merlons and arrow slits. Segments still tile edge to edge. Preview:
+`docs/previews/visual_walls.png` (single-segment lineup and the Chinese settlement at the gameplay camera, software GL).
+Gates are redrawn to match: Chinese whitewashed piers with vermilion posts carrying a double-roofed gate tower; Mongol lashed log posts under a horned cross-beam with felt banners; Turkish round crenellated towers with terracotta cones joined by an arch block; Indian red sandstone bastions with chhatri domes and a merlon row (`docs/previews/visual_gates.png`, gameplay camera, software GL). Not verified: corner/T-junction joins in a long player-built wall, and
+frame cost with hundreds of the richer segments on a real GPU.
+
+## Visual pass 12 (character detail LOD)
+
+Culture clothing and helmet overlays and the soldiers' spears, shields, swords and bows now have a visibility range
+(`Models3D.PERSON_DETAIL_RANGE`, 75 m): beyond it only the base body is drawn. Measured with `tools/measure_people.gd`
+(60 soldiers, archers and villagers, software GL draw-call counter): 150 draw calls from 32 m (unchanged) and 150 -> 60
+from 108 m. This is a draw-call count, not a frame time on a real GPU, and it covers the code-built people only (the
+skinned FBX characters and the old shadow cut-off at far zoom are unchanged). At 75 m a person is a few pixels tall, so the
+popping is not expected to be visible, but that was not judged in motion.
+
+Reviewed and left alone: the terrain and vegetation at the gameplay camera (ground painting, mixed conifers and
+broadleaf, shrubs, rocks, ferns, flowers, cattle) already read well in the screenshots taken this pass; no change was
+made there. Remaining known gaps: new character animation clips and male/female bodies per culture.
+
+## Visual pass 13 (clothing follows the animated skeleton)
+
+Correction: every person in the game is a skinned, animated model (clips: idle, walk, run, gather, build, chop, mine,
+attack, shoot, defend, death), but the culture clothing from pass 8 was added as one static mesh on the body, so it would not
+have followed the limbs and head while a figure walked or worked. Clothing and helmets are now separate head, chest and hips
+pieces, each hung on the matching bone with a `BoneAttachment3D` (`Models3D._dress_parts`), so hats nod and robes lean with
+the body. Lineups rendered mid-stride (walk) and mid-swing (attack) with `tools/shot_people.gd clip=walk t=0.3` show the
+pieces moving with the figure (`docs/previews/visual_people_animated.png`). Limits: the skirt piece is hung on the hips, so
+it does not swing with each leg; the pieces are sized for the standard male model and the female villager model wears the
+same cut; checked in stills only, not in continuous motion, and not in the running game camera.
