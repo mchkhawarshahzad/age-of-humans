@@ -45,6 +45,7 @@ func _process(_d) -> bool:
 				damage = true
 				shot_frame = 420
 			if a.begins_with("locale="): locale = a.substr(7)
+			if a.begins_with("frame="): shot_frame = int(a.substr(6))
 		DirAccess.make_dir_recursive_absolute(out)
 		root.add_child(load("res://scenes/main/Main.tscn").instantiate())
 	if n == 3:

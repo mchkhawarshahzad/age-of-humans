@@ -449,3 +449,14 @@ English, so the skirmish civilization picker stayed English in Spanish. `Civiliz
 now pass them through `Tx.t` (the English text is the catalog key, falling back to English); the Spanish catalog has all 20
 texts and a test checks that each one is translated. Only the main-menu picker and description use them today; I did not find
 other screens that show these texts. The Spanish was written by me and has not been reviewed by a native speaker.
+
+## Real-camera check of damage and construction
+
+Damage: a Turkish settlement with every building at 20 % health, gameplay camera (software GL), shows charred patches and
+scattered debris on the walls and roofs, so the destruction stage reads in the real view. The dark prong shapes over some
+roofs in these shots are the ambient crows frozen by the paused screenshot, not damage geometry.
+
+Construction: not verified. `tools/screenshot_save.gd site=` sets a building's state to under-construction directly, and the
+view did not rebuild the model to its site form (the selected bakery still drew as finished), so that shot shows nothing
+about construction stages; the earlier lineup renders remain the only evidence. The tool gained a `frame=` argument to
+wait longer before the shot.
