@@ -260,6 +260,8 @@ func _test_outfits(a: TestAssertions) -> void:
 		var outfit: MeshInstance3D = body.get_node_or_null("CivOutfit") as MeshInstance3D
 		a.check(outfit != null, "%s villagers are dressed" % civ)
 		if outfit != null:
+			a.equal(outfit.visibility_range_end, Models3D.PERSON_DETAIL_RANGE, "%s clothing is not drawn far from the camera" % civ)
+		if outfit != null:
 			looks[outfit.mesh.get_faces().size()] = true
 		Models3D.add_civ_outfit(rig, civ, 3, true)
 		a.equal(body.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("CivOutfit")).size(), 1, "%s outfit is replaced, not stacked" % civ)

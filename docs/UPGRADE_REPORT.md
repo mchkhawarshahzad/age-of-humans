@@ -378,3 +378,16 @@ coping, string course, pointed kangura merlons and arrow slits. Segments still t
 `docs/previews/visual_walls.png` (single-segment lineup and the Chinese settlement at the gameplay camera, software GL).
 Gates are redrawn to match: Chinese whitewashed piers with vermilion posts carrying a double-roofed gate tower; Mongol lashed log posts under a horned cross-beam with felt banners; Turkish round crenellated towers with terracotta cones joined by an arch block; Indian red sandstone bastions with chhatri domes and a merlon row (`docs/previews/visual_gates.png`, gameplay camera, software GL). Not verified: corner/T-junction joins in a long player-built wall, and
 frame cost with hundreds of the richer segments on a real GPU.
+
+## Visual pass 12 (character detail LOD)
+
+Culture clothing and helmet overlays and the soldiers' spears, shields, swords and bows now have a visibility range
+(`Models3D.PERSON_DETAIL_RANGE`, 75 m): beyond it only the base body is drawn. Measured with `tools/measure_people.gd`
+(60 soldiers, archers and villagers, software GL draw-call counter): 150 draw calls from 32 m (unchanged) and 150 -> 60
+from 108 m. This is a draw-call count, not a frame time on a real GPU, and it covers the code-built people only (the
+skinned FBX characters and the old shadow cut-off at far zoom are unchanged). At 75 m a person is a few pixels tall, so the
+popping is not expected to be visible, but that was not judged in motion.
+
+Reviewed and left alone: the terrain and vegetation at the gameplay camera (ground painting, mixed conifers and
+broadleaf, shrubs, rocks, ferns, flowers, cattle) already read well in the screenshots taken this pass; no change was
+made there. Remaining known gaps: new character animation clips and male/female bodies per culture.

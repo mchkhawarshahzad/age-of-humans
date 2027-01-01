@@ -1341,6 +1341,7 @@ static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	LowPoly.box(st, Vector3.ZERO, Vector3(0.1, 0.78, 0.34), accent.lightened(0.1), sash)
 	var gear := mesh_instance(LowPoly.finish(st))
 	gear.name = "CivGear"
+	limit_person_detail(gear)
 	body.add_child(gear)
 
 
@@ -1406,6 +1407,7 @@ static func add_civ_outfit(rig: Dictionary, civ: String, seed_value: int, soldie
 				LowPoly.sphere(st, Vector3(0, 1.7, 0), 0.23, Color("#ece4cc") if seed_value % 2 == 0 else Color("#e2a21f"), Vector3(1, 0.85, 1), 3, 8)
 	var outfit := mesh_instance(LowPoly.finish(st))
 	outfit.name = "CivOutfit"
+	limit_person_detail(outfit)
 	body.add_child(outfit)
 
 
@@ -1979,18 +1981,22 @@ static func _authored_gear(profession: String, rig: Dictionary) -> Dictionary:
 			var spear: Node3D = weapon("Spear", 2.3, Vector3.UP, Vector3(0, -0.6, 0.04))
 			var shield: Node3D = flat_prop("Shield_Round", 0.75, Vector3(-0.1, -0.35, 0.16))
 			if spear != null:
+				limit_person_detail(spear)
 				arm_r.add_child(spear)
 				result["melee"] = true
 			if shield != null:
+				limit_person_detail(shield)
 				arm_l.add_child(shield)
 		"raider":
 			var blade: Node3D = weapon("Sword_Big", 1.35, Vector3.UP, Vector3(0, -0.28, 0.04), false)
 			if blade != null:
+				limit_person_detail(blade)
 				arm_r.add_child(blade)
 				result["melee"] = true
 		"archer":
 			var bow: Node3D = weapon("Bow_Wooden", 1.0, Vector3.BACK, Vector3(0, -0.5, 0.0), true, true)
 			if bow != null:
+				limit_person_detail(bow)
 				arm_l.add_child(bow)
 				result["bow"] = true
 	return result
@@ -2431,6 +2437,16 @@ static func _set_visibility_range(node: Node, from_range: float, to_range: float
 
 ## Building id -> its culture model (res://assets/models/arch/<kind>_<civ>_<tier>.gltf). Every building in the list has
 ## its own model per culture; none shares one with another building type.
+## Beyond this many metres from the camera a person's fine detail (culture clothing and helmet overlays, weapons and
+## shields) is not drawn: at that distance they are a few pixels tall, and each piece is a separate draw call.
+const PERSON_DETAIL_RANGE: float = 75.0
+
+
+## Limits a detail piece (and anything under it) to the camera's near field.
+static func limit_person_detail(node: Node) -> void:
+	_set_visibility_range(node, 0.0, PERSON_DETAIL_RANGE)
+
+
 ## Where the turning sails of a culture mill sit: height of the hub and how far in front of the tower centre.
 const MILL_HUB_HEIGHT: float = 3.0
 const MILL_HUB_FRONT: float = 1.45
