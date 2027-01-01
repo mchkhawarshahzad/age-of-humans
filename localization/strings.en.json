@@ -1690,6 +1690,22 @@
     "t:Eating: the people eat this. Click to stop.": "Eating: the people eat this. Click to stop.",
     "t:Stopped: nobody eats this. Click to allow.": "Stopped: nobody eats this. Click to allow.",
     "t:Lower": "Lower",
-    "t:Raise": "Raise"
+    "t:Raise": "Raise",
+    "t:Chinese": "Chinese",
+    "t:Mongol": "Mongol",
+    "t:Turkish": "Turkish",
+    "t:Indian": "Indian",
+    "t:Vermilion halls, upswept roofs": "Vermilion halls, upswept roofs",
+    "t:Felt gers of the steppe": "Felt gers of the steppe",
+    "t:Domes and slender minarets": "Domes and slender minarets",
+    "t:Sandstone, domes and chhatris": "Sandstone, domes and chhatris",
+    "t:Rice-and-silk farmers of the great river plains. White walls on stone terraces, vermilion columns, bracketed eaves and sweeping grey-tiled roofs that turn to jade glaze and gold.": "Rice-and-silk farmers of the great river plains. White walls on stone terraces, vermilion columns, bracketed eaves and sweeping grey-tiled roofs that turn to jade glaze and gold.",
+    "t:Horse-lords of the open grass. Round felt gers on timber lattice, painted doors, rope bands, wagon camps and a great golden-crowned khan's tent.": "Horse-lords of the open grass. Round felt gers on timber lattice, painted doors, rope bands, wagon camps and a great golden-crowned khan's tent.",
+    "t:Sultans and caravan merchants. White-washed stone, lead and terracotta domes, arched porticoes, turquoise tile and pencil-thin minarets.": "Sultans and caravan merchants. White-washed stone, lead and terracotta domes, arched porticoes, turquoise tile and pencil-thin minarets.",
+    "t:Mason-kings of the sandstone plains. Red and cream sandstone with carved jali screens, multifoil arches, stepped plinths, onion domes and pillared chhatri pavilions.": "Mason-kings of the sandstone plains. Red and cream sandstone with carved jali screens, multifoil arches, stepped plinths, onion domes and pillared chhatri pavilions.",
+    "t:Farms and orchards yield 10% more.": "Farms and orchards yield 10% more.",
+    "t:Soldiers take 8% less damage.": "Soldiers take 8% less damage.",
+    "t:Trade pays 15% more.": "Trade pays 15% more.",
+    "t:Buildings are raised 10% faster.": "Buildings are raised 10% faster."
   }
 }

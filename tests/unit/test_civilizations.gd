@@ -102,6 +102,17 @@ func _test_architecture(a: TestAssertions) -> void:
 			type_shapes[_face_count(shell)] = true
 			shell.free()
 		a.check(type_shapes.size() >= form_ids.size() - 1, "far-distance shells of %s differ between building types" % [form_ids])
+	var english_texts: Dictionary = {}
+	for civ_id: String in Civilizations.ids():
+		for key: String in ["name", "epithet", "description", "bonus_text"]:
+			a.check(not Civilizations.localized(civ_id, key).is_empty(), "%s has a %s" % [civ_id, key])
+			english_texts[Civilizations.localized(civ_id, key)] = true
+	a.equal(english_texts.size(), Civilizations.ids().size() * 4, "every civilization text is its own")
+	var catalog: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://localization/strings.es.json")) as Dictionary)["strings"] as Dictionary
+	for civ_id: String in Civilizations.ids():
+		for key: String in ["name", "epithet", "description", "bonus_text"]:
+			var english: String = String(Civilizations.info(civ_id).get(key, ""))
+			a.check(catalog.has("t:" + english) and String(catalog["t:" + english]) != english, "%s %s is translated to Spanish" % [civ_id, key])
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

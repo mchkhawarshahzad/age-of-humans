@@ -441,3 +441,11 @@ blocks, mine head-frame with an ore or gold heap, fishing mast and sail, antlers
 the shells of the building types within each form differ. Lineups: `docs/previews/visual_far_shells_a.png`, `_b.png`
 (software GL, shells built directly). Not judged at the real far zoom in a settlement; the markers are small and several
 (target rack, shields, log pile) are only a few pixels across from far away. Still open: per-culture male/female bodies.
+
+## Localization of civilization texts
+
+The civilization names, epithets, descriptions and bonus lines lived only in `data/civilizations/civilizations.json` in
+English, so the skirmish civilization picker stayed English in Spanish. `Civilizations.localized(id, key)` and `display_name`
+now pass them through `Tx.t` (the English text is the catalog key, falling back to English); the Spanish catalog has all 20
+texts and a test checks that each one is translated. Only the main-menu picker and description use them today; I did not find
+other screens that show these texts. The Spanish was written by me and has not been reviewed by a native speaker.
