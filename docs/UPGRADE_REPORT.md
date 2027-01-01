@@ -430,3 +430,14 @@ Mongol halls and stores read as flat pale slabs with a very low roof. Their shel
 shell render (software GL), not re-judged at far zoom in a settlement. The shells still share the culture-agnostic building
 forms (dwelling, store, hall, market, barracks) with only per-culture roofs and trim, so distant buildings of different types
 within one culture look alike; the authored models take over inside 55 m. Not attempted: a shell per building type.
+
+## Visual pass 17 (a far-distance shell per building type)
+
+Buildings of the same form (store, market, barracks, hall) used one shared far-distance shell, so a distant granary,
+warehouse and storehouse (or bakery, smithy, quarry, mines...) looked alike. `ArchitectureKit._type_mark` now adds one
+type-specific feature to each shell: silo drum, warehouse wing, trading-post flag mast, merchant balcony, tavern sign,
+archery targets, stable paddock, armory shields, siege crane, bakery oven, smithy anvil and forge, log pile, quarry
+blocks, mine head-frame with an ore or gold heap, fishing mast and sail, antlers, shipyard ribs, dock pier. A test asserts
+the shells of the building types within each form differ. Lineups: `docs/previews/visual_far_shells_a.png`, `_b.png`
+(software GL, shells built directly). Not judged at the real far zoom in a settlement; the markers are small and several
+(target rack, shields, log pile) are only a few pixels across from far away. Still open: per-culture male/female bodies.

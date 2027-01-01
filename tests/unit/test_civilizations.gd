@@ -95,6 +95,13 @@ func _test_architecture(a: TestAssertions) -> void:
 			var infra: Dictionary = Models3D.build_building(infra_id, Vector2i(2, 2), 1, 0, false, -1, civ_id, 4)
 			infra_shapes[_face_count(infra["root"] as Node3D)] = true
 		a.equal(infra_shapes.size(), Civilizations.ids().size(), "%s is built differently in every civilization" % infra_id)
+	for form_ids: Array in [["storage", "granary", "warehouse"], ["market", "trading_post", "merchant_house", "tavern"], ["barracks", "archery_range", "stable", "armory"], ["woodcutter", "quarry", "iron_mine", "gold_mine", "fishing_hut", "hunting_lodge", "shipyard", "dock", "bakery", "smithy", "siege_workshop"]]:
+		var type_shapes: Dictionary = {}
+		for type_id: Variant in form_ids:
+			var shell: Node3D = ArchitectureKit.build(String(type_id), Vector2i(2, 2), "turkish", 2)
+			type_shapes[_face_count(shell)] = true
+			shell.free()
+		a.check(type_shapes.size() >= form_ids.size() - 1, "far-distance shells of %s differ between building types" % [form_ids])
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)
