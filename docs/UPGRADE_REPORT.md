@@ -367,3 +367,14 @@ other cultures' roofs. Not measured: frame cost of the heavier models on a real 
   in a still render only, not with the sails turning in game.
 - Still generic: walls and gates (culture forms from the earlier code shells), platforms, decorations, the far-LOD code
   shells of the older building types, and all character animation/LOD work.
+
+## Visual pass 11 (city walls)
+
+The wall segment (135 of the 176 buildings in the test settlements) was a 1 m picket or stump. `ArchitectureKit._wall` now
+draws a culture wall, 2 m or more high and 1 m thick: Chinese whitewashed rammed wall on a stone plinth with a grey-tile
+coping, ridge and vermilion posts; Mongol palisade of thick sharpened logs lashed to rails over an earth bank; Turkish
+dressed-stone wall with a turquoise string course, crenellated parapet and slit; Indian red sandstone wall with a cream
+coping, string course, pointed kangura merlons and arrow slits. Segments still tile edge to edge. Preview:
+`docs/previews/visual_walls.png` (single-segment lineup and the Chinese settlement at the gameplay camera, software GL).
+Gates keep the earlier code-built gatehouses. Not verified: corner/T-junction joins in a long player-built wall, and
+frame cost with hundreds of the richer segments on a real GPU.
