@@ -123,6 +123,25 @@ func _test_architecture(a: TestAssertions) -> void:
 	var soldier_woman: Dictionary = Models3D.build_person("soldier", 3)
 	a.check(not bool(soldier_woman.get("female", true)), "soldiers stay as they are")
 	(soldier_woman["root"] as Node3D).free()
+	var icon_keys: Dictionary = {}
+	for civ_id: String in Civilizations.ids():
+		for icon_stage: int in range(Civilizations.STAGES):
+			icon_keys[BuildingIconStudio.key_of("house", civ_id, icon_stage, 1)] = true
+	a.equal(icon_keys.size(), Civilizations.ids().size() * Civilizations.STAGES, "a building icon is kept per civilization and age")
+	a.check(BuildingIconStudio.key_of("tower", "chinese", 2, 1) != BuildingIconStudio.key_of("tower", "chinese", 2, 2), "an upgraded building gets its own icon")
+	var road_cells: Dictionary = {}
+	for road_x: int in range(0, 6):
+		road_cells[Vector2i(road_x, 2 + (road_x / 3))] = true
+	var ground_fn := func(_x: float, _z: float) -> float: return 0.0
+	var road_mesh: ArrayMesh = RoadRibbon.build(road_cells, ground_fn, "cobble", Color("#a8a49a"), 1, Vector2i(0, 0), Vector2i(8, 8))
+	a.check(road_mesh != null and road_mesh.get_aabb().size.x > 8.0, "a run of road cells becomes one continuous road surface")
+	a.check(RoadRibbon.build({}, ground_fn, "dirt", Color.WHITE, 1, Vector2i.ZERO, Vector2i(8, 8)) == null, "no road cells give no road surface")
+	a.check(RoadRibbon.material_for_stage(0) != RoadRibbon.material_for_stage(4), "roads are dirt early and paved later")
+	var bridge_faces: Dictionary = {}
+	for bridge_stage: int in [0, 2, 3, 4]:
+		var bridge: Dictionary = Models3D.build_building("bridge", Vector2i(1, 1), 1, 0, false, -1, "chinese", bridge_stage)
+		bridge_faces[_face_count(bridge["root"] as Node3D)] = true
+	a.equal(bridge_faces.size(), 4, "a bridge gains stone piers, parapets and gilded posts as the ages advance")
 	var gear_faces: Dictionary = {}
 	for civ_id: String in Civilizations.ids():
 		var soldier: Dictionary = Models3D.build_person("soldier", 3)

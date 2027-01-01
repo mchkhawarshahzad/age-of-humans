@@ -60,6 +60,17 @@ func _test_definitions(a: TestAssertions, session: GameSession) -> void:
 	a.check(session.building_manager.get_definition("moat").passable, "a moat can be crossed")
 
 
+## Water two cells wide for four cells along `dir`, so a two-cell bridge deck fits over it.
+func _deep_water(session: GameSession, land: Vector2i, dir: Vector2i) -> bool:
+	var side := Vector2i(dir.y, dir.x)
+	for i: int in range(1, 5):
+		for w: int in range(0, 2):
+			var cell: Vector2i = land + dir * i + side * w
+			if not session.grid.is_inside(cell) or session.world_manager.get_terrain_id(cell) != "water" or session.world_manager.has_resource_node(cell):
+				return false
+	return true
+
+
 func _test_roads_and_bridges(a: TestAssertions, session: GameSession) -> void:
 	a.section("Roads and bridges")
 	session.next_map_type = "lakes"
@@ -83,7 +94,8 @@ func _test_roads_and_bridges(a: TestAssertions, session: GameSession) -> void:
 				var third: Vector2i = land + dir * 3
 				if shore.x < 0 and world.is_walkable_terrain(land) and not session.grid.is_occupied(land) and not world.has_resource_node(land) \
 						and world.get_terrain_id(first) == "water" and world.get_terrain_id(second) == "water" and world.get_terrain_id(third) == "water" \
-						and not world.has_resource_node(first) and not world.has_resource_node(second):
+						and not world.has_resource_node(first) and not world.has_resource_node(second) \
+						and _deep_water(session, land, dir):
 					shore = first
 					step = dir
 	a.check(shore.x >= 0, "the lake map has a shore to bridge from")
@@ -91,7 +103,7 @@ func _test_roads_and_bridges(a: TestAssertions, session: GameSession) -> void:
 		manager.age_lookup = saved_age
 		manager.tech_lookup = saved_tech
 		return
-	var far: Vector2i = shore + step * 2
+	var far: Vector2i = shore + step * 3
 	a.equal(String(manager.validate_placement("bridge", far, 0).get("reason_code", "")), "bridge_anchor", "a bridge cannot start in open water")
 	var first_check: Dictionary = manager.validate_placement("bridge", shore, 0)
 	a.check(bool(first_check.get("ok", false)), "a bridge can start at the shore (%s)" % str(first_check.get("reason", "")))
@@ -100,12 +112,20 @@ func _test_roads_and_bridges(a: TestAssertions, session: GameSession) -> void:
 	a.check(site != null and nav.astar.is_point_solid(shore), "an unfinished bridge cannot be crossed")
 	manager.complete_building(site.id)
 	a.check(not nav.astar.is_point_solid(shore) and world.is_walkable_terrain(shore), "a finished bridge is walkable")
-	var next_piece: BuildingInstance = manager.add_building("bridge", shore + step, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
-	a.check(next_piece != null and not nav.astar.is_point_solid(shore + step), "a bridge continues from another bridge")
+	var next_piece: BuildingInstance = manager.add_building("bridge", shore + step * 2, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+	a.check(next_piece != null and not nav.astar.is_point_solid(shore + step * 2), "a bridge continues from another bridge")
 	manager.remove_building(next_piece.id)
-	a.check(nav.astar.is_point_solid(shore + step) and not world.bridge_cells.has(shore + step), "tearing a bridge piece down closes the crossing")
+	a.check(nav.astar.is_point_solid(shore + step * 2) and not world.bridge_cells.has(shore + step * 2), "tearing a bridge piece down closes the crossing")
 	manager.remove_building(site.id)
 	a.check(nav.astar.is_point_solid(shore), "the first piece closes again too")
+	# Dragging a bridge from the shore carries it on across the water by itself, in two-cell pieces.
+	var placement: PlacementManager = session.placement_manager
+	placement.begin("bridge")
+	placement.begin_line(session.grid.cell_to_world(shore))
+	placement.update_line(session.grid.cell_to_world(shore + step * 2))
+	a.check(placement.line_cells.size() >= 2, "a dragged bridge runs on over the water (%d pieces)" % placement.line_cells.size())
+	a.check(placement.line_valid_count >= 2, "and every span rests on the one before it")
+	placement.cancel()
 	var land_cell: Vector2i = shore - step
 	a.equal(String(manager.validate_placement("bridge", land_cell, 0).get("reason_code", "")), "terrain", "a bridge cannot go on dry land")
 	# roads

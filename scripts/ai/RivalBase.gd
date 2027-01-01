@@ -11,10 +11,10 @@ extends RefCounted
 ## Resource costs (match the player's building costs in data/buildings).
 const COSTS: Dictionary = {
 	"house": {"wood": 25, "stone": 5}, "woodcutter": {"wood": 20}, "farm": {"wood": 20},
-	"quarry": {"wood": 20}, "barracks": {"wood": 40, "stone": 30}, "tower": {"wood": 20, "stone": 50}, "siege": {"wood": 60, "stone": 25},
+	"quarry": {"wood": 20}, "well": {"wood": 10, "stone": 20}, "barracks": {"wood": 40, "stone": 30}, "tower": {"wood": 20, "stone": 50}, "siege": {"wood": 60, "stone": 25},
 }
 ## Days a construction crew needs.
-const BUILD_DAYS: Dictionary = {"house": 2, "woodcutter": 2, "farm": 2, "quarry": 3, "barracks": 4, "tower": 4, "siege": 5}
+const BUILD_DAYS: Dictionary = {"house": 2, "woodcutter": 2, "farm": 2, "quarry": 3, "well": 2, "barracks": 4, "tower": 4, "siege": 5}
 ## Which resource a production building yields, per peasant per day.
 const YIELD: Dictionary = {"woodcutter": ["wood", 4.0], "quarry": ["stone", 3.0], "farm": ["food", 4.0]}
 const SLOTS_PER_BUILDING: int = 2
@@ -50,6 +50,8 @@ const BUILDERS_PER_SITE: int = 2
 const WALL_HALF: int = 10
 ## Buildings that spill out beyond the palisade, and how far (square distance from the keep).
 const OUTLYING: Array[String] = ["farm", "woodcutter"]
+## A rival with a well waters its fields: farms yield this much more.
+const WELL_FARM_BONUS: float = 0.2
 const OUTSIDE_NEAR: float = 380.0
 const OUTSIDE_FAR: float = 560.0
 const WALL_COSTS: Dictionary = {"wall": {"wood": 5, "stone": 2}, "gate": {"wood": 40, "stone": 12}}
@@ -206,6 +208,8 @@ func daily_income() -> Dictionary:
 		var pair: Array = YIELD[type]
 		var resource: String = String(pair[0])
 		var rate: float = float(pair[1])
+		if type == "farm" and count_of("well") > 0:
+			rate *= 1.0 + WELL_FARM_BONUS
 		income[resource] = float(staff[resource]) * rate
 	# Foragers yield less than real woodcutters.
 	var idle: int = maxi(0, workers - count_of("woodcutter") * SLOTS_PER_BUILDING - count_of("farm") * SLOTS_PER_BUILDING - count_of("quarry") * SLOTS_PER_BUILDING)
@@ -261,7 +265,7 @@ func wanted_builds(day: int, towers: int, barracks: int) -> Array[String]:
 		wants.append("quarry")
 	var order: Array = [
 		["woodcutter", 1], ["farm", 1], ["quarry", 1], ["woodcutter", 2],
-		["barracks", 1], ["farm", 2], ["tower", 1], ["quarry", 2], ["woodcutter", 3], ["farm", 3],
+		["barracks", 1], ["farm", 2], ["well", 1], ["tower", 1], ["quarry", 2], ["woodcutter", 3], ["farm", 3],
 	]
 	for step: Array in order:
 		if count_of(String(step[0]), true) < int(step[1]):

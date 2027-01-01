@@ -174,8 +174,35 @@ func try_place(preferred_worker_ids: Array) -> Dictionary:
 	return result
 
 
+## Length and total price of the run being dragged out (valid segments only).
+var line_valid_count: int = 0
+## True when the run goes along x: a bridge deck is then turned a quarter so its rails stay beside the way.
+var line_horizontal: bool = false
+var line_cost: Dictionary = {}
+
+
 ## Pieces that are dragged out in a row.
 const LINE_IDS: Array[String] = ["wall", "moat", "road", "bridge"]
+
+
+## Longest bridge, in deck pieces beyond the one the player dragged to.
+const MAX_BRIDGE_EXTRA_PIECES: int = 8
+
+
+## True when the deck piece at `origin` would sit on water, so the span has to go on.
+func _deck_over_water(origin: Vector2i, piece: Vector2i) -> bool:
+	var world: WorldManager = building_manager.world_manager
+	for y: int in range(piece.y):
+		for x: int in range(piece.x):
+			var cell := Vector2i(origin.x + x, origin.y + y)
+			if not grid.is_inside(cell) or world.get_terrain_id(cell) != "water":
+				return false
+	return true
+
+
+func _piece_size() -> Vector2i:
+	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
+	return definition.footprint if definition != null else Vector2i.ONE
 
 
 func supports_line() -> bool:
@@ -201,23 +228,63 @@ func update_line(world_position: Vector2) -> void:
 	else:
 		end = Vector2i(line_start.x, cell.y)
 	line_cells.clear()
+	line_horizontal = end.y == line_start.y and end.x != line_start.x
 	var delta: Vector2i = Vector2i(signi(end.x - line_start.x), signi(end.y - line_start.y))
-	var count: int = maxi(absi(end.x - line_start.x), absi(end.y - line_start.y)) + 1
+	# A piece wider than one cell (a two-cell bridge deck) is laid end to end, so the run steps by its size.
+	var piece: Vector2i = _piece_size()
+	var stride: int = maxi(piece.x, piece.y)
+	var count: int = (maxi(absi(end.x - line_start.x), absi(end.y - line_start.y)) + stride) / stride
 	for i: int in range(count):
-		line_cells.append(line_start + delta * i)
+		line_cells.append(line_start + delta * i * stride)
+	if active_definition_id == "bridge" and delta != Vector2i.ZERO:
+		# The bridge reaches on by itself until it lands on the opposite bank (or gives up at the longest span).
+		var extra: int = 0
+		while extra < MAX_BRIDGE_EXTRA_PIECES:
+			var ahead: Vector2i = line_cells[line_cells.size() - 1] + delta * stride
+			if not _deck_over_water(ahead, piece):
+				break
+			line_cells.append(ahead)
+			extra += 1
 	var low := Vector2i(mini(line_start.x, end.x), mini(line_start.y, end.y))
 	var high := Vector2i(maxi(line_start.x, end.x), maxi(line_start.y, end.y))
+	if stride > 1:
+		var last: Vector2i = line_cells[line_cells.size() - 1]
+		low = Vector2i(mini(line_start.x, last.x), mini(line_start.y, last.y))
+		high = Vector2i(maxi(line_start.x, last.x) + piece.x - 1, maxi(line_start.y, last.y) + piece.y - 1)
 	hover_cell = low
 	footprint = high - low + Vector2i.ONE
 	_has_hover = true
 	var definition: BuildingDefinition = building_manager.get_definition(active_definition_id)
-	var any_valid: bool = false
+	var valid_count: int = 0
+	var first_bad: Dictionary = {}
+	var previous_ok: bool = false
 	for line_cell: Vector2i in line_cells:
-		if bool(building_manager.validate_placement(active_definition_id, line_cell, 0).get("ok", false)):
-			any_valid = true
-			break
-	valid = any_valid and definition != null and resource_manager.can_afford(definition.costs)
-	reason = "" if valid else "Cannot build a wall here."
+		var check: Dictionary = building_manager.validate_placement(active_definition_id, line_cell, 0)
+		# Each span of a bridge rests on the one before it, which is not built yet while it is only a preview.
+		if active_definition_id == "bridge" and previous_ok and String(check.get("reason_code", "")) == "bridge_anchor":
+			check = {"ok": true}
+		previous_ok = bool(check.get("ok", false))
+		if previous_ok:
+			valid_count += 1
+		elif first_bad.is_empty():
+			first_bad = check
+	var total_cost: Dictionary = {}
+	if definition != null:
+		for resource_id: Variant in definition.costs.keys():
+			total_cost[resource_id] = int(definition.costs[resource_id]) * valid_count
+	line_valid_count = valid_count
+	line_cost = total_cost
+	valid = valid_count > 0 and definition != null and resource_manager.can_afford(total_cost)
+	if valid:
+		reason = ""
+		reason_code = ""
+	elif valid_count > 0:
+		reason = "Not enough resources for the whole run; it will be built as far as they last."
+		reason_code = "line_cost"
+		valid = true
+	else:
+		reason = String(first_bad.get("reason", "Cannot build a wall here."))
+		reason_code = String(first_bad.get("reason_code", ""))
 	_update_preview()
 	status_changed.emit()
 
@@ -227,6 +294,7 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 	if not line_active:
 		return {"ok": false, "placed": 0}
 	var cells: Array[Vector2i] = line_cells.duplicate()
+	var line_was_horizontal: bool = line_horizontal
 	line_active = false
 	line_cells.clear()
 	var placed: int = 0
@@ -239,7 +307,7 @@ func commit_line(preferred_worker_ids: Array) -> Dictionary:
 		if definition == null or not resource_manager.can_afford(definition.costs):
 			stopped_for_cost = true
 			break
-		var result: Dictionary = construction_manager.place_building(active_definition_id, cell, 0, workers)
+		var result: Dictionary = construction_manager.place_building(active_definition_id, cell, 1 if (line_was_horizontal and active_definition_id == "bridge") else 0, workers)
 		if bool(result.get("ok", false)):
 			placed += 1
 			workers = []
@@ -277,4 +345,6 @@ func get_status() -> Dictionary:
 		"reason_params": reason_params.duplicate(true),
 		"cell": [hover_cell.x, hover_cell.y],
 		"costs": definition.costs.duplicate(true) if definition != null else {},
+		"line_length": line_valid_count if line_active else 0,
+		"line_cost": line_cost.duplicate(true) if line_active else {},
 	}

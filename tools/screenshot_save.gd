@@ -14,6 +14,7 @@ var site_progress := -1.0
 var time_of_day := -1.0
 var open_settings := false
 var damage := false
+var roadtest := false
 var place_id := ""
 var place_progress := 0.5
 var garrison_count := 0
@@ -47,6 +48,8 @@ func _process(_d) -> bool:
 				damage = true
 				shot_frame = 420
 			if a.begins_with("locale="): locale = a.substr(7)
+			if a == "roadtest=1":
+				roadtest = true
 			if a.begins_with("place="):
 				place_id = a.substr(6).split(",")[0]
 				place_progress = float(a.substr(6).split(",")[1])
@@ -127,6 +130,22 @@ func _process(_d) -> bool:
 				b.state = GameEnums.BuildingState.UNDER_CONSTRUCTION
 				b.progress = site_progress
 				break
+	if _loaded and n == 213 and roadtest:
+		# A winding road with a junction and a branch, finished, near the keep.
+		var kc: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())
+		var path: Array[Vector2i] = []
+		for i in range(0, 22):
+			path.append(kc + Vector2i(-11 + i, 9 + int(round(2.5 * sin(float(i) * 0.45)))))
+		for i in range(1, 9):
+			path.append(path[10] + Vector2i(0, i))
+		for i in range(1, 7):
+			path.append(path[14] + Vector2i(i, -i))
+		var made := 0
+		for cell in path:
+			var rb = session.building_manager.add_building("road", cell, 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+			if rb != null: made += 1
+		session.building_manager.add_building("well", kc + Vector2i(1, 12), 0, GameEnums.BuildingState.COMPLETE, true, 1.0)
+		print("ROADS ", made, " of ", path.size(), " kc=", kc)
 	if _loaded and n == 213 and place_id != "":
 		# A real construction site: place a new building under construction near the keep and look at it.
 		var keep_cell: Vector2i = session.grid.world_to_cell(session.military_system.get_keep_position())

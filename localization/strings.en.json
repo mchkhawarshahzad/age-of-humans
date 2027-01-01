@@ -1706,6 +1706,13 @@
     "t:Farms and orchards yield 10% more.": "Farms and orchards yield 10% more.",
     "t:Soldiers take 8% less damage.": "Soldiers take 8% less damage.",
     "t:Trade pays 15% more.": "Trade pays 15% more.",
-    "t:Buildings are raised 10% faster.": "Buildings are raised 10% faster."
+    "t:Buildings are raised 10% faster.": "Buildings are raised 10% faster.",
+    "t:Length": "Length",
+    "t:Not enough resources for the whole run; it will be built as far as they last.": "Not enough resources for the whole run; it will be built as far as they last.",
+    "t:wood": "wood",
+    "t:stone": "stone",
+    "t:gold": "gold",
+    "t:food": "food",
+    "t:iron": "iron"
   }
 }

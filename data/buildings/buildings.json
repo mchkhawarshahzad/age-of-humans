@@ -1308,8 +1308,8 @@
     "category": "civic",
     "panel_category": "infrastructure",
     "footprint": [
-      1,
-      1
+      2,
+      2
     ],
     "costs": {
       "wood": 8,

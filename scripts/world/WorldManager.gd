@@ -73,6 +73,8 @@ func generate(new_seed: int) -> bool:
 	seed_value = new_seed
 	road_cells.clear()
 	bridge_cells.clear()
+	footfall.clear()
+	worn_version += 1
 	var built: Dictionary = MapBuilder.build(config, grid.size, map_type, map_options, seed_value, validate_new_maps, 0 if validate_new_maps else map_attempt)
 	terrain = built["terrain"]
 	trees = built["trees"]
@@ -131,6 +133,37 @@ var road_cells: Dictionary = {}
 ## Water cells with a finished bridge: they count as walkable ground.
 var bridge_cells: Dictionary = {}
 const ROAD_FACTOR: float = 1.4
+## How much walking (frames of a walker standing in the cell) wears a bare path into the ground, and the speed it then gives.
+var footfall: Dictionary = {}
+const WORN_AT: float = 500.0
+const WORN_MAX: float = 2000.0
+const WORN_FACTOR: float = 1.12
+var worn_version: int = 0
+
+
+## A walker is in this place this frame: the ground slowly turns into a path where many people walk.
+func tread(world_position: Vector2) -> void:
+	var cell: Vector2i = grid.world_to_cell(world_position)
+	if road_cells.has(cell) or bridge_cells.has(cell):
+		return
+	var before: float = float(footfall.get(cell, 0.0))
+	if before >= WORN_MAX:
+		return
+	footfall[cell] = before + 1.0
+	if before < WORN_AT and before + 1.0 >= WORN_AT:
+		worn_version += 1
+
+
+func is_worn(cell: Vector2i) -> bool:
+	return float(footfall.get(cell, 0.0)) >= WORN_AT
+
+
+func worn_cells() -> Dictionary:
+	var result: Dictionary = {}
+	for cell: Variant in footfall.keys():
+		if float(footfall[cell]) >= WORN_AT:
+			result[cell] = true
+	return result
 
 
 func get_move_factor_at(world_position: Vector2) -> float:
@@ -138,7 +171,8 @@ func get_move_factor_at(world_position: Vector2) -> float:
 	if road_cells.has(cell):
 		return ROAD_FACTOR
 	var definition: TerrainDefinition = _definition_at(cell)
-	return definition.move_factor if definition != null else 1.0
+	var base: float = definition.move_factor if definition != null else 1.0
+	return base * WORN_FACTOR if is_worn(cell) and base >= 0.95 else base
 
 
 ## Average farm or mine yield multiplier under a footprint.
@@ -390,7 +424,15 @@ func serialize() -> Dictionary:
 		var stone: ResourceNode = stones[key] as ResourceNode
 		if stone != null and (stone.amount != stone.initial_amount or stone.harvest_count > 0):
 			nodes.append(stone.serialize())
-	return {"seed": seed_value, "map_type": map_type, "map_options": map_options.duplicate(), "map_attempt": map_attempt, "depleted_trees": depleted, "resource_nodes": nodes, "wildlife": wildlife.serialize()}
+	return {"seed": seed_value, "map_type": map_type, "map_options": map_options.duplicate(), "map_attempt": map_attempt, "depleted_trees": depleted, "resource_nodes": nodes, "wildlife": wildlife.serialize(), "worn": _serialize_worn()}
+
+
+func _serialize_worn() -> Array:
+	var rows: Array = []
+	for cell: Variant in footfall.keys():
+		if float(footfall[cell]) >= 40.0:
+			rows.append([(cell as Vector2i).x, (cell as Vector2i).y, int(footfall[cell])])
+	return rows
 
 
 func restore(state: Dictionary) -> bool:
@@ -409,6 +451,11 @@ func restore(state: Dictionary) -> bool:
 		return false
 	if typeof(state.get("wildlife", null)) == TYPE_DICTIONARY:
 		wildlife.restore(state["wildlife"] as Dictionary)
+	if typeof(state.get("worn", null)) == TYPE_ARRAY:
+		for row: Variant in state["worn"] as Array:
+			if typeof(row) == TYPE_ARRAY and (row as Array).size() == 3:
+				footfall[Vector2i(int(row[0]), int(row[1]))] = float(row[2])
+		worn_version += 1
 	var nodes: Variant = state.get("resource_nodes", [])
 	if typeof(nodes) == TYPE_ARRAY:
 		for entry: Variant in nodes:
