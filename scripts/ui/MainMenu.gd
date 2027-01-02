@@ -10,6 +10,19 @@ const PAGE_SKIRMISH: String = "skirmish"
 const PAGE_LOAD: String = "load"
 const PAGE_SETTINGS: String = "settings"
 const PAGE_CAMPAIGN: String = "campaign"
+const PAGE_CREDITS: String = "credits"
+
+## Third-party art that needs a credit (CC-BY) or that we credit out of courtesy (CC0). The full register with files,
+## licences and changes is docs/ASSET_LICENCES.md.
+const CREDITS_TEXT: String = """Characters
+Villagers, archers, soldiers, spearmen and knights are built from the Universal Base Characters and Modular Character Outfits (Fantasy) by Quaternius (CC0), with weapons and shields from the Quaternius medieval props (CC0), retargeted and given a helmet for this game.
+The rival raider is "Animated Defender AKA Brigand" by Danimal, from OpenGameArt.org, licensed CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Bones renamed, clips re-baked and scaled for this game.
+
+Buildings and props
+Medieval Village MegaKit, animals, boats and props by Quaternius (CC0); Kenney asset packs (CC0); castle, palace, ancient-house and log-house packs as listed in docs/ASSET_LICENCES.md.
+The Mongol ger, the water wells, the gatehouses and the bridges were modelled for this game.
+
+Everything else (terrain, roads, walls, ships, effects, interface, audio) was made for this game or comes from the CC0 sources listed in the register."""
 
 var session: Node = null
 var page: String = PAGE_MAIN
@@ -140,7 +153,7 @@ func show_page(new_page: String) -> void:
 	for child: Node in _main_layer.get_children():
 		_main_layer.remove_child(child)
 		child.queue_free()
-	var on_home: bool = page == PAGE_MAIN or not [PAGE_SKIRMISH, PAGE_LOAD, PAGE_SETTINGS, PAGE_CAMPAIGN].has(page)
+	var on_home: bool = page == PAGE_MAIN or not [PAGE_SKIRMISH, PAGE_LOAD, PAGE_SETTINGS, PAGE_CAMPAIGN, PAGE_CREDITS].has(page)
 	_page_centre.visible = not on_home
 	_main_layer.visible = on_home
 	# The picture shows through; sub-pages dim it so their panel reads clearly.
@@ -154,6 +167,8 @@ func show_page(new_page: String) -> void:
 			_build_settings()
 		PAGE_CAMPAIGN:
 			_build_campaign()
+		PAGE_CREDITS:
+			_build_credits()
 		_:
 			_build_main()
 	_scroll.scroll_vertical = 0
@@ -625,7 +640,18 @@ func _build_settings() -> void:
 		slider.value_changed.connect(func(value: float) -> void: session.hud._on_volume_changed(value, channel))
 		row.add_child(slider)
 		_column.add_child(row)
+	_button(_t("menu.credits", "Credits"), show_page.bind(PAGE_CREDITS))
 	_button(_t("menu.back", "Back"), show_page.bind(PAGE_MAIN))
+
+
+func _build_credits() -> void:
+	_header(_t("menu.credits", "Credits"))
+	var text := Label.new()
+	text.text = CREDITS_TEXT
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(620, 0)
+	_column.add_child(text)
+	_button(_t("menu.back", "Back"), show_page.bind(PAGE_SETTINGS))
 
 
 # --- Actions -------------------------------------------------------------------

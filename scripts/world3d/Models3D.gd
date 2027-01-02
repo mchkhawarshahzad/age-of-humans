@@ -34,7 +34,7 @@ static func mesh_instance(mesh: Mesh) -> MeshInstance3D:
 	return instance
 
 
-const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf", "fbx", "blend", "obj"]
+const MODEL_EXTENSIONS: Array[String] = ["tscn", "glb", "gltf", "fbx", "blend", "obj"]
 
 
 # --- authored props (animals, weapons, boats) -------------------------------
@@ -1340,6 +1340,9 @@ static func _dress_parts(rig: Dictionary, key: String, pieces: Dictionary) -> vo
 static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	if rig.get("body") == null or civ == "":
 		return
+	if rig.get("authored_outfit", false):
+		_authored_outfit(rig, civ, true, "gear_parts")
+		return
 	var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
 	var accent := Color(String(look.get("tunic", "#a02a24")))
 	var head: SurfaceTool = LowPoly.begin()
@@ -1371,6 +1374,23 @@ static func add_civ_gear(rig: Dictionary, civ: String) -> void:
 	_dress_parts(rig, "gear_parts", {"head": head, "chest": chest})
 
 
+## Fully dressed authored people keep their own clothes: a civilization only adds a sash across the chest, a
+## belt and (for civilians) a headband in its colours, each built with a different number of sides.
+static func _authored_outfit(rig: Dictionary, civ: String, soldier: bool, key: String = "outfit_parts") -> void:
+	var look: Dictionary = Civilizations.info(civ).get("army_look", {}) as Dictionary
+	var trim := Color(String(OUTFIT_TRIM.get(civ, "#d6a21e")))
+	var accent := Color(String(look.get("tunic", "#a02a24")))
+	var sides: int = {"chinese": 8, "mongol": 10, "turkish": 12, "indian": 14}.get(civ, 8)
+	var head: SurfaceTool = LowPoly.begin()
+	var chest: SurfaceTool = LowPoly.begin()
+	var sash := Transform3D(Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 1.12, 0.0))
+	LowPoly.box(chest, Vector3.ZERO, Vector3(0.07, 0.62, 0.3), accent.lightened(0.1), sash)
+	LowPoly.cylinder(chest, Vector3(0, 0.98, 0), 0.215, 0.07, sides, trim)
+	if not soldier:
+		LowPoly.cylinder(head, Vector3(0, 1.69, 0), 0.105, 0.035, sides, trim)
+	_dress_parts(rig, key, {"Head": head, "spine_02": chest})
+
+
 const OUTFIT_COLOURS: Dictionary = {
 	"chinese": ["#5d7a8a", "#8e4a3a", "#4f6b52", "#9a7a3a", "#6a5a7a"],
 	"mongol": ["#2f5f8a", "#8a5a2a", "#5a3a6a", "#2f6a5a", "#7a3a2a"],
@@ -1386,6 +1406,9 @@ const OUTFIT_TRIM: Dictionary = {"chinese": "#d6a21e", "mongol": "#c8571f", "tur
 ## follow the head, chest and hips of the animated figure (see `_dress_parts`).
 static func add_civ_outfit(rig: Dictionary, civ: String, seed_value: int, soldier: bool = false) -> void:
 	if rig.get("body") == null or not OUTFIT_COLOURS.has(civ):
+		return
+	if rig.get("authored_outfit", false):
+		_authored_outfit(rig, civ, soldier)
 		return
 	var pool: Array = OUTFIT_COLOURS[civ] as Array
 	var cloth := Color(String(pool[abs(seed_value) % pool.size()]))
@@ -1817,12 +1840,12 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 ## Authored character file (assets/models/<id>.glb, built by tools/blender) per profession.
 ## Anything not listed uses the generic villager (male, or female for every third seed).
 const PILOT_FILES: Dictionary = {
-	"woodcutter": "villager_woodcutter", "builder": "villager_builder", "farmer": "villager_farmer",
-	"stone_miner": "villager_miner", "iron_miner": "villager_miner", "gold_miner": "villager_miner",
-	"soldier": "soldier", "archer": "archer", "raider": "spearman", "knight": "knight",
+	"woodcutter": "villager_peasant", "builder": "villager_peasant", "farmer": "villager_peasant",
+	"stone_miner": "villager_peasant", "iron_miner": "villager_peasant", "gold_miner": "villager_peasant",
+	"soldier": "soldier", "archer": "archer", "raider": "brigand", "knight": "knight", "spearman": "spearman", "horseman": "knight",
 }
 ## Characters whose weapons are part of the model: no hand tools are attached.
-const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight"]
+const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight", "spearman", "horseman"]
 ## Professions that keep the Quaternius character (rival raiders).
 const PILOT_EXCLUDED: Array[String] = []
 
@@ -1862,6 +1885,8 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	body.add_child(model)
 	rig["skinned"] = true
 	rig["pilot"] = true
+	# Fully dressed authored people keep their own clothes: no civilization outfit is laid over them.
+	rig["authored_outfit"] = profession == "raider" or String(PILOT_FILES.get(profession, "")) in ["villager_peasant", "archer", "soldier", "spearman", "knight"]
 	rig["female"] = female
 	rig["anim"] = player
 	rig["skeleton"] = skeleton
@@ -2225,8 +2250,6 @@ static func build_rival_structure(type: String, civ: String = "", stage: int = 0
 	return rig
 
 
-## Puts a rider on a low-poly horse: the person is lifted onto the saddle, the horse's legs hang from
-## pivots (`rig["horse_legs"]`) so the view can gallop them, and the rider's legs straddle the back.
 ## Dresses a raider boat so the three naval kinds read apart: a galley bristles with oars and red
 ## shields along both sides, a transport carries crates under canvas, a sloop is bare with a small
 ## dark sail. Geometry is added to `holder` (the boat's length runs along z, about 4 units).
@@ -2263,43 +2286,70 @@ static func mount_horse(rig: Dictionary, coat: Color) -> void:
 	var body: Node3D = root.get_node_or_null("Body") as Node3D
 	if body == null:
 		return
-	body.position.y = 0.5
-	rig["mounted"] = true
-	var horse := Node3D.new()
+	var horse: Node3D = prop_fit(HORSE_MODEL, HORSE_LENGTH)
+	if horse == null:
+		return  # no horse model shipped: the rider stays on foot rather than on a made-up horse
 	horse.name = "Horse"
-	var st: SurfaceTool = LowPoly.begin()
-	var mane: Color = coat.darkened(0.55)
-	LowPoly.box(st, Vector3(0, 0.98, 0), Vector3(0.5, 0.46, 1.3), coat)
-	LowPoly.box(st, Vector3(0, 1.0, 0.55), Vector3(0.46, 0.5, 0.3), coat.lightened(0.04))
-	LowPoly.box(st, Vector3(0, 1.38, 0.74), Vector3(0.2, 0.55, 0.24), coat, _tilt(Vector3(0, 1.38, 0.74), -0.5))
-	LowPoly.box(st, Vector3(0, 1.6, 0.98), Vector3(0.2, 0.22, 0.44), coat.lightened(0.08), _tilt(Vector3(0, 1.6, 0.98), 0.35))
-	LowPoly.box(st, Vector3(0, 1.6, 0.74), Vector3(0.06, 0.4, 0.08), mane, _tilt(Vector3(0, 1.6, 0.74), -0.5))
-	LowPoly.box(st, Vector3(0, 1.0, -0.74), Vector3(0.1, 0.55, 0.1), mane, _tilt(Vector3(0, 1.0, -0.74), 0.35))
-	LowPoly.box(st, Vector3(0, 1.24, -0.05), Vector3(0.52, 0.07, 0.5), Color("#6a2a22"))
-	horse.add_child(mesh_instance(LowPoly.finish(st)))
-	var legs: Array[Node3D] = []
-	for corner: Vector2 in [Vector2(-0.17, 0.5), Vector2(0.17, 0.5), Vector2(-0.17, -0.5), Vector2(0.17, -0.5)]:
-		legs.append(_limb(horse, Vector3(corner.x, 0.78, corner.y), 0.8, 0.1, coat.darkened(0.15), Color("#2a2420")))
+	_tint_coat(horse, coat)
 	root.add_child(horse)
 	rig["horse"] = horse
-	rig["horse_legs"] = legs
+	rig["horse_player"] = _find_animation_player(horse)
+	rig["horse_clip"] = ""
+	rig["mounted"] = true
+	# The rider sits on the horse's back, a little larger than a walker so the pair reads as one unit.
+	body.scale = Vector3.ONE * 1.12
+	body.position = Vector3(0.0, HORSE_SEAT_HEIGHT, HORSE_SEAT_Z)
+	var skeleton: Skeleton3D = rig.get("skeleton", null) as Skeleton3D
+	if skeleton != null:
+		var foot_ik: Variant = rig.get("foot_ik", null)
+		if foot_ik != null:
+			(foot_ik as FootIk).active = false
+			rig.erase("foot_ik")
+		var seat: RiderPose = RiderPose.attach(skeleton)
+		if seat != null:
+			seat.active = true
+		var skirt: Node = root.find_child("outfit_parts_hips", true, false)
+		if skirt != null:
+			(skirt as Node3D).visible = false
 
 
-## Gallop: opposite legs swing together; `speed` 0 stands still. The rider sits with legs astride.
-static func animate_horse(rig: Dictionary, time: float, speed: float) -> void:
-	var legs: Array = rig.get("horse_legs", []) as Array
-	var swing: float = clampf(speed / 90.0, 0.0, 1.0) * 0.8
-	for i: int in range(legs.size()):
-		var phase: float = 0.0 if i == 0 or i == 3 else PI
-		(legs[i] as Node3D).rotation.x = sin(time * 11.0 + phase) * swing
-	for key: String in ["leg_l", "leg_r"]:
-		var leg: Node3D = rig.get(key, null) as Node3D
-		if leg != null:
-			leg.rotation = Vector3(-0.9, 0.0, 0.0)
-			leg.rotation.z = 0.45 if key == "leg_r" else -0.45
-	var horse: Node3D = rig.get("horse", null) as Node3D
-	if horse != null:
-		horse.position.y = absf(sin(time * 11.0)) * 0.05 * clampf(speed / 90.0, 0.0, 1.0)
+## The authored horse (Quaternius, CC0: rigged, with idle, walk and gallop clips) that carries every rider.
+const HORSE_MODEL: String = "Horse_White"
+const HORSE_LENGTH: float = 2.5
+const HORSE_SEAT_HEIGHT: float = 0.45
+const HORSE_SEAT_Z: float = -0.3
+
+
+## Tints the horse's coat materials (the body, not hooves, mane, eyes) towards `coat`.
+static func _tint_coat(node: Node, coat: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		for surface: int in range(mesh_node.mesh.get_surface_count()):
+			var material: Material = mesh_node.get_active_material(surface)
+			if material is StandardMaterial3D and String(material.resource_name).begins_with("Main"):
+				var tinted: StandardMaterial3D = (material as StandardMaterial3D).duplicate() as StandardMaterial3D
+				tinted.albedo_color = coat.lerp(Color.WHITE, 0.15 if String(material.resource_name) == "Main_Light" else 0.0)
+				mesh_node.set_surface_override_material(surface, tinted)
+	for child: Node in node.get_children():
+		_tint_coat(child, coat)
+
+
+## Plays the horse's own idle, walk or gallop clip for the pace the unit is moving at.
+static func animate_horse(rig: Dictionary, _time: float, speed: float) -> void:
+	var player: AnimationPlayer = rig.get("horse_player", null) as AnimationPlayer
+	if player == null:
+		return
+	var wanted: String = "Idle"
+	if speed > 55.0:
+		wanted = "Gallop"
+	elif speed > 6.0:
+		wanted = "Walk"
+	if String(rig.get("horse_clip", "")) == wanted:
+		return
+	rig["horse_clip"] = wanted
+	if player.has_animation(wanted):
+		player.get_animation(wanted).loop_mode = Animation.LOOP_LINEAR
+		player.play(wanted, 0.2)
 
 
 static func build_wolf() -> Dictionary:
@@ -2407,7 +2457,7 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 	var shell: Node3D = null
 	if civ != "" and ArchitectureKit.has_shell(definition_id):
 		shell = ArchitectureKit.build(definition_id, cells, civ, stage)
-		var detailed: Node3D = authored_civ_model(definition_id, civ, stage)
+		var detailed: Node3D = authored_civ_model(definition_id, civ, stage, cells)
 		if detailed != null:
 			# Distance LOD: the hand-modelled mesh (thousands of triangles) near the camera, the light code-built shell far away.
 			_set_visibility_range(detailed, 0.0, LOD_DETAIL_RANGE)
@@ -2451,7 +2501,7 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 ## Buildings that keep their own working model but still show whose they are (roads, walls of the
 ## fence kind and 1x1 garden pieces stay plain).
 static func _dressable(definition_id: String) -> bool:
-	return not ["road", "bridge", "moat", "platform", "flower_bed", "wayside_shrine", "wooden_cross", "heraldic_banners", "burning_stake", "pillory", "stocks", "whipping_post"].has(definition_id)
+	return not ["road", "bridge", "well", "moat", "platform", "flower_bed", "wayside_shrine", "wooden_cross", "heraldic_banners", "burning_stake", "pillory", "stocks", "whipping_post"].has(definition_id)
 
 
 static var _variant: int = -1
@@ -2496,20 +2546,55 @@ const CIV_MODEL_KIND: Dictionary = {
 	"fishing_hut": "fishing_hut", "hunting_lodge": "hunting_lodge", "quarry": "quarry", "iron_mine": "iron_mine",
 	"gold_mine": "gold_mine", "tavern": "tavern", "trading_post": "trading_post", "merchant_house": "merchant_house",
 	"archery_range": "archery_range", "stable": "stable", "siege_workshop": "siege_workshop", "guard_post": "guard_post",
-	"shipyard": "shipyard", "dock": "dock", "mill": "mill",
+	"shipyard": "shipyard", "dock": "dock", "mill": "mill", "well": "well",
 }
 
 
 ## Hand-modelled (Blender) civilization building, or null: res://assets/models/arch/<id>_<civ>_<tier>.gltf, where
 ## the tier is 0 for stages 0-1, 1 for stages 2-3 and 2 for stage 4. Only fixed footprints can use one.
-static func authored_civ_model(definition_id: String, civ: String, stage: int) -> Node3D:
+static func authored_civ_model(definition_id: String, civ: String, stage: int, cells: Vector2i = Vector2i.ZERO) -> Node3D:
 	if not CIV_MODEL_KIND.has(definition_id):
 		return null
 	var tier: int = 0 if stage < 2 else (1 if stage < 4 else 2)
 	var model: Node3D = authored("arch/%s_%s_%d" % [CIV_MODEL_KIND[definition_id], civ, tier])
 	if model != null:
 		_keep_own_colours(model)
+		if cells != Vector2i.ZERO:
+			_fit_to_footprint(model, cells)
 	return model
+
+
+## Eaves, stairs and yards may reach a little past the footprint, but a model much wider than its cells would run into
+## its neighbours: shrink it uniformly so it overhangs by at most ~20 %.
+const FOOTPRINT_OVERHANG: float = 1.2
+
+static func _fit_to_footprint(model: Node3D, cells: Vector2i) -> void:
+	var bounds: AABB = _model_bounds(model)
+	if bounds.size.x <= 0.01 or bounds.size.z <= 0.01:
+		return
+	var limit_x: float = float(cells.x) * CELL * FOOTPRINT_OVERHANG
+	var limit_z: float = float(cells.y) * CELL * FOOTPRINT_OVERHANG
+	var factor: float = minf(1.0, minf(limit_x / bounds.size.x, limit_z / bounds.size.z))
+	if factor < 0.999:
+		model.scale *= factor
+
+
+static func _model_bounds(node: Node3D) -> AABB:
+	var result := AABB()
+	var first: bool = true
+	for mesh_node: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh_node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var local: Transform3D = Transform3D.IDENTITY
+		var walker: Node = mi
+		while walker != null and walker != node:
+			local = (walker as Node3D).transform * local
+			walker = walker.get_parent()
+		var box: AABB = local * mi.mesh.get_aabb()
+		result = box if first else result.merge(box)
+		first = false
+	return result
 
 
 static func _keep_own_colours(node: Node) -> void:
@@ -2629,7 +2714,16 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"road":
 			_road(st, width, depth, _building_civ)
 		"bridge":
+			var span_model: Node3D = null
+			if _building_civ != "" and cells == Vector2i(2, 2):
+				span_model = authored("arch/bridge_%s_%d" % [_building_civ, 0 if _building_stage < 2 else (1 if _building_stage < 4 else 2)])
+			if span_model != null:
+				_keep_own_colours(span_model)
+				root.add_child(span_model)
+				result["root"] = root
+				return result
 			_bridge(st, width, depth, _building_civ)
+			_bridge_planks(st, width, depth, _building_civ)
 			_bridge_age(st, width, depth, _building_civ, _building_stage)
 		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
 		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
@@ -2639,6 +2733,13 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"hunting_lodge":
 			_hunting_lodge(st, width, depth)
 		"well":
+			var well_model: Node3D = null
+			if _building_civ != "" and cells == Vector2i(2, 2):
+				well_model = authored_civ_model("well", _building_civ, _building_stage)
+			if well_model != null:
+				root.add_child(well_model)
+				result["root"] = root
+				return result
 			_well(st, width, depth, _building_civ)
 		"wall":
 			_wall_piece(st, width, depth, level)
@@ -3637,6 +3738,23 @@ static func _bridge(st: SurfaceTool, w: float, d: float, civ: String) -> void:
 			_bridge_plain(st, w, d)
 
 
+## Seams between the deck boards (or the stone slabs) across the roadway, so a deck is not one smooth slab.
+static func _bridge_planks(st: SurfaceTool, w: float, d: float, civ: String) -> void:
+	if civ == "mongol":
+		return
+	var top: float = {"chinese": 0.49, "turkish": 0.4, "indian": 0.4}.get(civ, 0.0)
+	if top <= 0.0:
+		return
+	var seam: Color = {"chinese": Color("#5a4228"), "turkish": Color("#9c9178"), "indian": Color("#7a3a28")}.get(civ, Color("#4a3a2a"))
+	var step: float = 0.34 if civ == "chinese" else 0.62
+	var z: float = -d * 0.46 + step * 0.5
+	while z < d * 0.46:
+		LowPoly.box(st, Vector3(0, top + 0.004, z), Vector3(w * (0.9 if civ == "chinese" else 0.94), 0.012, 0.035), seam)
+		z += step
+	if civ != "chinese":
+		LowPoly.box(st, Vector3(0, top + 0.004, 0), Vector3(0.035, 0.012, d * 0.94), seam)
+
+
 static func _platform_plain(st: SurfaceTool, w: float, d: float) -> void:
 	# A raised timber deck on posts with a parapet, a ladder and a crenellated front.
 	for sx: float in [-1.0, 1.0]:
@@ -4065,7 +4183,14 @@ static func gate_leaves(w: float, d: float, level: int) -> Node3D:
 	var colour: Color
 	var bar_colour: Color
 	var bars: int
-	if level <= 2:
+	if _building_civ != "" and authored("arch/gate_%s_0" % _building_civ) != null:
+		# The leaves of a hand-modelled gatehouse hang in its 4.8 m opening.
+		hinge = 2.4
+		leaf_h = 2.9
+		colour = dark_wood if level <= 2 else iron
+		bar_colour = iron
+		bars = 3
+	elif level <= 2:
 		hinge = span * 0.85
 		leaf_h = (3.6 if level == 1 else 4.2) - 0.7
 		colour = timber if level == 1 else timber.darkened(0.1)
@@ -4167,6 +4292,9 @@ static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> 
 	var height: float = 3.2 if level == 2 else 4.2
 	var thick: float = 0.9 if level == 2 else 1.0
 	var run: float = d * thick
+	var civ_tint: Color = WALL_CIV_STONE.get(_building_civ, stone)
+	stone = stone.lerp(civ_tint, 0.6)
+	trim = trim.lerp(civ_tint.lightened(0.12), 0.5)
 	# Hub: a pier where the arms meet, so corners and junctions close up.
 	LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(run * 1.02, 0.6, run * 1.02), stone.darkened(0.12))
 	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(run * 0.92, height, run * 0.92), stone)
@@ -4179,6 +4307,7 @@ static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> 
 		LowPoly.box(st, Vector3(0, 0.3, mid), Vector3(run * 1.0, 0.6, length), stone.darkened(0.12), xf)
 		LowPoly.box(st, Vector3(0, height * 0.5, mid), Vector3(run * 0.88, height, length), stone, xf)
 		LowPoly.box(st, Vector3(0, height + 0.15, mid), Vector3(run * 1.0, 0.25, length), trim if level == 2 else stone.lightened(0.15), xf)
+		_block_courses(st, xf, length, height, run, stone, int(arm.x * 7.0 + arm.y * 13.0) + level)
 		# Crenels along the top.
 		var merlons: int = 2 if length < 1.2 else 3
 		for m: int in range(merlons):
@@ -4188,6 +4317,29 @@ static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> 
 			LowPoly.box(st, Vector3(0, height * 0.55, mid), Vector3(run * 1.06, 0.14, length), stone.darkened(0.15), xf)
 	if level >= 3:
 		LowPoly.box(st, Vector3(0, height * 1.12, 0), Vector3(run * 1.2, 0.2, run * 1.2), Color("#d4b25a"))
+
+
+const WALL_CIV_STONE: Dictionary = {"chinese": Color("#9a9c98"), "mongol": Color("#8a8072"), "turkish": Color("#cdbf9e"), "indian": Color("#b9775a")}
+
+
+## Cut blocks laid in staggered courses on both faces of a wall arm, each a little proud of the core and slightly
+## different in tone, so the wall reads as masonry rather than one flat slab. Built along the arm's local z.
+static func _block_courses(st: SurfaceTool, xf: Transform3D, length: float, height: float, run: float, stone: Color, seed_value: int) -> void:
+	var course: float = 0.44
+	var courses: int = int(floor((height - 0.7) / course))
+	var per: int = maxi(2, int(round(length / 0.55)))
+	var block: float = length / float(per)
+	for c: int in range(courses):
+		var z_off: float = 0.5 * block if c % 2 == 1 else 0.0
+		for i: int in range(per + (1 if c % 2 == 1 else 0)):
+			var z0: float = maxf(0.0, float(i) * block - z_off)
+			var z1: float = minf(length, float(i + 1) * block - z_off)
+			if z1 - z0 < 0.08:
+				continue
+			var tone: float = float((seed_value + c * 5 + i * 3) % 7) / 7.0
+			var colour: Color = stone.darkened(0.05 + tone * 0.12) if tone > 0.3 else stone.lightened(0.04)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * run * 0.445, 0.7 + (float(c) + 0.5) * course, (z0 + z1) * 0.5), Vector3(0.07, course * 0.88, (z1 - z0) * 0.94), colour, xf)
 
 
 static func _smoke(w: float, d: float, id: String) -> Node3D:

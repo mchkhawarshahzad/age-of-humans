@@ -112,6 +112,7 @@ func _render(job: Dictionary) -> Texture2D:
 	if model == null:
 		return null
 	_stage.add_child(model)
+	_show_detail_only(model)
 	var bounds: AABB = _bounds_of(model)
 	if bounds.size.length() < 0.01:
 		model.queue_free()
@@ -134,6 +135,19 @@ func _render(job: Dictionary) -> Texture2D:
 	if image == null or image.is_empty() or _is_blank(image):
 		return null
 	return ImageTexture.create_from_image(image)
+
+
+## The game swaps a building's hand-modelled mesh for a light shell with distance. An icon always wants the detailed
+## model: the shell (drawn only from far away) is hidden and the detailed mesh is shown at any range.
+static func _show_detail_only(node: Node) -> void:
+	if node is GeometryInstance3D:
+		var geometry := node as GeometryInstance3D
+		if geometry.visibility_range_begin > 0.0:
+			geometry.visible = false
+		else:
+			geometry.visibility_range_end = 0.0
+	for child: Node in node.get_children():
+		_show_detail_only(child)
 
 
 static func _bounds_of(node: Node) -> AABB:

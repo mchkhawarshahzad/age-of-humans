@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Wall_Plaster_Door_Round.gltf" id="1_ocuk8"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Wall_Plaster_Straight.gltf" id="2_nyr1t"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Wall_Plaster_Window_Wide_Round.gltf" id="3_qar40"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Window_Wide_Round1.gltf" id="4_ktnhe"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Corner_Exterior_Wood.gltf" id="5_vrlqq"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Door_2_Round.gltf" id="6_e0vas"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Roof_RoundTiles_4x4.gltf" id="7_7pif3"]
+[ext_resource type="PackedScene" path="res://assets/models/megakit/Roof_Front_Brick4.gltf" id="8_mmaup"]
+
+[node name="House" type="Node3D" unique_id=377522699]
+
+[node name="Wall_Plaster_Door_Round2" type="Node3D" parent="." unique_id=1902146843 instance=ExtResource("1_ocuk8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 2)
+
+[node name="Wall_Plaster_Straight2" type="Node3D" parent="." unique_id=2050501400 instance=ExtResource("2_nyr1t")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1, 0, -2)
+
+[node name="Wall_Plaster_Window_Wide_Round2" type="Node3D" parent="." unique_id=1922392187 instance=ExtResource("3_qar40")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 2)
+
+[node name="Window_Wide_Round12" type="Node3D" parent="." unique_id=2112479704 instance=ExtResource("4_ktnhe")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 2)
+
+[node name="@Node3D@2" type="Node3D" parent="." unique_id=419299801 instance=ExtResource("3_qar40")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -1, 0, -2)
+
+[node name="@Node3D@3" type="Node3D" parent="." unique_id=125006698 instance=ExtResource("4_ktnhe")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -1, 0, -2)
+
+[node name="@Node3D@4" type="Node3D" parent="." unique_id=1214639573 instance=ExtResource("3_qar40")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 2, 0, 1)
+
+[node name="@Node3D@5" type="Node3D" parent="." unique_id=604302644 instance=ExtResource("4_ktnhe")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 2, 0, 1)
+
+[node name="@Node3D@6" type="Node3D" parent="." unique_id=1576564513 instance=ExtResource("2_nyr1t")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -2, 0, -1)
+
+[node name="@Node3D@7" type="Node3D" parent="." unique_id=1095953824 instance=ExtResource("2_nyr1t")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 2, 0, -1)
+
+[node name="@Node3D@8" type="Node3D" parent="." unique_id=894876094 instance=ExtResource("3_qar40")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -2, 0, 1)
+
+[node name="@Node3D@9" type="Node3D" parent="." unique_id=1212837270 instance=ExtResource("4_ktnhe")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -2, 0, 1)
+
+[node name="Corner_Exterior_Wood2" type="Node3D" parent="." unique_id=775854253 instance=ExtResource("5_vrlqq")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 2)
+
+[node name="@Node3D@10" type="Node3D" parent="." unique_id=2114867828 instance=ExtResource("5_vrlqq")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 2, 0, -2)
+
+[node name="@Node3D@11" type="Node3D" parent="." unique_id=1589565097 instance=ExtResource("5_vrlqq")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2, 0, -2)
+
+[node name="@Node3D@12" type="Node3D" parent="." unique_id=1197965352 instance=ExtResource("5_vrlqq")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -2, 0, 2)
+
+[node name="Door_2_Round2" type="Node3D" parent="." unique_id=1768955729 instance=ExtResource("6_e0vas")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.56, 0, 2)
+
+[node name="Roof_RoundTiles_4x42" type="Node3D" parent="." unique_id=1314388538 instance=ExtResource("7_7pif3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+
+[node name="Roof_Front_Brick42" type="Node3D" parent="." unique_id=626412365 instance=ExtResource("8_mmaup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.12, 2)
+
+[node name="@Node3D@13" type="Node3D" parent="." unique_id=1161593124 instance=ExtResource("8_mmaup")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 3.12, -2)

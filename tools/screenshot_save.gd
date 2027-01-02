@@ -225,7 +225,7 @@ func _process(_d) -> bool:
 			for dx in range(-radius, radius + 1, 2):
 				for dy in [-radius, radius]:
 					if placed == null:
-						placed = session.building_manager.add_building(place_id, keep_cell + Vector2i(dx, dy), 0, GameEnums.BuildingState.UNDER_CONSTRUCTION, true, place_progress)
+						placed = session.building_manager.add_building(place_id, keep_cell + Vector2i(dx, dy), 0, GameEnums.BuildingState.COMPLETE if place_progress >= 1.0 else GameEnums.BuildingState.UNDER_CONSTRUCTION, true, place_progress)
 		print("PLACED ", placed != null)
 		if placed != null:
 			session.camera_controller.center_on(session.grid.cell_to_world(placed.origin) + Vector2(32, 32))

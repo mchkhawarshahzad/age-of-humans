@@ -398,7 +398,7 @@ func _test_spanish(a: TestAssertions, session: GameSession) -> void:
 	var rider: Dictionary = Models3D.build_person("raider", 3)
 	Models3D.mount_horse(rider, Color("#7a5236"))
 	Models3D.animate_horse(rider, 0.4, 100.0)
-	a.equal((rider["horse_legs"] as Array).size(), 4, "a mounted rider has a horse with four legs")
+	a.check(rider.get("horse_player", null) is AnimationPlayer, "a mounted rider has a rigged horse with its own animation clips")
 	a.check(bool(rider["mounted"]) and (rider["root"] as Node3D).get_node_or_null("Horse") != null, "the horse is part of the rider rig")
 	(rider["root"] as Node3D).free()
 	for ship_kind: String in NavalAi.KINDS.keys():
