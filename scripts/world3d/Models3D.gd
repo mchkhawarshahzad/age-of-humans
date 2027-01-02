@@ -2457,7 +2457,7 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 	var shell: Node3D = null
 	if civ != "" and ArchitectureKit.has_shell(definition_id):
 		shell = ArchitectureKit.build(definition_id, cells, civ, stage)
-		var detailed: Node3D = authored_civ_model(definition_id, civ, stage)
+		var detailed: Node3D = authored_civ_model(definition_id, civ, stage, cells)
 		if detailed != null:
 			# Distance LOD: the hand-modelled mesh (thousands of triangles) near the camera, the light code-built shell far away.
 			_set_visibility_range(detailed, 0.0, LOD_DETAIL_RANGE)
@@ -2552,14 +2552,49 @@ const CIV_MODEL_KIND: Dictionary = {
 
 ## Hand-modelled (Blender) civilization building, or null: res://assets/models/arch/<id>_<civ>_<tier>.gltf, where
 ## the tier is 0 for stages 0-1, 1 for stages 2-3 and 2 for stage 4. Only fixed footprints can use one.
-static func authored_civ_model(definition_id: String, civ: String, stage: int) -> Node3D:
+static func authored_civ_model(definition_id: String, civ: String, stage: int, cells: Vector2i = Vector2i.ZERO) -> Node3D:
 	if not CIV_MODEL_KIND.has(definition_id):
 		return null
 	var tier: int = 0 if stage < 2 else (1 if stage < 4 else 2)
 	var model: Node3D = authored("arch/%s_%s_%d" % [CIV_MODEL_KIND[definition_id], civ, tier])
 	if model != null:
 		_keep_own_colours(model)
+		if cells != Vector2i.ZERO:
+			_fit_to_footprint(model, cells)
 	return model
+
+
+## Eaves, stairs and yards may reach a little past the footprint, but a model much wider than its cells would run into
+## its neighbours: shrink it uniformly so it overhangs by at most ~20 %.
+const FOOTPRINT_OVERHANG: float = 1.2
+
+static func _fit_to_footprint(model: Node3D, cells: Vector2i) -> void:
+	var bounds: AABB = _model_bounds(model)
+	if bounds.size.x <= 0.01 or bounds.size.z <= 0.01:
+		return
+	var limit_x: float = float(cells.x) * CELL * FOOTPRINT_OVERHANG
+	var limit_z: float = float(cells.y) * CELL * FOOTPRINT_OVERHANG
+	var factor: float = minf(1.0, minf(limit_x / bounds.size.x, limit_z / bounds.size.z))
+	if factor < 0.999:
+		model.scale *= factor
+
+
+static func _model_bounds(node: Node3D) -> AABB:
+	var result := AABB()
+	var first: bool = true
+	for mesh_node: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh_node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var local: Transform3D = Transform3D.IDENTITY
+		var walker: Node = mi
+		while walker != null and walker != node:
+			local = (walker as Node3D).transform * local
+			walker = walker.get_parent()
+		var box: AABB = local * mi.mesh.get_aabb()
+		result = box if first else result.merge(box)
+		first = false
+	return result
 
 
 static func _keep_own_colours(node: Node) -> void:
