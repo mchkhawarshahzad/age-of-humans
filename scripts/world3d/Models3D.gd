@@ -2680,6 +2680,7 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 			_road(st, width, depth, _building_civ)
 		"bridge":
 			_bridge(st, width, depth, _building_civ)
+			_bridge_planks(st, width, depth, _building_civ)
 			_bridge_age(st, width, depth, _building_civ, _building_stage)
 		"maypole", "flower_bed", "rose_garden", "wayside_shrine", "wooden_cross", "lily_pond", "heraldic_banners", \
 		"burning_stake", "pillory", "stocks", "gallows", "whipping_post", "iron_cages", "dungeon":
@@ -3687,6 +3688,23 @@ static func _bridge(st: SurfaceTool, w: float, d: float, civ: String) -> void:
 			_bridge_plain(st, w, d)
 
 
+## Seams between the deck boards (or the stone slabs) across the roadway, so a deck is not one smooth slab.
+static func _bridge_planks(st: SurfaceTool, w: float, d: float, civ: String) -> void:
+	if civ == "mongol":
+		return
+	var top: float = {"chinese": 0.49, "turkish": 0.4, "indian": 0.4}.get(civ, 0.0)
+	if top <= 0.0:
+		return
+	var seam: Color = {"chinese": Color("#5a4228"), "turkish": Color("#9c9178"), "indian": Color("#7a3a28")}.get(civ, Color("#4a3a2a"))
+	var step: float = 0.34 if civ == "chinese" else 0.62
+	var z: float = -d * 0.46 + step * 0.5
+	while z < d * 0.46:
+		LowPoly.box(st, Vector3(0, top + 0.004, z), Vector3(w * (0.9 if civ == "chinese" else 0.94), 0.012, 0.035), seam)
+		z += step
+	if civ != "chinese":
+		LowPoly.box(st, Vector3(0, top + 0.004, 0), Vector3(0.035, 0.012, d * 0.94), seam)
+
+
 static func _platform_plain(st: SurfaceTool, w: float, d: float) -> void:
 	# A raised timber deck on posts with a parapet, a ladder and a crenellated front.
 	for sx: float in [-1.0, 1.0]:
@@ -4217,6 +4235,9 @@ static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> 
 	var height: float = 3.2 if level == 2 else 4.2
 	var thick: float = 0.9 if level == 2 else 1.0
 	var run: float = d * thick
+	var civ_tint: Color = WALL_CIV_STONE.get(_building_civ, stone)
+	stone = stone.lerp(civ_tint, 0.6)
+	trim = trim.lerp(civ_tint.lightened(0.12), 0.5)
 	# Hub: a pier where the arms meet, so corners and junctions close up.
 	LowPoly.box(st, Vector3(0, 0.3, 0), Vector3(run * 1.02, 0.6, run * 1.02), stone.darkened(0.12))
 	LowPoly.box(st, Vector3(0, height * 0.5, 0), Vector3(run * 0.92, height, run * 0.92), stone)
@@ -4229,6 +4250,7 @@ static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> 
 		LowPoly.box(st, Vector3(0, 0.3, mid), Vector3(run * 1.0, 0.6, length), stone.darkened(0.12), xf)
 		LowPoly.box(st, Vector3(0, height * 0.5, mid), Vector3(run * 0.88, height, length), stone, xf)
 		LowPoly.box(st, Vector3(0, height + 0.15, mid), Vector3(run * 1.0, 0.25, length), trim if level == 2 else stone.lightened(0.15), xf)
+		_block_courses(st, xf, length, height, run, stone, int(arm.x * 7.0 + arm.y * 13.0) + level)
 		# Crenels along the top.
 		var merlons: int = 2 if length < 1.2 else 3
 		for m: int in range(merlons):
@@ -4238,6 +4260,29 @@ static func _wall_piece(st: SurfaceTool, w: float, d: float, level: int = 1) -> 
 			LowPoly.box(st, Vector3(0, height * 0.55, mid), Vector3(run * 1.06, 0.14, length), stone.darkened(0.15), xf)
 	if level >= 3:
 		LowPoly.box(st, Vector3(0, height * 1.12, 0), Vector3(run * 1.2, 0.2, run * 1.2), Color("#d4b25a"))
+
+
+const WALL_CIV_STONE: Dictionary = {"chinese": Color("#9a9c98"), "mongol": Color("#8a8072"), "turkish": Color("#cdbf9e"), "indian": Color("#b9775a")}
+
+
+## Cut blocks laid in staggered courses on both faces of a wall arm, each a little proud of the core and slightly
+## different in tone, so the wall reads as masonry rather than one flat slab. Built along the arm's local z.
+static func _block_courses(st: SurfaceTool, xf: Transform3D, length: float, height: float, run: float, stone: Color, seed_value: int) -> void:
+	var course: float = 0.44
+	var courses: int = int(floor((height - 0.7) / course))
+	var per: int = maxi(2, int(round(length / 0.55)))
+	var block: float = length / float(per)
+	for c: int in range(courses):
+		var z_off: float = 0.5 * block if c % 2 == 1 else 0.0
+		for i: int in range(per + (1 if c % 2 == 1 else 0)):
+			var z0: float = maxf(0.0, float(i) * block - z_off)
+			var z1: float = minf(length, float(i + 1) * block - z_off)
+			if z1 - z0 < 0.08:
+				continue
+			var tone: float = float((seed_value + c * 5 + i * 3) % 7) / 7.0
+			var colour: Color = stone.darkened(0.05 + tone * 0.12) if tone > 0.3 else stone.lightened(0.04)
+			for side: float in [-1.0, 1.0]:
+				LowPoly.box(st, Vector3(side * run * 0.445, 0.7 + (float(c) + 0.5) * course, (z0 + z1) * 0.5), Vector3(0.07, course * 0.88, (z1 - z0) * 0.94), colour, xf)
 
 
 static func _smoke(w: float, d: float, id: String) -> Node3D:
