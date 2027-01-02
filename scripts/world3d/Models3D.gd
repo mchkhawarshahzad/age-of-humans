@@ -1842,10 +1842,10 @@ static func _attach_hand_tools(rig: Dictionary, skeleton: Skeleton3D, bone: Stri
 const PILOT_FILES: Dictionary = {
 	"woodcutter": "villager_peasant", "builder": "villager_peasant", "farmer": "villager_peasant",
 	"stone_miner": "villager_peasant", "iron_miner": "villager_peasant", "gold_miner": "villager_peasant",
-	"soldier": "soldier", "archer": "archer", "raider": "brigand", "knight": "knight",
+	"soldier": "soldier", "archer": "archer", "raider": "brigand", "knight": "knight", "spearman": "spearman", "horseman": "knight",
 }
 ## Characters whose weapons are part of the model: no hand tools are attached.
-const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight"]
+const PILOT_ARMED: Array[String] = ["soldier", "archer", "raider", "knight", "spearman", "horseman"]
 ## Professions that keep the Quaternius character (rival raiders).
 const PILOT_EXCLUDED: Array[String] = []
 
@@ -1886,7 +1886,7 @@ static func _apply_pilot_person(rig: Dictionary, profession: String, seed_value:
 	rig["skinned"] = true
 	rig["pilot"] = true
 	# Fully dressed authored people keep their own clothes: no civilization outfit is laid over them.
-	rig["authored_outfit"] = profession == "raider" or String(PILOT_FILES.get(profession, "")) in ["villager_peasant", "archer"]
+	rig["authored_outfit"] = profession == "raider" or String(PILOT_FILES.get(profession, "")) in ["villager_peasant", "archer", "soldier", "spearman", "knight"]
 	rig["female"] = female
 	rig["anim"] = player
 	rig["skeleton"] = skeleton
