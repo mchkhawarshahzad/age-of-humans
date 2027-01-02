@@ -38,6 +38,23 @@ static func annex(definition_id: String, cells: Vector2i, civ: String, stage: in
 	var p := Pal.new(civ, stage)
 	var st: SurfaceTool = LowPoly.begin()
 	if definition_id == "gate":
+		var modelled: Node3D = Models3D.authored("arch/gate_%s_%d" % [civ, 0 if stage < 2 else (1 if stage < 4 else 2)])
+		if modelled != null:
+			# A hand-modelled gatehouse (Blender); it runs along x like the code-built one.
+			var holder := Node3D.new()
+			holder.name = "AnnexGate"
+			if w < d:
+				holder.rotation.y = PI * 0.5
+			# The model's meshes sit directly under the holder (one level, like the code-built gatehouse).
+			for mesh_node: Node in modelled.find_children("*", "MeshInstance3D", true, false):
+				var kept_transform: Transform3D = (mesh_node as Node3D).global_transform if (mesh_node as Node3D).is_inside_tree() else (mesh_node as Node3D).transform
+				mesh_node.get_parent().remove_child(mesh_node)
+				holder.add_child(mesh_node)
+				(mesh_node as Node3D).transform = kept_transform
+			modelled.free()
+			holder.set_meta("civilization", civ)
+			holder.set_meta("stage", stage)
+			return holder
 		_gate(st, p, w, d)
 	else:
 		_fence(st, p, w, d)

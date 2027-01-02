@@ -2679,6 +2679,14 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"road":
 			_road(st, width, depth, _building_civ)
 		"bridge":
+			var span_model: Node3D = null
+			if _building_civ != "" and cells == Vector2i(2, 2):
+				span_model = authored("arch/bridge_%s_%d" % [_building_civ, 0 if _building_stage < 2 else (1 if _building_stage < 4 else 2)])
+			if span_model != null:
+				_keep_own_colours(span_model)
+				root.add_child(span_model)
+				result["root"] = root
+				return result
 			_bridge(st, width, depth, _building_civ)
 			_bridge_planks(st, width, depth, _building_civ)
 			_bridge_age(st, width, depth, _building_civ, _building_stage)
@@ -4133,7 +4141,14 @@ static func gate_leaves(w: float, d: float, level: int) -> Node3D:
 	var colour: Color
 	var bar_colour: Color
 	var bars: int
-	if level <= 2:
+	if _building_civ != "" and authored("arch/gate_%s_0" % _building_civ) != null:
+		# The leaves of a hand-modelled gatehouse hang in its 4.8 m opening.
+		hinge = 2.4
+		leaf_h = 2.9
+		colour = dark_wood if level <= 2 else iron
+		bar_colour = iron
+		bars = 3
+	elif level <= 2:
 		hinge = span * 0.85
 		leaf_h = (3.6 if level == 1 else 4.2) - 0.7
 		colour = timber if level == 1 else timber.darkened(0.1)
