@@ -2546,7 +2546,7 @@ const CIV_MODEL_KIND: Dictionary = {
 	"fishing_hut": "fishing_hut", "hunting_lodge": "hunting_lodge", "quarry": "quarry", "iron_mine": "iron_mine",
 	"gold_mine": "gold_mine", "tavern": "tavern", "trading_post": "trading_post", "merchant_house": "merchant_house",
 	"archery_range": "archery_range", "stable": "stable", "siege_workshop": "siege_workshop", "guard_post": "guard_post",
-	"shipyard": "shipyard", "dock": "dock", "mill": "mill",
+	"shipyard": "shipyard", "dock": "dock", "mill": "mill", "well": "well",
 }
 
 
