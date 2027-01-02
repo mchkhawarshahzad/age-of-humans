@@ -2501,7 +2501,7 @@ static func build_building(definition_id: String, cells: Vector2i, level: int = 
 ## Buildings that keep their own working model but still show whose they are (roads, walls of the
 ## fence kind and 1x1 garden pieces stay plain).
 static func _dressable(definition_id: String) -> bool:
-	return not ["road", "bridge", "moat", "platform", "flower_bed", "wayside_shrine", "wooden_cross", "heraldic_banners", "burning_stake", "pillory", "stocks", "whipping_post"].has(definition_id)
+	return not ["road", "bridge", "well", "moat", "platform", "flower_bed", "wayside_shrine", "wooden_cross", "heraldic_banners", "burning_stake", "pillory", "stocks", "whipping_post"].has(definition_id)
 
 
 static var _variant: int = -1
@@ -2698,6 +2698,13 @@ static func _build_building_core(definition_id: String, cells: Vector2i, level: 
 		"hunting_lodge":
 			_hunting_lodge(st, width, depth)
 		"well":
+			var well_model: Node3D = null
+			if _building_civ != "" and cells == Vector2i(2, 2):
+				well_model = authored_civ_model("well", _building_civ, _building_stage)
+			if well_model != null:
+				root.add_child(well_model)
+				result["root"] = root
+				return result
 			_well(st, width, depth, _building_civ)
 		"wall":
 			_wall_piece(st, width, depth, level)
