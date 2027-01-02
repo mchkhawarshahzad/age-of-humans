@@ -56,7 +56,7 @@ def water_and_shaft(objs, inner_r, top_z, waterm, darkm):
 def chinese():
     rng = base("chinese"); civ_tag[0] = "c"; objs = []
     stone = M("Stone", (0.74, 0.72, 0.66), 21); stone2 = M("StoneD", (0.52, 0.50, 0.46), 22); red = M("Lacquer", (0.62, 0.10, 0.08), 23, True, 0.45, 0.06)
-    tile = M("Tile", (0.16, 0.18, 0.20), 24, True, 0.5, 0.08); gold = mat("Gold", (0.85, 0.65, 0.2), None, 0.35)
+    tile = M("Tile", (0.27, 0.30, 0.32), 24, True, 0.5, 0.08); gold = mat("Gold", (0.85, 0.65, 0.2), None, 0.35)
     wood = M("Wood", (0.33, 0.21, 0.12), 25, True, 0.7, 0.2); water = mat("Water", (0.10, 0.30, 0.40), None, 0.15); dark = mat("Dark", (0.03, 0.04, 0.04), None, 1)
     bm = bmesh.new(); masonry(bm, 0.78, 0.18, 3, 0.2, 0, rng, 0.34, 0.3); objs.append(new_obj("Ring", bm, stone))
     bm = lathe([(1.18, 0.0), (1.2, 0.12), (1.0, 0.14), (0.0, 0.14)], 32); objs.append(new_obj("Step", bm, stone2))

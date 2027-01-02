@@ -66,7 +66,7 @@ def gate(civ, tier):
     gold = mat("Gold", (0.85, 0.65, 0.2), None, 0.35)
     if civ == "chinese":
         stone = M("Stone", (0.66, 0.65, 0.62), 61); plaster = M("Plaster", (0.90, 0.88, 0.82), 62, var=0.05); red = M("Lacquer", (0.62, 0.10, 0.08), 63, True, 0.45, 0.06)
-        tile = M("Tile", (0.16, 0.19, 0.20), 64, True, 0.5, 0.08); wood = M("Wood", (0.30, 0.20, 0.12), 65, True, 0.7, 0.2)
+        tile = M("Tile", (0.27, 0.31, 0.33), 64, True, 0.5, 0.08); wood = M("Wood", (0.30, 0.20, 0.12), 65, True, 0.7, 0.2)
         bm = bmesh.new()
         for s in (-1, 1):
             rbox(bm, s * 3.0, 0, 0.3, 1.7, 2.0, 0.6)
